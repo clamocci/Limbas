@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Codice comune delle pagine di traduzione. Parla con l'API su /api (D8: stesso host, nessun CORS).
+
+export type Me = {
+  email: string;
+  nickname: string | null;
+  showName: boolean;
+  profileComplete: boolean;
+  isAdmin: boolean;
+  curatorLanguages: string[];
+};
+
+export type ApiResult<T = any> = { ok: boolean; status: number; data: T };
+
+export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<ApiResult<T>> {
+  const res = await fetch('/api' + path, {
+    method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
+    credentials: 'same-origin',
+    headers: init.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+  });
+  let data: any = null;
+  if (res.status !== 204) {
+    try { data = await res.json(); } catch { data = null; }
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+export async function getMe(): Promise<Me | null> {
+  try {
+    const r = await api<Me>('/v1/me');
+    return r.ok ? r.data : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---- testo con segnaposto e tag (D11) ---------------------------------------------------------
+
+const PLACEHOLDER = /\{\{[^{}]*\}\}/g;
+const TAG = /<\/?[A-Za-z][^\s/>]*(?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>/g;
+const TOKENS = new RegExp(`${PLACEHOLDER.source}|${TAG.source}`, 'g');
+
+/** Scrive il testo dentro `el` come testo semplice, con segnaposto e tag evidenziati. Mai HTML. */
+export function renderRich(el: HTMLElement, text: string): void {
+  el.textContent = '';
+  let last = 0;
+  for (const m of text.matchAll(TOKENS)) {
+    if (m.index! > last) el.append(document.createTextNode(text.slice(last, m.index)));
+    const chip = document.createElement('span');
+    chip.className = 'sp';
+    chip.textContent = m[0];
+    el.append(chip);
+    last = m.index! + m[0].length;
+  }
+  if (last < text.length) el.append(document.createTextNode(text.slice(last)));
+}
+
+export function parts(text: string): string[] {
+  return [...text.matchAll(TOKENS)].map((m) => m[0]);
+}
+
+const norm = (s: string) => s.normalize('NFC');
+const sameMultiset = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+const edges = (s: string) => (s.trim() ? [s.slice(0, s.length - s.trimStart().length), s.slice(s.trimEnd().length)] : ['', '']).join('|');
+
+/** Anticipa nella pagina i controlli del server (§4). Il server resta l'autorità. */
+export function checkText(source: string, translation: string): string[] {
+  const src = norm(source);
+  const tr = norm(translation);
+  const errors: string[] = [];
+  if (!tr.trim()) return ['empty'];
+  if (edges(tr) !== edges(src)) errors.push('surrounding_whitespace');
+  if (!sameMultiset(src.match(PLACEHOLDER) ?? [], tr.match(PLACEHOLDER) ?? [])) errors.push('placeholders_mismatch');
+  const norm2 = (t: string) => (t.match(TAG) ?? []).map((x) => x.replace(/\s+/g, ' ').replace(/ >/g, '>').replace(/ \/>/g, '/>'));
+  if (!sameMultiset(norm2(src), norm2(tr))) errors.push('html_mismatch');
+  return errors;
+}
+
+/** Frasi per chi non è tecnico: dicono cosa fare. */
+export function errorMessage(code: string, source: string, translation: string): string {
+  const ph = (s: string) => s.match(PLACEHOLDER) ?? [];
+  switch (code) {
+    case 'surrounding_whitespace':
+      return 'Gli spazi all\'inizio e alla fine devono essere come nella frase italiana.';
+    case 'placeholders_mismatch': {
+      const want = ph(source), got = ph(translation);
+      const missing = want.filter((p) => got.filter((g) => g === p).length < want.filter((w) => w === p).length);
+      if (missing.length)
+        return `Manca ${[...new Set(missing)].join(' e ')}. Senza, l'app non sa dove metterlo. Toccalo qui sopra per rimetterlo.`;
+      return 'Le parti colorate devono essere le stesse dell\'italiano, scritte uguali e nello stesso numero.';
+    }
+    case 'html_mismatch':
+      return 'Le parti tra < e > devono restare identiche all\'italiano: copiale così come sono.';
+    case 'same_as_source':
+      return 'È uguale alla frase italiana: scrivi come la diresti tu.';
+    case 'already_proposed':
+      return 'Questa traduzione è già stata proposta: la trovi qui sopra, basta toccare «Va bene così».';
+    default:
+      return 'Qualcosa non va nel testo. Controlla e riprova.';
+  }
+}
+
+// ---- intestazione: utente e menu da telefono (D14) -----------------------------------------------
+
+export async function initChrome(): Promise<Me | null> {
+  const me = await getMe();
+  const slot = document.getElementById('user-slot');
+  if (slot) {
+    slot.textContent = '';
+    if (me) {
+      slot.setAttribute('href', '/traduci/contributi/');
+      const dot = document.createElement('span');
+      dot.className = 'utente-tondo';
+      dot.textContent = (me.nickname ?? me.email).charAt(0).toUpperCase();
+      slot.append(dot, document.createTextNode(me.nickname ?? 'Il mio profilo'));
+    } else {
+      slot.setAttribute('href', '/entra/');
+      slot.textContent = 'Entra';
+    }
+  }
+  const btn = document.getElementById('menu-tel');
+  const panel = document.getElementById('menu-pannello');
+  btn?.addEventListener('click', () => {
+    const open = panel!.hidden;
+    panel!.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  });
+  return me;
+}
+
+/** Inserisce `ins` nella textarea dove sta il cursore, con gli spazi giusti. */
+export function insertAtCursor(area: HTMLTextAreaElement, ins: string): void {
+  const s = area.selectionStart ?? area.value.length, e = area.selectionEnd ?? s;
+  const before = area.value.slice(0, s), after = area.value.slice(e);
+  const piece = (before && !/\s$/.test(before) ? ' ' : '') + ins + (after && !/^[\s,.!?;:]/.test(after) ? ' ' : '');
+  area.value = before + piece + after;
+  area.focus();
+  area.setSelectionRange(before.length + piece.length, before.length + piece.length);
+  area.dispatchEvent(new Event('input'));
+}
+
+export const LANG_COLOR: Record<string, string> = { sdc: '#6E7331', src: '#A9522C', sro: '#A9522C', sdn: '#9A7526' };

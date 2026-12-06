@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.local.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-app down stop logs ps db shell reset seed migrate script urls token carica
+.PHONY: help up up-app down stop logs ps db shell reset seed migrate script urls token carica e2e
 
 help: ## Mostra i comandi disponibili
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -61,6 +61,9 @@ carica: ## Carica le frasi di prova:  TOKEN=lmb_... make carica  [FILE=...] [FOR
 	  "http://limbas.localhost/api/v1/projects/macondo/source$(if $(FORCE),?force=true)" \
 	  -H @- -H "Content-Type: application/json" \
 	  --data-binary @$(or $(FILE),data/demo/macondo-source.json) -w "\nHTTP %{http_code}\n"
+
+e2e: ## Prove nel browser (Playwright) sul cluster acceso: prima 'make up-app'
+	cd e2e && npm ci && npx playwright install chromium && npx playwright test
 
 urls:
 	@echo ""

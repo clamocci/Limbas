@@ -78,6 +78,7 @@ services:
       Smtp__Port: 1025
       PublicBaseUrl: http://api.limbas.localhost
       Web__BaseUrl: http://limbas.localhost
+      RateLimits__AuthPerHour: "1000"     # solo in locale: i test E2E fanno molti accessi dallo stesso IP
       Web__AllowedOrigins: "http://limbas.localhost,http://localhost:4321"
     volumes:
       - audio:/var/limbas/audio

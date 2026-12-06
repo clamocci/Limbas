@@ -4,7 +4,7 @@ import Logo from '../components/Logo.astro';
 
 interface Props {
   title: string;
-  active?: 'cerca' | 'atlante' | 'contribuisci' | 'archivio' | 'dati-aperti' | '';
+  active?: 'cerca' | 'atlante' | 'contribuisci' | 'traduci' | 'archivio' | 'dati-aperti' | '';
 }
 const { title, active = '' } = Astro.props;
 
@@ -12,6 +12,7 @@ const navItems = [
   { key: 'cerca', href: '/', label: 'Cerca' },
   { key: 'atlante', href: '/atlante/', label: 'Atlante' },
   { key: 'contribuisci', href: '/contribuisci/', label: 'Contribuisci' },
+  { key: 'traduci', href: '/traduci/', label: 'Traduci Macondo' },
   { key: 'archivio', href: '/archivio/', label: 'Archivio' },
   { key: 'dati-aperti', href: '/dati-aperti/', label: 'Dati aperti' },
 ];
@@ -50,19 +51,34 @@ const navItems = [
       color: #F7F4EE;
     }
     .wrap { max-width: 1080px; margin: 0 auto; padding: 0 32px; }
+    @media (max-width: 640px) { .wrap { padding-left: 20px !important; padding-right: 20px !important; } }
+    /* Intestazione: utente e menu da telefono */
+    .utente { display:flex; align-items:center; gap:8px; font-size:13.5px; color:#1C1A17; padding-left:24px; border-left:1px solid #DFD8CD; min-height:44px; }
+    .utente-tondo { width:26px; height:26px; border-radius:50%; background:#6E7331; color:#F7F4EE; display:inline-flex; align-items:center; justify-content:center; font-size:12px; }
+    #menu-tel { display:none; width:44px; height:44px; align-items:center; justify-content:center; border:none; background:transparent; cursor:pointer; margin-right:-10px; }
+    #menu-pannello { border-top:1px solid #DFD8CD; background:#F7F4EE; }
+    #menu-pannello a { display:flex; align-items:center; min-height:48px; font-size:15px; color:#1C1A17; border-bottom:1px solid #E4DED4; }
+    @media (max-width: 860px) {
+      .nav-voci { display:none !important; }
+      #menu-tel { display:flex; }
+      .utente { border-left:none; padding-left:0; }
+      .testata-sotto { display:none; }
+      .testata-wrap { padding-top:14px !important; padding-bottom:14px !important; }
+    }
   </style>
 </head>
 <body>
   <div style="border-bottom: 1px solid #DFD8CD; background: #F7F4EE; position: sticky; top: 0; z-index: 10;">
-    <div class="wrap" style="display:flex; align-items:center; justify-content:space-between; padding:20px 32px;">
+    <div class="wrap testata-wrap" style="display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 32px;">
       <a href="/" style="display:flex; align-items:center; gap:12px;">
         <Logo size={34} />
         <div style="display:flex; flex-direction:column; gap:1px;">
           <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:17px; font-weight:600; letter-spacing:0.28em; color:#1C1A17;">LIMBAS</div>
-          <div style="font-size:9px; letter-spacing:0.1em; text-transform:uppercase; color:#9A9184;">Archivio delle lingue di Sardegna</div>
+          <div class="testata-sotto" style="font-size:9px; letter-spacing:0.1em; text-transform:uppercase; color:#9A9184;">Archivio delle lingue di Sardegna</div>
         </div>
       </a>
-      <nav style="display:flex; gap:28px; font-size:13.5px; color:#6B655C;">
+      <nav style="display:flex; gap:28px; font-size:13.5px; color:#6B655C; align-items:center;" aria-label="Sezioni">
+        <span class="nav-voci" style="display:flex; gap:28px; align-items:center;">
         {navItems.map((item) => (
           <a
             href={item.href}
@@ -71,7 +87,17 @@ const navItems = [
               : 'color:#6B655C;'}
           >{item.label}</a>
         ))}
+        </span>
+        <a id="user-slot" class="utente" href="/entra/">Entra</a>
+        <button id="menu-tel" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu-pannello">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1A17" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
       </nav>
+    </div>
+    <div id="menu-pannello" hidden>
+      <div class="wrap" style="padding-top:4px; padding-bottom:8px;">
+        {navItems.map((item) => <a href={item.href}>{item.label}</a>)}
+      </div>
     </div>
   </div>
 
@@ -84,6 +110,10 @@ const navItems = [
   <main>
     <slot />
   </main>
+  <script>
+    import { initChrome } from '../lib/traduci';
+    initChrome();
+  </script>
 
   <footer style="border-top:1px solid #DFD8CD; margin-top:64px;">
     <div class="wrap" style="padding:28px 32px; display:flex; flex-wrap:wrap; gap:8px 32px; font-size:12px; color:#9A9184;">

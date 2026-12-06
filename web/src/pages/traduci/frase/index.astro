@@ -1,0 +1,228 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/traduci.css';
+---
+<Base title="Una frase alla volta" active="traduci">
+  <main class="wrap p-frase">
+    <div id="v-lavoro" hidden>
+      <div class="giro">
+        <span class="mono" id="giro-testo" style="font-size:12px; color:var(--grigio); white-space:nowrap;"></span>
+        <div class="barra barra-sottile" aria-hidden="true"><span id="giro-barra" style="width:0%"></span></div>
+        <a href="/traduci/">Fine per oggi</a>
+      </div>
+
+      <div class="griglia">
+        <section class="colonna-it" aria-labelledby="frase">
+          <div class="occhiello" id="sezione"></div>
+          <h1 class="frase-it" id="frase"></h1>
+          <div class="riquadro nota" id="nota-box">
+            <span class="etichetta" style="margin-bottom:6px;">Dove si vede</span>
+            <span id="nota"></span>
+          </div>
+          <p class="piccolo" id="aiuto-colori" style="margin:14px 0 0;" hidden>
+            Le parti colorate si copiano così come sono: l'app ci mette il nome, il numero o il formato giusto.
+          </p>
+        </section>
+
+        <section aria-label="La tua traduzione">
+          <div id="proposte-box" style="margin-bottom:32px;" hidden>
+            <span class="etichetta">Già proposte da altri</span>
+            <p class="piccolo" style="margin:-4px 0 14px;">Se una ti va bene, tocca «Va bene così». Non serve riscriverla.</p>
+            <div id="proposte" style="display:flex; flex-direction:column; gap:10px;"></div>
+            <p class="piccolo" style="margin:18px 0 0; text-align:center;">— oppure scrivi la tua —</p>
+          </div>
+
+          <label class="etichetta" for="testo" id="lbl-testo">Come lo diresti?</label>
+          <textarea id="testo" class="area" rows="3" placeholder="scrivi come ti viene…" autocapitalize="sentences" spellcheck="false" aria-describedby="err"></textarea>
+          <div class="inserisci" id="inserisci" hidden>
+            <span>Inserisci:</span>
+          </div>
+          <div id="err" class="errore" role="alert" style="margin-top:14px;" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink:0; margin-top:1px;"><circle cx="12" cy="12" r="9"/><line x1="12" y1="7.5" x2="12" y2="13"/><line x1="12" y1="16.5" x2="12" y2="16.6"/></svg>
+            <span id="err-testo"></span>
+          </div>
+          <p class="piccolo" id="avviso-lungo" style="margin:14px 0 0;" hidden>Questa traduzione è molto più lunga dell'italiano: controlla che stia bene nell'app.</p>
+          <p class="piccolo" style="margin:14px 0 0;">
+            Non serve una grafia perfetta: prima di entrare nell'app la controlla un curatore.
+          </p>
+
+          <div class="avviso" style="margin-top:24px;">
+            <strong style="font-weight:600;">Prima di inviare.</strong>
+            Finché il curatore non la approva, puoi ritirarla da «I miei contributi».
+            Dopo l'approvazione la frase resta in Macondo: potrai togliere il tuo nome, ma non la frase.
+          </div>
+
+          <div class="azioni">
+            <button class="btn btn-vuoto" id="salta" type="button">Salta</button>
+            <button class="btn btn-pieno" id="invia" type="button" disabled>Invia →</button>
+          </div>
+          <p class="piccolo" style="margin:10px 0 0; text-align:right;"><kbd>Ctrl</kbd> + <kbd>Invio</kbd> per inviare</p>
+        </section>
+      </div>
+    </div>
+
+    <div id="v-inviata" class="stretta" style="margin:0 auto; text-align:center; padding:72px 0 24px;" hidden>
+      <div style="width:56px; height:56px; border-radius:50%; background:var(--terra); display:flex; align-items:center; justify-content:center; margin:0 auto 22px;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F7F4EE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <h1 class="titolo-2" style="font-size:28px;">Grazie, è arrivata.</h1>
+      <p style="font-size:15px; color:var(--grigio); line-height:1.6; margin:0 auto 32px; max-width:440px;">
+        Ora la guarda il curatore. Come va a finire lo vedi in <a href="/traduci/contributi/">I miei contributi</a>.
+      </p>
+      <div style="display:flex; flex-direction:column; gap:10px; max-width:360px; margin:0 auto;">
+        <button class="btn btn-pieno" id="prossima" type="button">Prossima frase →</button>
+        <a class="btn btn-vuoto" href="/traduci/">Basta per oggi</a>
+      </div>
+    </div>
+
+    <div id="v-fine" class="stretta" style="margin:0 auto; text-align:center; padding:72px 0 24px;" hidden>
+      <h1 class="titolo-2" style="font-size:28px;">Per ora non ci sono altre frasi.</h1>
+      <p style="font-size:15px; color:var(--grigio); line-height:1.6; margin:0 auto 32px; max-width:440px;">
+        Le hai viste tutte, oppure sono già tradotte o in attesa del curatore. Grazie davvero!
+      </p>
+      <a class="btn btn-pieno" href="/traduci/">Torna a Traduci Macondo</a>
+    </div>
+
+    <p class="errore" id="v-errore" style="margin-top:36px;" hidden></p>
+  </main>
+
+  <script>
+    import { api, checkText, errorMessage, initChrome, insertAtCursor, parts, renderRich } from '../../../lib/traduci';
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const params = new URLSearchParams(location.search);
+    const lingua = params.get('lingua') ?? 'sdc';
+    const sezione = params.get('sezione');
+
+    type Unit = { id: string; text: string; context: string; section: string | null; note: string | null };
+    let unit: Unit | null = null;
+    let langName = lingua;
+    let approved = 0, total = 0;
+
+    const views = ['v-lavoro', 'v-inviata', 'v-fine'];
+    const view = (id: string) => views.forEach((v) => ($(v).hidden = v !== id));
+    const area = $('testo') as HTMLTextAreaElement;
+    const send = $('invia') as HTMLButtonElement;
+    const fail = (msg: string) => { const e = $('v-errore'); e.textContent = msg; e.hidden = !msg; };
+
+    function setError(msg: string) {
+      $('err').hidden = !msg;
+      $('err-testo').textContent = msg;
+      area.classList.toggle('sbagliata', !!msg);
+    }
+
+    function validate() {
+      if (!unit) return;
+      const codes = checkText(unit.text, area.value);
+      const first = codes.find((c) => c !== 'empty');
+      setError(area.value.trim() && first ? errorMessage(first, unit.text, area.value) : '');
+      send.disabled = codes.length > 0;
+      $('avviso-lungo').hidden = !(area.value.length > unit.text.length * 2 + 20);
+    }
+
+    function renderProposals(list: any[]) {
+      const box = $('proposte');
+      box.textContent = '';
+      $('proposte-box').hidden = list.length === 0;
+      for (const p of list) {
+        const card = document.createElement('div');
+        card.className = 'proposta';
+        const t = document.createElement('div');
+        t.className = 'proposta-testo';
+        renderRich(t, p.text);
+        const foot = document.createElement('div');
+        foot.className = 'proposta-piede';
+        const info = document.createElement('span');
+        info.className = 'piccolo';
+        info.textContent = (p.fromApp ? 'Era già nell\'app, mai controllata · ' : '') +
+          (p.supports > 0 ? `${p.supports} d'accordo` : 'nessuno ancora');
+        const ok = document.createElement('button');
+        ok.type = 'button';
+        ok.className = 'va-bene';
+        ok.textContent = 'Va bene così';
+        ok.addEventListener('click', async () => {
+          ok.disabled = true;
+          const r = await api(`/v1/proposals/${p.id}/support`, { method: 'POST' });
+          if (r.ok) await load();             // D12: subito la frase successiva
+          else { ok.disabled = false; fail('Non sono riuscito a registrare. Riprova.'); }
+        });
+        foot.append(info, ok);
+        card.append(t, foot);
+        box.append(card);
+      }
+    }
+
+    async function load() {
+      fail('');
+      const q = `/v1/projects/macondo/next?language=${encodeURIComponent(lingua)}` + (sezione ? `&section=${encodeURIComponent(sezione)}` : '');
+      const r = await api(q);
+      if (r.status === 401) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+      if (r.status === 403 && r.data?.error === 'profile_incomplete') { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+      if (r.status === 403 || r.status === 404) { view('v-fine'); return; }
+      if (!r.ok) { view('v-lavoro'); fail('Non riesco a raggiungere Limbas. Riprova fra poco.'); return; }
+      if (r.data.finished) { view('v-fine'); return; }
+
+      unit = r.data.unit;
+      view('v-lavoro');
+      renderRich($('frase'), unit!.text);
+      $('sezione').textContent = 'Sezione · ' + (unit!.section ?? 'Altro');
+      const note = unit!.note ?? '';
+      $('nota-box').hidden = !note && !unit!.context;
+      renderRich($('nota'), [unit!.context ? `(${unit!.context}) ` : '', note].join(''));
+      const chips = [...new Set(parts(unit!.text))];
+      $('aiuto-colori').hidden = chips.length === 0;
+      const ins = $('inserisci');
+      ins.hidden = chips.length === 0;
+      ins.querySelectorAll('button').forEach((b) => b.remove());
+      for (const c of chips) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'sp-btn';
+        b.textContent = c;
+        b.addEventListener('click', () => insertAtCursor(area, c));
+        ins.append(b);
+      }
+      $('lbl-testo').textContent = `Come lo diresti in ${langName}?`;
+      renderProposals(r.data.proposals);
+      $('giro-testo').textContent = `${langName} · ne mancano ${r.data.remaining}`;
+      $('giro-barra').style.width = (total ? (100 * approved) / total : 0) + '%';
+      area.value = '';
+      validate();
+      window.scrollTo(0, 0);
+    }
+
+    async function submit() {
+      if (!unit || send.disabled) return;
+      send.disabled = true;
+      const r = await api(`/v1/units/${unit.id}/proposals`, { body: { language: lingua, text: area.value } });
+      if (r.status === 201) { view('v-inviata'); window.scrollTo(0, 0); return; }
+      send.disabled = false;
+      if (r.status === 422) setError(errorMessage(r.data.errors?.[0] ?? '', unit.text, area.value));
+      else if (r.status === 409) setError(errorMessage('already_proposed', unit.text, area.value));
+      else if (r.status === 429) setError('Hai mandato molte frasi in poco tempo. Riposati un attimo e riprova.');
+      else if (r.status === 401 || r.status === 403) location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search);
+      else setError('Non sono riuscito a inviare. Riprova.');
+    }
+
+    area.addEventListener('input', validate);
+    area.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); } });
+    send.addEventListener('click', submit);
+    $('prossima').addEventListener('click', load);
+    $('salta').addEventListener('click', async () => {
+      if (!unit) return;
+      await api(`/v1/units/${unit.id}/skip`, { body: { language: lingua } });
+      await load();
+    });
+
+    (async () => {
+      const me = await initChrome();
+      if (!me) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+      if (!me.profileComplete) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+      const pr = await api('/v1/projects/macondo/progress');
+      const l = pr.ok ? pr.data.languages.find((x: any) => x.code === lingua) : null;
+      if (l) { langName = l.name; approved = l.approved; total = l.total; }
+      await load();
+    })();
+  </script>
+</Base>

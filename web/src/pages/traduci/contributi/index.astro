@@ -1,0 +1,185 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/traduci.css';
+---
+<Base title="I miei contributi" active="traduci">
+  <main class="wrap p-contrib" style="padding-top:52px;">
+    <div class="occhiello">Il tuo spazio</div>
+    <h1 class="titolo">I miei contributi</h1>
+    <p class="intro" style="max-width:640px;">Qui vedi cosa è successo a ogni frase che hai proposto. Quando il curatore decide, lo trovi scritto qui.</p>
+
+    <div class="filtri" id="filtri" role="group" aria-label="Mostra"></div>
+    <div class="testa" aria-hidden="true"><div>Italiano</div><div>La tua proposta</div><div>Com'è andata</div><div></div></div>
+    <div id="righe"></div>
+    <p class="piccolo" id="vuoto" style="margin:24px 0 0;" hidden>Non hai ancora proposto nessuna frase. <a href="/traduci/">Comincia da qui</a>.</p>
+    <p class="piccolo" style="margin:16px 0 0;">Le frasi approvate restano in Macondo. Puoi togliere il tuo nome, ma non la frase.</p>
+    <p class="errore" id="errore" style="margin-top:16px;" hidden></p>
+
+    <section style="margin-top:64px;" aria-labelledby="t-profilo">
+      <span class="etichetta" id="t-profilo">Il tuo profilo</span>
+      <div class="profilo">
+        <div>
+          <div class="piccolo" style="margin-bottom:6px;">Soprannome</div>
+          <div style="font-size:17px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <span id="p-nick"></span> <button class="azione" id="cambia" type="button">Cambia</button>
+          </div>
+        </div>
+        <div>
+          <label class="spunta" style="min-height:44px; align-items:center;">
+            <input type="checkbox" id="p-mostra" />
+            <span>Mostra il mio soprannome fra chi ha aiutato</span>
+          </label>
+        </div>
+        <div style="display:flex; flex-direction:column; align-items:flex-start;">
+          <button class="azione" id="esci" type="button" style="color:var(--testo);">Esci</button>
+          <button class="azione" id="cancella" type="button">Cancella il mio account</button>
+          <span class="piccolo">Le frasi approvate restano, senza il tuo nome.</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    import { api, initChrome, renderRich } from '../../../lib/traduci';
+
+    type P = { id: string; unitText: string; context: string; language: string; text: string; status: string;
+      correctedText: string | null; rejectionReason: string | null; createdAt: string; supports: number; nameHidden: boolean };
+    const $ = (id: string) => document.getElementById(id)!;
+    const FILTRI: [string, string][] = [['tutte', 'Tutte'], ['pending', 'In attesa'], ['approved', 'Approvate'], ['rejected', 'Non accettate'], ['withdrawn', 'Ritirate']];
+    let items: P[] = [];
+    let filtro = 'tutte';
+    let me: any = null;
+
+    const group = (s: string) => (s === 'approved_corrected' ? 'approved' : s === 'superseded' ? 'rejected' : s);
+    const date = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
+    const fail = (m: string) => { $('errore').textContent = m; $('errore').hidden = !m; };
+
+    function mk<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+
+    function renderFiltri() {
+      const box = $('filtri');
+      box.textContent = '';
+      for (const [k, label] of FILTRI) {
+        const n = k === 'tutte' ? items.length : items.filter((p) => group(p.status) === k).length;
+        const b = mk('button', 'filtro', label + ' ');
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(filtro === k));
+        b.append(mk('b', undefined, String(n)));
+        b.addEventListener('click', () => { filtro = k; renderFiltri(); renderRighe(); });
+        box.append(b);
+      }
+    }
+
+    function stateCell(p: P) {
+      const c = mk('div', 'cella-stato');
+      const map: Record<string, [string, string, string]> = {
+        pending: ['stato-attesa', 'In attesa', `inviata ${date(p.createdAt)}`],
+        approved: ['stato-approvata', 'Approvata', date(p.createdAt)],
+        approved_corrected: ['stato-approvata', 'Approvata', `con una correzione · ${date(p.createdAt)}`],
+        rejected: ['stato-rifiutata', 'Non accettata', date(p.createdAt)],
+        superseded: ['stato-ritirata', 'Un\'altra proposta è stata scelta', date(p.createdAt)],
+        withdrawn: ['stato-ritirata', 'Ritirata da te', date(p.createdAt)],
+      };
+      const [cls, label, when] = map[p.status] ?? ['stato-ritirata', p.status, ''];
+      c.append(mk('span', 'stato ' + cls, label), mk('span', 'quando', when));
+      return c;
+    }
+
+    function actionCell(p: P) {
+      const c = mk('div', 'cella-azione');
+      if (p.status === 'pending') {
+        const b = mk('button', 'azione', 'Ritira la proposta');
+        b.type = 'button';
+        b.addEventListener('click', async () => {
+          const r = await api(`/v1/proposals/${p.id}/withdraw`, { method: 'POST' });
+          if (r.ok) { p.status = 'withdrawn'; renderFiltri(); renderRighe(); } else fail('Non sono riuscito a ritirarla: forse è già stata decisa.');
+        });
+        c.append(b);
+      } else if ((p.status === 'approved' || p.status === 'approved_corrected') && !p.nameHidden) {
+        const b = mk('button', 'azione', 'Togli il mio nome');
+        b.type = 'button';
+        b.addEventListener('click', async () => {
+          const r = await api(`/v1/proposals/${p.id}/hide-name`, { method: 'POST' });
+          if (r.ok) { p.nameHidden = true; renderRighe(); } else fail('Non sono riuscito a togliere il nome. Riprova.');
+        });
+        c.append(b);
+      } else if (p.status === 'approved' || p.status === 'approved_corrected') {
+        c.append(mk('span', 'piccolo', 'Il tuo nome non compare'));
+      } else if (p.status === 'rejected') {
+        const a = mk('a', 'azione', 'Riprova questa frase');
+        a.setAttribute('href', `/traduci/frase/?lingua=${encodeURIComponent(p.language)}`);
+        c.append(a);
+      }
+      return c;
+    }
+
+    function renderRighe() {
+      const box = $('righe');
+      box.textContent = '';
+      const list = items.filter((p) => filtro === 'tutte' || group(p.status) === filtro);
+      $('vuoto').hidden = items.length > 0;
+      for (const p of list) {
+        const row = mk('div', 'riga');
+        const it = mk('div', 'it');
+        renderRich(it, p.unitText);
+        if (p.context) it.append(mk('small', undefined, p.context));
+
+        const mia = mk('div');
+        mia.append(mk('span', 'lbl-tel', 'La tua proposta'));
+        const t = mk('div', 'mia');
+        renderRich(t, p.text);
+        mia.append(t);
+        if (p.status === 'rejected' && p.rejectionReason) {
+          const m = mk('div', 'motivo');
+          m.append(mk('b', undefined, 'Il curatore dice: '), document.createTextNode(p.rejectionReason));
+          mia.append(m);
+        }
+        if (p.correctedText) {
+          const k = mk('div', 'corretta', 'Il curatore l\'ha corretta così:');
+          const kt = mk('div', 'mia');
+          renderRich(kt, p.correctedText);
+          k.append(kt);
+          mia.append(k);
+        }
+        row.append(it, mia, stateCell(p), actionCell(p));
+        box.append(row);
+      }
+    }
+
+    async function saveProfile(body: { nickname: string; showName: boolean }) {
+      const r = await api('/v1/me', { method: 'PUT', body: { ...body, acceptTerms: true, over14: true } });
+      if (r.ok) { me = r.data; $('p-nick').textContent = me.nickname; ($('p-mostra') as HTMLInputElement).checked = me.showName; fail(''); }
+      else fail('Non sono riuscito a salvare. Controlla il soprannome (da 2 a 40 caratteri, senza simboli).');
+    }
+
+    $('cambia').addEventListener('click', async () => {
+      const n = window.prompt('Come vuoi farti chiamare?', me.nickname ?? '');
+      if (n !== null && n.trim()) await saveProfile({ nickname: n.trim(), showName: me.showName });
+    });
+    $('p-mostra').addEventListener('change', (e) => saveProfile({ nickname: me.nickname, showName: (e.target as HTMLInputElement).checked }));
+    $('esci').addEventListener('click', async () => { await api('/v1/auth/logout', { method: 'POST' }); location.href = '/traduci/'; });
+    $('cancella').addEventListener('click', async () => {
+      if (!window.confirm('Vuoi cancellare il tuo account? Le frasi già approvate restano, ma senza il tuo nome. Non si può annullare.')) return;
+      const r = await api('/v1/me', { method: 'DELETE' });
+      if (r.ok) location.href = '/traduci/'; else fail('Non sono riuscito a cancellare l\'account. Riprova.');
+    });
+
+    (async () => {
+      me = await initChrome();
+      if (!me) { location.href = '/entra/?next=' + encodeURIComponent('/traduci/contributi/'); return; }
+      if (!me.profileComplete) { location.href = '/entra/?next=' + encodeURIComponent('/traduci/contributi/'); return; }
+      $('p-nick').textContent = me.nickname;
+      ($('p-mostra') as HTMLInputElement).checked = me.showName;
+      const r = await api<P[]>('/v1/me/proposals');
+      if (r.ok) items = r.data; else fail('Non riesco a leggere i tuoi contributi. Riprova fra poco.');
+      renderFiltri();
+      renderRighe();
+    })();
+  </script>
+</Base>
