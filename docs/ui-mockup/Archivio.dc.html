@@ -1,0 +1,115 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a { color: #A9522C; text-decoration: none; }
+  a:hover { color: #7E3B1E; }
+</style>
+</helmet>
+<div style="width:1440px; height:1100px; background:#F7F4EE; font-family:'Archivo','Helvetica Neue',Arial,sans-serif; color:#1C1A17;">
+
+  <div style="display:flex; align-items:center; justify-content:space-between; padding:28px 64px; border-bottom:1px solid #DFD8CD;">
+    <div style="display:flex; flex-direction:column; gap:2px;">
+      <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:22px; font-weight:600; letter-spacing:0.3em;">LIMBAS</div>
+      <div style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#9A9184;">Archivio delle lingue di Sardegna</div>
+    </div>
+    <div style="display:flex; gap:36px; font-size:13.5px; color:#6B655C;">
+      <span>Cerca</span><span>Atlante</span><span>Contribuisci</span><span style="color:#1C1A17; border-bottom:1.5px solid #A9522C; padding-bottom:4px;">Archivio</span><span>Dati aperti</span>
+    </div>
+  </div>
+
+  <div style="max-width:1312px; margin:0 auto; padding:56px 64px 90px;">
+    <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:56px; margin:0 0 8px;">Stato dell'archivio</h1>
+    <div style="display:flex; align-items:baseline; gap:16px; margin-bottom:48px;">
+      <p style="margin:0; font-size:15px; color:#6B655C;">Una rendicontazione pubblica, aggiornata automaticamente.</p>
+      <div style="font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:#9A9184;">aggiornato al 31·08·2026</div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:0; border-top:1px solid #1C1A17; border-bottom:1px solid #DFD8CD; margin-bottom:56px;">
+      <sc-for list="{{kpi}}" as="k" hint-placeholder-count="5">
+        <div style="padding:28px 24px; border-right:1px solid #DFD8CD;">
+          <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:56px; font-weight:600; line-height:1;">{{k.valore}}</div>
+          <div style="font-size:12.5px; color:#6B655C; margin-top:10px;">{{k.etichetta}}</div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display:flex; gap:56px;">
+      <div style="flex:1;">
+        <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:16px;">Copertura per lingua</div>
+        <div style="display:grid; grid-template-columns:1.3fr 0.6fr 0.9fr 1fr 0.8fr 1fr; gap:0; font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:#9A9184; padding-bottom:9px; border-bottom:1px solid #1C1A17;">
+          <div>Lingua</div><div>ISO</div><div>Scritte</div><div>Con audio</div><div>Comuni</div><div>Copertura</div>
+        </div>
+        <sc-for list="{{copertura}}" as="c" hint-placeholder-count="5">
+          <div style="display:grid; grid-template-columns:1.3fr 0.6fr 0.9fr 1fr 0.8fr 1fr; gap:0; align-items:center; padding:13px 0; border-bottom:1px solid #E4DED4; font-size:13px;">
+            <div style="display:flex; align-items:center; gap:8px;"><div style="width:8px; height:8px; border-radius:50%; background:{{c.colore}};"></div>{{c.nome}}</div>
+            <div style="font-family:'IBM Plex Mono',monospace; font-size:12px; color:#6B655C;">{{c.iso}}</div>
+            <div style="color:#6B655C;">{{c.scritte}}</div>
+            <div style="color:#6B655C;">{{c.audio}}</div>
+            <div style="color:#6B655C;">{{c.comuni}}</div>
+            <div style="color:#3A362F;">{{c.percentuale}}</div>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="width:320px; flex-shrink:0; display:flex; flex-direction:column; gap:20px;">
+        <div>
+          <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:14px;">Chi rivede</div>
+          <sc-for list="{{curatori}}" as="c" hint-placeholder-count="5">
+            <div style="display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px solid #E4DED4; font-size:13px;">
+              <div>{{c.nome}}</div><div style="color:#9A9184;">{{c.n}}</div>
+            </div>
+          </sc-for>
+          <p style="font-size:12px; color:#9A9184; margin:12px 0 0; line-height:1.6;">Il tempo dei curatori resta la risorsa più scarsa del progetto: ogni coda cresce più in fretta di quanto si rivede.</p>
+        </div>
+
+        <div style="background:#FCFAF5; border:1px solid #E4DED4; border-radius:3px; padding:20px 22px;">
+          <div style="font-size:14px; font-weight:600; margin-bottom:8px;">Il corpus è tuo</div>
+          <p style="font-size:12.5px; color:#6B655C; line-height:1.6; margin:0 0 14px;">Dati e registrazioni sono aperti, senza chiave né registrazione.</p>
+          <a href="#" style="font-size:12.5px;">Scarica il dump completo →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      kpi: [
+        { valore: '6.412', etichetta: 'Forme scritte approvate' },
+        { valore: '3.980', etichetta: 'Anche con registrazione' },
+        { valore: '142 h', etichetta: 'Audio raccolto' },
+        { valore: '287', etichetta: 'Persone che contribuiscono' },
+        { valore: '154', etichetta: 'Comuni rappresentati' },
+      ],
+      copertura: [
+        { nome: 'Sardu', iso: 'srd', scritte: '3.140', audio: '1.208', comuni: '92', percentuale: '61%', colore: '#A9522C' },
+        { nome: 'Sassaresu', iso: 'sdc', scritte: '812', audio: '340', comuni: '18', percentuale: '38%', colore: '#6E7331' },
+        { nome: 'Gadduresu', iso: 'sdn', scritte: '764', audio: '298', comuni: '15', percentuale: '35%', colore: '#9A7526' },
+        { nome: 'Alguerés', iso: 'ca-alg', scritte: '596', audio: '201', comuni: '1', percentuale: '52%', colore: '#2E6B66' },
+        { nome: 'Tabarchin', iso: 'lij-tab', scritte: '412', audio: '133', comuni: '2', percentuale: '29%', colore: '#7A4257' },
+      ],
+      curatori: [
+        { nome: 'Sardu', n: '6' },
+        { nome: 'Sassaresu', n: '2' },
+        { nome: 'Gadduresu', n: '2' },
+        { nome: 'Alguerés', n: '1' },
+        { nome: 'Tabarchin', n: '1' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

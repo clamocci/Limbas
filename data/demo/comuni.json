@@ -1,0 +1,22 @@
+[
+  {
+    "slug": "bitti",
+    "nome": "Bitti",
+    "area": "Nuorese, Barbagia di Ollolai",
+    "lat": 40.4839,
+    "lon": 9.3332,
+    "lingua": "Sardu",
+    "varieta": "areale nuorese",
+    "colore": "#A9522C"
+  },
+  {
+    "slug": "serramanna",
+    "nome": "Sèrramanna",
+    "area": "Medio Campidano",
+    "lat": 39.4167,
+    "lon": 8.9167,
+    "lingua": "Sardu",
+    "varieta": "areale campidanese",
+    "colore": "#7A4257"
+  }
+]

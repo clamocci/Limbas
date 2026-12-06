@@ -1,0 +1,195 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a { color: #A9522C; text-decoration: none; }
+  a:hover { color: #7E3B1E; }
+  input::placeholder { color: #B5AC9C; }
+</style>
+</helmet>
+<div style="width:1440px; min-height:1080px; background:#F7F4EE; font-family:'Archivo','Helvetica Neue',Arial,sans-serif; color:#1C1A17;">
+
+  <div style="display:flex; align-items:center; justify-content:space-between; padding:28px 64px; border-bottom:1px solid #DFD8CD;">
+    <div style="display:flex; flex-direction:column; gap:2px;">
+      <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:22px; font-weight:600; letter-spacing:0.3em;">LIMBAS</div>
+      <div style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#9A9184;">Archivio delle lingue di Sardegna</div>
+    </div>
+    <div style="display:flex; gap:36px; font-size:13.5px; color:#6B655C;">
+      <span>Cerca</span><span>Atlante</span><span style="color:#1C1A17; border-bottom:1.5px solid #A9522C; padding-bottom:4px;">Contribuisci</span><span>Archivio</span><span>Dati aperti</span>
+    </div>
+  </div>
+
+  <div style="max-width:680px; margin:0 auto; padding:64px 32px 110px;">
+
+    <sc-if value="{{isForm}}" hint-placeholder-val="{{true}}">
+      <div style="font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:#9A9184;">Contribuisci</div>
+      <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:42px; line-height:1.15; margin:14px 0 12px; text-wrap:balance;">Sai come si dice, dalle tue parti?</h1>
+      <p style="font-size:15px; line-height:1.6; color:#6B655C; margin:0 0 44px;">Scrivi la forma che conosci. Ogni proposta entra in una coda di revisione: un curatore della lingua la controlla prima che diventi pubblica.</p>
+
+      <div style="margin-bottom:30px;">
+        <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:10px;">Parola o frase in italiano</div>
+        <input value="{{parola}}" onChange="{{setParola}}" placeholder="es. lucertola"
+          style="width:100%; border:none; border-bottom:1.5px solid #1C1A17; background:transparent; outline:none; font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:28px; padding:6px 0 12px; color:#1C1A17;" />
+      </div>
+
+      <div style="margin-bottom:{{margineVarieta}}px;">
+        <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:10px;">In quale lingua?</div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <sc-for list="{{lingue}}" as="l" hint-placeholder-count="5">
+            <div onClick="{{l.pick}}" style="padding:9px 15px; border-radius:999px; font-size:13.5px; cursor:pointer; border:1.5px solid {{l.bordo}}; background:{{l.sfondo}}; color:{{l.testo}};">{{l.nome}}</div>
+          </sc-for>
+        </div>
+      </div>
+
+      <sc-if value="{{isSardu}}" hint-placeholder-val="{{false}}">
+        <div style="display:flex; gap:8px; margin-bottom:30px;">
+          <sc-for list="{{varieta}}" as="v" hint-placeholder-count="2">
+            <div onClick="{{v.pick}}" style="padding:7px 13px; border-radius:999px; font-size:12px; cursor:pointer; border:1px solid #DFD8CD; background:{{v.sfondo}}; color:{{v.testo}};">{{v.nome}}</div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <div style="margin-bottom:22px;">
+        <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:10px;">In quale comune?</div>
+        <input value="{{comune}}" onChange="{{setComune}}" placeholder="cerca il tuo paese…"
+          style="width:100%; border:none; border-bottom:1px solid #DFD8CD; background:transparent; outline:none; font-family:'Archivo',sans-serif; font-size:15px; padding:8px 0; color:#1C1A17; margin-bottom:10px;" />
+        <div style="display:flex; flex-wrap:wrap; gap:7px;">
+          <sc-for list="{{suggeriti}}" as="c" hint-placeholder-count="5">
+            <div onClick="{{c.pick}}" style="font-family:'IBM Plex Mono',monospace; font-size:11.5px; padding:5px 12px; border:1px solid #DFD8CD; border-radius:999px; color:#6B655C; cursor:pointer;">{{c.nome}}</div>
+          </sc-for>
+        </div>
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:10px;">Come si scrive?</div>
+        <input value="{{forma}}" onChange="{{setForma}}" placeholder="scrivi come si dice…"
+          style="width:100%; border:none; border-bottom:1.5px solid #1C1A17; background:transparent; outline:none; font-family:'Bodoni Moda',Didot,Georgia,serif; font-style:italic; font-size:26px; padding:6px 0 12px; color:#1C1A17;" />
+      </div>
+      <p style="font-size:12px; color:#9A9184; line-height:1.5; margin:0 0 36px;">Non serve conoscere l'ortografia ufficiale: scrivi come ti viene, ci pensa un curatore a metterla a posto.</p>
+
+      <div style="margin-bottom:28px;">
+        <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:10px;">Il tuo contributo</div>
+        <input value="{{contatto}}" onChange="{{setContatto}}" placeholder="email o pseudonimo (facoltativo)"
+          style="width:100%; border:none; border-bottom:1px solid #DFD8CD; background:transparent; outline:none; font-family:'Archivo',sans-serif; font-size:15px; padding:8px 0; color:#1C1A17;" />
+        <p style="font-size:12px; color:#9A9184; line-height:1.5; margin:8px 0 0;">Serve solo per attribuire la proposta e per permetterti di ritirarla, non per profilare.</p>
+      </div>
+
+      <div style="display:flex; align-items:flex-start; gap:10px; padding:16px 18px; background:#FCFAF5; border:1px solid #E4DED4; border-radius:6px; margin-bottom:30px;">
+        <div onClick="{{toggleConsent}}" style="width:19px; height:19px; border-radius:4px; border:1.5px solid #1C1A17; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; margin-top:1px; background:{{consentSfondo}};">
+          <sc-if value="{{consent}}" hint-placeholder-val="{{true}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#F7F4EE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></sc-if>
+        </div>
+        <div style="font-size:12.5px; line-height:1.55; color:#6B655C;">Questa proposta entra nell'archivio pubblico con licenza CC BY-SA 4.0. Posso ritirarla quando voglio.</div>
+      </div>
+
+      <div onClick="{{invia}}" style="text-align:center; padding:16px; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; background:{{ctaSfondo}}; color:{{ctaTesto}};">Invia la proposta →</div>
+    </sc-if>
+
+    <sc-if value="{{isConferma}}" hint-placeholder-val="{{false}}">
+      <div style="text-align:center; padding:80px 20px;">
+        <div style="width:64px; height:64px; border-radius:50%; background:#A9522C; display:flex; align-items:center; justify-content:center; margin:0 auto 26px;">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F7F4EE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:30px; margin:0 0 12px;">Proposta ricevuta.</h1>
+        <p style="font-size:14.5px; color:#6B655C; line-height:1.6; max-width:420px; margin:0 auto 36px;">«{{ultimaParola}}» in {{ultimaLingua}} da {{ultimoComune}} è in coda per un curatore. Ti avviseremo qui se ci fosse bisogno di altro.</p>
+        <div onClick="{{ricomincia}}" style="display:inline-block; padding:14px 26px; border-radius:8px; font-size:13.5px; border:1.5px solid #DFD8CD; color:#3A362F; cursor:pointer;">Proponi un'altra parola</div>
+      </div>
+    </sc-if>
+
+  </div>
+</div>
+</x-dc>
+<script data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state;
+    const parola = s.parola ?? '';
+    const lang = s.lang ?? '';
+    const langColor = s.langColor ?? '#A9522C';
+    const varietaSel = s.varieta ?? 'campidanesu';
+    const comune = s.comune ?? '';
+    const forma = s.forma ?? '';
+    const contatto = s.contatto ?? '';
+    const consent = s.consent ?? true;
+    const submitted = !!s.submitted;
+
+    const isSardu = lang === 'Sardu';
+    const listaLingue = [
+      { nome: 'Sardu', colore: '#A9522C' },
+      { nome: 'Sassaresu', colore: '#6E7331' },
+      { nome: 'Gadduresu', colore: '#9A7526' },
+      { nome: 'Alguerés', colore: '#2E6B66' },
+      { nome: 'Tabarchin', colore: '#7A4257' },
+    ];
+    const listaComuni = ['Sèrramanna', 'Bitti', 'Sassari', 'Alghero', 'Carloforte'];
+
+    const canSubmit = !!(parola && lang && comune && forma && consent);
+    const linguaLabel = isSardu ? (lang + ' · ' + varietaSel) : lang;
+
+    return {
+      isForm: !submitted,
+      isConferma: submitted,
+
+      parola, setParola: (e) => this.setState({ parola: e.target.value }),
+      comune, setComune: (e) => this.setState({ comune: e.target.value }),
+      forma, setForma: (e) => this.setState({ forma: e.target.value }),
+      contatto, setContatto: (e) => this.setState({ contatto: e.target.value }),
+
+      isSardu,
+      margineVarieta: isSardu ? 8 : 30,
+      lingue: listaLingue.map((l) => {
+        const sel = l.nome === lang;
+        return {
+          nome: l.nome,
+          bordo: sel ? l.colore : '#DFD8CD',
+          sfondo: sel ? l.colore : 'transparent',
+          testo: sel ? '#F7F4EE' : '#3A362F',
+          pick: () => this.setState({ lang: l.nome, langColor: l.colore }),
+        };
+      }),
+      varieta: ['campidanesu', 'logudoresu'].map((v) => {
+        const sel = v === varietaSel;
+        return {
+          nome: v,
+          sfondo: sel ? '#EFE4D8' : 'transparent',
+          testo: sel ? '#1C1A17' : '#9A9184',
+          pick: () => this.setState({ varieta: v }),
+        };
+      }),
+      suggeriti: listaComuni.map((c) => ({ nome: c, pick: () => this.setState({ comune: c }) })),
+
+      consent, consentSfondo: consent ? '#1C1A17' : 'transparent',
+      toggleConsent: () => this.setState({ consent: !consent }),
+
+      ctaSfondo: canSubmit ? '#A9522C' : '#DFD8CD',
+      ctaTesto: canSubmit ? '#F7F4EE' : '#9A9184',
+      invia: () => {
+        if (!canSubmit) return;
+        this.setState({
+          submitted: true,
+          ultimaParola: parola,
+          ultimaLingua: linguaLabel,
+          ultimoComune: comune,
+        });
+      },
+
+      ultimaParola: s.ultimaParola ?? '',
+      ultimaLingua: s.ultimaLingua ?? '',
+      ultimoComune: s.ultimoComune ?? '',
+      ricomincia: () => this.setState({
+        submitted: false, parola: '', lang: '', comune: '', forma: '', contatto: '', consent: true,
+      }),
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Base from '../layouts/Base.astro';
+import { getVoci, getComuni } from '../lib/data.ts';
+
+const voci = getVoci();
+const comuni = getComuni();
+const nomiComuni = comuni.map((c) => c.nome).join(' e ');
+---
+<Base title="Cerca" active="cerca">
+  <div class="wrap" style="max-width:900px; padding-top:64px; padding-bottom:90px; text-align:center;">
+    <div style="font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:#9A9184;">
+      Cinque lingue · una parola alla volta
+    </div>
+    <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:clamp(34px,5vw,58px); line-height:1.08; margin:20px 0 16px;">
+      Come si dice, dalle tue parti?
+    </h1>
+    <p style="font-size:16px; line-height:1.6; color:#6B655C; max-width:620px; margin:0 auto 40px;">
+      Sardo con le sue varietà, sassarese, gallurese, catalano di Alghero, tabarchino.
+      In questa dimostrazione puoi cercare fra le {voci.length} parole raccolte a {nomiComuni}.
+    </p>
+
+    <div style="display:flex; align-items:center; gap:16px; border-bottom:1.5px solid #1C1A17; padding-bottom:14px; margin-bottom:22px;">
+      <input
+        id="ricerca"
+        type="search"
+        aria-label="Cerca una parola in italiano"
+        placeholder="cerca una parola in italiano…"
+        autocomplete="off"
+        style="flex:1; border:none; background:transparent; outline:none; font-family:'Bodoni Moda',Didot,Georgia,serif; font-style:italic; font-size:clamp(20px,3vw,32px); color:#1C1A17;"
+      />
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1C1A17" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </div>
+
+    <ul id="risultati" style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; text-align:left;">
+      {voci.map((v) => (
+        <li data-italiano={v.italiano.toLowerCase()}>
+          <a
+            href={`/parola/${v.slug}/`}
+            style="display:flex; align-items:baseline; justify-content:space-between; padding:14px 4px; border-bottom:1px solid #E4DED4; color:#1C1A17;"
+          >
+            <span style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:22px;">{v.italiano}</span>
+            <span style="font-family:'IBM Plex Mono',monospace; font-size:12px; color:#9A9184;">{v.forme.length} forme</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p id="vuoto" hidden style="color:#9A9184; font-size:14px; margin-top:20px;">
+      Nessuna parola trovata in questa dimostrazione.
+    </p>
+  </div>
+
+  <script>
+    const input = document.querySelector<HTMLInputElement>('#ricerca');
+    const righe = Array.from(document.querySelectorAll<HTMLLIElement>('#risultati li'));
+    const vuoto = document.querySelector<HTMLElement>('#vuoto');
+
+    input?.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      let visibili = 0;
+      for (const riga of righe) {
+        const match = !q || (riga.dataset.italiano ?? '').includes(q);
+        riga.hidden = !match;
+        if (match) visibili++;
+      }
+      if (vuoto) vuoto.hidden = visibili > 0;
+    });
+  </script>
+</Base>

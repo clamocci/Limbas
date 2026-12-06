@@ -1,0 +1,16 @@
+{
+  "artboards": [
+    { "file": "Main.dc.html", "x": 0, "y": 0, "w": 1440, "h": 900, "title": "Sito · Cerca" },
+    { "file": "Parola.dc.html", "x": 1520, "y": 0, "w": 1440, "h": 1300, "title": "Sito · Scheda della voce" },
+    { "file": "Atlante.dc.html", "x": 3040, "y": 0, "w": 1440, "h": 1000, "title": "Sito · Atlante" },
+    { "file": "AppFlow.dc.html", "x": 4560, "y": 0, "w": 390, "h": 844, "title": "App · Registrazione sul campo", "is_interactive": true },
+    { "file": "Archivio.dc.html", "x": 0, "y": 1450, "w": 1440, "h": 1100, "title": "Sito · Stato dell'archivio" },
+    { "file": "DatiAperti.dc.html", "x": 1520, "y": 1450, "w": 1440, "h": 1000, "title": "Sito · Dati aperti" },
+    { "file": "Contribuisci.dc.html", "x": 3040, "y": 1450, "w": 1440, "h": 1080, "title": "Sito · Contribuisci", "is_interactive": true }
+  ],
+  "annotations": [
+    { "id": "brief-web", "x": 0, "y": -110, "w": 500, "text": "Sito pubblico (Astro) — pagine generate dal corpus + isole interattive (ricerca, atlante, stato, contribuisci)" },
+    { "id": "brief-app", "x": 4560, "y": -110, "w": 380, "text": "App di raccolta sul campo — perimetro stretto: lingua/paese → parola del giorno → registra e riascolta → invia, con coda locale offline" }
+  ],
+  "launch": { "view": "canvas" }
+}

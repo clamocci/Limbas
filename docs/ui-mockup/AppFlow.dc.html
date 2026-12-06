@@ -1,0 +1,414 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a { color: #A9522C; text-decoration: none; }
+  a:hover { color: #7E3B1E; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+</style>
+</helmet>
+<div style="width:390px; height:844px; background:#F7F4EE; font-family:'Archivo','Helvetica Neue',Arial,sans-serif; color:#1C1A17; display:flex; flex-direction:column; overflow:hidden; position:relative;">
+
+  <div style="display:flex; align-items:center; justify-content:space-between; padding:18px 20px 14px; flex-shrink:0;">
+    <sc-if value="{{showBack}}" hint-placeholder-val="{{true}}">
+      <div onClick="{{goBack}}" style="width:32px; height:32px; display:flex; align-items:center; justify-content:center; cursor:pointer; margin-left:-6px;">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#1C1A17" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </div>
+    </sc-if>
+    <sc-if value="{{hideBack}}" hint-placeholder-val="{{false}}"><div style="width:32px;"></div></sc-if>
+
+    <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:14px; font-weight:600; letter-spacing:0.28em;">LIMBAS</div>
+
+    <sc-if value="{{isRegistra}}" hint-placeholder-val="{{false}}">
+      <div style="font-family:'IBM Plex Mono',monospace; font-size:12px; color:#9A9184; width:32px; text-align:right;">{{sessionIndex}}/{{totalSession}}</div>
+    </sc-if>
+    <sc-if value="{{isLingua}}" hint-placeholder-val="{{true}}"><div style="width:32px;"></div></sc-if>
+    <sc-if value="{{isInviaOrCoda}}" hint-placeholder-val="{{false}}">
+      <div onClick="{{toggleOffline}}" style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+        <div style="width:7px; height:7px; border-radius:50%; background:{{statoColore}};"></div>
+        <div style="font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:#9A9184;">{{statoLabel}}</div>
+      </div>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{isLingua}}" hint-placeholder-val="{{true}}">
+    <div style="flex:1; overflow-y:auto; padding:8px 24px 24px; display:flex; flex-direction:column;">
+      <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:26px; margin:12px 0 8px; line-height:1.2;">La tua lingua e il tuo paese</h1>
+      <p style="font-size:13px; color:#6B655C; line-height:1.55; margin:0 0 26px;">Li useremo per proporti le parole giuste. Puoi cambiarli quando vuoi.</p>
+
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:10px;">Lingua</div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:{{margineVarieta}}px;">
+        <sc-for list="{{lingue}}" as="l" hint-placeholder-count="5">
+          <div onClick="{{l.pick}}" style="padding:10px 16px; border-radius:999px; font-size:13.5px; cursor:pointer; border:1.5px solid {{l.bordo}}; background:{{l.sfondo}}; color:{{l.testo}};">{{l.nome}}</div>
+        </sc-for>
+      </div>
+
+      <sc-if value="{{isSardu}}" hint-placeholder-val="{{true}}">
+        <div style="display:flex; gap:8px; margin-bottom:26px;">
+          <sc-for list="{{varieta}}" as="v" hint-placeholder-count="2">
+            <div onClick="{{v.pick}}" style="padding:8px 14px; border-radius:999px; font-size:12.5px; cursor:pointer; border:1px solid #DFD8CD; background:{{v.sfondo}}; color:{{v.testo}};">{{v.nome}}</div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:10px;">Paese</div>
+      <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:32px;">
+        <sc-for list="{{comuni}}" as="c" hint-placeholder-count="5">
+          <div onClick="{{c.pick}}" style="display:flex; align-items:center; justify-content:space-between; padding:13px 16px; border-radius:6px; cursor:pointer; border:1.5px solid {{c.bordo}}; background:{{c.sfondo}};">
+            <div style="font-size:14px; color:{{c.testo}};">{{c.nome}}</div>
+            <sc-if value="{{c.selezionato}}" hint-placeholder-val="{{false}}">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A9522C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="flex:1;"></div>
+      <div onClick="{{goRegistra}}" style="text-align:center; padding:16px; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; background:{{ctaSfondo}}; color:{{ctaTesto}};">Continua →</div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isRegistra}}" hint-placeholder-val="{{false}}">
+    <div style="flex:1; display:flex; flex-direction:column; padding:6px 24px 0;">
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin:14px 0 6px;">Parola {{sessionIndex}} di {{totalSession}} oggi</div>
+      <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:52px; margin:0 0 8px; line-height:1;">{{parola.it}}</h1>
+      <p style="font-size:13.5px; color:#6B655C; line-height:1.5; margin:0 0 22px;">{{parola.def}}</p>
+
+      <div onClick="{{goLingua}}" style="display:flex; align-items:center; justify-content:space-between; padding:14px 2px; border-top:1px solid #E4DED4; cursor:pointer;">
+        <div style="font-size:13px; color:#9A9184;">La tua lingua</div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <div style="font-size:14px;">{{linguaLabel}}</div>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9A9184" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+      <div onClick="{{goLingua}}" style="display:flex; align-items:center; justify-content:space-between; padding:14px 2px; border-top:1px solid #E4DED4; border-bottom:1px solid #E4DED4; cursor:pointer;">
+        <div style="font-size:13px; color:#9A9184;">Il tuo paese</div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <div style="font-size:14px;">{{comune}}</div>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9A9184" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+
+      <input
+        value="{{noteText}}"
+        onChange="{{setNote}}"
+        placeholder="come ti viene… (facoltativo)"
+        style="border:none; background:transparent; outline:none; font-family:'Bodoni Moda',Didot,Georgia,serif; font-style:italic; font-size:19px; color:#1C1A17; padding:16px 2px 4px; width:100%;" />
+      <div style="font-size:11px; color:#9A9184; margin-bottom:auto;">Non serve conoscere l'ortografia ufficiale: scrivi come suona.</div>
+
+      <div style="flex:1; min-height:10px;"></div>
+
+      <sc-if value="{{isIdleOrRecording}}" hint-placeholder-val="{{true}}">
+        <div style="display:flex; align-items:center; justify-content:center; gap:3px; height:26px; margin-bottom:14px;">
+          <sc-for list="{{barreVive}}" as="b" hint-placeholder-count="24">
+            <div style="width:3px; border-radius:2px; background:{{b.colore}}; height:{{b.h}}px;"></div>
+          </sc-for>
+        </div>
+        <div style="text-align:center; font-size:12.5px; color:#6B655C; margin-bottom:16px; min-height:16px;">{{statoTesto}}</div>
+        <div style="display:flex; justify-content:center; margin-bottom:26px;">
+          <div onClick="{{toggleRecord}}" style="width:92px; height:92px; border-radius:50%; background:#A9522C; display:flex; align-items:center; justify-content:center; cursor:pointer;">
+            <sc-if value="{{isRecording}}" hint-placeholder-val="{{false}}"><div style="width:26px; height:26px; background:#F7F4EE; border-radius:4px;"></div></sc-if>
+            <sc-if value="{{isIdle}}" hint-placeholder-val="{{true}}"><div style="width:26px; height:26px; background:#F7F4EE; border-radius:50%;"></div></sc-if>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isRecorded}}" hint-placeholder-val="{{false}}">
+        <div style="background:#FCFAF5; border:1px solid #E4DED4; border-radius:10px; padding:16px 18px; margin-bottom:16px;">
+          <div style="display:flex; align-items:center; gap:14px;">
+            <div onClick="{{togglePlay}}" style="width:40px; height:40px; border-radius:50%; border:1.5px solid #1C1A17; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;">
+              <sc-if value="{{playing}}" hint-placeholder-val="{{false}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="#1C1A17"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg></sc-if>
+              <sc-if value="{{notPlaying}}" hint-placeholder-val="{{true}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="#1C1A17"><polygon points="6 4 20 12 6 20"/></svg></sc-if>
+            </div>
+            <div style="display:flex; align-items:center; gap:3px; height:20px; flex:1;">
+              <sc-for list="{{barreFisse}}" as="b" hint-placeholder-count="24">
+                <div style="width:3px; border-radius:2px; background:{{b.colore}}; height:{{b.h}}px;"></div>
+              </sc-for>
+            </div>
+            <div style="font-family:'IBM Plex Mono',monospace; font-size:12px; color:#9A9184; flex-shrink:0;">{{durata}}</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; margin-bottom:22px;">
+          <div onClick="{{redo}}" style="flex:1; text-align:center; padding:14px; border-radius:8px; font-size:14px; border:1.5px solid #DFD8CD; color:#6B655C; cursor:pointer;">Rifai</div>
+          <div onClick="{{invia}}" style="flex:1.4; text-align:center; padding:14px; border-radius:8px; font-size:14px; font-weight:600; cursor:pointer; background:{{inviaSfondo}}; color:{{inviaTesto}};">Invia →</div>
+        </div>
+      </sc-if>
+
+      <div style="background:#FCFAF5; margin:0 -24px; padding:14px 24px; display:flex; align-items:flex-start; gap:10px; border-top:1px solid #E4DED4;">
+        <div onClick="{{toggleConsent}}" style="width:19px; height:19px; border-radius:4px; border:1.5px solid #1C1A17; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; margin-top:1px; background:{{consentSfondo}};">
+          <sc-if value="{{consent}}" hint-placeholder-val="{{true}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#F7F4EE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></sc-if>
+        </div>
+        <div style="font-size:11.5px; line-height:1.5; color:#6B655C;">La mia voce entra nell'archivio pubblico con licenza CC BY-SA 4.0. Posso ritirarla quando voglio. <a href="#">Come trattiamo le voci →</a></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isInvia}}" hint-placeholder-val="{{false}}">
+    <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 32px; text-align:center;">
+      <div style="width:64px; height:64px; border-radius:50%; background:#A9522C; display:flex; align-items:center; justify-content:center; margin-bottom:22px;">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F7F4EE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:28px; margin:0 0 10px;">Grazie!</h1>
+      <p style="font-size:14px; color:#6B655C; line-height:1.6; margin:0 0 6px;">La tua registrazione di «{{lastWord}}» per {{comune}} è stata aggiunta.</p>
+      <p style="font-size:13px; color:#9A9184; line-height:1.5; margin:0 0 36px;">{{statoInvio}}</p>
+
+      <sc-if value="{{sessioneFinita}}" hint-placeholder-val="{{false}}">
+        <div style="font-size:14px; color:#3A362F; margin-bottom:22px;">Hai completato la sessione di oggi. Torna domani per altre cinque parole.</div>
+      </sc-if>
+
+      <div style="display:flex; flex-direction:column; gap:10px; width:100%;">
+        <sc-if value="{{sessioneAperta}}" hint-placeholder-val="{{true}}">
+          <div onClick="{{nextWord}}" style="text-align:center; padding:16px; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; background:#A9522C; color:#F7F4EE;">Prossima parola →</div>
+        </sc-if>
+        <div onClick="{{goCoda}}" style="text-align:center; padding:14px; border-radius:8px; font-size:13.5px; border:1.5px solid #DFD8CD; color:#6B655C; cursor:pointer;">Coda locale ({{codaCount}})</div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isCoda}}" hint-placeholder-val="{{false}}">
+    <div style="flex:1; overflow-y:auto; padding:8px 24px 24px; display:flex; flex-direction:column;">
+      <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:24px; margin:12px 0 6px;">Coda locale</h1>
+      <p style="font-size:12.5px; color:#6B655C; line-height:1.5; margin:0 0 22px;">Le registrazioni restano sul telefono finché non c'è rete, poi si inviano da sole.</p>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-radius:8px; background:#FCFAF5; border:1px solid #E4DED4; margin-bottom:24px;">
+        <div style="font-size:13px;">Simula: sei offline</div>
+        <div onClick="{{toggleOffline}}" style="width:40px; height:22px; border-radius:999px; background:{{switchSfondo}}; position:relative; cursor:pointer; flex-shrink:0;">
+          <div style="width:16px; height:16px; border-radius:50%; background:#F7F4EE; position:absolute; top:3px; left:{{switchPos}}px; transition:left 0.15s ease;"></div>
+        </div>
+      </div>
+
+      <sc-if value="{{codaVuota}}" hint-placeholder-val="{{true}}">
+        <div style="text-align:center; color:#9A9184; font-size:13px; padding:40px 20px;">Nessuna registrazione in coda.<br/>Tutto sincronizzato.</div>
+      </sc-if>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <sc-for list="{{coda}}" as="q" hint-placeholder-count="3">
+          <div style="display:flex; align-items:center; gap:12px; padding:13px 14px; border:1px solid #E4DED4; border-radius:8px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A6520" stroke-width="2" style="flex-shrink:0;"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+            <div style="flex:1;">
+              <div style="font-size:14px;">{{q.parola}}</div>
+              <div style="font-size:11.5px; color:#9A9184;">{{q.lingua}} · {{q.comune}}</div>
+            </div>
+            <div style="font-size:10.5px; color:#8A6520; text-transform:uppercase; letter-spacing:0.05em;">in attesa</div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script data-dc-script>
+class Component extends DCLogic {
+  componentWillUnmount() {
+    if (this._t) clearInterval(this._t);
+  }
+  startTimer() {
+    if (this._t) clearInterval(this._t);
+    this._t = setInterval(() => {
+      this.setState({ timer: (this.state.timer ?? 0) + 1 });
+    }, 1000);
+  }
+  stopTimer() {
+    if (this._t) clearInterval(this._t);
+  }
+  fmt(s) {
+    return '0:' + (s < 10 ? '0' + s : s);
+  }
+  renderVals() {
+    const s = this.state;
+    const screen = s.screen ?? 'lingua';
+    const lang = s.lang ?? 'Sardu';
+    const langColor = s.langColor ?? '#A9522C';
+    const varietaSel = s.varieta ?? 'campidanesu';
+    const comune = s.comune ?? 'Sèrramanna';
+    const recState = s.recState ?? 'idle';
+    const timer = s.timer ?? 0;
+    const playing = !!s.playing;
+    const consent = s.consent ?? true;
+    const sessionIndex = s.sessionIndex ?? 1;
+    const totalSession = 5;
+    const offline = !!s.offline;
+    const queue = s.queue ?? [];
+    const noteText = s.noteText ?? '';
+    const lastWord = s.lastWord ?? '';
+
+    const parole = [
+      { it: 'pane', def: 'Alimento a base di farina, acqua e lievito.' },
+      { it: 'nonna', def: 'La madre di uno dei due genitori.' },
+      { it: 'maestrale', def: 'Vento freddo e secco da nord-ovest.' },
+      { it: 'lucertola', def: 'Piccolo rettile comune sui muretti a secco.' },
+      { it: 'buonasera', def: 'Saluto che si usa dal tardo pomeriggio.' },
+    ];
+    const parola = parole[(sessionIndex - 1) % parole.length];
+
+    const listaLingue = [
+      { nome: 'Sardu', colore: '#A9522C' },
+      { nome: 'Sassaresu', colore: '#6E7331' },
+      { nome: 'Gadduresu', colore: '#9A7526' },
+      { nome: 'Alguerés', colore: '#2E6B66' },
+      { nome: 'Tabarchin', colore: '#7A4257' },
+    ];
+    const listaComuni = ['Sèrramanna', 'Bitti', 'Sassari', 'Alghero', 'Carloforte'];
+
+    const isSardu = lang === 'Sardu';
+    const linguaLabel = isSardu ? (lang + ' · ' + varietaSel) : lang;
+
+    const barreVive = Array.from({ length: 24 }, (_, i) => {
+      const active = recState === 'recording';
+      const h = active ? 4 + ((i * 7 + timer * 11) % 22) : 3;
+      return { h, colore: active ? '#A9522C' : '#DFD8CD' };
+    });
+    const barreFisse = Array.from({ length: 24 }, (_, i) => ({ h: 3 + ((i * 5) % 14), colore: '#DFD8CD' }));
+
+    let statoTesto = 'Tocca per registrare';
+    if (recState === 'recording') statoTesto = 'Sto registrando… tocca per fermare · ' + this.fmt(timer);
+
+    const canSend = recState === 'recorded' && consent;
+
+    const codaCount = queue.length;
+    const sessioneAperta = sessionIndex < totalSession;
+
+    return {
+      showBack: screen !== 'lingua',
+      hideBack: screen === 'lingua',
+      goBack: () => {
+        if (screen === 'registra') this.setState({ screen: 'lingua' });
+        else if (screen === 'coda') this.setState({ screen: 'invia' });
+        else if (screen === 'invia') this.setState({ screen: 'registra' });
+        else this.setState({ screen: 'lingua' });
+      },
+      isLingua: screen === 'lingua',
+      isRegistra: screen === 'registra',
+      isInvia: screen === 'invia',
+      isCoda: screen === 'coda',
+      isInviaOrCoda: screen === 'invia' || screen === 'coda',
+
+      statoColore: offline ? '#A9522C' : '#48682F',
+      statoLabel: offline ? 'offline' : 'online',
+
+      lingue: listaLingue.map((l) => {
+        const sel = l.nome === lang;
+        return {
+          nome: l.nome,
+          bordo: sel ? l.colore : '#DFD8CD',
+          sfondo: sel ? l.colore : 'transparent',
+          testo: sel ? '#F7F4EE' : '#3A362F',
+          pick: () => this.setState({ lang: l.nome, langColor: l.colore }),
+        };
+      }),
+      isSardu,
+      margineVarieta: isSardu ? 0 : 26,
+      varieta: ['campidanesu', 'logudoresu'].map((v) => {
+        const sel = v === varietaSel;
+        return {
+          nome: v,
+          sfondo: sel ? '#EFE4D8' : 'transparent',
+          testo: sel ? '#1C1A17' : '#9A9184',
+          pick: () => this.setState({ varieta: v }),
+        };
+      }),
+      comuni: listaComuni.map((c) => {
+        const sel = c === comune;
+        return {
+          nome: c,
+          selezionato: sel,
+          bordo: sel ? '#A9522C' : '#DFD8CD',
+          sfondo: sel ? '#FCFAF5' : 'transparent',
+          testo: '#1C1A17',
+          pick: () => this.setState({ comune: c }),
+        };
+      }),
+      ctaSfondo: comune ? '#A9522C' : '#DFD8CD',
+      ctaTesto: comune ? '#F7F4EE' : '#9A9184',
+      inviaSfondo: canSend ? '#A9522C' : '#DFD8CD',
+      inviaTesto: canSend ? '#F7F4EE' : '#9A9184',
+      goRegistra: () => this.setState({ screen: 'registra' }),
+      goLingua: () => this.setState({ screen: 'lingua' }),
+
+      sessionIndex,
+      totalSession,
+      parola,
+      linguaLabel,
+      comune,
+      noteText,
+      setNote: (e) => this.setState({ noteText: e.target.value }),
+
+      isIdleOrRecording: recState !== 'recorded',
+      isIdle: recState === 'idle',
+      isRecording: recState === 'recording',
+      isRecorded: recState === 'recorded',
+      barreVive,
+      barreFisse,
+      statoTesto,
+      durata: this.fmt(timer),
+      toggleRecord: () => {
+        if (recState === 'idle') {
+          this.setState({ recState: 'recording', timer: 0 });
+          this.startTimer();
+        } else if (recState === 'recording') {
+          this.stopTimer();
+          this.setState({ recState: 'recorded' });
+        }
+      },
+      redo: () => {
+        this.stopTimer();
+        this.setState({ recState: 'idle', timer: 0, playing: false });
+      },
+      playing,
+      notPlaying: !playing,
+      togglePlay: () => this.setState({ playing: !playing }),
+
+      consent,
+      consentSfondo: consent ? '#1C1A17' : 'transparent',
+      toggleConsent: () => this.setState({ consent: !consent }),
+
+      invia: () => {
+        if (!canSend) return;
+        const item = { parola: parola.it, lingua: linguaLabel, comune };
+        const nextQueue = offline ? [...queue, item] : queue;
+        this.setState({
+          screen: 'invia',
+          lastWord: parola.it,
+          recState: 'idle',
+          timer: 0,
+          playing: false,
+          noteText: '',
+          queue: nextQueue,
+        });
+      },
+
+      lastWord,
+      statoInvio: offline ? 'È in coda: verrà inviata alla prossima connessione.' : 'È stata aggiunta subito all’archivio pubblico.',
+      sessioneFinita: !sessioneAperta,
+      sessioneAperta,
+      nextWord: () => this.setState({ screen: 'registra', sessionIndex: sessionIndex + 1 }),
+      goCoda: () => this.setState({ screen: 'coda' }),
+      codaCount,
+
+      toggleOffline: () => {
+        if (offline) {
+          this.setState({ offline: false, queue: [] });
+        } else {
+          this.setState({ offline: true });
+        }
+      },
+      switchSfondo: offline ? '#A9522C' : '#DFD8CD',
+      switchPos: offline ? 21 : 3,
+      codaVuota: queue.length === 0,
+      coda: queue,
+    };
+  }
+}
+</script>
+</body>
+</html>

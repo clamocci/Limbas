@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a { color: #A9522C; text-decoration: none; }
+  a:hover { color: #7E3B1E; }
+  ::selection { background: #E4DED4; }
+</style>
+</helmet>
+<div style="width:1440px; height:900px; background:#F7F4EE; font-family:'Archivo','Helvetica Neue',Arial,sans-serif; color:#1C1A17; position:relative; overflow:hidden;">
+
+  <div style="display:flex; align-items:center; justify-content:space-between; padding:28px 64px; border-bottom:1px solid #DFD8CD;">
+    <div style="display:flex; flex-direction:column; gap:2px;">
+      <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:22px; font-weight:600; letter-spacing:0.3em;">LIMBAS</div>
+      <div style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#9A9184;">Archivio delle lingue di Sardegna</div>
+    </div>
+    <div style="display:flex; gap:36px; font-size:13.5px; color:#6B655C;">
+      <span style="color:#1C1A17; border-bottom:1.5px solid #A9522C; padding-bottom:4px;">Cerca</span>
+      <span>Atlante</span>
+      <span>Contribuisci</span>
+      <span>Archivio</span>
+      <span>Dati aperti</span>
+    </div>
+  </div>
+
+  <div style="max-width:900px; margin:0 auto; padding:72px 32px 0; text-align:center;">
+    <div style="font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:#9A9184;">Cinque lingue · settanta varietà · una parola alla volta</div>
+    <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:68px; line-height:1.05; margin:22px 0 18px; text-wrap:balance;">Come si dice, dalle tue parti?</h1>
+    <p style="font-size:17px; line-height:1.6; color:#6B655C; max-width:640px; margin:0 auto 48px;">Sardo con le sue varietà, sassarese, gallurese, catalano di Alghero, tabarchino — la stessa domanda, cinque risposte diverse.</p>
+
+    <div style="display:flex; align-items:center; gap:18px; border-bottom:1.5px solid #1C1A17; padding-bottom:16px; margin-bottom:20px;">
+      <input
+        value="{{query}}"
+        onChange="{{setQuery}}"
+        placeholder="cerca una parola in italiano…"
+        style="flex:1; border:none; background:transparent; outline:none; font-family:'Bodoni Moda',Didot,Georgia,serif; font-style:italic; font-size:38px; color:#1C1A17;" />
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1C1A17" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </div>
+
+    <div style="display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;">
+      <span style="font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:#9A9184; margin-right:6px;">Cercate di recente</span>
+      <sc-for list="{{recenti}}" as="w" hint-placeholder-count="5">
+        <div
+          onClick="{{w.pick}}"
+          style="font-family:'IBM Plex Mono',monospace; font-size:12.5px; padding:6px 14px; border:1px solid #DFD8CD; border-radius:999px; color:#6B655C; cursor:pointer;">{{w.label}}</div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="position:absolute; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); border-top:1px solid #DFD8CD;">
+    <sc-for list="{{lingue}}" as="l" hint-placeholder-count="5">
+      <div style="padding:26px 28px; border-right:1px solid #DFD8CD; display:flex; flex-direction:column; gap:6px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div style="width:8px; height:8px; border-radius:50%; background:{{l.color}};"></div>
+          <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:19px; font-weight:600;">{{l.nome}}</div>
+        </div>
+        <div style="font-family:'IBM Plex Mono',monospace; font-size:11px; color:#9A9184;">{{l.iso}}</div>
+        <div style="font-size:12.5px; color:#6B655C;">{{l.conteggio}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+</div>
+</x-dc>
+<script data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const parole = ['pane', 'nonna', 'maestrale', 'lucertola', 'buonasera'];
+    return {
+      query: this.state.query ?? '',
+      setQuery: (e) => this.setState({ query: e.target.value }),
+      recenti: parole.map((p) => ({
+        label: p,
+        pick: () => this.setState({ query: p }),
+      })),
+      lingue: [
+        { nome: 'Sardu', iso: 'srd', conteggio: '3.140 voci · 1.208 registrate', color: '#A9522C' },
+        { nome: 'Sassaresu', iso: 'sdc', conteggio: '812 voci · 340 registrate', color: '#6E7331' },
+        { nome: 'Gadduresu', iso: 'sdn', conteggio: '764 voci · 298 registrate', color: '#9A7526' },
+        { nome: 'Alguerés', iso: 'ca-alg', conteggio: '596 voci · 201 registrate', color: '#2E6B66' },
+        { nome: 'Tabarchin', iso: 'lij-tab', conteggio: '412 voci · 133 registrate', color: '#7A4257' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+# Cluster locale Limbas.  `make` senza argomenti mostra questo elenco.
+COMPOSE := docker compose -f deploy/docker-compose.local.yml
+
+.DEFAULT_GOAL := help
+.PHONY: help up up-app down stop logs ps db shell reset seed migrate script urls
+
+help: ## Mostra i comandi disponibili
+	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+
+up: ## Avvia l'infrastruttura (database, proxy, posta, adminer)
+	$(COMPOSE) up -d
+	@$(MAKE) --no-print-directory urls
+
+up-app: ## Avvia tutto, applicazioni comprese (serve il codice)
+	$(COMPOSE) --profile app up -d --build
+	@$(MAKE) --no-print-directory urls
+
+down: ## Ferma e rimuove i contenitori (i dati restano)
+	$(COMPOSE) --profile app down
+
+stop: ## Ferma senza rimuovere
+	$(COMPOSE) --profile app stop
+
+logs: ## Segue i log di tutti i servizi
+	$(COMPOSE) --profile app logs -f --tail=80
+
+ps: ## Stato dei servizi
+	$(COMPOSE) --profile app ps
+
+db: ## Apre psql sul database di sviluppo
+	$(COMPOSE) exec db psql -U $${POSTGRES_USER:-limbas_api_user} -d $${POSTGRES_DB:-limbas_dev}
+
+shell: ## Shell dentro il contenitore dell'API
+	$(COMPOSE) exec api /bin/sh
+
+reset: ## ATTENZIONE: cancella database e registrazioni, poi riavvia
+	$(COMPOSE) --profile app down -v
+	$(COMPOSE) up -d
+	@echo "Volumi azzerati. Estensioni e schema ricreati all'avvio."
+
+migrate: ## Applica le migrazioni al database locale
+	dotnet ef database update \
+	  --project backend/Limbas.Infrastructure \
+	  --startup-project backend/Limbas.Api
+
+script: ## Genera lo script SQL delle migrazioni per gli altri ambienti
+	dotnet ef migrations script --idempotent \
+	  --project backend/Limbas.Infrastructure \
+	  --startup-project backend/Limbas.Api \
+	  --output deploy/migration.sql
+
+seed: ## Carica lingue, varietà e comuni da data/seed
+	$(COMPOSE) exec -T db psql -U $${POSTGRES_USER:-limbas_api_user} -d $${POSTGRES_DB:-limbas_dev} < data/seed/seed.sql
+
+urls:
+	@echo ""
+	@echo "  Sito pubblico      http://limbas.localhost"
+	@echo "  API                http://api.limbas.localhost"
+	@echo "  Console curatori   http://console.limbas.localhost"
+	@echo "  Database           http://db.limbas.localhost   (adminer)"
+	@echo "  Posta in uscita    http://mail.limbas.localhost (mailpit)"
+	@echo "  Postgres diretto   localhost:$${DB_PORT:-15433}"
+	@echo ""

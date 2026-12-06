@@ -1,0 +1,152 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a { color: #A9522C; text-decoration: none; }
+  a:hover { color: #7E3B1E; }
+  @keyframes barpulse { 0%,100% { transform: scaleY(0.5); } 50% { transform: scaleY(1); } }
+</style>
+</helmet>
+<div style="width:1440px; min-height:1200px; background:#F7F4EE; font-family:'Archivo','Helvetica Neue',Arial,sans-serif; color:#1C1A17;">
+
+  <div style="display:flex; align-items:center; justify-content:space-between; padding:28px 64px; border-bottom:1px solid #DFD8CD;">
+    <div style="display:flex; flex-direction:column; gap:2px;">
+      <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:22px; font-weight:600; letter-spacing:0.3em;">LIMBAS</div>
+      <div style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#9A9184;">Archivio delle lingue di Sardegna</div>
+    </div>
+    <div style="display:flex; gap:36px; font-size:13.5px; color:#6B655C;">
+      <span>Cerca</span><span>Atlante</span><span>Contribuisci</span><span>Archivio</span><span>Dati aperti</span>
+    </div>
+  </div>
+
+  <div style="display:flex; gap:64px; max-width:1312px; margin:0 auto; padding:56px 64px 90px; align-items:flex-start;">
+
+    <div style="width:900px; flex-shrink:0;">
+      <div style="font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184;">Italiano · sostantivo maschile</div>
+      <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:92px; line-height:1; margin:10px 0 28px;">pane</h1>
+
+      <div style="display:flex; align-items:baseline; gap:14px; margin-bottom:8px;">
+        <div style="font-family:'IBM Plex Mono',monospace; font-size:13px; color:#9A9184;">1.</div>
+        <p style="margin:0; font-size:16px; line-height:1.6; color:#3A362F;">Alimento a base di farina, acqua e lievito, cotto in forno.</p>
+      </div>
+      <div style="font-size:12.5px; color:#9A9184; margin:0 0 30px 27px;">6 forme approvate · 9 registrazioni</div>
+
+      <div style="display:flex; flex-direction:column;">
+        <sc-for list="{{varieta}}" as="v" hint-placeholder-count="6">
+          <div style="display:flex; align-items:center; gap:24px; padding:20px 0; border-top:1px solid #E4DED4;">
+            <div style="width:170px; flex-shrink:0;">
+              <div style="font-size:14px; font-weight:600;">{{v.nome}}</div>
+              <div style="font-family:'IBM Plex Mono',monospace; font-size:11px; color:{{v.colore}};">{{v.codice}}</div>
+            </div>
+            <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:40px; width:130px; flex-shrink:0;">{{v.forma}}</div>
+            <div
+              onClick="{{v.toggle}}"
+              style="width:38px; height:38px; border-radius:50%; border:1.5px solid #1C1A17; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;">
+              <sc-if value="{{v.playing}}" hint-placeholder-val="{{false}}">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#1C1A17"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg>
+              </sc-if>
+              <sc-if value="{{v.notPlaying}}" hint-placeholder-val="{{true}}">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#1C1A17"><polygon points="6 4 20 12 6 20"/></svg>
+              </sc-if>
+            </div>
+            <div style="display:flex; align-items:center; gap:3px; height:22px; width:120px; flex-shrink:0;">
+              <sc-for list="{{v.bars}}" as="b" hint-placeholder-count="18">
+                <div style="width:3px; border-radius:2px; background:{{b.color}}; height:{{b.h}}px;"></div>
+              </sc-for>
+            </div>
+            <div style="font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:#9A9184; width:44px; flex-shrink:0;">{{v.durata}}</div>
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:13px; color:#3A362F;">{{v.comune}}</div>
+              <div style="font-size:11.5px; color:#9A9184;">{{v.nota}}</div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="margin-top:22px; font-size:13.5px;"><a href="#">Conosci un'altra forma? Aggiungila →</a></div>
+
+      <div style="margin-top:56px; padding-top:36px; border-top:1px solid #DFD8CD;">
+        <div style="display:flex; align-items:baseline; gap:14px; margin-bottom:10px;">
+          <div style="font-family:'IBM Plex Mono',monospace; font-size:13px; color:#9A9184;">2.</div>
+          <p style="margin:0; font-size:16px; line-height:1.6; color:#3A362F;">In senso figurato: guadagno, sostentamento quotidiano.</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:14px; margin-left:27px;">
+          <span style="font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; padding:4px 9px; border:1px solid #8A6520; color:#8A6520; border-radius:2px;">3 proposte in revisione</span>
+          <a href="#" style="font-size:13.5px;">Sei un parlante? Aiutaci a validarle →</a>
+        </div>
+      </div>
+    </div>
+
+    <div style="width:300px; flex-shrink:0; display:flex; flex-direction:column; gap:20px;">
+      <div style="background:#FCFAF5; border:1px solid #E4DED4; border-radius:3px; padding:20px 22px;">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#48682F" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/></svg>
+          <div style="font-size:13.5px; font-weight:600;">Approvata da 4 curatori</div>
+        </div>
+        <div style="font-size:12px; color:#9A9184; margin-bottom:10px;">Ultima revisione: 12 giugno 2026</div>
+        <a href="#" style="font-size:12.5px;">Vedi la cronologia →</a>
+      </div>
+
+      <div style="background:#FCFAF5; border:1px solid #E4DED4; border-radius:3px; padding:20px 22px;">
+        <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:12px;">Fonti citate</div>
+        <div style="font-size:12.5px; line-height:1.7; color:#3A362F;">Wagner, <em>Dizionario Etimologico Sardo</em> (1960–64)</div>
+        <div style="font-size:12.5px; line-height:1.7; color:#3A362F; margin-top:8px;">Rubattu, <em>Dizionario Universale della Lingua di Sardegna</em> (2001)</div>
+      </div>
+
+      <div style="background:#FCFAF5; border:1px solid #E4DED4; border-radius:3px; padding:20px 22px;">
+        <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:12px;">Riuso</div>
+        <div style="font-size:12.5px; line-height:1.6; color:#3A362F; margin-bottom:14px;">Corpus e registrazioni sotto licenza CC BY-SA 4.0.</div>
+        <div style="background:#1C1A17; color:#E4DED4; border-radius:3px; padding:12px 14px; font-family:'IBM Plex Mono',monospace; font-size:11px; margin-bottom:14px; overflow-x:auto; white-space:nowrap;">GET /v1/entries/pane?to=sro,src,sdc</div>
+        <a href="#" style="font-size:12.5px;">Scarica questa scheda in JSON →</a>
+      </div>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script data-dc-script>
+class Component extends DCLogic {
+  bars(n, active) {
+    const arr = [];
+    for (let i = 0; i < n; i++) {
+      const base = 4 + ((i * 7) % 14);
+      arr.push({ h: active ? base : Math.max(3, base * 0.45), color: active ? '#A9522C' : '#DFD8CD' });
+    }
+    return arr;
+  }
+  play(id) {
+    this.setState({ playing: this.state.playing === id ? null : id });
+  }
+  renderVals() {
+    const playing = this.state.playing ?? null;
+    const rows = [
+      { id: 'a', nome: 'Sardu · logudoresu', codice: 'SRC', colore: '#A9522C', forma: 'pane', comune: 'Bitti · comune · grafia LSC', durata: '0:04', nota: 'parlante nato nel 1958 · raccolta 2024' },
+      { id: 'b', nome: 'Sardu · campidanesu', codice: 'SRO', colore: '#A9522C', forma: 'pani', comune: 'Sèrramanna · comune · grafia LSC', durata: '0:03', nota: 'parlante nato nel 1971 · raccolta 2024' },
+      { id: 'c', nome: 'Sassaresu', codice: 'SDC', colore: '#6E7331', forma: 'páni', comune: 'Sassari · comune', durata: '0:05', nota: 'parlante nato nel 1963 · raccolta 2025' },
+      { id: 'd', nome: 'Gadduresu', codice: 'SDN', colore: '#9A7526', forma: 'pani', comune: 'Tempio Pausania · comune', durata: '0:04', nota: 'parlante nato nel 1980 · raccolta 2025' },
+      { id: 'e', nome: 'Alguerés', codice: 'CA-ALG', colore: '#2E6B66', forma: 'pa', comune: 'Alghero · comune', durata: '0:03', nota: 'parlante nato nel 1969 · raccolta 2024' },
+      { id: 'f', nome: 'Tabarchin', codice: 'LIJ-TAB', colore: '#7A4257', forma: 'pan', comune: 'Carloforte · comune', durata: '0:04', nota: 'parlante nato nel 1975 · raccolta 2025' },
+    ];
+    return {
+      varieta: rows.map((r) => ({
+        ...r,
+        playing: playing === r.id,
+        notPlaying: playing !== r.id,
+        bars: this.bars(18, playing === r.id),
+        toggle: () => this.play(r.id),
+      })),
+    };
+  }
+}
+</script>
+</body>
+</html>

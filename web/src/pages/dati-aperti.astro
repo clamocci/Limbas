@@ -1,0 +1,72 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Base from '../layouts/Base.astro';
+---
+<Base title="Dati aperti" active="dati-aperti">
+  <div class="wrap" style="padding-top:56px; padding-bottom:100px;">
+    <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:clamp(30px,4.5vw,50px); margin:0 0 12px; max-width:16ch;">
+      Chiunque potrà interrogarlo.
+    </h1>
+    <p style="font-size:14.5px; color:#6B655C; max-width:640px; line-height:1.6; margin:0 0 48px;">
+      Questi endpoint non esistono ancora — arrivano con l'API di lettura (fase F2 del piano di
+      sviluppo). Qui sotto trovi il progetto, non un servizio in funzione. Quello che puoi
+      scaricare davvero, oggi, sono i due file JSON scritti a mano che alimentano questa
+      dimostrazione.
+    </p>
+
+    <div style="display:flex; gap:56px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:280px;">
+        <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:16px;">
+          Endpoint previsti (non ancora attivi)
+        </div>
+        <div style="display:flex; flex-direction:column;">
+          {[
+            { via: 'GET /v1/translate?q=…', desc: 'Traduce una parola italiana in tutte le lingue disponibili.' },
+            { via: 'GET /v1/entries/{lemma}', desc: 'Scheda completa di una voce, con le forme raccolte e le registrazioni.' },
+            { via: 'GET /v1/varieties', desc: 'Elenco di lingue e varietà con i rispettivi codici.' },
+            { via: 'GET /v1/catalogs/{app}/{variety}/latest', desc: 'Catalogo per le app native, versionato e con cache.' },
+            { via: 'GET /v1/audio/{id}.opus', desc: 'File audio della registrazione, risposta con cache lunga.' },
+          ].map((e) => (
+            <div style="padding:14px 0; border-top:1px solid #E4DED4;">
+              <div style="font-family:'IBM Plex Mono',monospace; font-size:13px; color:#1C1A17;">{e.via}</div>
+              <div style="font-size:12.5px; color:#6B655C; margin-top:4px;">{e.desc}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style="width:340px; flex-shrink:0; display:flex; flex-direction:column; gap:20px;">
+        <div>
+          <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:14px;">
+            Licenze
+          </div>
+          <div style="border-left:2px solid #A9522C; background:#FCFAF5; padding:14px 18px; margin-bottom:12px;">
+            <div style="font-size:13.5px; font-weight:600;">Software</div>
+            <div style="font-size:12.5px; color:#6B655C; margin-top:3px;">AGPL-3.0-or-later</div>
+          </div>
+          <div style="border-left:2px solid #2E6B66; background:#FCFAF5; padding:14px 18px;">
+            <div style="font-size:13.5px; font-weight:600;">Corpus e registrazioni</div>
+            <div style="font-size:12.5px; color:#6B655C; margin-top:3px;">CC BY-SA 4.0</div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:14px;">
+            Scarica i dati di questa demo
+          </div>
+          <div style="display:flex; flex-direction:column;">
+            <a href="/demo-data/comune.json" style="display:flex; justify-content:space-between; padding:11px 0; border-bottom:1px solid #E4DED4; font-size:13px; color:#1C1A17;">
+              <span>comune.json</span><span style="color:#9A9184; font-family:'IBM Plex Mono',monospace; font-size:11px;">JSON</span>
+            </a>
+            <a href="/demo-data/voci.json" style="display:flex; justify-content:space-between; padding:11px 0; border-bottom:1px solid #E4DED4; font-size:13px; color:#1C1A17;">
+              <span>voci.json</span><span style="color:#9A9184; font-family:'IBM Plex Mono',monospace; font-size:11px;">JSON</span>
+            </a>
+          </div>
+          <p style="font-size:12px; color:#9A9184; line-height:1.5; margin:12px 0 0;">
+            Gli stessi file da cui è generato tutto il resto del sito — vedi <code style="font-family:'IBM Plex Mono',monospace; background:#EFEAE1; padding:1px 5px; border-radius:2px; font-size:0.9em;">data/demo/</code> nel repository.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</Base>

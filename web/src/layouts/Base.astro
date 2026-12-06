@@ -1,0 +1,97 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Logo from '../components/Logo.astro';
+
+interface Props {
+  title: string;
+  active?: 'cerca' | 'atlante' | 'contribuisci' | 'archivio' | 'dati-aperti' | '';
+}
+const { title, active = '' } = Astro.props;
+
+const navItems = [
+  { key: 'cerca', href: '/', label: 'Cerca' },
+  { key: 'atlante', href: '/atlante/', label: 'Atlante' },
+  { key: 'contribuisci', href: '/contribuisci/', label: 'Contribuisci' },
+  { key: 'archivio', href: '/archivio/', label: 'Archivio' },
+  { key: 'dati-aperti', href: '/dati-aperti/', label: 'Dati aperti' },
+];
+---
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <title>{title} · Limbas</title>
+  <meta name="description" content="Archivio e servizio di traduzione delle cinque lingue di Sardegna." />
+  <link rel="stylesheet" href="/fonts/fonts.css" />
+  <style is:global>
+    * { box-sizing: border-box; }
+    /* An inline display:flex/grid on an element otherwise wins over the
+       UA stylesheet's [hidden]{display:none}, so JS toggling .hidden alone
+       silently fails on any such element. Force it here instead of chasing
+       every future case. */
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      background: #F7F4EE;
+      color: #1C1A17;
+      font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+    }
+    a { color: #A9522C; text-decoration: none; }
+    a:hover { color: #7E3B1E; }
+    .chip-comune {
+      background: transparent;
+      color: #3A362F;
+      border-color: var(--chip-color, #DFD8CD);
+    }
+    .chip-comune[data-selected='true'] {
+      background: var(--chip-color, #A9522C);
+      color: #F7F4EE;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 32px; }
+  </style>
+</head>
+<body>
+  <div style="border-bottom: 1px solid #DFD8CD; background: #F7F4EE; position: sticky; top: 0; z-index: 10;">
+    <div class="wrap" style="display:flex; align-items:center; justify-content:space-between; padding:20px 32px;">
+      <a href="/" style="display:flex; align-items:center; gap:12px;">
+        <Logo size={34} />
+        <div style="display:flex; flex-direction:column; gap:1px;">
+          <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:17px; font-weight:600; letter-spacing:0.28em; color:#1C1A17;">LIMBAS</div>
+          <div style="font-size:9px; letter-spacing:0.1em; text-transform:uppercase; color:#9A9184;">Archivio delle lingue di Sardegna</div>
+        </div>
+      </a>
+      <nav style="display:flex; gap:28px; font-size:13.5px; color:#6B655C;">
+        {navItems.map((item) => (
+          <a
+            href={item.href}
+            style={active === item.key
+              ? 'color:#1C1A17; border-bottom:1.5px solid #A9522C; padding-bottom:4px;'
+              : 'color:#6B655C;'}
+          >{item.label}</a>
+        ))}
+      </nav>
+    </div>
+  </div>
+
+  <div style="background:#F4E9D8; border-bottom:1px solid #DFD8CD;">
+    <div class="wrap" style="padding:10px 32px; font-size:12px; color:#6B655C; font-family:'IBM Plex Mono',monospace;">
+      Dimostrazione (F0) — dati e registrazioni di prova da un solo comune, Bitti. Non è ancora l'archivio pubblico.
+    </div>
+  </div>
+
+  <main>
+    <slot />
+  </main>
+
+  <footer style="border-top:1px solid #DFD8CD; margin-top:64px;">
+    <div class="wrap" style="padding:28px 32px; display:flex; flex-wrap:wrap; gap:8px 32px; font-size:12px; color:#9A9184;">
+      <span>Limbas — dimostrazione, non l'archivio pubblico</span>
+      <span>Software AGPL-3.0-or-later</span>
+      <span>Corpus e registrazioni CC BY-SA 4.0</span>
+      <span>Confini della Sardegna: ISTAT via openpolis/geojson-italy, CC BY 4.0</span>
+    </div>
+  </footer>
+</body>
+</html>

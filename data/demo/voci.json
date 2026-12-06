@@ -1,0 +1,52 @@
+[
+  {
+    "slug": "pane",
+    "italiano": "pane",
+    "categoria": "sostantivo maschile",
+    "definizione": "Alimento a base di farina, acqua e lievito, cotto in forno.",
+    "forme": [
+      { "comune": "bitti", "forma": "pane", "audio": "pane-bitti.wav", "durata": "0:03" },
+      { "comune": "serramanna", "forma": "pani", "audio": "pane-serramanna.wav", "durata": "0:03" }
+    ]
+  },
+  {
+    "slug": "nonna",
+    "italiano": "nonna",
+    "categoria": "sostantivo femminile",
+    "definizione": "La madre di uno dei due genitori.",
+    "forme": [
+      { "comune": "bitti", "forma": "nonna", "audio": "nonna-bitti.wav", "durata": "0:02" },
+      { "comune": "serramanna", "forma": "nonna", "audio": "nonna-serramanna.wav", "durata": "0:02" }
+    ]
+  },
+  {
+    "slug": "maestrale",
+    "italiano": "maestrale",
+    "categoria": "sostantivo maschile",
+    "definizione": "Vento freddo e secco che soffia da nord-ovest.",
+    "forme": [
+      { "comune": "bitti", "forma": "maestrale", "audio": "maestrale-bitti.wav", "durata": "0:04" },
+      { "comune": "serramanna", "forma": "maistrali", "audio": "maestrale-serramanna.wav", "durata": "0:04" }
+    ]
+  },
+  {
+    "slug": "lucertola",
+    "italiano": "lucertola",
+    "categoria": "sostantivo femminile",
+    "definizione": "Piccolo rettile comune sui muretti a secco.",
+    "forme": [
+      { "comune": "bitti", "forma": "lertighe", "audio": "lucertola-bitti.wav", "durata": "0:03" },
+      { "comune": "serramanna", "forma": "alderi", "audio": "lucertola-serramanna.wav", "durata": "0:03" }
+    ]
+  },
+  {
+    "slug": "buonasera",
+    "italiano": "buonasera",
+    "categoria": "interiezione",
+    "definizione": "Saluto che si usa dal tardo pomeriggio.",
+    "forme": [
+      { "comune": "bitti", "forma": "bona sera", "audio": "buonasera-bitti.wav", "durata": "0:03" },
+      { "comune": "serramanna", "forma": "bona sera", "audio": "buonasera-serramanna.wav", "durata": "0:03" }
+    ]
+  }
+]

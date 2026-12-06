@@ -1,0 +1,166 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a { color: #A9522C; text-decoration: none; }
+  a:hover { color: #7E3B1E; }
+  .pin { cursor: pointer; transition: r 0.15s ease; }
+</style>
+</helmet>
+<div style="width:1440px; height:1000px; background:#F7F4EE; font-family:'Archivo','Helvetica Neue',Arial,sans-serif; color:#1C1A17;">
+
+  <div style="display:flex; align-items:center; justify-content:space-between; padding:28px 64px; border-bottom:1px solid #DFD8CD;">
+    <div style="display:flex; flex-direction:column; gap:2px;">
+      <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:22px; font-weight:600; letter-spacing:0.3em;">LIMBAS</div>
+      <div style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#9A9184;">Archivio delle lingue di Sardegna</div>
+    </div>
+    <div style="display:flex; gap:36px; font-size:13.5px; color:#6B655C;">
+      <span>Cerca</span><span style="color:#1C1A17; border-bottom:1.5px solid #A9522C; padding-bottom:4px;">Atlante</span><span>Contribuisci</span><span>Archivio</span><span>Dati aperti</span>
+    </div>
+  </div>
+
+  <div style="display:flex; gap:56px; max-width:1312px; margin:0 auto; padding:48px 64px;">
+
+    <div style="width:660px; flex-shrink:0;">
+      <div style="font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184;">Atlante · una parola, paese per paese</div>
+      <div style="display:flex; align-items:baseline; gap:16px; margin:10px 0 24px;">
+        <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:44px; margin:0;">pane</h1>
+        <div style="font-size:13px; color:#9A9184;">8 comuni con registrazione</div>
+      </div>
+
+      <svg viewBox="0 0 360 480" style="width:100%; height:560px;">
+        <path d="M 180 10 C 220 10 250 40 245 70 C 270 90 300 110 290 150 C 310 170 300 210 270 220 C 290 250 280 290 250 300 C 260 330 240 350 220 340 C 230 370 210 400 190 390 C 200 420 170 460 150 440 C 140 460 110 450 120 420 C 90 430 70 400 90 380 C 60 370 50 340 80 320 C 50 300 60 260 90 250 C 60 230 70 190 100 180 C 80 150 90 110 120 100 C 100 70 120 30 150 30 C 150 15 165 10 180 10 Z"
+          fill="#EFE9DF" stroke="#CFC5B5" stroke-width="2"/>
+        <sc-for list="{{comuni}}" as="c" hint-placeholder-count="8">
+          <g onClick="{{c.pick}}" class="pin" style="cursor:pointer;">
+            <circle cx="{{c.x}}" cy="{{c.y}}" r="{{c.r}}" fill="{{c.colore}}" stroke="#F7F4EE" stroke-width="{{c.stroke}}"/>
+          </g>
+        </sc-for>
+        <sc-for list="{{comuni}}" as="c" hint-placeholder-count="8">
+          <text x="{{c.lx}}" y="{{c.ly}}" font-family="Archivo, sans-serif" font-size="{{c.fs}}" fill="{{c.fw}}" font-weight="{{c.fwv}}">{{c.nome}}</text>
+        </sc-for>
+      </svg>
+
+      <div style="display:flex; gap:22px; flex-wrap:wrap; margin-top:18px; padding-top:18px; border-top:1px solid #DFD8CD;">
+        <sc-for list="{{lingue}}" as="l" hint-placeholder-count="5">
+          <div style="display:flex; align-items:center; gap:7px; font-size:12px; color:#6B655C;">
+            <div style="width:8px; height:8px; border-radius:50%; background:{{l.colore}};"></div>{{l.nome}}
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="flex:1; min-width:0;">
+      <div style="font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:{{selezionato.colore}};">{{selezionato.lingua}}</div>
+      <h2 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:54px; margin:10px 0 4px;">{{selezionato.nome}}</h2>
+      <div style="font-size:14px; color:#9A9184; margin-bottom:28px;">{{selezionato.area}}</div>
+
+      <div style="background:#FCFAF5; border:1px solid #E4DED4; border-radius:3px; padding:24px 26px; margin-bottom:22px;">
+        <div style="font-size:12px; color:#9A9184; margin-bottom:8px;">Qui «pane» si dice</div>
+        <div style="display:flex; align-items:center; gap:18px;">
+          <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:44px;">{{selezionato.forma}}</div>
+          <div style="width:38px; height:38px; border-radius:50%; border:1.5px solid #1C1A17; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="#1C1A17"><polygon points="6 4 20 12 6 20"/></svg>
+          </div>
+          <div style="display:flex; align-items:center; gap:3px; height:20px;">
+            <sc-for list="{{barre}}" as="b" hint-placeholder-count="16">
+              <div style="width:3px; border-radius:2px; background:#DFD8CD; height:{{b.h}}px;"></div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display:flex; gap:28px; margin-top:16px; font-size:12px; color:#9A9184;">
+          <div>Registrata da <span style="color:#3A362F;">{{selezionato.registrante}}</span></div>
+          <div>Raccolta <span style="color:#3A362F;">{{selezionato.anno}}</span></div>
+          <div>Licenza <span style="color:#3A362F;">CC BY-SA 4.0</span></div>
+        </div>
+      </div>
+
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:12px;">Altre parole registrate qui</div>
+      <div style="display:flex; flex-direction:column;">
+        <sc-for list="{{selezionato.altre}}" as="p" hint-placeholder-count="3">
+          <div style="display:flex; align-items:center; gap:16px; padding:12px 0; border-top:1px solid #E4DED4;">
+            <div style="width:26px; height:26px; border-radius:50%; border:1.5px solid #DFD8CD; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="#1C1A17"><polygon points="6 4 20 12 6 20"/></svg>
+            </div>
+            <div style="font-size:13.5px; color:#3A362F; width:90px;">{{p.it}}</div>
+            <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:18px;">{{p.forma}}</div>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-top:28px; padding-top:20px; border-top:1px solid #DFD8CD;">
+        <div style="font-size:12.5px; color:#9A9184;">{{selezionato.parlanti}} parlanti hanno contribuito da questo comune</div>
+        <a href="#" style="font-size:13px; white-space:nowrap;">Registra la tua voce da {{selezionato.nome}} →</a>
+      </div>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const data = {
+      bitti: { nome: 'Bitti', lingua: 'Sardu · logudoresu', area: 'Barbagia di Ollolai', colore: '#A9522C', forma: 'pane', registrante: 'M. Fadda', anno: '2024', parlanti: 6,
+        altre: [{ it: 'nonna', forma: 'nonna' }, { it: 'buonasera', forma: 'bona sera' }, { it: 'lucertola', forma: 'lertighe' }] },
+      nuoro: { nome: 'Nuoro', lingua: 'Sardu · logudoresu', area: 'Nuorese', colore: '#A9522C', forma: 'pane', registrante: 'S. Marras', anno: '2024', parlanti: 11,
+        altre: [{ it: 'maestrale', forma: 'maestrale' }, { it: 'lucertola', forma: 'lertighe' }] },
+      sassari: { nome: 'Sassari', lingua: 'Sassaresu', area: 'Sassarese', colore: '#6E7331', forma: 'páni', registrante: 'A. Sanna', anno: '2025', parlanti: 14,
+        altre: [{ it: 'nonna', forma: 'nunna' }, { it: 'buonasera', forma: 'bona sera' }] },
+      tempio: { nome: 'Tempio Pausania', lingua: 'Gadduresu', area: 'Gallura', colore: '#9A7526', forma: 'pani', registrante: 'G. Pala', anno: '2025', parlanti: 8,
+        altre: [{ it: 'maestrale', forma: 'maestrali' }, { it: 'nonna', forma: 'minnanna' }] },
+      alghero: { nome: 'Alghero', lingua: 'Alguerés', area: "L'Alguer", colore: '#2E6B66', forma: 'pa', registrante: 'C. Delitala', anno: '2024', parlanti: 5,
+        altre: [{ it: 'buonasera', forma: 'bona nit' }, { it: 'lucertola', forma: 'sarganta' }] },
+      serramanna: { nome: 'Sèrramanna', lingua: 'Sardu · campidanesu', area: 'Campidano di Cagliari', colore: '#A9522C', forma: 'pani', registrante: 'L. Concas', anno: '2024', parlanti: 9,
+        altre: [{ it: 'nonna', forma: 'nonna' }, { it: 'maestrale', forma: 'maistrali' }] },
+      cagliari: { nome: 'Cagliari', lingua: 'Sardu · campidanesu', area: 'Campidano', colore: '#A9522C', forma: 'pani', registrante: 'E. Loi', anno: '2025', parlanti: 17,
+        altre: [{ it: 'lucertola', forma: 'alderi' }, { it: 'buonasera', forma: 'bona sera' }] },
+      carloforte: { nome: 'Carloforte', lingua: 'Tabarchin', area: 'Isola di San Pietro', colore: '#7A4257', forma: 'pan', registrante: 'D. Rombi', anno: '2025', parlanti: 4,
+        altre: [{ it: 'buonasera', forma: 'bunn-a seia' }, { it: 'nonna', forma: 'nonna' }] },
+    };
+    const sel = this.state.sel ?? 'bitti';
+    const pins = [
+      { id: 'sassari', x: 110, y: 95, lx: 122, ly: 92, colore: '#6E7331' },
+      { id: 'alghero', x: 85, y: 128, lx: 40, ly: 132, colore: '#2E6B66' },
+      { id: 'tempio', x: 232, y: 78, lx: 244, ly: 75, colore: '#9A7526' },
+      { id: 'nuoro', x: 188, y: 180, lx: 200, ly: 178, colore: '#A9522C' },
+      { id: 'bitti', x: 212, y: 168, lx: 224, ly: 200, colore: '#A9522C' },
+      { id: 'serramanna', x: 168, y: 330, lx: 40, ly: 334, colore: '#A9522C' },
+      { id: 'cagliari', x: 192, y: 380, lx: 204, ly: 378, colore: '#A9522C' },
+      { id: 'carloforte', x: 68, y: 392, lx: 20, ly: 415, colore: '#7A4257' },
+    ];
+    return {
+      comuni: pins.map((p) => ({
+        ...p,
+        r: sel === p.id ? 14 : 8,
+        stroke: sel === p.id ? 3 : 2,
+        nome: data[p.id].nome,
+        fs: sel === p.id ? 13 : 11,
+        fw: sel === p.id ? '#1C1A17' : '#8A8377',
+        fwv: sel === p.id ? 600 : 400,
+        pick: () => this.setState({ sel: p.id }),
+      })),
+      lingue: [
+        { nome: 'Sardu', colore: '#A9522C' },
+        { nome: 'Sassaresu', colore: '#6E7331' },
+        { nome: 'Gadduresu', colore: '#9A7526' },
+        { nome: 'Alguerés', colore: '#2E6B66' },
+        { nome: 'Tabarchin', colore: '#7A4257' },
+      ],
+      barre: Array.from({ length: 16 }, (_, i) => ({ h: 4 + ((i * 5) % 14) })),
+      selezionato: data[sel],
+    };
+  }
+}
+</script>
+</body>
+</html>

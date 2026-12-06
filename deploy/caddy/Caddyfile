@@ -1,0 +1,56 @@
+# Nomi *.localhost: i browser li risolvono da soli su 127.0.0.1.
+# Nessuna modifica a /etc/hosts, nessun certificato da installare.
+{
+	admin off
+	auto_https off
+}
+
+(nonancora) {
+	handle_errors {
+		@giu expression {err.status_code} in [502, 503, 504]
+		respond @giu <<HTML
+			<!doctype html><meta charset=utf-8>
+			<title>Limbas — servizio non avviato</title>
+			<style>
+			 body{font:16px/1.6 system-ui,sans-serif;background:#F7F4EE;color:#1C1A17;
+			      display:grid;place-items:center;height:100vh;margin:0}
+			 div{max-width:44ch;padding:0 24px}
+			 h1{font-weight:500;letter-spacing:.02em;font-size:22px;margin:0 0 12px}
+			 code{background:#EFE9DF;padding:2px 6px;border-radius:2px;font-size:14px}
+			 p{color:#6B655C;margin:0 0 10px}
+			</style>
+			<div>
+			 <h1>Questo pezzo non è ancora avviato</h1>
+			 <p>L'infrastruttura è in piedi, ma il servizio dietro questo indirizzo non risponde.</p>
+			 <p>Se il codice esiste: <code>make up-app</code></p>
+			 <p>Altrimenti è normale — non è ancora stato scritto.</p>
+			</div>
+			HTML 200
+	}
+}
+
+# Sito pubblico
+http://limbas.localhost, http://www.limbas.localhost {
+	import nonancora
+	reverse_proxy web:4321
+}
+
+# API pubbliche + console dei curatori (stesso host applicativo)
+http://api.limbas.localhost {
+	import nonancora
+	reverse_proxy api:8080
+}
+
+http://console.limbas.localhost {
+	import nonancora
+	reverse_proxy api:8080
+}
+
+# Strumenti di sviluppo
+http://db.limbas.localhost {
+	reverse_proxy adminer:8080
+}
+
+http://mail.limbas.localhost {
+	reverse_proxy mail:8025
+}

@@ -1,0 +1,114 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Base from '../layouts/Base.astro';
+import SardegnaMap from '../components/SardegnaMap.astro';
+import { getVoci, getComuni, DEMO_DISCLAIMER } from '../lib/data.ts';
+import { projectSardegna } from '../lib/sardegna-projection.ts';
+
+const voci = getVoci();
+const comuni = getComuni();
+const selezionato = comuni[0].slug;
+
+const pins = comuni.map((c) => {
+  const { x, y } = projectSardegna(c.lon, c.lat);
+  return { slug: c.slug, x, y, colore: c.colore, nome: c.nome };
+});
+
+function voceIn(comuneSlug: string) {
+  return voci
+    .map((v) => ({ v, forma: v.forme.find((f) => f.comune === comuneSlug) }))
+    .filter((x): x is { v: typeof voci[number]; forma: NonNullable<typeof x.forma> } => !!x.forma);
+}
+---
+<Base title="Atlante" active="atlante">
+  <div class="wrap" style="padding-top:56px; padding-bottom:90px;">
+    <div style="font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:#9A9184;">
+      Atlante · paese per paese
+    </div>
+    <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:clamp(28px,4vw,44px); margin:10px 0 8px;">
+      Due comuni, per ora
+    </h1>
+    <p style="font-size:14.5px; color:#6B655C; max-width:640px; margin:0 0 32px;">
+      Nell'archivio vero l'Atlante confronta ogni comune che ha registrazioni. Qui, per ora, ce
+      ne sono due — a nord e a sud — proprio per mostrare quanto può cambiare una parola. Tocca
+      un comune sulla mappa.
+    </p>
+
+    <div style="display:flex; gap:48px; flex-wrap:wrap; align-items:flex-start;">
+      <div style="flex-shrink:0;">
+        <SardegnaMap width={280} pins={pins} selected={selezionato} />
+        <div id="selettore-comuni" style="display:flex; gap:8px; margin-top:16px;">
+          {comuni.map((c) => (
+            <button
+              type="button"
+              data-comune-pin={c.slug}
+              data-selected={c.slug === selezionato ? 'true' : 'false'}
+              class="chip-comune"
+              style={`--chip-color:${c.colore}; padding:8px 14px; border-radius:999px; font-size:12.5px; cursor:pointer; font-family:inherit; border:1.5px solid var(--chip-color);`}
+            >{c.nome}</button>
+          ))}
+        </div>
+      </div>
+
+      <div style="flex:1; min-width:280px;">
+        {comuni.map((c) => (
+          <div data-comune-panel={c.slug} hidden={c.slug !== selezionato}>
+            <div style={`font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:${c.colore};`}>
+              {c.lingua} · {c.varieta}
+            </div>
+            <h2 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:38px; margin:8px 0 4px;">{c.nome}</h2>
+            <div style="font-size:13px; color:#9A9184; margin-bottom:24px;">{c.area}</div>
+
+            <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:12px;">
+              Parole registrate qui
+            </div>
+            <div style="display:flex; flex-direction:column;">
+              {voceIn(c.slug).map(({ v, forma }) => (
+                <div style="display:flex; align-items:center; gap:16px; padding:12px 0; border-top:1px solid #E4DED4;">
+                  <a href={`/parola/${v.slug}/`} style="width:120px; font-size:14px; color:#1C1A17; flex-shrink:0;">{v.italiano}</a>
+                  <span style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:18px; width:120px; flex-shrink:0;">{forma.forma}</span>
+                  <audio controls preload="none" style="height:30px; flex:1; min-width:160px;">
+                    <source src={`/audio/${forma.audio}`} type="audio/wav" />
+                  </audio>
+                  <span style="font-family:'IBM Plex Mono',monospace; font-size:11px; color:#9A9184; width:38px; flex-shrink:0; text-align:right;">{forma.durata}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+
+        <p style="font-size:12px; color:#9A9184; margin-top:24px; line-height:1.6;">
+          Dimostrazione (F0): {DEMO_DISCLAIMER}
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const targets = document.querySelectorAll<HTMLElement>('[data-comune-pin]');
+    const panels = document.querySelectorAll<HTMLElement>('[data-comune-panel]');
+
+    function select(slug: string) {
+      for (const el of targets) {
+        el.dataset.selected = el.dataset.comunePin === slug ? 'true' : 'false';
+      }
+      for (const panel of panels) {
+        panel.hidden = panel.dataset.comunePanel !== slug;
+      }
+    }
+
+    for (const el of targets) {
+      el.addEventListener('click', () => {
+        const slug = el.dataset.comunePin;
+        if (slug) select(slug);
+      });
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          const slug = el.dataset.comunePin;
+          if (slug) select(slug);
+        }
+      });
+    }
+  </script>
+</Base>
