@@ -1,13 +1,39 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Limbas.Api.Endpoints;
+using System.Threading.RateLimiting;
 using Limbas.Infrastructure;
 using Limbas.Infrastructure.Persistence;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// Dietro Caddy: l'IP vero e lo schema arrivano dalle intestazioni X-Forwarded-*.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+
+// Limiti per IP sull'accesso (il limite per utente sulle proposte è nel codice delle proposte).
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("auth-link", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = int.TryParse(builder.Configuration["RateLimits:AuthPerHour"], out var n) ? n : 20,
+            Window = TimeSpan.FromHours(1),
+        }));
+});
+
 var app = builder.Build();
+app.UseForwardedHeaders();
+app.UseRateLimiter();
+app.UseMiddleware<OriginCheckMiddleware>();
 
 // `dotnet Limbas.Api.dll project-token macondo`: crea il token di caricamento e lo mostra una volta sola.
 if (args is ["project-token", var projectSlug])
@@ -37,6 +63,8 @@ app.MapGet("/health", async (LimbasDb db, CancellationToken ct) =>
         : Results.Json(new { status = "database_unreachable" }, statusCode: 503));
 
 app.MapMacondo();
+app.MapAuth();
+app.MapTranslate();
 
 app.Run();
 return 0;

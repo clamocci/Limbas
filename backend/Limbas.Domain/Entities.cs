@@ -118,3 +118,12 @@ public class Skip
     public string LanguageCode { get; set; } = "";
     public Guid UserId { get; set; }
 }
+
+public class Session
+{
+    public Guid Id { get; set; }
+    public string TokenHash { get; set; } = "";
+    public Guid UserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+}

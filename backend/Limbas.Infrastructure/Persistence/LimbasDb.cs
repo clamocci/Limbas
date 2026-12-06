@@ -12,6 +12,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<User> Users => Set<User>();
     public DbSet<Curator> Curators => Set<Curator>();
     public DbSet<LoginToken> LoginTokens => Set<LoginToken>();
+    public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<UnitKey> UnitKeys => Set<UnitKey>();
@@ -60,6 +61,13 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.ToTable("login_tokens");
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+        });
+
+        b.Entity<Session>(e =>
+        {
+            e.ToTable("sessions");
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Project>(e =>

@@ -36,7 +36,22 @@ public class CatalogBuilder(LimbasDb db)
             app[k.Key] = textByUnit[k.UnitId];
         }
 
-        // Ringraziamenti: chi ha proposto (e, se corretta, l'autore dell'originale), solo con il consenso.
+        var contributors = await ContributorsAsync(project.Id, language, ct);
+
+        var json = JsonSerializer.Serialize(entries);
+        var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
+        return new CatalogResponse(slug, language, revision, project.SourceRevision, entries, contributors);
+    }
+
+    /// <summary>Ringraziamenti: chi ha proposto (e, se corretta, l'autore dell'originale), solo con il consenso.</summary>
+    public async Task<List<string>> ContributorsAsync(Guid projectId, string language, CancellationToken ct)
+    {
+        var approved = await (
+            from p in db.Proposals
+            join u in db.Units on p.UnitId equals u.Id
+            where u.ProjectId == projectId && u.Active && p.LanguageCode == language && p.Status == ProposalStatus.Approved
+            select new { p.AuthorId, p.OriginalProposalId, p.AuthorNameHidden }
+        ).AsNoTracking().ToListAsync(ct);
         var originalIds = approved.Where(a => a.OriginalProposalId != null).Select(a => a.OriginalProposalId!.Value).ToList();
         var originals = await db.Proposals.AsNoTracking().Where(p => originalIds.Contains(p.Id))
             .Select(p => new { p.Id, p.AuthorId, p.AuthorNameHidden }).ToListAsync(ct);
@@ -47,9 +62,6 @@ public class CatalogBuilder(LimbasDb db)
             .Where(u => authorIds.Contains(u.Id) && u.ShowName && u.ConsentAt != null && u.Nickname != null && !u.IsSuspended)
             .Select(u => u.Nickname!).Distinct().ToListAsync(ct);
         contributors.Sort(StringComparer.Ordinal);
-
-        var json = JsonSerializer.Serialize(entries);
-        var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
-        return new CatalogResponse(slug, language, revision, project.SourceRevision, entries, contributors);
+        return contributors;
     }
 }

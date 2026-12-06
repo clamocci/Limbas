@@ -77,6 +77,8 @@ services:
       Smtp__Host: mail
       Smtp__Port: 1025
       PublicBaseUrl: http://api.limbas.localhost
+      Web__BaseUrl: http://limbas.localhost
+      Web__AllowedOrigins: "http://limbas.localhost,http://localhost:4321"
     volumes:
       - audio:/var/limbas/audio
     depends_on:

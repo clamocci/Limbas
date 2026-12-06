@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Application;
+using Limbas.Domain;
+using Limbas.Infrastructure.Auth;
+using Limbas.Infrastructure.Macondo;
+using Limbas.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Limbas.Api.Endpoints;
+
+public static class TranslateEndpoints
+{
+    public const int MaxProposalsPerHour = 120;
+
+    public record ProposalRequest(string? Language, string? Text);
+    public record SkipRequest(string? Language);
+
+    public static void MapTranslate(this IEndpointRouteBuilder app)
+    {
+        // Avanzamento: pubblico.
+        app.MapGet("/v1/projects/{slug}/progress", async (string slug, LimbasDb db, CatalogBuilder catalog, CancellationToken ct) =>
+        {
+            var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
+            if (project is null) return Results.NotFound(new { error = "not_found" });
+
+            var units = await db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active)
+                .Select(u => new { u.Id, u.Section }).ToListAsync(ct);
+            var languages = await db.Languages.AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct);
+            var proposals = await db.Proposals.AsNoTracking()
+                .Where(p => db.Units.Any(u => u.Id == p.UnitId && u.ProjectId == project.Id && u.Active)
+                            && (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Pending))
+                .Select(p => new { p.UnitId, p.LanguageCode, p.Status }).ToListAsync(ct);
+
+            var result = new List<object>();
+            foreach (var l in languages)
+            {
+                var approved = proposals.Where(p => p.LanguageCode == l.Code && p.Status == ProposalStatus.Approved)
+                    .Select(p => p.UnitId).ToHashSet();
+                var pending = proposals.Where(p => p.LanguageCode == l.Code && p.Status == ProposalStatus.Pending)
+                    .Select(p => p.UnitId).ToHashSet();
+                var sections = units.GroupBy(u => u.Section ?? "Altro").OrderBy(g => g.Key, StringComparer.Ordinal)
+                    .Select(g => new { name = g.Key, total = g.Count(), approved = g.Count(u => approved.Contains(u.Id)) });
+                result.Add(new
+                {
+                    code = l.Code, name = l.Name, open = l.OpenForProposals,
+                    total = units.Count, approved = approved.Count, pending = pending.Except(approved).Count(),
+                    sections,
+                    contributors = l.OpenForProposals ? await catalog.ContributorsAsync(project.Id, l.Code, ct) : [],
+                });
+            }
+            return Results.Ok(new { project = project.Slug, languages = result });
+        });
+
+        // La prossima frase da tradurre.
+        app.MapGet("/v1/projects/{slug}/next", async (string slug, string language, string? section,
+            HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var user = await SessionCookie.UserAsync(ctx, auth);
+            if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
+            var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
+            var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == language, ct);
+            if (project is null || lang is null) return Results.NotFound(new { error = "not_found" });
+            if (!lang.OpenForProposals) return Results.Json(new { error = "language_closed" }, statusCode: 403);
+
+            var candidates = db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active
+                && (section == null || (u.Section ?? "Altro") == section)
+                && !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved)
+                && !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.AuthorId == user.Id && p.Status == ProposalStatus.Pending));
+            var notSkipped = candidates.Where(u => !db.Skips.Any(s => s.UnitId == u.Id && s.LanguageCode == language && s.UserId == user.Id));
+
+            var remaining = await notSkipped.CountAsync(ct);
+            var unit = await notSkipped.OrderByDescending(u => u.Priority).ThenBy(u => u.Text).FirstOrDefaultAsync(ct);
+            var skippedOnly = false;
+            if (unit is null)       // finite le altre, si ripropongono le saltate
+            {
+                unit = await candidates.OrderByDescending(u => u.Priority).ThenBy(u => u.Text).FirstOrDefaultAsync(ct);
+                skippedOnly = unit is not null;
+            }
+            if (unit is null) return Results.Ok(new { unit = (object?)null, proposals = Array.Empty<object>(), remaining = 0, finished = true });
+
+            var props = await db.Proposals.AsNoTracking()
+                .Where(p => p.UnitId == unit.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending && p.AuthorId != user.Id)
+                .Select(p => new
+                {
+                    id = p.Id, text = p.Text, fromApp = p.Origin == ProposalOrigin.Import,
+                    supports = db.Supports.Count(s => s.ProposalId == p.Id),
+                    supportedByMe = db.Supports.Any(s => s.ProposalId == p.Id && s.UserId == user.Id),
+                }).OrderByDescending(p => p.supports).ThenBy(p => p.text).ToListAsync(ct);
+
+            return Results.Ok(new
+            {
+                unit = new { id = unit.Id, text = unit.Text, context = unit.Context, section = unit.Section, note = unit.Note },
+                proposals = props, remaining, finished = false, repeatedSkipped = skippedOnly,
+            });
+        });
+
+        app.MapPost("/v1/units/{id:guid}/proposals", async (Guid id, ProposalRequest req, HttpContext ctx,
+            AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var (user, error) = await CompleteUser(ctx, auth);
+            if (error is not null) return error;
+            var unit = await db.Units.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.Active, ct);
+            var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == (req.Language ?? ""), ct);
+            if (unit is null || lang is null) return Results.NotFound(new { error = "not_found" });
+            if (!lang.OpenForProposals) return Results.Json(new { error = "language_closed" }, statusCode: 403);
+
+            var now = clock.GetUtcNow();
+            if (await db.Proposals.CountAsync(p => p.AuthorId == user!.Id && p.CreatedAt > now.AddHours(-1), ct) >= MaxProposalsPerHour)
+                return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
+
+            var check = TextRules.Check(unit.Text, req.Text ?? "");
+            if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
+            if (check.Normalized == TextRules.Normalize(unit.Text))
+                return Results.Json(new { error = "invalid_text", errors = new[] { "same_as_source" } }, statusCode: 422);
+
+            var duplicate = await db.Proposals.AsNoTracking().Where(p => p.UnitId == id && p.LanguageCode == lang.Code
+                && p.Text == check.Normalized && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved))
+                .Select(p => (Guid?)p.Id).FirstOrDefaultAsync(ct);
+            if (duplicate is not null) return Results.Json(new { error = "already_proposed", proposalId = duplicate }, statusCode: 409);
+
+            var proposal = new Proposal
+            {
+                Id = Guid.NewGuid(), UnitId = id, LanguageCode = lang.Code, Text = check.Normalized, AuthorId = user!.Id,
+                Origin = ProposalOrigin.User, Status = ProposalStatus.Pending, CreatedAt = now,
+            };
+            db.Proposals.Add(proposal);
+            db.ProposalEvents.Add(new ProposalEvent { Id = Guid.NewGuid(), ProposalId = proposal.Id, ToStatus = ProposalStatus.Pending, ActorId = user.Id, At = now });
+            await db.SaveChangesAsync(ct);
+            return Results.Json(new { id = proposal.Id, warnings = check.Warnings }, statusCode: 201);
+        });
+
+        app.MapPost("/v1/units/{id:guid}/skip", async (Guid id, SkipRequest req, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var (user, error) = await CompleteUser(ctx, auth);
+            if (error is not null) return error;
+            var language = req.Language ?? "";
+            if (!await db.Units.AnyAsync(u => u.Id == id && u.Active, ct) || !await db.Languages.AnyAsync(l => l.Code == language, ct))
+                return Results.NotFound(new { error = "not_found" });
+            if (!await db.Skips.AnyAsync(s => s.UnitId == id && s.LanguageCode == language && s.UserId == user!.Id, ct))
+            {
+                db.Skips.Add(new Skip { Id = Guid.NewGuid(), UnitId = id, LanguageCode = language, UserId = user!.Id });
+                try { await db.SaveChangesAsync(ct); } catch (DbUpdateException) { /* due salti insieme: va bene */ }
+            }
+            return Results.NoContent();
+        });
+
+        app.MapPost("/v1/proposals/{id:guid}/support", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var (user, error) = await CompleteUser(ctx, auth);
+            if (error is not null) return error;
+            var p = await db.Proposals.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+            if (p is null) return Results.NotFound(new { error = "not_found" });
+            if (p.Status != ProposalStatus.Pending) return Results.Json(new { error = "not_pending" }, statusCode: 409);
+            if (p.AuthorId == user!.Id) return Results.Json(new { error = "own_proposal" }, statusCode: 403);
+            if (!await db.Supports.AnyAsync(s => s.ProposalId == id && s.UserId == user.Id, ct))
+            {
+                db.Supports.Add(new Support { ProposalId = id, UserId = user.Id });
+                try { await db.SaveChangesAsync(ct); } catch (DbUpdateException) { }
+            }
+            return Results.Ok(new { supports = await db.Supports.CountAsync(s => s.ProposalId == id, ct) });
+        });
+
+        app.MapDelete("/v1/proposals/{id:guid}/support", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var (user, error) = await CompleteUser(ctx, auth);
+            if (error is not null) return error;
+            await db.Supports.Where(s => s.ProposalId == id && s.UserId == user!.Id).ExecuteDeleteAsync(ct);
+            return Results.Ok(new { supports = await db.Supports.CountAsync(s => s.ProposalId == id, ct) });
+        });
+
+        // L'autore ritira una proposta finché è in attesa.
+        app.MapPost("/v1/proposals/{id:guid}/withdraw", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var (user, error) = await CompleteUser(ctx, auth);
+            if (error is not null) return error;
+            var now = clock.GetUtcNow();
+            var changed = await db.Proposals.Where(p => p.Id == id && p.AuthorId == user!.Id && p.Status == ProposalStatus.Pending)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProposalStatus.Withdrawn), ct);
+            if (changed == 0) return Results.Json(new { error = "not_withdrawable" }, statusCode: 409);
+            db.ProposalEvents.Add(new ProposalEvent { Id = Guid.NewGuid(), ProposalId = id, FromStatus = ProposalStatus.Pending, ToStatus = ProposalStatus.Withdrawn, ActorId = user!.Id, At = now });
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        // Dopo l'approvazione si toglie il proprio nome, non la frase.
+        app.MapPost("/v1/proposals/{id:guid}/hide-name", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var (user, error) = await CompleteUser(ctx, auth);
+            if (error is not null) return error;
+            var changed = await db.Proposals.Where(p => p.Id == id && p.AuthorId == user!.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.AuthorNameHidden, true), ct);
+            return changed == 0 ? Results.NotFound(new { error = "not_found" }) : Results.NoContent();
+        });
+
+        app.MapGet("/v1/me/proposals", async (HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var user = await SessionCookie.UserAsync(ctx, auth);
+            if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
+            var mine = await (from p in db.Proposals.AsNoTracking()
+                              join u in db.Units on p.UnitId equals u.Id
+                              where p.AuthorId == user.Id
+                              orderby p.CreatedAt descending
+                              select new
+                              {
+                                  p.Id, p.UnitId, UnitText = u.Text, u.Context, p.LanguageCode, p.Text, p.Status, p.RejectionReason,
+                                  p.CreatedAt, p.AuthorNameHidden,
+                                  Supports = db.Supports.Count(s => s.ProposalId == p.Id),
+                                  Corrected = db.Proposals.Where(c => c.OriginalProposalId == p.Id && c.Status == ProposalStatus.Approved)
+                                      .Select(c => c.Text).FirstOrDefault(),
+                              }).ToListAsync(ct);
+            return Results.Ok(mine.Select(p => new
+            {
+                id = p.Id, unitText = p.UnitText, context = p.Context, language = p.LanguageCode, text = p.Text,
+                status = p.Corrected != null ? "approved_corrected" : p.Status.ToString().ToLowerInvariant(),
+                correctedText = p.Corrected, rejectionReason = p.RejectionReason, createdAt = p.CreatedAt,
+                supports = p.Supports, nameHidden = p.AuthorNameHidden,
+            }));
+        });
+    }
+
+    /// <summary>Scrivere richiede un profilo completo (soprannome e consenso).</summary>
+    private static async Task<(User?, IResult?)> CompleteUser(HttpContext ctx, AuthService auth)
+    {
+        var user = await SessionCookie.UserAsync(ctx, auth);
+        if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401));
+        if (user.ConsentAt is null || string.IsNullOrEmpty(user.Nickname))
+            return (null, Results.Json(new { error = "profile_incomplete" }, statusCode: 403));
+        return (user, null);
+    }
+}

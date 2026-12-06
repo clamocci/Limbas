@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Application;
+using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Macondo;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +23,8 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<SourceImporter>();
         services.AddScoped<CatalogBuilder>();
+        services.AddScoped<AuthService>();
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
         return services;
     }
 }
