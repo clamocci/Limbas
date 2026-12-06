@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Limbas.Api/Limbas.Api.csproj" />
+  <Project Path="Limbas.Application/Limbas.Application.csproj" />
+  <Project Path="Limbas.Contracts/Limbas.Contracts.csproj" />
+  <Project Path="Limbas.Domain/Limbas.Domain.csproj" />
+  <Project Path="Limbas.Infrastructure/Limbas.Infrastructure.csproj" />
+  <Project Path="Limbas.Tests/Limbas.Tests.csproj" />
+</Solution>

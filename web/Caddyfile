@@ -1,0 +1,14 @@
+{
+	admin off
+	auto_https off
+}
+:4321 {
+	root * /srv
+	encode gzip
+	try_files {path} {path}/ {path}.html
+	file_server
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+}

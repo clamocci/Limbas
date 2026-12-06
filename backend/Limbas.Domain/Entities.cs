@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+namespace Limbas.Domain;
+
+public enum ProposalStatus { Pending, Approved, Rejected, Withdrawn, Superseded }
+public enum ProposalOrigin { User, Import }
+
+public class Language
+{
+    public string Code { get; set; } = "";          // ISO 639-3: sdc, src, sro, sdn
+    public string Name { get; set; } = "";
+    public bool OpenForProposals { get; set; }
+    public string? OrthographyRules { get; set; }
+}
+
+public class User
+{
+    public Guid Id { get; set; }
+    public string Email { get; set; } = "";
+    public string? Nickname { get; set; }
+    public bool ShowName { get; set; }
+    public bool IsAdmin { get; set; }
+    public bool IsSuspended { get; set; }
+    public string? ConsentVersion { get; set; }
+    public DateTimeOffset? ConsentAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public class Curator
+{
+    public Guid UserId { get; set; }
+    public string LanguageCode { get; set; } = "";
+}
+
+public class LoginToken
+{
+    public Guid Id { get; set; }
+    public string TokenHash { get; set; } = "";
+    public Guid UserId { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? UsedAt { get; set; }
+}
+
+public class Project
+{
+    public Guid Id { get; set; }
+    public string Slug { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? UploadTokenHash { get; set; }
+    public string? SourceRevision { get; set; }
+}
+
+public class Unit
+{
+    public Guid Id { get; set; }
+    public Guid ProjectId { get; set; }
+    public string Text { get; set; } = "";
+    public string Context { get; set; } = "";       // vuoto, mai null
+    public string? Section { get; set; }
+    public string? Note { get; set; }
+    public int Priority { get; set; }
+    public bool Active { get; set; } = true;
+    public List<UnitKey> Keys { get; set; } = [];
+}
+
+public class UnitKey
+{
+    public Guid Id { get; set; }
+    public Guid UnitId { get; set; }
+    public Guid ProjectId { get; set; }
+    public string App { get; set; } = "";
+    public string Key { get; set; } = "";
+}
+
+public class Proposal
+{
+    public Guid Id { get; set; }
+    public Guid UnitId { get; set; }
+    public string LanguageCode { get; set; } = "";
+    public string Text { get; set; } = "";
+    public Guid? AuthorId { get; set; }
+    public ProposalOrigin Origin { get; set; }
+    public ProposalStatus Status { get; set; } = ProposalStatus.Pending;
+    public string? RejectionReason { get; set; }
+    public Guid? CuratorId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public Guid? OriginalProposalId { get; set; }
+}
+
+public class Support
+{
+    public Guid ProposalId { get; set; }
+    public Guid UserId { get; set; }
+}
+
+public class Skip
+{
+    public Guid Id { get; set; }
+    public Guid UnitId { get; set; }
+    public string LanguageCode { get; set; } = "";
+    public Guid UserId { get; set; }
+}

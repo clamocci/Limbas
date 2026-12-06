@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Limbas.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
+    {
+        // La stringa si legge quando serve, non qui: i test possono sostituirla dopo.
+        services.AddDbContext<LimbasDb>((sp, o) =>
+        {
+            var cs = sp.GetRequiredService<IConfiguration>().GetConnectionString("LimbasDb")
+                     ?? throw new InvalidOperationException("Manca ConnectionStrings:LimbasDb.");
+            o.UseNpgsql(cs, n => n.MigrationsHistoryTable("__ef_migrations", LimbasDb.Schema));
+        });
+        return services;
+    }
+}

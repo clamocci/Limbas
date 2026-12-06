@@ -70,6 +70,7 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      Database__MigrateOnStartup: "true"
       ASPNETCORE_HTTP_PORTS: 8080
       ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-limbas_dev};Username=${POSTGRES_USER:-limbas_api_user};Password=${POSTGRES_PASSWORD:-limbas_api_dev_password}"
       Audio__StoragePath: /var/limbas/audio
@@ -85,11 +86,12 @@ services:
   web:
     profiles: [app]
     build:
-      context: ../web
+      context: ..
+      dockerfile: web/Dockerfile
     container_name: limbas-web
     restart: unless-stopped
     environment:
-      PUBLIC_API_BASE: http://api.limbas.localhost
+      PUBLIC_API_BASE: /api
     depends_on: [api]
     networks: [limbas]
 

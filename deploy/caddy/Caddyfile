@@ -32,7 +32,13 @@
 # Sito pubblico
 http://limbas.localhost, http://www.limbas.localhost {
 	import nonancora
-	reverse_proxy web:4321
+	# D8: l'API si chiama su /api dello stesso host; Caddy toglie /api e inoltra.
+	handle_path /api/* {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy web:4321
+	}
 }
 
 # API pubbliche + console dei curatori (stesso host applicativo)

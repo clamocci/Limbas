@@ -4,6 +4,7 @@
 
 - Lo **sviluppo** (codice, test, migration, CI, script) lo fa sempre **Sonnet**.
 - I **mockup** (e ogni modifica di aspetto di pagine o design) li fa sempre **Opus**.
+- Le **review** (del codice e di ogni altro lavoro) le fa sempre **Opus**.
 - Non scambiarli, in nessun piano o attività.
 
 ## Generale
