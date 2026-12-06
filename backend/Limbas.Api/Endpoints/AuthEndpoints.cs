@@ -80,7 +80,7 @@ public static class AuthEndpoints
             await db.Skips.Where(s => s.UserId == user.Id).ExecuteDeleteAsync(ct);
             await db.Curators.Where(c => c.UserId == user.Id).ExecuteDeleteAsync(ct);
             var pending = await db.Proposals.Where(p => p.AuthorId == user.Id && p.Status == ProposalStatus.Pending).Select(p => p.Id).ToListAsync(ct);
-            await db.Proposals.Where(p => pending.Contains(p.Id))
+            await db.Proposals.Where(p => pending.Contains(p.Id) && p.Status == ProposalStatus.Pending)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProposalStatus.Withdrawn), ct);
             var now = clock.GetUtcNow();
             db.ProposalEvents.AddRange(pending.Select(id => new ProposalEvent

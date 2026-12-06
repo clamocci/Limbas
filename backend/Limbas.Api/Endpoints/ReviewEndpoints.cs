@@ -92,9 +92,17 @@ public static class ReviewEndpoints
                 if (corrected == proposal!.Text) corrected = null;       // «correzione» uguale all'originale: è un'approvazione semplice
             }
 
+            if (corrected is null && string.IsNullOrWhiteSpace(req.Text))
+            {
+                var unitText = await db.Units.AsNoTracking().Where(u => u.Id == proposal!.UnitId).Select(u => u.Text).SingleAsync(ct);
+                if (!TextRules.Check(unitText, proposal!.Text).Ok) return Results.Json(new { error = "invalid_text" }, statusCode: 422);
+            }
+
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             // Una sola decisione alla volta per frase: due approvazioni insieme vanno in fila.
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {proposal!.UnitId} FOR UPDATE", ct);
+            // Si bloccano anche le proposte della frase: un ritiro fatto nello stesso momento aspetta e poi trova la proposta già decisa.
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.proposals WHERE \"UnitId\" = {proposal!.UnitId} AND \"LanguageCode\" = {proposal.LanguageCode} FOR UPDATE", ct);
             var fresh = await db.Proposals.SingleAsync(p => p.Id == id, ct);
             if (fresh.Status != ProposalStatus.Pending) return Results.Json(new { error = "already_decided" }, statusCode: 409);
 
@@ -142,6 +150,8 @@ public static class ReviewEndpoints
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {proposal!.UnitId} FOR UPDATE", ct);
+            // Si bloccano anche le proposte della frase: un ritiro fatto nello stesso momento aspetta e poi trova la proposta già decisa.
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.proposals WHERE \"UnitId\" = {proposal!.UnitId} AND \"LanguageCode\" = {proposal.LanguageCode} FOR UPDATE", ct);
             var fresh = await db.Proposals.SingleAsync(p => p.Id == id, ct);
             if (fresh.Status != ProposalStatus.Pending) return Results.Json(new { error = "already_decided" }, statusCode: 409);
             fresh.Status = ProposalStatus.Rejected;
@@ -170,6 +180,9 @@ public static class ReviewEndpoints
                 return Results.Json(new { error = "not_undoable" }, statusCode: 409);
 
             var was = p.Status;
+            var decidedAt = p.DecidedAt!.Value;
+            if (was == ProposalStatus.Rejected && await db.Proposals.AnyAsync(x => x.UnitId == p.UnitId && x.LanguageCode == p.LanguageCode && x.Status == ProposalStatus.Approved, ct))
+                return Results.Json(new { error = "not_undoable" }, statusCode: 409);
             var isCorrection = p.OriginalProposalId != null && p.Status == ProposalStatus.Approved && p.AuthorId == user.Id;
             // 1) la decisione stessa (prima di rimettere in piedi un'eventuale vecchia approvata)
             p.Status = isCorrection ? ProposalStatus.Withdrawn : ProposalStatus.Pending;
@@ -181,7 +194,7 @@ public static class ReviewEndpoints
 
             // 2) ciò che quella scelta aveva messo da parte torna com'era
             var reason = $"scelta:{id}";
-            var moved = await db.ProposalEvents.Where(e => e.Reason == reason && e.ToStatus == ProposalStatus.Superseded).ToListAsync(ct);
+            var moved = was != ProposalStatus.Approved ? [] : await db.ProposalEvents.Where(e => e.Reason == reason && e.ToStatus == ProposalStatus.Superseded && e.At >= decidedAt).ToListAsync(ct);
             foreach (var e in moved)
             {
                 var o = await db.Proposals.SingleAsync(x => x.Id == e.ProposalId, ct);
@@ -216,6 +229,7 @@ public static class ReviewEndpoints
     {
         var user = await SessionCookie.UserAsync(ctx, auth);
         if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401), null);
+        if (user.ConsentAt is null || user.Nickname is null) return (null, Results.Json(new { error = "profile_incomplete" }, statusCode: 403), null);
         var p = await db.Proposals.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         if (p is null) return (null, Results.NotFound(new { error = "not_found" }), null);
         // La lingua si legge dalla proposta, non dalla richiesta: un curatore non può decidere su una lingua non sua.

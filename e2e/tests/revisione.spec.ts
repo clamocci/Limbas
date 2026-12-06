@@ -54,6 +54,17 @@ test('giro completo: carica, propone, il curatore approva e la frase è nel cata
   await expect(cur.locator('.scelta', { hasText: `${run}-ok` })).toHaveCount(1);
   await expect.poll(async () => JSON.stringify(await (await fetch(`${API}/api/v1/catalogs/macondo/sdc/latest`)).json())).not.toContain(prima);
 
+  // correzione + «Annulla»: toglie la correzione dal catalogo (si annulla la proposta nuova, non l'originale)
+  await cur.goto(`/revisione/?lingua=sdc&q=${run}-ok`);
+  await cur.locator('.scelta', { hasText: `${run}-ok` }).click();
+  await cur.getByRole('button', { name: /^Correggi/ }).first().click();
+  await cur.locator('#correzione').fill(`${prima} corretta`);
+  await cur.locator('#ok-corr').click();
+  await expect(cur.locator('#fatto')).toBeVisible();
+  await expect.poll(async () => JSON.stringify(await (await fetch(`${API}/api/v1/catalogs/macondo/sdc/latest`)).json())).toContain(`${prima} corretta`);
+  await cur.getByRole('button', { name: 'Annulla', exact: true }).click();
+  await expect.poll(async () => JSON.stringify(await (await fetch(`${API}/api/v1/catalogs/macondo/sdc/latest`)).json())).not.toContain(`${prima} corretta`);
+
   // ---- rifiuta la seconda con un motivo, che il volontario poi legge ------------------------
   await cur.goto(`/revisione/?lingua=sdc&q=${run}-no`);
   await cur.locator('.scelta', { hasText: `${run}-no` }).click();

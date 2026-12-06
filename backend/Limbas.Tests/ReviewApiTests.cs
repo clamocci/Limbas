@@ -422,6 +422,21 @@ public class ReviewApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Annullare_un_rifiuto_non_si_puo_se_la_frase_ha_gia_una_approvata()
+    {
+        await Load(U("Uno", 1, "A"));
+        var (cur, _, _) = await SignIn("cur", curator: ["sdc"]);
+        var (a, _, _) = await SignIn("a");
+        var p1 = await Propose(a, "A", "[ESEMPIO] uno");
+        var p2 = await Propose(a, "A", "[ESEMPIO] due");
+        Assert.Equal(HttpStatusCode.NoContent, (await Reject(cur, p1, "no")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Approve(cur, p2)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Undo(cur, p1)).StatusCode);
+        Assert.Equal(ProposalStatus.Rejected, await Status(p1));
+        Assert.Equal(ProposalStatus.Approved, await Status(p2));
+    }
+
+    [Fact]
     public async Task La_coda_conta_le_decisioni_delle_ultime_24_ore()
     {
         await Load(U("Uno", 2, "A"), U("Due", 1, "B"));

@@ -198,6 +198,7 @@ import '../../styles/traduci.css';
       if (r.status === 403) { $('lavoro').hidden = true; fail('Questa pagina è per i curatori di questa lingua.'); return; }
       if (!r.ok) { fail('Non riesco a leggere la coda. Riprova fra poco.'); return; }
       q = r.data;
+      if (q.unit && q.proposals.length === 0) { skipped.push(q.unit.id); return load(); }
       render();
     }
 
@@ -208,15 +209,20 @@ import '../../styles/traduci.css';
     }
 
     async function decide(path: string, body: unknown, msg: string) {
-      if (busy || !q?.unit) return;
+      if (busy || !q?.unit || !q.proposals[sel]) return;
       busy = true;
-      const id = q.proposals[sel].id;
-      const r = await api(`/v1/proposals/${id}/${path}`, { method: 'POST', body });
-      busy = false;
-      if (r.ok) { done(msg, id); await load(); }
-      else if (r.status === 409) { fail('Qualcun altro ha già deciso su questa frase. Ecco la prossima.'); await load(); }
-      else if (r.status === 422) fail('Il testo corretto non va bene: controlla segnaposto e tag.');
-      else fail('Non sono riuscito a salvare. Riprova.');
+      try {
+        const id = q.proposals[sel].id;
+        const r = await api(`/v1/proposals/${id}/${path}`, { method: 'POST', body });
+        if (r.ok) {
+          done(msg, path === 'approve' && r.data?.approvedId ? r.data.approvedId : id);
+          await load();
+          $('fatto').scrollIntoView({ block: 'start' });        // da telefono «Annulla» deve restare in vista
+        } else if (r.status === 409) { await load(); fail('Qualcun altro ha già deciso su questa frase. Ecco la prossima.'); }
+        else if (r.status === 403) fail('Prima completa il tuo profilo (soprannome e consenso).');
+        else if (r.status === 422) fail('Il testo corretto non va bene: controlla segnaposto e tag.');
+        else fail('Non sono riuscito a salvare. Riprova.');
+      } finally { busy = false; }
     }
 
     const nome = () => q?.unit?.text ?? '';
@@ -252,7 +258,7 @@ import '../../styles/traduci.css';
     });
 
     document.addEventListener('keydown', (e) => {
-      if (!q?.unit) return;
+      if (!q?.unit || e.repeat || e.isComposing) return;
       const typing = (e.target as HTMLElement).matches('textarea, input');
       if (e.key === 'Escape' && modo !== 'decidi') { e.preventDefault(); return setMode('decidi'); }
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && modo !== 'decidi') { e.preventDefault(); return void conferma(); }
