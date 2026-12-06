@@ -16,6 +16,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<UnitKey> UnitKeys => Set<UnitKey>();
     public DbSet<Proposal> Proposals => Set<Proposal>();
+    public DbSet<ProposalEvent> ProposalEvents => Set<ProposalEvent>();
     public DbSet<Support> Supports => Set<Support>();
     public DbSet<Skip> Skips => Set<Skip>();
 
@@ -39,7 +40,9 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
         b.Entity<User>(e =>
         {
             e.ToTable("users");
-            e.HasIndex(x => x.Email).IsUnique();
+            e.Property(x => x.NormalizedEmail)
+                .HasComputedColumnSql("lower(btrim(\"Email\"))", stored: true);
+            e.HasIndex(x => x.NormalizedEmail).IsUnique();
             e.Property(x => x.Email).HasMaxLength(320);
             e.Property(x => x.Nickname).HasMaxLength(60);
         });
@@ -69,17 +72,21 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
         b.Entity<Unit>(e =>
         {
             e.ToTable("units");
-            e.HasIndex(x => new { x.ProjectId, x.Text, x.Context }).IsUnique();
+            e.Property(x => x.TextHash)
+                .HasComputedColumnSql("limbas.text_hash(\"Text\")", stored: true);
+            e.HasIndex(x => new { x.ProjectId, x.TextHash, x.Context }).IsUnique();
             e.Property(x => x.Context).HasDefaultValue("");
-            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId);
-            e.HasMany(x => x.Keys).WithOne().HasForeignKey(k => k.UnitId);
+            e.HasAlternateKey(x => new { x.Id, x.ProjectId });
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            // La chiave porta lo stesso progetto dell'unità: lo garantisce la chiave esterna composta.
+            e.HasMany(x => x.Keys).WithOne().HasForeignKey(k => new { k.UnitId, k.ProjectId })
+                .HasPrincipalKey(u => new { u.Id, u.ProjectId }).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<UnitKey>(e =>
         {
             e.ToTable("unit_keys");
             e.HasIndex(x => new { x.ProjectId, x.App, x.Key }).IsUnique();
-            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId);
         });
 
         b.Entity<Proposal>(e =>
@@ -87,8 +94,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.ToTable("proposals");
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Origin).HasConversion<string>().HasMaxLength(20);
-            e.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId);
-            e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode);
+            e.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.AuthorId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.CuratorId);
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.OriginalProposalId);
@@ -98,6 +105,16 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
                 .HasFilter("\"Status\" = 'Approved'")
                 .HasDatabaseName("ux_proposals_one_approved");
             e.HasIndex(x => new { x.LanguageCode, x.Status });
+        });
+
+        b.Entity<ProposalEvent>(e =>
+        {
+            e.ToTable("proposal_events");
+            e.Property(x => x.FromStatus).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ToStatus).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => x.ProposalId);
+            e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ActorId);
         });
 
         b.Entity<Support>(e =>
@@ -111,6 +128,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
         b.Entity<Skip>(e =>
         {
             e.ToTable("skips");
+            e.Property(x => x.LanguageCode).HasMaxLength(3);
+            e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode);
             e.HasIndex(x => new { x.UnitId, x.LanguageCode, x.UserId }).IsUnique();
             e.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);

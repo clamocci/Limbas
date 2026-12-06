@@ -16,6 +16,8 @@ public class User
 {
     public Guid Id { get; set; }
     public string Email { get; set; } = "";
+    /// <summary>Generata dal database: minuscole, senza spazi ai lati. Garantisce un solo account per email.</summary>
+    public string? NormalizedEmail { get; private set; }
     public string? Nickname { get; set; }
     public bool ShowName { get; set; }
     public bool IsAdmin { get; set; }
@@ -54,6 +56,8 @@ public class Unit
     public Guid Id { get; set; }
     public Guid ProjectId { get; set; }
     public string Text { get; set; } = "";
+    /// <summary>sha256 del testo, generato dal database: l'unicità non passa dal testo, che può essere lungo.</summary>
+    public string? TextHash { get; private set; }
     public string Context { get; set; } = "";       // vuoto, mai null
     public string? Section { get; set; }
     public string? Note { get; set; }
@@ -85,6 +89,20 @@ public class Proposal
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? DecidedAt { get; set; }
     public Guid? OriginalProposalId { get; set; }
+    /// <summary>Dopo l'approvazione l'autore può togliere il proprio nome, non la frase.</summary>
+    public bool AuthorNameHidden { get; set; }
+}
+
+/// <summary>Storia delle decisioni: ogni cambio di stato resta, con chi e quando.</summary>
+public class ProposalEvent
+{
+    public Guid Id { get; set; }
+    public Guid ProposalId { get; set; }
+    public ProposalStatus? FromStatus { get; set; }
+    public ProposalStatus ToStatus { get; set; }
+    public Guid? ActorId { get; set; }
+    public string? Reason { get; set; }
+    public DateTimeOffset At { get; set; }
 }
 
 public class Support

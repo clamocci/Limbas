@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <Solution>
   <Project Path="Limbas.Api/Limbas.Api.csproj" />
   <Project Path="Limbas.Application/Limbas.Application.csproj" />

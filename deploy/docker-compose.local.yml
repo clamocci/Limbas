@@ -90,8 +90,6 @@ services:
       dockerfile: web/Dockerfile
     container_name: limbas-web
     restart: unless-stopped
-    environment:
-      PUBLIC_API_BASE: /api
     depends_on: [api]
     networks: [limbas]
 

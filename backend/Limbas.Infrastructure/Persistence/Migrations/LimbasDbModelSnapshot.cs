@@ -160,6 +160,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AuthorId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AuthorNameHidden")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -214,6 +217,42 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.ToTable("proposals", "limbas");
                 });
 
+            modelBuilder.Entity("Limbas.Domain.ProposalEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FromStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("ProposalId");
+
+                    b.ToTable("proposal_events", "limbas");
+                });
+
             modelBuilder.Entity("Limbas.Domain.Skip", b =>
                 {
                     b.Property<Guid>("Id")
@@ -222,7 +261,8 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("LanguageCode")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
 
                     b.Property<Guid>("UnitId")
                         .HasColumnType("uuid");
@@ -231,6 +271,8 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("LanguageCode");
 
                     b.HasIndex("UserId");
 
@@ -286,9 +328,14 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("TextHash")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("limbas.text_hash(\"Text\")", true);
+
                     b.HasKey("Id");
 
-                    b.HasIndex("ProjectId", "Text", "Context")
+                    b.HasIndex("ProjectId", "TextHash", "Context")
                         .IsUnique();
 
                     b.ToTable("units", "limbas");
@@ -316,7 +363,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UnitId");
+                    b.HasIndex("UnitId", "ProjectId");
 
                     b.HasIndex("ProjectId", "App", "Key")
                         .IsUnique();
@@ -354,12 +401,17 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<string>("NormalizedEmail")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(btrim(\"Email\"))", true);
+
                     b.Property<bool>("ShowName")
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Email")
+                    b.HasIndex("NormalizedEmail")
                         .IsUnique();
 
                     b.ToTable("users", "limbas");
@@ -402,7 +454,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.HasOne("Limbas.Domain.Language", null)
                         .WithMany()
                         .HasForeignKey("LanguageCode")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("Limbas.Domain.Proposal", null)
@@ -412,12 +464,31 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.HasOne("Limbas.Domain.Unit", null)
                         .WithMany()
                         .HasForeignKey("UnitId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.ProposalEvent", b =>
+                {
+                    b.HasOne("Limbas.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId");
+
+                    b.HasOne("Limbas.Domain.Proposal", null)
+                        .WithMany()
+                        .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("Limbas.Domain.Skip", b =>
                 {
+                    b.HasOne("Limbas.Domain.Language", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Limbas.Domain.Unit", null)
                         .WithMany()
                         .HasForeignKey("UnitId")
@@ -451,22 +522,17 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.HasOne("Limbas.Domain.Project", null)
                         .WithMany()
                         .HasForeignKey("ProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("Limbas.Domain.UnitKey", b =>
                 {
-                    b.HasOne("Limbas.Domain.Project", null)
-                        .WithMany()
-                        .HasForeignKey("ProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("Limbas.Domain.Unit", null)
                         .WithMany("Keys")
-                        .HasForeignKey("UnitId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("UnitId", "ProjectId")
+                        .HasPrincipalKey("Id", "ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

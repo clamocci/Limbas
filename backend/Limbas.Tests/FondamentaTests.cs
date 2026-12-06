@@ -63,17 +63,94 @@ public class FondamentaTests(PostgresFixture pg)
     }
 
     [Fact]
-    public async Task Unita_e_chiavi_sono_uniche()
+    public async Task Le_unita_sono_uniche_per_testo_e_contesto_anche_con_testi_lunghi()
     {
         await using var db = pg.NewDb();
         var progetto = await db.Projects.SingleAsync(p => p.Slug == "macondo");
-        var testo = "Chiudi " + Guid.NewGuid();
-        db.Units.Add(new Unit { Id = Guid.NewGuid(), ProjectId = progetto.Id, Text = testo, Context = "" });
-        db.Units.Add(new Unit { Id = Guid.NewGuid(), ProjectId = progetto.Id, Text = testo, Context = "negozio" });
+        var lungo = new string('a', 5000) + Guid.NewGuid();   // oltre il limite di un indice btree sul testo
+        db.Units.Add(new Unit { Id = Guid.NewGuid(), ProjectId = progetto.Id, Text = lungo, Context = "" });
+        db.Units.Add(new Unit { Id = Guid.NewGuid(), ProjectId = progetto.Id, Text = lungo, Context = "negozio" });
         await db.SaveChangesAsync();   // stesso testo, contesto diverso: ammesso
 
         await using var db2 = pg.NewDb();
-        db2.Units.Add(new Unit { Id = Guid.NewGuid(), ProjectId = progetto.Id, Text = testo, Context = "" });
+        db2.Units.Add(new Unit { Id = Guid.NewGuid(), ProjectId = progetto.Id, Text = lungo, Context = "" });
         await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Il_contesto_non_e_mai_null_e_di_base_e_vuoto()
+    {
+        await using var db = pg.NewDb();
+        var progetto = await db.Projects.SingleAsync(p => p.Slug == "macondo");
+        var testo = "Ctx " + Guid.NewGuid();
+        await Assert.ThrowsAnyAsync<Exception>(() => db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO limbas.units (\"Id\",\"ProjectId\",\"Text\",\"Context\",\"Priority\",\"Active\") VALUES (gen_random_uuid(), {0}, {1}, NULL, 0, true)",
+            progetto.Id, testo));
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO limbas.units (\"Id\",\"ProjectId\",\"Text\",\"Priority\",\"Active\") VALUES (gen_random_uuid(), {0}, {1}, 0, true)",
+            progetto.Id, testo);
+        Assert.Equal("", (await db.Units.SingleAsync(u => u.Text == testo)).Context);
+    }
+
+    [Fact]
+    public async Task Le_chiavi_sono_uniche_per_progetto_app_e_chiave()
+    {
+        await using var db = pg.NewDb();
+        var progetto = await db.Projects.SingleAsync(p => p.Slug == "macondo");
+        var chiave = "K." + Guid.NewGuid();
+        var u1 = new Unit { Id = Guid.NewGuid(), ProjectId = progetto.Id, Text = "Uno " + Guid.NewGuid() };
+        var u2 = new Unit { Id = Guid.NewGuid(), ProjectId = progetto.Id, Text = "Due " + Guid.NewGuid() };
+        u1.Keys.Add(new UnitKey { Id = Guid.NewGuid(), ProjectId = progetto.Id, App = "ionic", Key = chiave });
+        u1.Keys.Add(new UnitKey { Id = Guid.NewGuid(), ProjectId = progetto.Id, App = "webapp", Key = chiave });
+        db.Units.AddRange(u1, u2);
+        await db.SaveChangesAsync();   // stessa chiave in app diverse: ammesso
+
+        await using var db2 = pg.NewDb();
+        db2.UnitKeys.Add(new UnitKey { Id = Guid.NewGuid(), UnitId = u2.Id, ProjectId = progetto.Id, App = "ionic", Key = chiave });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Una_chiave_non_puo_avere_un_progetto_diverso_da_quello_della_sua_unita()
+    {
+        await using var db = pg.NewDb();
+        var macondo = await db.Projects.SingleAsync(p => p.Slug == "macondo");
+        var altro = new Project { Id = Guid.NewGuid(), Slug = "altro-" + Guid.NewGuid().ToString("N")[..8], Name = "Altro" };
+        var unita = new Unit { Id = Guid.NewGuid(), ProjectId = macondo.Id, Text = "P " + Guid.NewGuid() };
+        db.AddRange(altro, unita);
+        await db.SaveChangesAsync();
+
+        await using var db2 = pg.NewDb();
+        db2.UnitKeys.Add(new UnitKey { Id = Guid.NewGuid(), UnitId = unita.Id, ProjectId = altro.Id, App = "x", Key = "y" });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task L_email_e_unica_senza_badare_a_maiuscole_e_spazi()
+    {
+        await using var db = pg.NewDb();
+        var n = Guid.NewGuid().ToString("N")[..8];
+        db.Users.Add(new User { Id = Guid.NewGuid(), Email = $"Maria.{n}@esempio.it", CreatedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+
+        await using var db2 = pg.NewDb();
+        db2.Users.Add(new User { Id = Guid.NewGuid(), Email = $"  MARIA.{n}@Esempio.IT ", CreatedAt = DateTimeOffset.UtcNow });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Non_si_cancella_un_unita_che_ha_proposte()
+    {
+        await using var db = pg.NewDb();
+        var progetto = await db.Projects.SingleAsync(p => p.Slug == "macondo");
+        var unita = new Unit { Id = Guid.NewGuid(), ProjectId = progetto.Id, Text = "Del " + Guid.NewGuid() };
+        db.Units.Add(unita);
+        db.Proposals.Add(new Proposal { Id = Guid.NewGuid(), UnitId = unita.Id, LanguageCode = "sdc", Text = "ESEMPIO",
+            Origin = ProposalOrigin.Import, Status = ProposalStatus.Approved, CreatedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+
+        await using var db2 = pg.NewDb();
+        db2.Units.Remove(await db2.Units.SingleAsync(u => u.Id == unita.Id));
+        await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());   // D3: mai cancellata
     }
 }
