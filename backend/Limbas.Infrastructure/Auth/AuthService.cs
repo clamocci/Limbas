@@ -32,7 +32,12 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         {
             user = new User { Id = Guid.NewGuid(), Email = normalizedEmail, CreatedAt = now };
             db.Users.Add(user);
-            await db.SaveChangesAsync(ct);
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateException)      // due richieste insieme per lo stesso indirizzo nuovo: vince la prima
+            {
+                db.Entry(user).State = EntityState.Detached;
+                user = await db.Users.SingleAsync(u => u.NormalizedEmail == normalizedEmail, ct);
+            }
         }
         if (user.IsSuspended) return;
 
@@ -66,6 +71,11 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         var userId = await db.LoginTokens.Where(t => t.TokenHash == hash).Select(t => t.UserId).SingleAsync(ct);
         var user = await db.Users.SingleAsync(u => u.Id == userId, ct);
         if (user.IsSuspended) return null;
+        if (user.EmailConfirmedAt is null)
+        {
+            user.EmailConfirmedAt = now;
+            await db.SaveChangesAsync(ct);
+        }
 
         var session = "ses_" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
         db.Sessions.Add(new Session

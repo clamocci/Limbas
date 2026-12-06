@@ -13,12 +13,17 @@ export type Me = {
 export type ApiResult<T = any> = { ok: boolean; status: number; data: T };
 
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<ApiResult<T>> {
-  const res = await fetch('/api' + path, {
-    method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
-    credentials: 'same-origin',
-    headers: init.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch('/api' + path, {
+      method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
+      credentials: 'same-origin',
+      headers: init.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    });
+  } catch {
+    return { ok: false, status: 0, data: null as T };      // rete assente: le pagine mostrano un messaggio
+  }
   let data: any = null;
   if (res.status !== 204) {
     try { data = await res.json(); } catch { data = null; }
@@ -60,6 +65,9 @@ export function parts(text: string): string[] {
   return [...text.matchAll(TOKENS)].map((m) => m[0]);
 }
 
+/** Lo stesso limite del server (TextRules.MaxLength). */
+export const maxLength = (source: string) => Math.max(1000, source.length * 5);
+
 const norm = (s: string) => s.normalize('NFC');
 const sameMultiset = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 const edges = (s: string) => (s.trim() ? [s.slice(0, s.length - s.trimStart().length), s.slice(s.trimEnd().length)] : ['', '']).join('|');
@@ -71,6 +79,7 @@ export function checkText(source: string, translation: string): string[] {
   const errors: string[] = [];
   if (!tr.trim()) return ['empty'];
   if (edges(tr) !== edges(src)) errors.push('surrounding_whitespace');
+  if (tr.length > maxLength(src)) errors.push('too_long');
   if (!sameMultiset(src.match(PLACEHOLDER) ?? [], tr.match(PLACEHOLDER) ?? [])) errors.push('placeholders_mismatch');
   const norm2 = (t: string) => (t.match(TAG) ?? []).map((x) => x.replace(/\s+/g, ' ').replace(/ >/g, '>').replace(/ \/>/g, '/>'));
   if (!sameMultiset(norm2(src), norm2(tr))) errors.push('html_mismatch');
@@ -94,6 +103,8 @@ export function errorMessage(code: string, source: string, translation: string):
       return 'Le parti tra < e > devono restare identiche all\'italiano: copiale così come sono.';
     case 'same_as_source':
       return 'È uguale alla frase italiana: scrivi come la diresti tu.';
+    case 'too_long':
+      return 'È troppo lunga rispetto alla frase italiana. Accorciala.';
     case 'already_proposed':
       return 'Questa traduzione è già stata proposta: la trovi qui sopra, basta toccare «Va bene così».';
     default:
@@ -103,30 +114,51 @@ export function errorMessage(code: string, source: string, translation: string):
 
 // ---- intestazione: utente e menu da telefono (D14) -----------------------------------------------
 
-export async function initChrome(): Promise<Me | null> {
-  const me = await getMe();
-  const slot = document.getElementById('user-slot');
-  if (slot) {
-    slot.textContent = '';
-    if (me) {
-      slot.setAttribute('href', '/traduci/contributi/');
-      const dot = document.createElement('span');
-      dot.className = 'utente-tondo';
-      dot.textContent = (me.nickname ?? me.email).charAt(0).toUpperCase();
-      slot.append(dot, document.createTextNode(me.nickname ?? 'Il mio profilo'));
-    } else {
-      slot.setAttribute('href', '/entra/');
-      slot.textContent = 'Entra';
+let chrome: Promise<Me | null> | null = null;
+
+/** Prepara l'intestazione (utente, menu da telefono). Si può chiamare più volte: lavora una volta sola. */
+export function initChrome(): Promise<Me | null> {
+  chrome ??= (async () => {
+    const btn = document.getElementById('menu-tel');
+    const panel = document.getElementById('menu-pannello');
+    btn?.addEventListener('click', () => {
+      const open = panel!.hidden;
+      panel!.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    });
+    const me = await getMe();
+    const slot = document.getElementById('user-slot');
+    if (slot) {
+      slot.textContent = '';
+      if (me) {
+        slot.setAttribute('href', '/traduci/contributi/');
+        const dot = document.createElement('span');
+        dot.className = 'utente-tondo';
+        dot.textContent = (me.nickname ?? me.email).charAt(0).toUpperCase();
+        const name = document.createElement('span');
+        name.className = 'utente-nome';
+        name.textContent = me.nickname ?? 'Il mio profilo';
+        slot.append(dot, name);
+      } else {
+        slot.setAttribute('href', '/entra/');
+        slot.textContent = 'Entra';
+      }
     }
+    return me;
+  })();
+  return chrome;
+}
+
+/** Dopo l'accesso si torna dove si era: solo percorsi del nostro sito, mai un altro indirizzo. */
+export function safeNext(raw: string | null, fallback: string): string {
+  if (!raw) return fallback;
+  try {
+    const u = new URL(raw, location.origin);
+    if (u.origin !== location.origin || !u.pathname.startsWith('/')) return fallback;
+    return u.pathname + u.search + u.hash;
+  } catch {
+    return fallback;
   }
-  const btn = document.getElementById('menu-tel');
-  const panel = document.getElementById('menu-pannello');
-  btn?.addEventListener('click', () => {
-    const open = panel!.hidden;
-    panel!.hidden = !open;
-    btn.setAttribute('aria-expanded', String(open));
-  });
-  return me;
 }
 
 /** Inserisce `ins` nella textarea dove sta il cursore, con gli spazi giusti. */

@@ -65,7 +65,10 @@ public static class TranslateEndpoints
             var candidates = db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active
                 && (section == null || (u.Section ?? "Altro") == section)
                 && !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved)
-                && !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.AuthorId == user.Id && p.Status == ProposalStatus.Pending));
+                && !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.AuthorId == user.Id && p.Status == ProposalStatus.Pending)
+                // D12: se ha già detto «Va bene così» a una proposta di questa frase, non la rivede
+                && !db.Supports.Any(sp => sp.UserId == user.Id && db.Proposals.Any(p => p.Id == sp.ProposalId
+                    && p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending)));
             var notSkipped = candidates.Where(u => !db.Skips.Any(s => s.UnitId == u.Id && s.LanguageCode == language && s.UserId == user.Id));
 
             var remaining = await notSkipped.CountAsync(ct);
@@ -73,7 +76,12 @@ public static class TranslateEndpoints
             var skippedOnly = false;
             if (unit is null)       // finite le altre, si ripropongono le saltate
             {
-                unit = await candidates.OrderByDescending(u => u.Priority).ThenBy(u => u.Text).FirstOrDefaultAsync(ct);
+                // dalla saltata meno di recente, così saltandola di nuovo passa in fondo
+                unit = await (from u in candidates
+                              join s in db.Skips on u.Id equals s.UnitId
+                              where s.LanguageCode == language && s.UserId == user.Id
+                              orderby s.SkippedAt, u.Priority descending
+                              select u).FirstOrDefaultAsync(ct);
                 skippedOnly = unit is not null;
             }
             if (unit is null) return Results.Ok(new { unit = (object?)null, proposals = Array.Empty<object>(), remaining = 0, finished = true });
@@ -129,16 +137,19 @@ public static class TranslateEndpoints
             return Results.Json(new { id = proposal.Id, warnings = check.Warnings }, statusCode: 201);
         });
 
-        app.MapPost("/v1/units/{id:guid}/skip", async (Guid id, SkipRequest req, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        app.MapPost("/v1/units/{id:guid}/skip", async (Guid id, SkipRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
             var (user, error) = await CompleteUser(ctx, auth);
             if (error is not null) return error;
             var language = req.Language ?? "";
-            if (!await db.Units.AnyAsync(u => u.Id == id && u.Active, ct) || !await db.Languages.AnyAsync(l => l.Code == language, ct))
+            if (!await db.Units.AnyAsync(u => u.Id == id && u.Active, ct) || !await db.Languages.AnyAsync(l => l.Code == language && l.OpenForProposals, ct))
                 return Results.NotFound(new { error = "not_found" });
-            if (!await db.Skips.AnyAsync(s => s.UnitId == id && s.LanguageCode == language && s.UserId == user!.Id, ct))
+            var now = clock.GetUtcNow();
+            var updated = await db.Skips.Where(s => s.UnitId == id && s.LanguageCode == language && s.UserId == user!.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.SkippedAt, now), ct);
+            if (updated == 0)
             {
-                db.Skips.Add(new Skip { Id = Guid.NewGuid(), UnitId = id, LanguageCode = language, UserId = user!.Id });
+                db.Skips.Add(new Skip { Id = Guid.NewGuid(), UnitId = id, LanguageCode = language, UserId = user!.Id, SkippedAt = now });
                 try { await db.SaveChangesAsync(ct); } catch (DbUpdateException) { /* due salti insieme: va bene */ }
             }
             return Results.NoContent();
@@ -151,6 +162,9 @@ public static class TranslateEndpoints
             var p = await db.Proposals.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
             if (p is null) return Results.NotFound(new { error = "not_found" });
             if (p.Status != ProposalStatus.Pending) return Results.Json(new { error = "not_pending" }, statusCode: 409);
+            if (!await db.Languages.AnyAsync(l => l.Code == p.LanguageCode && l.OpenForProposals, ct)
+                || !await db.Units.AnyAsync(u => u.Id == p.UnitId && u.Active, ct))
+                return Results.Json(new { error = "not_available" }, statusCode: 409);
             if (p.AuthorId == user!.Id) return Results.Json(new { error = "own_proposal" }, statusCode: 403);
             if (!await db.Supports.AnyAsync(s => s.ProposalId == id && s.UserId == user.Id, ct))
             {
@@ -174,11 +188,13 @@ public static class TranslateEndpoints
             var (user, error) = await CompleteUser(ctx, auth);
             if (error is not null) return error;
             var now = clock.GetUtcNow();
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var changed = await db.Proposals.Where(p => p.Id == id && p.AuthorId == user!.Id && p.Status == ProposalStatus.Pending)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProposalStatus.Withdrawn), ct);
             if (changed == 0) return Results.Json(new { error = "not_withdrawable" }, statusCode: 409);
             db.ProposalEvents.Add(new ProposalEvent { Id = Guid.NewGuid(), ProposalId = id, FromStatus = ProposalStatus.Pending, ToStatus = ProposalStatus.Withdrawn, ActorId = user!.Id, At = now });
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Results.NoContent();
         });
 

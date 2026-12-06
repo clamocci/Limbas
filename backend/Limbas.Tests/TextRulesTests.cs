@@ -82,4 +82,14 @@ public class TextRulesTests
         Assert.True(check.Ok);
         Assert.Contains("much_longer_than_source", check.Warnings);
     }
+
+    [Fact]
+    public void Una_traduzione_oltre_il_limite_non_passa_e_al_limite_si()
+    {
+        var limite = TextRules.MaxLength("Ciao");
+        Assert.Equal(1000, limite);
+        Assert.Contains("too_long", TextRules.Check("Ciao", new string('a', limite + 1)).Errors);
+        Assert.True(TextRules.Check("Ciao", new string('a', limite)).Ok);
+        Assert.Equal(5000 + 0, TextRules.MaxLength(new string('x', 1000)));
+    }
 }

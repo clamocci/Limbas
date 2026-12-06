@@ -4,7 +4,7 @@ import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
 ---
 <Base title="Entra" active="traduci">
-  <main class="wrap p-entra">
+  <div class="wrap p-entra">
     <div class="griglia">
 
       <form class="passo" id="s-email" hidden>
@@ -81,10 +81,10 @@ import '../../styles/traduci.css';
         </ul>
       </aside>
     </div>
-  </main>
+  </div>
 
   <script>
-    import { api, getMe, initChrome } from '../../lib/traduci';
+    import { api, getMe, initChrome, safeNext } from '../../lib/traduci';
 
     const $ = (id: string) => document.getElementById(id)!;
     const steps = ['s-email', 's-posta', 's-link', 's-scaduto', 's-primo'];
@@ -93,7 +93,7 @@ import '../../styles/traduci.css';
     // Dopo l'accesso si torna dove si era: solo percorsi interni del sito.
     const params = new URLSearchParams(location.search);
     const rawNext = params.get('next') ?? '';
-    const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/traduci/frase/?lingua=sdc';
+    const next = safeNext(rawNext, '/traduci/frase/?lingua=sdc');
 
     let email = '';
     const err = (id: string, msg: string) => { const e = $(id); e.textContent = msg; e.hidden = !msg; };
@@ -136,6 +136,7 @@ import '../../styles/traduci.css';
     $('entra-btn').addEventListener('click', async () => {
       const token = params.get('token') ?? '';
       const r = await api('/v1/auth/confirm', { body: { token } });
+      if (r.status === 429 || r.status === 0) { show('s-link'); alert(r.status === 429 ? 'Troppi tentativi: riprova fra un po\'.' : 'Non riesco a raggiungere Limbas. Riprova.'); return; }
       history.replaceState(null, '', '/entra/' + (rawNext ? '?next=' + encodeURIComponent(next) : ''));
       if (!r.ok) { show('s-scaduto'); return; }
       if (r.data.profileComplete) location.href = next;

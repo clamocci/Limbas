@@ -61,7 +61,8 @@ test('un volontario entra con il link, propone, sbaglia un segnaposto, salta e u
     await b.waitForTimeout(300);
   }
   expect(trovata, 'B non ha visto la proposta di A').toBeTruthy();
-  await expect(b.locator('#frase')).toBeVisible();         // D12: dopo «Va bene così» passa alla frase successiva
+  // D12: dopo «Va bene così» passa subito a un'altra frase
+  await expect.poll(async () => (await b.locator('#frase').innerText()).trim()).not.toBe(italiano);
 
   // ---- A: in «I miei contributi» la sua proposta è in attesa, con un sostegno --------------
   await a.goto('/traduci/contributi/');
@@ -100,12 +101,34 @@ test('un link usato o inventato non fa entrare', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Questo link non vale più' })).toBeVisible();
 });
 
-test('da telefono e da computer la pagina non scorre in orizzontale', async ({ page }) => {
-  await signUp(page, 'w');
+test('da telefono e da computer la pagina non scorre in orizzontale, anche con un soprannome lunghissimo', async ({ page }) => {
+  await signUp(page, 'w', { nickname: 'SoprannomeLunghissimoSenzaSpazi1234567890' });
   for (const url of ['/traduci/', '/traduci/frase/?lingua=sdc', '/traduci/contributi/']) {
     await page.goto(url);
     await page.waitForLoadState('networkidle');
     const larghi = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(larghi, url).toBeFalsy();
+  }
+});
+
+test('da telefono il menu ☰ si apre e porta alle pagine', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il ☰ c\'è solo su telefono');
+  await page.goto('/traduci/');
+  const pannello = page.locator('#menu-pannello');
+  await expect(pannello).toBeHidden();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(pannello).toBeVisible();
+  await expect(pannello.getByRole('link', { name: 'Traduci Macondo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(pannello).toBeHidden();
+});
+
+test('un indirizzo esterno in «next» non porta fuori dal sito', async ({ page }) => {
+  await signUp(page, 'n');
+  for (const evil of ['/\\evil.example/x', '//evil.example', 'https://evil.example', '/%09/evil.example']) {
+    await page.goto('/entra/?next=' + encodeURIComponent(evil), { waitUntil: 'commit' }).catch(() => {});
+    // già entrato: viene mandato via da /entra/, ma sempre su limbas.localhost (anche /%09/… resta un percorso nostro)
+    await page.waitForURL((u) => !u.pathname.startsWith('/entra'), { timeout: 15_000 });
+    expect(new URL(page.url()).origin).toBe('http://limbas.localhost');
   }
 });

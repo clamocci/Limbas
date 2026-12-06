@@ -69,7 +69,7 @@ public static class AuthEndpoints
         });
 
         // Chi cancella l'account diventa anonimo; le frasi approvate restano.
-        app.MapDelete("/v1/me", async (HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        app.MapDelete("/v1/me", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
@@ -79,8 +79,13 @@ public static class AuthEndpoints
             await db.Supports.Where(s => s.UserId == user.Id).ExecuteDeleteAsync(ct);
             await db.Skips.Where(s => s.UserId == user.Id).ExecuteDeleteAsync(ct);
             await db.Curators.Where(c => c.UserId == user.Id).ExecuteDeleteAsync(ct);
-            await db.Proposals.Where(p => p.AuthorId == user.Id && p.Status == ProposalStatus.Pending)
+            var pending = await db.Proposals.Where(p => p.AuthorId == user.Id && p.Status == ProposalStatus.Pending).Select(p => p.Id).ToListAsync(ct);
+            await db.Proposals.Where(p => pending.Contains(p.Id))
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProposalStatus.Withdrawn), ct);
+            var now = clock.GetUtcNow();
+            db.ProposalEvents.AddRange(pending.Select(id => new ProposalEvent
+                { Id = Guid.NewGuid(), ProposalId = id, FromStatus = ProposalStatus.Pending, ToStatus = ProposalStatus.Withdrawn, ActorId = user.Id, At = now }));
+            await db.SaveChangesAsync(ct);
             await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.Email, $"anonimo-{user.Id:N}@anonimo.invalid")
                 .SetProperty(u => u.Nickname, (string?)null)

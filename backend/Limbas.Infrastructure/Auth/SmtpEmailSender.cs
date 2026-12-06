@@ -34,7 +34,8 @@ public class SmtpEmailSender(IConfiguration config, ILogger<SmtpEmailSender> log
         catch (Exception e)
         {
             // Stessa risposta all'utente in ogni caso: l'errore si vede solo nei log, senza l'indirizzo.
-            log.LogError(e, "Invio email non riuscito");
+            // Né il messaggio né l'eccezione: il testo del server SMTP può contenere l'indirizzo.
+            log.LogError("Invio email non riuscito: {Tipo} {Codice}", e.GetType().Name, (e as SmtpCommandException)?.StatusCode.ToString() ?? "-");
         }
     }
 }

@@ -54,14 +54,16 @@ const navItems = [
     @media (max-width: 640px) { .wrap { padding-left: 20px !important; padding-right: 20px !important; } }
     /* Intestazione: utente e menu da telefono */
     .utente { display:flex; align-items:center; gap:8px; font-size:13.5px; color:#1C1A17; padding-left:24px; border-left:1px solid #DFD8CD; min-height:44px; }
-    .utente-tondo { width:26px; height:26px; border-radius:50%; background:#6E7331; color:#F7F4EE; display:inline-flex; align-items:center; justify-content:center; font-size:12px; }
+    .utente-nome { max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+    .utente-tondo { flex-shrink:0; width:26px; height:26px; border-radius:50%; background:#6E7331; color:#F7F4EE; display:inline-flex; align-items:center; justify-content:center; font-size:12px; }
     #menu-tel { display:none; width:44px; height:44px; align-items:center; justify-content:center; border:none; background:transparent; cursor:pointer; margin-right:-10px; }
     #menu-pannello { border-top:1px solid #DFD8CD; background:#F7F4EE; }
     #menu-pannello a { display:flex; align-items:center; min-height:48px; font-size:15px; color:#1C1A17; border-bottom:1px solid #E4DED4; }
     @media (max-width: 860px) {
       .nav-voci { display:none !important; }
       #menu-tel { display:flex; }
-      .utente { border-left:none; padding-left:0; }
+      .utente { border-left:none; padding-left:0; min-width:0; }
+      .utente-nome { display:none; }
       .testata-sotto { display:none; }
       .testata-wrap { padding-top:14px !important; padding-bottom:14px !important; }
     }

@@ -60,10 +60,14 @@ public static partial class TextRules
             && (!Balanced(tagsSrc) || Balanced(tagsTxt));
         if (!htmlOk) errors.Add("html_mismatch");
 
-        if (text.Length > src.Length * 2 + 20) warnings.Add("much_longer_than_source");
+        if (text.Length > MaxLength(src)) errors.Add("too_long");
+        else if (text.Length > src.Length * 2 + 20) warnings.Add("much_longer_than_source");
 
         return new TextCheck(text, errors.Distinct().ToList(), warnings);
     }
+
+    /// <summary>Oltre questo una traduzione non è credibile: si rifiuta (e la pagina non la lascia scrivere).</summary>
+    public static int MaxLength(string source) => Math.Max(1000, source.Length * 5);
 
     private static string Edges(string s)
     {

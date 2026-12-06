@@ -4,7 +4,7 @@ import Base from '../../../layouts/Base.astro';
 import '../../../styles/traduci.css';
 ---
 <Base title="Una frase alla volta" active="traduci">
-  <main class="wrap p-frase">
+  <div class="wrap p-frase">
     <div id="v-lavoro" hidden>
       <div class="giro">
         <span class="mono" id="giro-testo" style="font-size:12px; color:var(--grigio); white-space:nowrap;"></span>
@@ -20,6 +20,7 @@ import '../../../styles/traduci.css';
             <span class="etichetta" style="margin-bottom:6px;">Dove si vede</span>
             <span id="nota"></span>
           </div>
+          <p class="avviso" id="rivedi-saltate" style="margin:0 0 18px;" hidden>Hai visto tutte le frasi nuove: ora rivedi quelle che avevi saltato.</p>
           <p class="piccolo" id="aiuto-colori" style="margin:14px 0 0;" hidden>
             Le parti colorate si copiano così come sono: l'app ci mette il nome, il numero o il formato giusto.
           </p>
@@ -38,7 +39,7 @@ import '../../../styles/traduci.css';
           <div class="inserisci" id="inserisci" hidden>
             <span>Inserisci:</span>
           </div>
-          <div id="err" class="errore" role="alert" style="margin-top:14px;" hidden>
+          <div id="err" class="errore" aria-live="polite" style="margin-top:14px;" hidden>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink:0; margin-top:1px;"><circle cx="12" cy="12" r="9"/><line x1="12" y1="7.5" x2="12" y2="13"/><line x1="12" y1="16.5" x2="12" y2="16.6"/></svg>
             <span id="err-testo"></span>
           </div>
@@ -85,10 +86,10 @@ import '../../../styles/traduci.css';
     </div>
 
     <p class="errore" id="v-errore" style="margin-top:36px;" hidden></p>
-  </main>
+  </div>
 
   <script>
-    import { api, checkText, errorMessage, initChrome, insertAtCursor, parts, renderRich } from '../../../lib/traduci';
+    import { api, checkText, errorMessage, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../../../lib/traduci';
 
     const $ = (id: string) => document.getElementById(id)!;
     const params = new URLSearchParams(location.search);
@@ -153,6 +154,12 @@ import '../../../styles/traduci.css';
       }
     }
 
+    async function refreshProgress() {
+      const pr = await api('/v1/projects/macondo/progress');
+      const l = pr.ok ? pr.data.languages.find((x: any) => x.code === lingua) : null;
+      if (l) { langName = l.name; approved = l.approved; total = l.total; }
+    }
+
     async function load() {
       fail('');
       const q = `/v1/projects/macondo/next?language=${encodeURIComponent(lingua)}` + (sezione ? `&section=${encodeURIComponent(sezione)}` : '');
@@ -185,7 +192,10 @@ import '../../../styles/traduci.css';
       }
       $('lbl-testo').textContent = `Come lo diresti in ${langName}?`;
       renderProposals(r.data.proposals);
-      $('giro-testo').textContent = `${langName} · ne mancano ${r.data.remaining}`;
+      $('rivedi-saltate').hidden = !r.data.repeatedSkipped;
+      area.maxLength = maxLength(unit!.text);
+      await refreshProgress();
+      $('giro-testo').textContent = `${langName} · ${approved} di ${total}`;
       $('giro-barra').style.width = (total ? (100 * approved) / total : 0) + '%';
       area.value = '';
       validate();
@@ -201,6 +211,7 @@ import '../../../styles/traduci.css';
       if (r.status === 422) setError(errorMessage(r.data.errors?.[0] ?? '', unit.text, area.value));
       else if (r.status === 409) setError(errorMessage('already_proposed', unit.text, area.value));
       else if (r.status === 429) setError('Hai mandato molte frasi in poco tempo. Riposati un attimo e riprova.');
+      else if (r.status === 0) setError('Non riesco a raggiungere Limbas. Riprova fra poco.');
       else if (r.status === 401 || r.status === 403) location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search);
       else setError('Non sono riuscito a inviare. Riprova.');
     }
@@ -211,7 +222,8 @@ import '../../../styles/traduci.css';
     $('prossima').addEventListener('click', load);
     $('salta').addEventListener('click', async () => {
       if (!unit) return;
-      await api(`/v1/units/${unit.id}/skip`, { body: { language: lingua } });
+      const r = await api(`/v1/units/${unit.id}/skip`, { body: { language: lingua } });
+      if (!r.ok) { fail('Non sono riuscito a saltare. Riprova.'); return; }
       await load();
     });
 
@@ -219,9 +231,6 @@ import '../../../styles/traduci.css';
       const me = await initChrome();
       if (!me) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
       if (!me.profileComplete) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
-      const pr = await api('/v1/projects/macondo/progress');
-      const l = pr.ok ? pr.data.languages.find((x: any) => x.code === lingua) : null;
-      if (l) { langName = l.name; approved = l.approved; total = l.total; }
       await load();
     })();
   </script>

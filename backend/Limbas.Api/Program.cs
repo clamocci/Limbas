@@ -15,6 +15,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
+    // Se `Proxy:TrustedNetworks` (CIDR separati da virgola) è impostato, solo quelle reti possono dire l'IP vero.
+    // Altrimenti si fida di chiunque: va bene solo se l'API non è raggiungibile se non attraverso Caddy.
+    foreach (var cidr in (builder.Configuration["Proxy:TrustedNetworks"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
+    if (o.KnownIPNetworks.Count == 0) o.ForwardLimit = 1;
 });
 
 // Limiti per IP sull'accesso (il limite per utente sulle proposte è nel codice delle proposte).

@@ -25,6 +25,8 @@ public class User
     public string? ConsentVersion { get; set; }
     public DateTimeOffset? ConsentAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Quando ha usato un link per la prima volta. Chi non conferma entro 24 ore viene cancellato.</summary>
+    public DateTimeOffset? EmailConfirmedAt { get; set; }
 }
 
 public class Curator
@@ -117,6 +119,8 @@ public class Skip
     public Guid UnitId { get; set; }
     public string LanguageCode { get; set; } = "";
     public Guid UserId { get; set; }
+    /// <summary>L'ultimo salto: le frasi saltate si ripropongono dalla meno recente.</summary>
+    public DateTimeOffset SkippedAt { get; set; }
 }
 
 public class Session

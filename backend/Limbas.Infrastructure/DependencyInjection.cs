@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<SourceImporter>();
         services.AddScoped<CatalogBuilder>();
         services.AddScoped<AuthService>();
+        services.AddHostedService<CleanupService>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         return services;
     }

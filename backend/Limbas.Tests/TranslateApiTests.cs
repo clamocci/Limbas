@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure;
+using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -380,16 +381,18 @@ public class TranslateApiTests : IDisposable
         var (terzo, _) = await SignIn("v3");
         var a = (await UnitIdByKey("A")).ToString();
         var pid = (await J(await Propose(autore, a, "[ESEMPIO] uno"))).GetProperty("id").GetString();
-        await terzo.PostAsync($"/v1/proposals/{pid}/support", null);
 
         Assert.Equal("Due", (await Next(autore)).GetProperty("unit").GetProperty("text").GetString());      // la sua è già proposta
+        Assert.Equal("Uno", (await Next(terzo)).GetProperty("unit").GetProperty("text").GetString());
+        await terzo.PostAsync($"/v1/proposals/{pid}/support", null);                                         // «Va bene così»
+        Assert.Equal("Due", (await Next(terzo)).GetProperty("unit").GetProperty("text").GetString());      // D12: la frase non gli torna
+
         var vista = await Next(altro);
         Assert.Equal("Uno", vista.GetProperty("unit").GetProperty("text").GetString());
         var prop = vista.GetProperty("proposals").EnumerateArray().Single();
         Assert.Equal("[ESEMPIO] uno", prop.GetProperty("text").GetString());
         Assert.Equal(1, prop.GetProperty("supports").GetInt32());
         Assert.False(prop.GetProperty("supportedByMe").GetBoolean());
-        Assert.True((await Next(terzo)).GetProperty("proposals").EnumerateArray().Single().GetProperty("supportedByMe").GetBoolean());
         Assert.False(prop.TryGetProperty("author", out _));      // l'autore non si vede nella pagina
     }
 
@@ -516,5 +519,94 @@ public class TranslateApiTests : IDisposable
         var before = _mail.Sent.Count;
         await NewClient().PostAsJsonAsync("/v1/auth/link", new { email });
         Assert.Equal(before, _mail.Sent.Count);              // nessuna email, stessa risposta
+    }
+
+    [Fact]
+    public async Task Finite_le_frasi_nuove_le_saltate_tornano_a_rotazione_dalla_meno_recente()
+    {
+        await Load(U("Alta", "Home", 100, "A"), U("Media", "Home", 50, "M"), U("Bassa", "Home", 1, "B"));
+        var (c, _) = await SignIn("rot");
+        async Task<string> Salta()
+        {
+            var n = await Next(c);
+            var testo = n.GetProperty("unit").GetProperty("text").GetString()!;
+            await c.PostAsJsonAsync($"/v1/units/{n.GetProperty("unit").GetProperty("id").GetString()}/skip", new { language = "sdc" });
+            return testo;
+        }
+        Assert.Equal(["Alta", "Media", "Bassa"], new[] { await Salta(), await Salta(), await Salta() });
+        // ora sono tutte saltate: tornano nello stesso ordine e, saltandole ancora, girano senza fermarsi su una sola
+        var giro = new List<string>();
+        for (var i = 0; i < 6; i++) giro.Add(await Salta());
+        Assert.Equal(["Alta", "Media", "Bassa", "Alta", "Media", "Bassa"], giro);
+        Assert.True((await Next(c)).GetProperty("repeatedSkipped").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Una_traduzione_troppo_lunga_si_rifiuta_con_422()
+    {
+        await Load(U("Ciao", "Home", 1, "A"));
+        var (c, _) = await SignIn("lung");
+        var res = await Propose(c, (await UnitIdByKey("A")).ToString(), new string('x', TextRules.MaxLength("Ciao") + 1));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, res.StatusCode);
+        Assert.Contains("too_long", (await J(res)).GetProperty("errors").EnumerateArray().Select(e => e.GetString()));
+    }
+
+    [Fact]
+    public async Task Saltare_o_sostenere_in_una_lingua_chiusa_non_si_puo()
+    {
+        await Load(U("Uno", "Home", 1, "A"));
+        var (c, _) = await SignIn("chiusa");
+        var id = await UnitIdByKey("A");
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync($"/v1/units/{id}/skip", new { language = "src" })).StatusCode);
+        var (altro, _) = await SignIn("chiusa2");
+        var pid = Guid.NewGuid();
+        await using (var db = _pg.NewDb())
+        {
+            db.Proposals.Add(new Proposal { Id = pid, UnitId = id, LanguageCode = "src", Text = "[ESEMPIO] uno", Origin = ProposalOrigin.Import, Status = ProposalStatus.Pending, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.Conflict, (await altro.PostAsync($"/v1/proposals/{pid}/support", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task L_indirizzo_si_conferma_con_il_primo_link_e_la_pulizia_toglie_chi_non_ha_mai_confermato()
+    {
+        var mai = EmailFor("mai");
+        await NewClient().PostAsJsonAsync("/v1/auth/link", new { email = mai });          // chiede il link ma non lo usa
+        var (_, entrato) = await SignIn("ok");
+        await using var db = _pg.NewDb();
+        Assert.Null((await db.Users.SingleAsync(u => u.NormalizedEmail == mai)).EmailConfirmedAt);
+        Assert.NotNull((await db.Users.SingleAsync(u => u.NormalizedEmail == entrato)).EmailConfirmedAt);
+
+        await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow, default);                   // troppo presto: resta
+        Assert.True(await db.Users.AnyAsync(u => u.NormalizedEmail == mai));
+        await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow.AddHours(25), default);      // dopo 24 ore sparisce
+        Assert.False(await db.Users.AnyAsync(u => u.NormalizedEmail == mai));
+        Assert.True(await db.Users.AnyAsync(u => u.NormalizedEmail == entrato));          // chi è entrato resta
+    }
+
+    [Fact]
+    public async Task La_pulizia_toglie_sessioni_e_link_scaduti()
+    {
+        var (c, email) = await SignIn("pul");
+        await using var db = _pg.NewDb();
+        var uid = await db.Users.Where(u => u.NormalizedEmail == email).Select(u => u.Id).SingleAsync();
+        Assert.True(await db.Sessions.AnyAsync(s => s.UserId == uid));
+        await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow.AddDays(40), default);
+        Assert.False(await db.Sessions.AnyAsync(s => s.UserId == uid));
+        Assert.False(await db.LoginTokens.AnyAsync(t => t.UserId == uid));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/v1/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Cancellare_l_account_scrive_la_storia_del_ritiro()
+    {
+        await Load(U("Uno", "Home", 1, "A"));
+        var (c, _) = await SignIn("sto");
+        var pid = Guid.Parse((await J(await Propose(c, (await UnitIdByKey("A")).ToString(), "[ESEMPIO] uno"))).GetProperty("id").GetString()!);
+        await c.DeleteAsync("/v1/me");
+        await using var db = _pg.NewDb();
+        Assert.Equal(2, await db.ProposalEvents.CountAsync(e => e.ProposalId == pid));
+        Assert.Contains(await db.ProposalEvents.Where(e => e.ProposalId == pid).ToListAsync(), e => e.ToStatus == ProposalStatus.Withdrawn);
     }
 }
