@@ -43,7 +43,7 @@ public static partial class TextRules
         var warnings = new List<string>();
 
         if (string.IsNullOrWhiteSpace(text)) errors.Add("empty");
-        else if (text != text.Trim()) errors.Add("surrounding_whitespace");
+        else if (Edges(text) != Edges(src)) errors.Add("surrounding_whitespace");   // spazi ai lati uguali all'italiano
 
         // Segnaposto: stessi, nello stesso numero, ordine libero; nessuna graffa in più o in meno.
         var restoSrc = Placeholder().Replace(src, "");
@@ -63,6 +63,12 @@ public static partial class TextRules
         if (text.Length > src.Length * 2 + 20) warnings.Add("much_longer_than_source");
 
         return new TextCheck(text, errors.Distinct().ToList(), warnings);
+    }
+
+    private static string Edges(string s)
+    {
+        var t = s.Trim();
+        return t.Length == 0 ? "" : s[..(s.Length - s.TrimStart().Length)] + "|" + s[(s.TrimEnd().Length)..];
     }
 
     private static string Braces(string s) => $"{s.Count(c => c == '{')}/{s.Count(c => c == '}')}";

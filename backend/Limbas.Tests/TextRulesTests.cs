@@ -22,11 +22,19 @@ public class TextRulesTests
     public void Il_testo_vuoto_non_passa(string it, string tr) => Assert.Contains("empty", TextRules.Check(it, tr).Errors);
 
     [Theory]
-    [InlineData(" ESEMPIO")]
-    [InlineData("ESEMPIO ")]
-    [InlineData("ESEMPIO\n")]
-    public void Gli_spazi_ai_lati_non_passano(string tr) =>
-        Assert.Contains("surrounding_whitespace", TextRules.Check("Ciao", tr).Errors);
+    [InlineData("Ciao", " ESEMPIO")]
+    [InlineData("Ciao", "ESEMPIO ")]
+    [InlineData("Ciao", "ESEMPIO\n")]
+    [InlineData("Totale: ", "ESEMPIO")]          // l'italiano ha lo spazio finale: va mantenuto
+    [InlineData(" Totale", "ESEMPIO ")]
+    public void Gli_spazi_ai_lati_devono_essere_uguali_a_quelli_dell_italiano(string it, string tr) =>
+        Assert.Contains("surrounding_whitespace", TextRules.Check(it, tr).Errors);
+
+    [Theory]
+    [InlineData("Totale: ", "ESEMPIO: ")]
+    [InlineData(" Totale", " ESEMPIO")]
+    [InlineData("Ciao", "ESEMPIO")]
+    public void Gli_stessi_spazi_ai_lati_passano(string it, string tr) => Assert.True(TextRules.Check(it, tr).Ok);
 
     [Theory]
     [InlineData("Ciao {{name}}", "ESEMPIO")]                              // manca
