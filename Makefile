@@ -53,12 +53,13 @@ seed: ## Carica lingue, varietà e comuni da data/seed
 	$(COMPOSE) exec -T db psql -U $${POSTGRES_USER:-limbas_api_user} -d $${POSTGRES_DB:-limbas_dev} < data/seed/seed.sql
 
 token: ## Crea il token di caricamento di Macondo (si vede una volta sola)
-	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll project-token macondo | tail -n 1
+	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll project-token macondo | grep '^lmb_'
 
-carica: ## Carica le frasi di prova in Limbas:  make carica TOKEN=lmb_...  [FILE=...]
+carica: ## Carica le frasi di prova:  TOKEN=lmb_... make carica  [FILE=...] [FORCE=1]
 	@test -n "$(TOKEN)" || { echo "Manca TOKEN: prima 'make token'."; exit 1; }
-	@curl -sS -X PUT http://limbas.localhost/api/v1/projects/macondo/source \
-	  -H "Authorization: Bearer $(TOKEN)" -H "Content-Type: application/json" \
+	@printf 'Authorization: Bearer %s\n' "$(TOKEN)" | curl -sS --fail-with-body -X PUT \
+	  "http://limbas.localhost/api/v1/projects/macondo/source$(if $(FORCE),?force=true)" \
+	  -H @- -H "Content-Type: application/json" \
 	  --data-binary @$(or $(FILE),data/demo/macondo-source.json) -w "\nHTTP %{http_code}\n"
 
 urls:

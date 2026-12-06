@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Limbas.Contracts;
 using Limbas.Infrastructure;
 using Limbas.Infrastructure.Macondo;
@@ -16,7 +19,7 @@ public static class MacondoEndpoints
     }
 
     private static async Task<IResult> UploadSource(
-        string slug, SourceUpload upload, bool? force, HttpRequest request,
+        string slug, bool? force, HttpRequest request,
         LimbasDb db, SourceImporter importer, CancellationToken ct)
     {
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
@@ -25,6 +28,13 @@ public static class MacondoEndpoints
         // Stessa risposta se il progetto non esiste o il token è sbagliato.
         if (project is null || token.Length == 0 || !ProjectTokens.Matches(project.UploadTokenHash, token))
             return Results.Json(new { error = "unauthorized" }, statusCode: StatusCodes.Status401Unauthorized);
+
+        // Il corpo si legge solo dopo aver controllato il token.
+        SourceUpload? upload;
+        try { upload = await request.ReadFromJsonAsync<SourceUpload>(ct); }
+        catch (JsonException) { upload = null; }
+        if (upload is null)
+            return Results.Json(new { error = "invalid_payload", details = new[] { "JSON non valido" } }, statusCode: StatusCodes.Status400BadRequest);
 
         try
         {
@@ -46,7 +56,9 @@ public static class MacondoEndpoints
         var catalog = await builder.BuildAsync(slug, language, ct);
         if (catalog is null) return Results.NotFound(new { error = "not_found" });
 
-        var etag = $"\"{catalog.Revision}\"";
+        // L'ETag copre tutta la risposta (anche ringraziamenti e revisione della sorgente), non solo `entries`.
+        var body = JsonSerializer.Serialize(catalog);
+        var etag = $"\"{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body))).ToLowerInvariant()}\"";
         response.Headers.ETag = etag;
         response.Headers.CacheControl = "no-cache";   // si può tenere, ma va riconfermato con l'ETag
         if (request.Headers.IfNoneMatch.Any(v => v == etag)) return Results.StatusCode(StatusCodes.Status304NotModified);

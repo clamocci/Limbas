@@ -44,7 +44,7 @@ public class CatalogBuilder(LimbasDb db)
             .Concat(originals.Where(o => o.AuthorId != null && !o.AuthorNameHidden).Select(o => o.AuthorId!.Value))
             .Distinct().ToList();
         var contributors = await db.Users.AsNoTracking()
-            .Where(u => authorIds.Contains(u.Id) && u.ShowName && u.Nickname != null && !u.IsSuspended)
+            .Where(u => authorIds.Contains(u.Id) && u.ShowName && u.ConsentAt != null && u.Nickname != null && !u.IsSuspended)
             .Select(u => u.Nickname!).Distinct().ToListAsync(ct);
         contributors.Sort(StringComparer.Ordinal);
 

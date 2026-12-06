@@ -128,6 +128,11 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
         if (string.IsNullOrWhiteSpace(upload.SourceRevision)) problems.Add("sourceRevision mancante");
         if (upload.Units is null) problems.Add("units mancante");
 
+        if (upload.Units?.Any(x => x is null) == true) problems.Add("units contiene un elemento vuoto");
+        if (upload.Existing?.Any(x => x is null) == true) problems.Add("existing contiene un elemento vuoto");
+        if (upload.Units?.Any(x => x?.Keys?.Any(k => k is null) == true) == true) problems.Add("keys contiene un elemento vuoto");
+        if (problems.Count > 0) throw new SourceException("invalid_payload", problems);
+
         var result = new List<Incoming>();
         var identities = new HashSet<(string, string)>();
         var keys = new HashSet<(string, string)>();

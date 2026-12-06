@@ -8,7 +8,9 @@ public class TextRulesTests
     [Theory]
     [InlineData("Ciao {{name}}", "[ESEMPIO] Ciao {{name}}")]
     [InlineData("{{from}} ti ha scritto: {{text}}", "[ESEMPIO] {{text}} da {{from}}")]                  // ordine libero
-    [InlineData("Ciao {{ name }}", "[ESEMPIO] {{name}}")]                                              // spazi dentro le graffe
+    [InlineData("Ciao {{ name }}", "[ESEMPIO] {{ name }}")]                                            // stessa forma dell'italiano
+    [InlineData("Premi <Invio", "[ESEMPIO] Premi <Invio")]                                              // "<" già nell'italiano, uguale
+    [InlineData("<b>a</b> <i>b</i>", "[ESEMPIO] <i>b</i> <b>a</b>")]                                    // tag in ordine libero
     [InlineData("Leggi le <b>novità</b>", "[ESEMPIO] <b>novità</b> qui")]
     [InlineData("A<br>B", "[ESEMPIO] A<br>B")]
     [InlineData("<a href=\"/x\">Vai</a>", "[ESEMPIO] <a  href=\"/x\">Vai</a>")]                         // spazi nel tag
@@ -32,6 +34,11 @@ public class TextRulesTests
     [InlineData("Ciao {{name}}", "ESEMPIO {{nome}}")]                     // nome diverso
     [InlineData("Ciao", "ESEMPIO {{name}}")]                              // non c'era
     [InlineData("{{a}} {{b}}", "ESEMPIO {{a}} {{a}}")]                    // stessi nomi ma numero sbagliato
+    [InlineData("Ciao {{name}}", "ESEMPIO {{ name }}")]                   // forma diversa: l'app non la riconoscerebbe
+    [InlineData("Ciao {{name}}", "ESEMPIO {{  name   }}")]
+    [InlineData("Ciao {{name}}", "ESEMPIO {{{name}}}")]                   // graffe in più
+    [InlineData("Ciao {{name}}", "ESEMPIO {{na{{name}}me}}")]
+    [InlineData("Ciao {{name}}", "ESEMPIO {{name}} {{")]
     public void I_segnaposto_devono_essere_gli_stessi_nello_stesso_numero(string it, string tr) =>
         Assert.Contains("placeholders_mismatch", TextRules.Check(it, tr).Errors);
 
@@ -43,6 +50,11 @@ public class TextRulesTests
     [InlineData("<a href=\"/x\">Vai</a>", "ESEMPIO <a href=\"/x\" onclick=\"x()\">Vai</a>")]
     [InlineData("Ciao", "ESEMPIO <img src=x onerror=alert(1)")]                         // "<" non chiuso
     [InlineData("Ciao", "ESEMPIO <!-- x")]
+    [InlineData("Ciao <!-- nota --> <b>x</b>", "ESEMPIO <img src=x onerror=alert(1)//<b>x</b>")]        // "<" già nell'italiano: non basta
+    [InlineData("Premi <Invio", "ESEMPIO <img src=x onerror=alert(1)//")]
+    [InlineData("<a title=\"a>b\">x</a>", "ESEMPIO <a title=\"a>\" onmouseover=\"alert(1)\">x</a>")]   // ">" dentro un attributo
+    [InlineData("<b>x</b>", "ESEMPIO </b>x<b>")]                                                         // annidamento rotto
+    [InlineData("<b>x</b>", "ESEMPIO <B>x</B>")]                                                          // maiuscole diverse = tag diverso
     public void Gli_html_devono_essere_identici_all_italiano(string it, string tr) =>
         Assert.Contains("html_mismatch", TextRules.Check(it, tr).Errors);
 

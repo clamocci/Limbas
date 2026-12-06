@@ -15,22 +15,29 @@ public record TextCheck(string Normalized, List<string> Errors, List<string> War
 /// </summary>
 public static partial class TextRules
 {
-    [GeneratedRegex(@"\{\{\s*([^{}]*?)\s*\}\}")]
+    // Segnaposto: si confrontano nella forma esatta scritta nell'italiano, perché l'app li riconosce solo così.
+    [GeneratedRegex(@"\{\{[^{}]*\}\}")]
     private static partial Regex Placeholder();
 
-    [GeneratedRegex(@"<\/?[A-Za-z][^<>]*>")]
+    // Tag con gli attributi, tenendo conto delle virgolette (un ">" dentro un attributo non chiude il tag).
+    [GeneratedRegex("""<\/?[A-Za-z][^\s/>]*(?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>""")]
     private static partial Regex Tag();
 
-    [GeneratedRegex(@"<[A-Za-z/!?]")]
+    // Un "<" che comincia qualcosa che sembra un tag ma non lo è (non chiuso, commento, ecc.).
+    [GeneratedRegex(@"<[A-Za-z/!?][^\s<]*")]
     private static partial Regex StrayAngle();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
+    private static readonly HashSet<string> Void = new(StringComparer.OrdinalIgnoreCase)
+        { "br", "hr", "img", "input", "wbr", "meta", "link" };
+
     public static string Normalize(string s) => s.Normalize(NormalizationForm.FormC);
 
     public static TextCheck Check(string source, string translation)
     {
+        var src = Normalize(source);
         var text = Normalize(translation);
         var errors = new List<string>();
         var warnings = new List<string>();
@@ -38,26 +45,46 @@ public static partial class TextRules
         if (string.IsNullOrWhiteSpace(text)) errors.Add("empty");
         else if (text != text.Trim()) errors.Add("surrounding_whitespace");
 
-        if (!SameMultiset(Names(source), Names(text))) errors.Add("placeholders_mismatch");
+        // Segnaposto: stessi, nello stesso numero, ordine libero; nessuna graffa in più o in meno.
+        var restoSrc = Placeholder().Replace(src, "");
+        var restoTxt = Placeholder().Replace(text, "");
+        if (!SameMultiset(Placeholder().Matches(src).Select(m => m.Value), Placeholder().Matches(text).Select(m => m.Value))
+            || Braces(restoSrc) != Braces(restoTxt))
+            errors.Add("placeholders_mismatch");
 
-        var tagsSource = Tags(Normalize(source));
-        var tagsText = Tags(text);
-        if (!SameMultiset(tagsSource, tagsText)) errors.Add("html_mismatch");
-        // Un "<" che sembra l'inizio di un tag ma non lo è (es. "<script" senza ">") non deve passare.
-        if (StrayAngle().IsMatch(Tag().Replace(text, "")) && !StrayAngle().IsMatch(Tag().Replace(Normalize(source), "")))
-            errors.Add("html_mismatch");
+        // HTML: stessi tag con gli stessi attributi, ben annidati, e nessun "<" sospetto in più.
+        var tagsSrc = Tags(src);
+        var tagsTxt = Tags(text);
+        var htmlOk = SameMultiset(tagsSrc, tagsTxt)
+            && SameMultiset(Stray(Tag().Replace(src, "")), Stray(Tag().Replace(text, "")))
+            && (!Balanced(tagsSrc) || Balanced(tagsTxt));
+        if (!htmlOk) errors.Add("html_mismatch");
 
-        if (text.Length > source.Length * 2 + 20) warnings.Add("much_longer_than_source");
+        if (text.Length > src.Length * 2 + 20) warnings.Add("much_longer_than_source");
 
         return new TextCheck(text, errors.Distinct().ToList(), warnings);
     }
 
-    private static List<string> Names(string s) =>
-        Placeholder().Matches(s).Select(m => m.Groups[1].Value).ToList();
+    private static string Braces(string s) => $"{s.Count(c => c == '{')}/{s.Count(c => c == '}')}";
 
     private static List<string> Tags(string s) =>
         Tag().Matches(s).Select(m => Spaces().Replace(m.Value, " ").Replace(" >", ">").Replace(" />", "/>")).ToList();
 
-    private static bool SameMultiset(List<string> a, List<string> b) =>
-        a.Count == b.Count && a.Order(StringComparer.Ordinal).SequenceEqual(b.Order(StringComparer.Ordinal));
+    private static IEnumerable<string> Stray(string s) => StrayAngle().Matches(s).Select(m => m.Value);
+
+    private static bool Balanced(List<string> tags)
+    {
+        var stack = new Stack<string>();
+        foreach (var t in tags)
+        {
+            var name = Regex.Match(t, @"^<\/?([A-Za-z][^\s/>]*)").Groups[1].Value.ToLowerInvariant();
+            if (t.EndsWith("/>") || Void.Contains(name)) continue;
+            if (t.StartsWith("</")) { if (stack.Count == 0 || stack.Pop() != name) return false; }
+            else stack.Push(name);
+        }
+        return stack.Count == 0;
+    }
+
+    private static bool SameMultiset(IEnumerable<string> a, IEnumerable<string> b) =>
+        a.Order(StringComparer.Ordinal).SequenceEqual(b.Order(StringComparer.Ordinal));
 }

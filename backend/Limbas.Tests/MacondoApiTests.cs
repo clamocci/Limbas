@@ -328,7 +328,7 @@ public class MacondoApiTests : IDisposable
         var client = _factory.CreateClient();
         var primo = await client.GetAsync($"/v1/catalogs/{_slug}/sdc/latest");
         var etag = primo.Headers.ETag!.Tag;
-        Assert.Contains((await Json(primo)).GetProperty("revision").GetString()!, etag);
+        Assert.False(string.IsNullOrEmpty((await Json(primo)).GetProperty("revision").GetString()));   // revision = hash di entries; l'ETag copre tutta la risposta
 
         var req = new HttpRequestMessage(HttpMethod.Get, $"/v1/catalogs/{_slug}/sdc/latest");
         req.Headers.IfNoneMatch.Add(new EntityTagHeaderValue(etag));
@@ -350,9 +350,9 @@ public class MacondoApiTests : IDisposable
     [Fact]
     public async Task I_ringraziamenti_mostrano_solo_chi_ha_dato_il_consenso()
     {
-        var consenso = new User { Id = Guid.NewGuid(), Email = $"c{Guid.NewGuid():N}@esempio.it", Nickname = "Maria S.", ShowName = true, CreatedAt = DateTimeOffset.UtcNow };
-        var privato = new User { Id = Guid.NewGuid(), Email = $"p{Guid.NewGuid():N}@esempio.it", Nickname = "Segreto", ShowName = false, CreatedAt = DateTimeOffset.UtcNow };
-        var tolto = new User { Id = Guid.NewGuid(), Email = $"t{Guid.NewGuid():N}@esempio.it", Nickname = "Tolto", ShowName = true, CreatedAt = DateTimeOffset.UtcNow };
+        var consenso = new User { Id = Guid.NewGuid(), Email = $"c{Guid.NewGuid():N}@esempio.it", Nickname = "Maria S.", ShowName = true, ConsentAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow };
+        var privato = new User { Id = Guid.NewGuid(), Email = $"p{Guid.NewGuid():N}@esempio.it", Nickname = "Segreto", ShowName = false, ConsentAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow };
+        var tolto = new User { Id = Guid.NewGuid(), Email = $"t{Guid.NewGuid():N}@esempio.it", Nickname = "Tolto", ShowName = true, ConsentAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow };
         await using (var db = _pg.NewDb()) { db.Users.AddRange(consenso, privato, tolto); await db.SaveChangesAsync(); }
 
         await PutOk(Upload([Unit("Uno", null, ("x", "1")), Unit("Due", null, ("x", "2")), Unit("Tre", null, ("x", "3"))]));
@@ -363,5 +363,112 @@ public class MacondoApiTests : IDisposable
         var cat = await Catalog();
         Assert.Equal(["Maria S."], cat.GetProperty("contributors").EnumerateArray().Select(e => e.GetString()));
         Assert.DoesNotContain("@", cat.GetRawText());       // l'email non esce mai
+    }
+
+    [Fact]
+    public async Task Il_catalogo_risponde_200_e_non_304_se_cambiano_solo_i_ringraziamenti()
+    {
+        var utente = new User { Id = Guid.NewGuid(), Email = $"e{Guid.NewGuid():N}@esempio.it", Nickname = "Gianni", ShowName = true, ConsentAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow };
+        await using (var db = _pg.NewDb()) { db.Users.Add(utente); await db.SaveChangesAsync(); }
+        await PutOk(Upload([Unit("Ciao", null, ("x", "1"))]));
+        await Approve("x", "1", "sdc", "[ESEMPIO] Ciao", utente.Id);
+
+        var client = _factory.CreateClient();
+        var etag = (await client.GetAsync($"/v1/catalogs/{_slug}/sdc/latest")).Headers.ETag!.Tag;
+
+        await using (var db = _pg.NewDb())
+        {
+            (await db.Users.SingleAsync(u => u.Id == utente.Id)).ShowName = false;     // toglie il nome: le frasi restano
+            await db.SaveChangesAsync();
+        }
+        var req = new HttpRequestMessage(HttpMethod.Get, $"/v1/catalogs/{_slug}/sdc/latest");
+        req.Headers.IfNoneMatch.Add(new EntityTagHeaderValue(etag));
+        var res = await client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Empty((await Json(res)).GetProperty("contributors").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Il_catalogo_non_ha_proposte_rifiutate_superate_o_in_attesa_e_non_ringrazia_chi_non_ha_consenso_registrato()
+    {
+        var senzaConsenso = new User { Id = Guid.NewGuid(), Email = $"s{Guid.NewGuid():N}@esempio.it", Nickname = "SenzaConsenso", ShowName = true, CreatedAt = DateTimeOffset.UtcNow };
+        var sospeso = new User { Id = Guid.NewGuid(), Email = $"x{Guid.NewGuid():N}@esempio.it", Nickname = "Sospeso", ShowName = true, ConsentAt = DateTimeOffset.UtcNow, IsSuspended = true, CreatedAt = DateTimeOffset.UtcNow };
+        await using (var db = _pg.NewDb()) { db.Users.AddRange(senzaConsenso, sospeso); await db.SaveChangesAsync(); }
+        await PutOk(Upload([Unit("Uno", null, ("x", "1")), Unit("Due", null, ("x", "2")), Unit("Tre", null, ("x", "3")), Unit("Quattro", null, ("x", "4"))]));
+        await Approve("x", "1", "sdc", "[ESEMPIO] Uno", senzaConsenso.Id);
+        await Approve("x", "2", "sdc", "[ESEMPIO] Due", sospeso.Id);
+        foreach (var (key, status) in new[] { ("3", ProposalStatus.Rejected), ("3", ProposalStatus.Superseded), ("4", ProposalStatus.Pending), ("4", ProposalStatus.Withdrawn) })
+        {
+            await using var db = _pg.NewDb();
+            var unit = await db.UnitKeys.Where(k => k.ProjectId == _projectId && k.Key == key).Select(k => k.UnitId).SingleAsync();
+            db.Proposals.Add(new Proposal { Id = Guid.NewGuid(), UnitId = unit, LanguageCode = "sdc", Text = "[ESEMPIO] no", Origin = ProposalOrigin.User, Status = status, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        var cat = await Catalog();
+        Assert.Equal(["1", "2"], cat.GetProperty("entries").GetProperty("x").EnumerateObject().Select(p => p.Name));
+        Assert.Empty(cat.GetProperty("contributors").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task L_autore_dell_originale_di_una_correzione_compare_nei_ringraziamenti()
+    {
+        var autore = new User { Id = Guid.NewGuid(), Email = $"a{Guid.NewGuid():N}@esempio.it", Nickname = "Autore", ShowName = true, ConsentAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow };
+        var curatore = new User { Id = Guid.NewGuid(), Email = $"k{Guid.NewGuid():N}@esempio.it", Nickname = "Curatore", ShowName = true, ConsentAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow };
+        await using (var db = _pg.NewDb()) { db.Users.AddRange(autore, curatore); await db.SaveChangesAsync(); }
+        await PutOk(Upload([Unit("Ciao", null, ("x", "1"))]));
+        Guid unit, originale = Guid.NewGuid();
+        await using (var db = _pg.NewDb())
+        {
+            unit = await db.UnitKeys.Where(k => k.ProjectId == _projectId).Select(k => k.UnitId).SingleAsync();
+            db.Proposals.Add(new Proposal { Id = originale, UnitId = unit, LanguageCode = "sdc", Text = "[ESEMPIO] orig", AuthorId = autore.Id, Origin = ProposalOrigin.User, Status = ProposalStatus.Superseded, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+            db.Proposals.Add(new Proposal { Id = Guid.NewGuid(), UnitId = unit, LanguageCode = "sdc", Text = "[ESEMPIO] corretta", AuthorId = curatore.Id, OriginalProposalId = originale, Origin = ProposalOrigin.User, Status = ProposalStatus.Approved, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(["Autore", "Curatore"], (await Catalog()).GetProperty("contributors").EnumerateArray().Select(e => e.GetString()));
+    }
+
+    [Fact]
+    public async Task Existing_uguale_all_italiano_dopo_la_normalizzazione_si_scarta_e_il_testo_decomposto_resta_invariato()
+    {
+        var decomposto = "Perche\u0301";                  // "Perché" con l'accento combinante
+        var res = await PutOk(Upload([Unit(decomposto, null, ("x", "P"))],
+            [new { app = "x", key = "P", language = "sdc", text = "Perch\u00e9" }]));              // uguale in NFC
+        Assert.Equal(1, res.GetProperty("existingSkipped").GetInt32());
+        var ancora = await PutOk(Upload([Unit(decomposto, null, ("x", "P"))]));
+        Assert.Equal(1, ancora.GetProperty("unchanged").GetInt32());
+        Assert.Equal(0, ancora.GetProperty("added").GetInt32());
+    }
+
+    [Fact]
+    public async Task Una_chiave_tolta_da_un_unita_che_resta_attiva_e_poi_rimessa_si_ripristina()
+    {
+        await PutOk(Upload([Unit("Ciao", null, ("a", "1"), ("b", "1"))]));
+        await PutOk(Upload([Unit("Ciao", null, ("a", "1"))], rev: "r2"));
+        await using (var db = _pg.NewDb()) Assert.Equal(1, await db.UnitKeys.CountAsync(k => k.ProjectId == _projectId));
+        await PutOk(Upload([Unit("Ciao", null, ("a", "1"), ("b", "1"))], rev: "r3"));
+        await using (var db = _pg.NewDb()) Assert.Equal(2, await db.UnitKeys.CountAsync(k => k.ProjectId == _projectId));
+    }
+
+    [Fact]
+    public async Task Un_testo_oltre_i_diecimila_caratteri_si_rifiuta()
+    {
+        var res = await Put(Upload([Unit(new string('x', 10_001), null, ("x", "L"))]));
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Elementi_vuoti_o_json_rotto_rispondono_400_non_500_e_senza_token_401_anche_con_json_rotto()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(new { sourceRevision = "r", units = new object?[] { null } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(new { sourceRevision = "r", units = new object[] { new { text = "a", keys = new object?[] { null } } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(new { sourceRevision = "r", units = new object[] { }, existing = new object?[] { null } })).StatusCode);
+
+        var client = _factory.CreateClient();
+        var rotto = new StringContent("{ non è json", System.Text.Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsync($"/v1/projects/{_slug}/source", rotto)).StatusCode);   // prima il token
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+        var rotto2 = new StringContent("{ non è json", System.Text.Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsync($"/v1/projects/{_slug}/source", rotto2)).StatusCode);
     }
 }
