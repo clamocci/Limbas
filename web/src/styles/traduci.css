@@ -201,3 +201,43 @@ kbd { font-family: var(--mono); font-size: 11px; min-width: 20px; display: inlin
 .p-contrib .profilo > div, .p-contrib .profilo > div + div { padding: 18px 0; border-left: none; }
 .p-contrib .profilo > div + div { border-top: 1px solid var(--linea-chiara); }
 }
+/* ---------- revisione (L4), dal mockup 5 ---------- */
+.p-rev .cima { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 22px 0 0; }
+.p-rev .cima .mono { font-family: var(--mono); font-size: 12px; color: var(--grigio); }
+.p-rev .griglia { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; align-items: start; padding-top: 28px; }
+.p-rev .colonna-it { position: sticky; top: 110px; }
+@media (max-width: 860px) {
+  .p-rev .griglia { grid-template-columns: 1fr; gap: 28px; padding-top: 20px; }
+  .p-rev .colonna-it { position: static; }
+  .p-rev .solo-tastiera { display: none; }
+  .p-rev .btn .tasto { display: none; }
+}
+.p-rev .frase-it { font-family: var(--serif); font-weight: 600; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.2; margin: 10px 0 20px; overflow-wrap: anywhere; }
+.p-rev .nota { font-size: 14px; line-height: 1.6; color: var(--testo); }
+.p-rev .scelta { display: flex; gap: 14px; align-items: flex-start; width: 100%; text-align: left; padding: 16px 18px; border-radius: 8px; border: 1.5px solid var(--linea-chiara); background: var(--carta-chiara); cursor: pointer; color: var(--inchiostro); }
+.p-rev .scelta[aria-checked='true'] { border-color: var(--inchiostro); box-shadow: inset 3px 0 0 var(--terra); }
+.p-rev .scelta-testo { font-family: var(--serif); font-style: italic; font-size: 21px; line-height: 1.4; overflow-wrap: anywhere; }
+.p-rev .scelta-chi { font-size: 13px; color: var(--grigio-chiaro); margin-top: 6px; line-height: 1.5; }
+.p-rev .bollino { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ocra); }
+.p-rev .decisioni { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; margin-top: 22px; }
+@media (max-width: 520px) { .p-rev .decisioni { grid-template-columns: 1fr 1fr; } .p-rev .decisioni .btn-pieno { grid-column: 1 / -1; } }
+.p-rev .btn .tasto { font-family: var(--mono); font-size: 11px; opacity: 0.7; font-weight: 400; border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; }
+.p-rev .btn-rifiuta { color: var(--terra); border-color: rgba(169, 82, 44, 0.45); }
+.p-rev .pannello { margin-top: 22px; padding: 20px; border: 1.5px solid var(--inchiostro); border-radius: 8px; background: var(--carta-chiara); }
+.p-rev .pannello .area { font-size: 20px; min-height: 96px; background: var(--carta); }
+.p-rev .motivi { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.p-rev .motivi button { min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--linea); background: var(--carta); font-size: 13.5px; color: var(--testo); cursor: pointer; }
+.p-rev .campo-motivo { width: 100%; min-height: 80px; border: 1.5px solid var(--linea); border-radius: 8px; background: var(--carta); padding: 12px 14px; font-family: var(--sans); font-size: 16px; line-height: 1.5; resize: vertical; outline: none; }
+.p-rev .campo-motivo:focus { border-color: var(--inchiostro); }
+.p-rev .pannello-azioni { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.p-rev .pannello-azioni .btn-pieno { flex: 1; }
+.p-rev .scorciatoie { margin-top: 28px; }
+.p-rev .scorciatoie dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; margin: 0; font-size: 13.5px; color: var(--testo); align-items: center; }
+.p-rev .scorciatoie dd { margin: 0; }
+.p-rev .fatto { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 18px; padding: 12px 16px; border-radius: 6px; background: rgba(72, 104, 47, 0.09); border: 1px solid rgba(72, 104, 47, 0.35); color: var(--verde); font-size: 14px; }
+.p-rev .fatto button { min-height: 40px; background: none; border: none; color: var(--verde); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: 14px; }
+.p-rev .lunga { color: var(--ocra); }
+.p-admin table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.p-admin th, .p-admin td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--linea-chiara); overflow-wrap: anywhere; }
+.p-admin input[type=text], .p-admin input[type=email], .p-admin select { min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--linea); border-radius: 8px; background: var(--carta-chiara); font-size: 16px; font-family: var(--sans); }
+.p-admin .riga-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 12px 0 24px; }

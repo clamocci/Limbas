@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { execFileSync } from 'node:child_process';
 import { expect, type Page } from '@playwright/test';
 
 const MAIL = process.env.LIMBAS_MAIL ?? 'http://mail.limbas.localhost';
@@ -6,12 +7,15 @@ const MAIL = process.env.LIMBAS_MAIL ?? 'http://mail.limbas.localhost';
 export const uniqueEmail = (tag: string) => `${tag}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@esempio.it`;
 
 /** Legge dalla posta in uscita (mailpit) il link di accesso mandato a `email`. */
-export async function linkFromMail(email: string): Promise<string> {
+export async function linkFromMail(email: string, since = 0): Promise<string> {
   for (let i = 0; i < 30; i++) {
     const res = await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent('to:' + email)}`);
-    const list = (await res.json()) as { messages?: { ID: string }[] };
+    const list = (await res.json()) as { messages?: { ID: string; Created: string }[] };
     if (list.messages?.length) {
-      const msg = (await (await fetch(`${MAIL}/api/v1/message/${list.messages[0].ID}`)).json()) as { Text: string };
+      const fresh = list.messages.filter((m) => Date.parse(m.Created) >= since);
+      if (!fresh.length) { await new Promise((r) => setTimeout(r, 500)); continue; }
+      const newest = [...fresh].sort((a, b) => b.Created.localeCompare(a.Created))[0];
+      const msg = (await (await fetch(`${MAIL}/api/v1/message/${newest.ID}`)).json()) as { Text: string };
       const m = msg.Text.match(/https?:\/\/\S+\/entra\/\?token=\S+/);
       if (m) return m[0];
     }
@@ -53,4 +57,34 @@ export async function goToPhraseWithPlaceholder(page: Page) {
     await page.waitForTimeout(300);
   }
   throw new Error('Nessuna frase con segnaposto trovata');
+}
+
+/** Entra con un indirizzo già noto al sito (admin, curatore). Se manca il profilo lo compila. */
+export async function signIn(page: Page, email: string, nickname = 'E2E ' + Math.random().toString(36).slice(2, 6)) {
+  resetLinks(email);
+  const since = Date.now() - 2000;
+  await page.goto('/entra/');
+  await page.getByLabel('La tua email').fill(email);
+  await page.getByRole('button', { name: /Mandami il link/ }).click();
+  await expect(page.getByRole('heading', { name: 'Controlla la posta' })).toBeVisible();
+  await page.goto(await linkFromMail(email, since));
+  await expect(page.getByRole('heading', { name: 'Eccoti!' })).toBeVisible();
+  await page.getByRole('button', { name: /^Entra/ }).click();
+  const profilo = page.getByRole('heading', { name: 'Come vuoi farti chiamare?' });
+  const nuovo = await Promise.race([
+    profilo.waitFor({ timeout: 10000 }).then(() => true),
+    page.waitForURL((u) => !u.pathname.startsWith('/entra'), { timeout: 10000 }).then(() => false),
+  ]);
+  if (nuovo) {
+    await page.getByRole('textbox', { name: 'Soprannome' }).fill(nickname);
+    await page.getByLabel(/Ho almeno 14 anni/).check();
+    await page.getByRole('button', { name: /Comincia a tradurre/ }).click();
+  }
+  await expect(page.locator('#user-slot')).not.toHaveText('Entra');
+}
+
+/** Solo in locale: azzera i link già mandati a un indirizzo, per non toccare il limite orario (5 all'ora) fra una prova e l'altra. */
+export function resetLinks(email: string) {
+  execFileSync('docker', ['exec', 'limbas-db', 'psql', '-U', process.env.POSTGRES_USER ?? 'limbas_api_user', '-d', process.env.POSTGRES_DB ?? 'limbas_dev', '-c',
+    `DELETE FROM limbas.login_tokens WHERE "UserId" IN (SELECT "Id" FROM limbas.users WHERE "NormalizedEmail" = '${email.replace(/'/g, '')}')`], { stdio: 'ignore' });
 }

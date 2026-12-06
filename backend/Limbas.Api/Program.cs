@@ -2,6 +2,7 @@
 using Limbas.Api.Endpoints;
 using System.Threading.RateLimiting;
 using Limbas.Infrastructure;
+using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -62,6 +63,19 @@ if (builder.Configuration.GetValue("Database:MigrateOnStartup", false))
     await scope.ServiceProvider.GetRequiredService<LimbasDb>().Database.MigrateAsync();
 }
 
+// Il primo amministratore si crea da `Admin:Email` (poi assegna i curatori dalla pagina Amministrazione).
+if (AuthService.NormalizeEmail(builder.Configuration["Admin:Email"]) is { } adminEmail)
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<LimbasDb>();
+    if (builder.Configuration.GetValue("Database:MigrateOnStartup", false)) await db.Database.MigrateAsync();
+    var admin = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == adminEmail);
+    if (admin is null)
+        db.Users.Add(new Limbas.Domain.User { Id = Guid.NewGuid(), Email = adminEmail, IsAdmin = true, CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow });
+    else if (!admin.IsAdmin) admin.IsAdmin = true;
+    await db.SaveChangesAsync();
+}
+
 app.MapGet("/health", async (LimbasDb db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct)
         ? Results.Ok(new { status = "ok" })
@@ -70,6 +84,8 @@ app.MapGet("/health", async (LimbasDb db, CancellationToken ct) =>
 app.MapMacondo();
 app.MapAuth();
 app.MapTranslate();
+app.MapReview();
+app.MapAdmin();
 
 app.Run();
 return 0;

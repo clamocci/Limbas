@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { expect, test } from '@playwright/test';
+import { goToPhraseWithPlaceholder, signIn, signUp, uniqueEmail } from '../helpers';
+
+const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
+const API = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
+
+async function propose(page: import('@playwright/test').Page, tag: string) {
+  await goToPhraseWithPlaceholder(page);
+  const chips = await page.locator('#frase .sp').allInnerTexts();
+  const text = `[ESEMPIO] ${chips.join(' ')} ${tag}`;
+  await page.getByLabel(/Come lo diresti/).fill(text);
+  await page.getByRole('button', { name: /Invia/ }).click();
+  await expect(page.getByRole('heading', { name: 'Grazie, è arrivata.' })).toBeVisible();
+  return text;
+}
+
+test('giro completo: carica, propone, il curatore approva e la frase è nel catalogo; rifiuto con motivo; annulla', async ({ browser }) => {
+  const run = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);   // diverso a ogni prova e in ogni progetto
+  const opt = test.info().project.use;
+  // ---- un volontario propone due frasi ------------------------------------------------------
+  const v = await (await browser.newContext(opt)).newPage();
+  await signUp(v, 'v');
+  const prima = await propose(v, `${run}-ok`);
+  await v.getByRole('button', { name: /Prossima frase/ }).click();
+  const seconda = await propose(v, `${run}-no`);
+
+  // ---- l'amministratore nomina un curatore --------------------------------------------------
+  const adm = await (await browser.newContext(opt)).newPage();
+  await signIn(adm, ADMIN, 'Admin E2E');
+  const curEmail = uniqueEmail('cur');
+  await adm.goto('/amministrazione/');
+  await adm.getByLabel('Email della persona').fill(curEmail);
+  await adm.getByLabel('Lingua').selectOption('sdc');
+  await adm.getByRole('button', { name: 'Nomina curatore' }).click();
+  await expect(adm.locator('#curatori')).toContainText(curEmail);
+
+  // ---- il curatore approva la prima ---------------------------------------------------------
+  const cur = await (await browser.newContext(opt)).newPage();
+  await signIn(cur, curEmail, 'Curatore E2E');
+  await cur.goto(`/revisione/?lingua=sdc&q=${run}-ok`);
+  // la frase può avere anche proposte vecchie di prove precedenti: si sceglie quella di questa prova
+  await cur.locator('.scelta', { hasText: `${run}-ok` }).click();
+  await cur.getByRole('button', { name: /^Approva/ }).first().click();
+  await expect(cur.locator('#fatto')).toBeVisible();
+  await expect(cur.getByRole('heading', { name: 'Hai deciso tutto.' })).toBeVisible();
+
+  // la frase è nel catalogo che scarica Macondo
+  const cat = await (await fetch(`${API}/api/v1/catalogs/macondo/sdc/latest`)).json();
+  expect(Object.values(cat.entries).map((e: any) => Object.values(e)).flat()).toContain(prima);
+
+  // «Annulla»: la frase torna in coda e esce dal catalogo
+  await cur.getByRole('button', { name: 'Annulla', exact: true }).click();
+  await expect(cur.locator('.scelta', { hasText: `${run}-ok` })).toHaveCount(1);
+  await expect.poll(async () => JSON.stringify(await (await fetch(`${API}/api/v1/catalogs/macondo/sdc/latest`)).json())).not.toContain(prima);
+
+  // ---- rifiuta la seconda con un motivo, che il volontario poi legge ------------------------
+  await cur.goto(`/revisione/?lingua=sdc&q=${run}-no`);
+  await cur.locator('.scelta', { hasText: `${run}-no` }).click();
+  await cur.getByRole('button', { name: /^Rifiuta/ }).first().click();
+  await expect(cur.locator('#ok-rif')).toBeDisabled();
+  await cur.getByRole('button', { name: 'Grafia' }).click();
+  await cur.locator('#ok-rif').click();
+  await expect(cur.getByRole('heading', { name: 'Hai deciso tutto.' })).toBeVisible();
+
+  await v.goto('/traduci/contributi/');
+  await expect(v.getByText(seconda)).toBeVisible();
+  await expect(v.getByText('Non accettata')).toBeVisible();
+  await expect(v.getByText(/Il curatore dice/)).toBeVisible();
+});
+
+test('chi non è curatore non vede la revisione', async ({ browser }) => {
+  const v = await (await browser.newContext(test.info().project.use)).newPage();
+  await signUp(v, 'nc');
+  await v.goto('/revisione/?lingua=sdc');
+  await expect(v.locator('#errore')).toContainText('curatori');
+  await expect(v.locator('.scelta')).toHaveCount(0);
+});

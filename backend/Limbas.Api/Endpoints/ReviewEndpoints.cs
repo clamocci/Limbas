@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Application;
+using Limbas.Domain;
+using Limbas.Infrastructure.Auth;
+using Limbas.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Limbas.Api.Endpoints;
+
+/// <summary>Revisione dei curatori (piano §4, §6.2): coda, approva, correggi e approva, rifiuta, annulla.</summary>
+public static class ReviewEndpoints
+{
+    public static readonly TimeSpan UndoWindow = TimeSpan.FromMinutes(10);
+
+    public record ApproveRequest(string? Text);
+    public record RejectRequest(string? Reason);
+
+    public static void MapReview(this IEndpointRouteBuilder app)
+    {
+        // La coda, una frase alla volta. `exclude` = frasi saltate «decido dopo»; `q` = cerca nel testo delle proposte.
+        app.MapGet("/v1/review", async (string language, string? exclude, string? q, HttpContext ctx, AuthService auth,
+            LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var (user, error) = await Curator(ctx, auth, db, language, ct);
+            if (error is not null) return error;
+
+            var skip = (exclude ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => Guid.TryParse(x, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList();
+            var search = (q ?? "").Trim();
+            if (search.Length is > 0 and < 3) search = "";
+
+            var pending = db.Proposals.AsNoTracking().Where(p => p.LanguageCode == language && p.Status == ProposalStatus.Pending
+                && db.Units.Any(u => u.Id == p.UnitId && u.Active)
+                && (search == "" || EF.Functions.ILike(p.Text, "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%")));
+            var unitIds = pending.Select(p => p.UnitId).Distinct();
+            var remaining = await unitIds.CountAsync(ct);
+
+            var next = await (from u in db.Units.AsNoTracking()
+                              where unitIds.Contains(u.Id) && !skip.Contains(u.Id)
+                              orderby u.Priority descending,
+                                  pending.Where(p => p.UnitId == u.Id).Min(p => p.CreatedAt)
+                              select u).FirstOrDefaultAsync(ct);
+
+            var since = clock.GetUtcNow().AddHours(-24);
+            var decided = await db.ProposalEvents.CountAsync(e => e.ActorId == user!.Id
+                && (e.ToStatus == ProposalStatus.Approved || e.ToStatus == ProposalStatus.Rejected) && e.At > since, ct);
+            if (next is null) return Results.Ok(new { unit = (object?)null, proposals = Array.Empty<object>(), remaining, decidedToday = decided, finished = true });
+
+            var props = await db.Proposals.AsNoTracking()
+                .Where(p => p.UnitId == next.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending)
+                .OrderByDescending(p => db.Supports.Count(s => s.ProposalId == p.Id)).ThenBy(p => p.CreatedAt).ToListAsync(ct);
+            var ids = props.Select(p => p.Id).ToList();
+            var authors = props.Where(p => p.AuthorId != null).Select(p => p.AuthorId!.Value).ToList();
+            var people = await db.Users.AsNoTracking().Where(u => authors.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
+            var supporters = await (from s in db.Supports.AsNoTracking() join u in db.Users on s.UserId equals u.Id
+                                    where ids.Contains(s.ProposalId) select new { s.ProposalId, u.Nickname, u.ShowName }).ToListAsync(ct);
+            var current = await db.Proposals.AsNoTracking().Where(p => p.UnitId == next.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved)
+                .Select(p => p.Text).FirstOrDefaultAsync(ct);
+            var uses = await db.UnitKeys.CountAsync(k => k.UnitId == next.Id, ct);
+
+            return Results.Ok(new
+            {
+                unit = new { id = next.Id, text = next.Text, context = next.Context, section = next.Section, note = next.Note, uses },
+                currentApproved = current,
+                proposals = props.Select(p => new
+                {
+                    id = p.Id, text = p.Text, fromApp = p.Origin == ProposalOrigin.Import, createdAt = p.CreatedAt,
+                    author = Display(p.AuthorId is { } a && people.TryGetValue(a, out var au) ? au : null),
+                    supports = supporters.Count(s => s.ProposalId == p.Id),
+                    supporters = supporters.Where(s => s.ProposalId == p.Id).Take(5).Select(s => s.ShowName && s.Nickname != null ? s.Nickname : "una persona"),
+                    muchLonger = p.Text.Length > next.Text.Length * 2 + 20,
+                    check = TextRules.Check(next.Text, p.Text).Errors,
+                }),
+                remaining, decidedToday = decided, finished = false,
+            });
+        });
+
+        app.MapPost("/v1/proposals/{id:guid}/approve", async (Guid id, ApproveRequest req, HttpContext ctx, AuthService auth,
+            LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var (user, error, proposal) = await Decide(id, ctx, auth, db, ct);
+            if (error is not null) return error;
+            var now = clock.GetUtcNow();
+
+            string? corrected = null;
+            if (!string.IsNullOrWhiteSpace(req.Text))
+            {
+                var unitText = await db.Units.AsNoTracking().Where(u => u.Id == proposal!.UnitId).Select(u => u.Text).SingleAsync(ct);
+                var check = TextRules.Check(unitText, req.Text);
+                if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
+                corrected = check.Normalized;
+                if (corrected == proposal!.Text) corrected = null;       // «correzione» uguale all'originale: è un'approvazione semplice
+            }
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            // Una sola decisione alla volta per frase: due approvazioni insieme vanno in fila.
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {proposal!.UnitId} FOR UPDATE", ct);
+            var fresh = await db.Proposals.SingleAsync(p => p.Id == id, ct);
+            if (fresh.Status != ProposalStatus.Pending) return Results.Json(new { error = "already_decided" }, statusCode: 409);
+
+            var approved = fresh;
+            if (corrected is not null)
+            {
+                approved = new Proposal
+                {
+                    Id = Guid.NewGuid(), UnitId = fresh.UnitId, LanguageCode = fresh.LanguageCode, Text = corrected,
+                    AuthorId = user!.Id, Origin = ProposalOrigin.User, Status = ProposalStatus.Pending, CreatedAt = now,
+                    OriginalProposalId = fresh.Id,
+                };
+                db.Proposals.Add(approved);
+                await db.SaveChangesAsync(ct);
+            }
+
+            // Prima si toglie di mezzo ciò che c'era (l'indice permette una sola approvata), poi si approva.
+            var others = await db.Proposals.Where(p => p.UnitId == fresh.UnitId && p.LanguageCode == fresh.LanguageCode && p.Id != approved.Id
+                && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved)).ToListAsync(ct);
+            foreach (var o in others)
+            {
+                db.ProposalEvents.Add(Event(o.Id, o.Status, ProposalStatus.Superseded, user!.Id, $"scelta:{approved.Id}", now));
+                o.Status = ProposalStatus.Superseded;
+            }
+            await db.SaveChangesAsync(ct);
+
+            db.ProposalEvents.Add(Event(approved.Id, approved.Id == fresh.Id ? ProposalStatus.Pending : null, ProposalStatus.Approved, user!.Id,
+                corrected is not null ? $"correzione:{fresh.Id}" : fresh.AuthorId == user.Id ? "autoapprovazione" : null, now));
+            approved.Status = ProposalStatus.Approved;
+            approved.CuratorId = user.Id;
+            approved.DecidedAt = now;
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Results.Ok(new { approvedId = approved.Id, corrected = corrected is not null });
+        });
+
+        app.MapPost("/v1/proposals/{id:guid}/reject", async (Guid id, RejectRequest req, HttpContext ctx, AuthService auth,
+            LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var reason = (req.Reason ?? "").Trim();
+            if (reason.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+            var (user, error, proposal) = await Decide(id, ctx, auth, db, ct);
+            if (error is not null) return error;
+            var now = clock.GetUtcNow();
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {proposal!.UnitId} FOR UPDATE", ct);
+            var fresh = await db.Proposals.SingleAsync(p => p.Id == id, ct);
+            if (fresh.Status != ProposalStatus.Pending) return Results.Json(new { error = "already_decided" }, statusCode: 409);
+            fresh.Status = ProposalStatus.Rejected;
+            fresh.RejectionReason = reason;
+            fresh.CuratorId = user!.Id;
+            fresh.DecidedAt = now;
+            db.ProposalEvents.Add(Event(fresh.Id, ProposalStatus.Pending, ProposalStatus.Rejected, user.Id, reason, now));
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Results.NoContent();
+        });
+
+        // «Annulla» subito dopo una decisione: solo chi l'ha presa, e solo finché la frase non è stata decisa di nuovo.
+        app.MapPost("/v1/proposals/{id:guid}/undo", async (Guid id, HttpContext ctx, AuthService auth,
+            LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var (user, error, proposal) = await Decide(id, ctx, auth, db, ct, requirePending: false);
+            if (error is not null) return error;
+            var now = clock.GetUtcNow();
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {proposal!.UnitId} FOR UPDATE", ct);
+            var p = await db.Proposals.SingleAsync(x => x.Id == id, ct);
+            if (p.CuratorId != user!.Id || p.DecidedAt is null || now - p.DecidedAt > UndoWindow
+                || (p.Status != ProposalStatus.Approved && p.Status != ProposalStatus.Rejected))
+                return Results.Json(new { error = "not_undoable" }, statusCode: 409);
+
+            var was = p.Status;
+            var isCorrection = p.OriginalProposalId != null && p.Status == ProposalStatus.Approved && p.AuthorId == user.Id;
+            // 1) la decisione stessa (prima di rimettere in piedi un'eventuale vecchia approvata)
+            p.Status = isCorrection ? ProposalStatus.Withdrawn : ProposalStatus.Pending;
+            p.CuratorId = isCorrection ? p.CuratorId : null;
+            p.DecidedAt = null;
+            p.RejectionReason = null;
+            db.ProposalEvents.Add(Event(p.Id, was, p.Status, user.Id, "annullata", now));
+            await db.SaveChangesAsync(ct);
+
+            // 2) ciò che quella scelta aveva messo da parte torna com'era
+            var reason = $"scelta:{id}";
+            var moved = await db.ProposalEvents.Where(e => e.Reason == reason && e.ToStatus == ProposalStatus.Superseded).ToListAsync(ct);
+            foreach (var e in moved)
+            {
+                var o = await db.Proposals.SingleAsync(x => x.Id == e.ProposalId, ct);
+                if (o.Status != ProposalStatus.Superseded) continue;
+                o.Status = e.FromStatus ?? ProposalStatus.Pending;
+                db.ProposalEvents.Add(Event(o.Id, ProposalStatus.Superseded, o.Status, user.Id, "annullata", now));
+            }
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Results.NoContent();
+        });
+    }
+
+    private static ProposalEvent Event(Guid proposal, ProposalStatus? from, ProposalStatus to, Guid actor, string? reason, DateTimeOffset at) =>
+        new() { Id = Guid.NewGuid(), ProposalId = proposal, FromStatus = from, ToStatus = to, ActorId = actor, Reason = reason, At = at };
+
+    /// <summary>Nome da mostrare ai curatori: il soprannome solo se la persona ha scelto di mostrarlo.</summary>
+    private static string Display(User? u) => u is null ? "l'app" : u.ShowName && u.Nickname != null ? u.Nickname : "una persona";
+
+    /// <summary>Curatore della lingua: solo chi è assegnato a quella lingua decide su di essa.</summary>
+    private static async Task<(User?, IResult?)> Curator(HttpContext ctx, AuthService auth, LimbasDb db, string language, CancellationToken ct)
+    {
+        var user = await SessionCookie.UserAsync(ctx, auth);
+        if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401));
+        if (!await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == language, ct))
+            return (null, Results.Json(new { error = "not_a_curator" }, statusCode: 403));
+        return (user, null);
+    }
+
+    private static async Task<(User?, IResult?, Proposal?)> Decide(Guid id, HttpContext ctx, AuthService auth, LimbasDb db,
+        CancellationToken ct, bool requirePending = true)
+    {
+        var user = await SessionCookie.UserAsync(ctx, auth);
+        if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401), null);
+        var p = await db.Proposals.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (p is null) return (null, Results.NotFound(new { error = "not_found" }), null);
+        // La lingua si legge dalla proposta, non dalla richiesta: un curatore non può decidere su una lingua non sua.
+        if (!await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == p.LanguageCode, ct))
+            return (null, Results.Json(new { error = "not_a_curator" }, statusCode: 403), null);
+        if (requirePending && p.Status != ProposalStatus.Pending)
+            return (null, Results.Json(new { error = "already_decided" }, statusCode: 409), null);
+        return (user, null, p);
+    }
+}

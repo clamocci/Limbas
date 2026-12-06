@@ -1,0 +1,84 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Base from '../../layouts/Base.astro';
+import '../../styles/traduci.css';
+---
+<Base title="Amministrazione" active="traduci">
+  <div class="wrap p-admin" style="padding-top:52px;">
+    <div class="occhiello">Solo per chi amministra</div>
+    <h1 class="titolo">Amministrazione</h1>
+    <p class="errore" id="errore" role="alert" hidden></p>
+
+    <section aria-labelledby="t-cur" style="margin-top:32px;">
+      <span class="etichetta" id="t-cur">Curatori</span>
+      <table><thead><tr><th>Persona</th><th>Lingua</th><th></th></tr></thead><tbody id="curatori"></tbody></table>
+      <form class="riga-form" id="f-cur">
+        <input type="email" id="c-email" placeholder="email della persona" aria-label="Email della persona" required />
+        <select id="c-lingua" aria-label="Lingua"></select>
+        <button class="btn btn-pieno" type="submit">Nomina curatore</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="t-utenti" style="margin-top:48px;">
+      <span class="etichetta" id="t-utenti">Persone iscritte</span>
+      <form class="riga-form" id="f-cerca">
+        <input type="text" id="u-q" placeholder="cerca per email o soprannome" aria-label="Cerca" />
+        <button class="btn btn-vuoto" type="submit">Cerca</button>
+      </form>
+      <table><thead><tr><th>Soprannome</th><th>Email</th><th></th></tr></thead><tbody id="utenti"></tbody></table>
+    </section>
+  </div>
+
+  <script>
+    import { api, initChrome } from '../../lib/traduci';
+    const $ = (id: string) => document.getElementById(id)!;
+    const fail = (m: string) => { $('errore').textContent = m; $('errore').hidden = !m; };
+    const cell = (text: string) => { const td = document.createElement('td'); td.textContent = text; return td; };
+    const btn = (label: string, fn: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'azione'; b.textContent = label; b.addEventListener('click', fn); return b; };
+
+    async function loadCur() {
+      const r = await api('/v1/admin/curators');
+      if (!r.ok) { fail('Non riesco a leggere i curatori.'); return; }
+      const sel = $('c-lingua') as HTMLSelectElement;
+      if (!sel.options.length) for (const l of r.data.languages) sel.add(new Option(l.name, l.code));
+      const body = $('curatori'); body.textContent = '';
+      for (const c of r.data.curators) {
+        const tr = document.createElement('tr');
+        const act = document.createElement('td');
+        act.append(btn('Togli', async () => { await api(`/v1/admin/curators/${c.userId}/${c.language}`, { method: 'DELETE' }); loadCur(); }));
+        tr.append(cell(c.nickname ? `${c.nickname} (${c.email})` : c.email), cell(c.language), act);
+        body.append(tr);
+      }
+    }
+
+    async function loadUsers() {
+      const r = await api('/v1/admin/users?q=' + encodeURIComponent(($('u-q') as HTMLInputElement).value));
+      if (!r.ok) { fail('Non riesco a leggere le persone.'); return; }
+      const body = $('utenti'); body.textContent = '';
+      for (const u of r.data) {
+        const tr = document.createElement('tr');
+        const act = document.createElement('td');
+        if (!u.admin) act.append(btn(u.suspended ? 'Riammetti' : 'Sospendi', async () => {
+          const s = await api(`/v1/admin/users/${u.id}/suspend`, { method: 'POST', body: { suspended: !u.suspended } });
+          if (s.ok) loadUsers(); else fail('Non sono riuscito a cambiare lo stato.');
+        }));
+        tr.append(cell(u.nickname ?? '—'), cell(u.email), act);
+        body.append(tr);
+      }
+    }
+
+    $('f-cur').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await api('/v1/admin/curators', { method: 'POST', body: { email: ($('c-email') as HTMLInputElement).value, language: ($('c-lingua') as HTMLSelectElement).value } });
+      if (r.ok) { fail(''); ($('c-email') as HTMLInputElement).value = ''; loadCur(); } else fail('Non sono riuscito a nominare il curatore. Controlla l\'email.');
+    });
+    $('f-cerca').addEventListener('submit', (e) => { e.preventDefault(); loadUsers(); });
+
+    (async () => {
+      const me = await initChrome();
+      if (!me) { location.href = '/entra/?next=/amministrazione/'; return; }
+      if (!me.isAdmin) { fail('Questa pagina è solo per chi amministra.'); return; }
+      await loadCur(); await loadUsers();
+    })();
+  </script>
+</Base>

@@ -127,6 +127,22 @@ export function initChrome(): Promise<Me | null> {
       btn.setAttribute('aria-expanded', String(open));
     });
     const me = await getMe();
+    // D10: «Revisione» per i curatori, «Amministrazione» per chi amministra (nel menu da computer e da telefono).
+    const extra: [string, string][] = [];
+    if (me?.curatorLanguages?.length) extra.push(['Revisione', `/revisione/?lingua=${encodeURIComponent(me.curatorLanguages[0])}`]);
+    if (me?.isAdmin) extra.push(['Amministrazione', '/amministrazione/']);
+    for (const [label, href] of extra) {
+      const where = [document.querySelector('.nav-voci'), document.querySelector('#menu-pannello .wrap')];
+      where.forEach((box, i) => {
+        if (!box || box.querySelector(`a[data-extra="${href}"]`)) return;
+        const a = document.createElement('a');
+        a.textContent = label;
+        a.href = href;
+        a.dataset.extra = href;
+        if (i === 0) a.setAttribute('style', 'color:inherit; text-decoration:none;');
+        box.append(a);
+      });
+    }
     const slot = document.getElementById('user-slot');
     if (slot) {
       slot.textContent = '';
