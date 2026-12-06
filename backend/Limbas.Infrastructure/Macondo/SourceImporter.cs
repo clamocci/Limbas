@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Application;
+using Limbas.Contracts;
+using Limbas.Domain;
+using Limbas.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Limbas.Infrastructure.Macondo;
+
+public class SourceException(string code, object? details = null) : Exception(code)
+{
+    public string Code { get; } = code;
+    public object? Details { get; } = details;
+}
+
+/// <summary>PUT /v1/projects/{slug}/source: l'elenco completo delle frasi, in una sola transazione.</summary>
+public class SourceImporter(LimbasDb db, TimeProvider clock)
+{
+    private const int MaxTextLength = 10_000;
+
+    public async Task<SourceResult> ImportAsync(Project project, SourceUpload upload, bool force, CancellationToken ct)
+    {
+        var incoming = Validate(upload);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Un solo caricamento alla volta per progetto.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM limbas.projects WHERE \"Id\" = {project.Id} FOR UPDATE", ct);
+
+        var units = await db.Units.Include(u => u.Keys).Where(u => u.ProjectId == project.Id).ToListAsync(ct);
+        var byIdentity = units.ToDictionary(u => (u.Text, u.Context));
+        var incomingSet = incoming.Select(i => (i.Text, i.Context)).ToHashSet();
+
+        var activeBefore = units.Count(u => u.Active);
+        var toDeactivate = units.Where(u => u.Active && !incomingSet.Contains((u.Text, u.Context))).ToList();
+        if (!force && toDeactivate.Count * 2 > activeBefore)
+            throw new SourceException("too_many_removed", new { active = activeBefore, wouldDeactivate = toDeactivate.Count });
+
+        int added = 0, reactivated = 0, unchanged = 0;
+
+        // 1) Si liberano le chiavi: quelle delle unità spente e quelle che cambiano unità.
+        var wantedKeys = new Dictionary<(string App, string Key), (string Text, string Context)>();
+        foreach (var i in incoming)
+            foreach (var k in i.Keys) wantedKeys[(k.App, k.Key)] = (i.Text, i.Context);
+
+        foreach (var u in toDeactivate) { u.Active = false; }
+        foreach (var u in units)
+        {
+            var stale = u.Keys.Where(k => !u.Active
+                || !wantedKeys.TryGetValue((k.App, k.Key), out var owner) || owner != (u.Text, u.Context)).ToList();
+            foreach (var k in stale) db.UnitKeys.Remove(k);
+        }
+        await db.SaveChangesAsync(ct);   // le eliminazioni prima delle aggiunte: l'unicità delle chiavi
+
+        // 2) Unità nuove, riattivate o invariate, con le loro chiavi.
+        foreach (var i in incoming)
+        {
+            if (!byIdentity.TryGetValue((i.Text, i.Context), out var unit))
+            {
+                unit = new Unit { Id = Guid.NewGuid(), ProjectId = project.Id, Text = i.Text, Context = i.Context, Active = true };
+                db.Units.Add(unit);
+                byIdentity[(i.Text, i.Context)] = unit;
+                units.Add(unit);
+                added++;
+            }
+            else if (!unit.Active) { unit.Active = true; reactivated++; }
+            else unchanged++;
+
+            unit.Section = i.Section;
+            unit.Note = i.Note;
+            unit.Priority = i.Priority;
+            var have = unit.Keys.Select(k => (k.App, k.Key)).ToHashSet();
+            foreach (var k in i.Keys.Where(k => !have.Contains((k.App, k.Key))))
+                db.UnitKeys.Add(new UnitKey { Id = Guid.NewGuid(), UnitId = unit.Id, ProjectId = project.Id, App = k.App, Key = k.Key });
+        }
+        var p = await db.Projects.SingleAsync(x => x.Id == project.Id, ct);
+        p.SourceRevision = upload.SourceRevision;
+        await db.SaveChangesAsync(ct);
+
+        // 3) Traduzioni già presenti in Macondo: entrano in attesa, mai riviste.
+        var (imported, skipped) = await ImportExistingAsync(project, upload.Existing ?? [], units, ct);
+
+        await tx.CommitAsync(ct);
+        return new SourceResult(added, reactivated, toDeactivate.Count, unchanged, imported, skipped);
+    }
+
+    private async Task<(int Imported, int Skipped)> ImportExistingAsync(
+        Project project, List<ExistingTranslation> existing, List<Unit> units, CancellationToken ct)
+    {
+        var byKey = units.Where(u => u.Active).SelectMany(u => u.Keys.Select(k => (Key: (k.App, k.Key), Unit: u)))
+            .ToDictionary(x => x.Key, x => x.Unit);
+        var languages = await db.Languages.Select(l => l.Code).ToHashSetAsync(ct);
+        var unitIds = units.Select(u => u.Id).ToList();
+        var known = (await db.Proposals.Where(x => unitIds.Contains(x.UnitId))
+            .Select(x => new { x.UnitId, x.LanguageCode, x.Text }).ToListAsync(ct))
+            .Select(x => (x.UnitId, x.LanguageCode, x.Text)).ToHashSet();
+
+        int imported = 0, skipped = 0;
+        var now = clock.GetUtcNow();
+        foreach (var e in existing)
+        {
+            if (!byKey.TryGetValue((e.App, e.Key), out var unit) || !languages.Contains(e.Language)) { skipped++; continue; }
+            var check = TextRules.Check(unit.Text, e.Text ?? "");
+            if (!check.Ok || check.Normalized == TextRules.Normalize(unit.Text)) { skipped++; continue; }
+            if (!known.Add((unit.Id, e.Language, check.Normalized))) { skipped++; continue; }   // già presente
+
+            var proposal = new Proposal
+            {
+                Id = Guid.NewGuid(), UnitId = unit.Id, LanguageCode = e.Language, Text = check.Normalized,
+                Origin = ProposalOrigin.Import, Status = ProposalStatus.Pending, CreatedAt = now,
+            };
+            db.Proposals.Add(proposal);
+            db.ProposalEvents.Add(new ProposalEvent
+            {
+                Id = Guid.NewGuid(), ProposalId = proposal.Id, FromStatus = null, ToStatus = ProposalStatus.Pending, At = now,
+            });
+            imported++;
+        }
+        await db.SaveChangesAsync(ct);
+        return (imported, skipped);
+    }
+
+    private record Incoming(string Text, string Context, string? Section, string? Note, int Priority, List<SourceKey> Keys);
+
+    private static List<Incoming> Validate(SourceUpload upload)
+    {
+        var problems = new List<string>();
+        if (string.IsNullOrWhiteSpace(upload.SourceRevision)) problems.Add("sourceRevision mancante");
+        if (upload.Units is null) problems.Add("units mancante");
+
+        var result = new List<Incoming>();
+        var identities = new HashSet<(string, string)>();
+        var keys = new HashSet<(string, string)>();
+        for (var n = 0; n < (upload.Units?.Count ?? 0); n++)
+        {
+            var u = upload.Units![n];
+            var text = TextRules.Normalize(u.Text ?? "");
+            var context = TextRules.Normalize(u.Context ?? "");
+            if (string.IsNullOrWhiteSpace(text)) { problems.Add($"units[{n}]: testo vuoto"); continue; }
+            if (text.Length > MaxTextLength) { problems.Add($"units[{n}]: testo troppo lungo"); continue; }
+            if (!identities.Add((text, context))) problems.Add($"units[{n}]: testo e contesto doppi");
+            var unitKeys = new List<SourceKey>();
+            foreach (var k in u.Keys ?? [])
+            {
+                if (string.IsNullOrWhiteSpace(k.App) || string.IsNullOrWhiteSpace(k.Key)) { problems.Add($"units[{n}]: chiave vuota"); continue; }
+                if (!keys.Add((k.App, k.Key))) problems.Add($"units[{n}]: chiave doppia {k.App}/{k.Key}");
+                unitKeys.Add(k);
+            }
+            result.Add(new Incoming(text, context, u.Section, u.Note, u.Priority, unitKeys));
+        }
+        if (problems.Count > 0) throw new SourceException("invalid_payload", problems);
+        return result;
+    }
+}

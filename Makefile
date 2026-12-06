@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.local.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-app down stop logs ps db shell reset seed migrate script urls
+.PHONY: help up up-app down stop logs ps db shell reset seed migrate script urls token carica
 
 help: ## Mostra i comandi disponibili
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -51,6 +51,15 @@ script: ## Genera lo script SQL delle migrazioni per gli altri ambienti
 
 seed: ## Carica lingue, varietà e comuni da data/seed
 	$(COMPOSE) exec -T db psql -U $${POSTGRES_USER:-limbas_api_user} -d $${POSTGRES_DB:-limbas_dev} < data/seed/seed.sql
+
+token: ## Crea il token di caricamento di Macondo (si vede una volta sola)
+	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll project-token macondo | tail -n 1
+
+carica: ## Carica le frasi di prova in Limbas:  make carica TOKEN=lmb_...  [FILE=...]
+	@test -n "$(TOKEN)" || { echo "Manca TOKEN: prima 'make token'."; exit 1; }
+	@curl -sS -X PUT http://limbas.localhost/api/v1/projects/macondo/source \
+	  -H "Authorization: Bearer $(TOKEN)" -H "Content-Type: application/json" \
+	  --data-binary @$(or $(FILE),data/demo/macondo-source.json) -w "\nHTTP %{http_code}\n"
 
 urls:
 	@echo ""

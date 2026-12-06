@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Infrastructure.Macondo;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -17,6 +18,9 @@ public static class DependencyInjection
                      ?? throw new InvalidOperationException("Manca ConnectionStrings:LimbasDb.");
             o.UseNpgsql(cs, n => n.MigrationsHistoryTable("__ef_migrations", LimbasDb.Schema));
         });
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<SourceImporter>();
+        services.AddScoped<CatalogBuilder>();
         return services;
     }
 }

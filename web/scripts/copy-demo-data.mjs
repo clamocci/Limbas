@@ -34,6 +34,7 @@ copyMatching(
 copyMatching(
   demoDir,
   join(here, '../public/demo-data'),
-  (f) => f.endsWith('.json'),
+  // macondo-source.json è un file di lavoro per l'API, non un dato da scaricare dal sito.
+  (f) => f.endsWith('.json') && !f.startsWith('macondo-'),
   'JSON in web/public/demo-data/'
 );

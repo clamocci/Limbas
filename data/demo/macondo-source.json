@@ -1,0 +1,692 @@
+{
+  "_nota": "File di prova: le frasi marcate [ESEMPIO] sono segnaposto, non traduzioni vere.",
+  "sourceRevision": "demo-0001",
+  "units": [
+    {
+      "text": "Accedi",
+      "context": "",
+      "section": "Accesso",
+      "note": "Pulsante per entrare nell'app.",
+      "priority": 100,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "LOGIN.SUBMIT"
+        },
+        {
+          "app": "webapp",
+          "key": "LOGIN.SUBMIT"
+        }
+      ]
+    },
+    {
+      "text": "Email",
+      "context": "",
+      "section": "Accesso",
+      "note": "Etichetta del campo email.",
+      "priority": 100,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "LOGIN.EMAIL"
+        },
+        {
+          "app": "webapp",
+          "key": "LOGIN.EMAIL"
+        }
+      ]
+    },
+    {
+      "text": "Password",
+      "context": "",
+      "section": "Accesso",
+      "note": "Etichetta del campo password.",
+      "priority": 100,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "LOGIN.PASSWORD"
+        },
+        {
+          "app": "webapp",
+          "key": "LOGIN.PASSWORD"
+        }
+      ]
+    },
+    {
+      "text": "Hai dimenticato la password?",
+      "context": "",
+      "section": "Accesso",
+      "note": "Link sotto il campo password.",
+      "priority": 90,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "LOGIN.FORGOT"
+        },
+        {
+          "app": "webapp",
+          "key": "LOGIN.FORGOT"
+        }
+      ]
+    },
+    {
+      "text": "Non hai un account? <a href=\"/registrati\">Registrati</a>",
+      "context": "",
+      "section": "Accesso",
+      "note": "Il link porta alla registrazione: il tag va lasciato com'è.",
+      "priority": 90,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "LOGIN.NO_ACCOUNT"
+        },
+        {
+          "app": "webapp",
+          "key": "LOGIN.NO_ACCOUNT"
+        }
+      ]
+    },
+    {
+      "text": "Benvenuto, {{name}}!",
+      "context": "",
+      "section": "Accesso",
+      "note": "{{name}} è il nome della persona.",
+      "priority": 95,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "LOGIN.WELCOME"
+        },
+        {
+          "app": "webapp",
+          "key": "LOGIN.WELCOME"
+        }
+      ]
+    },
+    {
+      "text": "Email o password non corretti.",
+      "context": "",
+      "section": "Accesso",
+      "note": "Messaggio di errore.",
+      "priority": 85,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "LOGIN.ERROR"
+        },
+        {
+          "app": "webapp",
+          "key": "LOGIN.ERROR"
+        }
+      ]
+    },
+    {
+      "text": "Esci",
+      "context": "",
+      "section": "Accesso",
+      "note": "Pulsante per uscire.",
+      "priority": 80,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "LOGOUT"
+        },
+        {
+          "app": "webapp",
+          "key": "LOGOUT"
+        }
+      ]
+    },
+    {
+      "text": "Home",
+      "context": "",
+      "section": "Menu",
+      "note": "Voce del menu.",
+      "priority": 70,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "MENU.HOME"
+        },
+        {
+          "app": "webapp",
+          "key": "MENU.HOME"
+        }
+      ]
+    },
+    {
+      "text": "Chat",
+      "context": "",
+      "section": "Menu",
+      "note": "Voce del menu.",
+      "priority": 69,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "MENU.CHAT"
+        },
+        {
+          "app": "webapp",
+          "key": "MENU.CHAT"
+        }
+      ]
+    },
+    {
+      "text": "Impostazioni",
+      "context": "",
+      "section": "Menu",
+      "note": "Voce del menu.",
+      "priority": 68,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "MENU.IMPOSTAZIONI"
+        },
+        {
+          "app": "webapp",
+          "key": "MENU.IMPOSTAZIONI"
+        }
+      ]
+    },
+    {
+      "text": "Profilo",
+      "context": "",
+      "section": "Menu",
+      "note": "Voce del menu.",
+      "priority": 67,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "MENU.PROFILO"
+        },
+        {
+          "app": "webapp",
+          "key": "MENU.PROFILO"
+        }
+      ]
+    },
+    {
+      "text": "Aiuto",
+      "context": "",
+      "section": "Menu",
+      "note": "Voce del menu.",
+      "priority": 66,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "MENU.AIUTO"
+        },
+        {
+          "app": "webapp",
+          "key": "MENU.AIUTO"
+        }
+      ]
+    },
+    {
+      "text": "Informazioni",
+      "context": "",
+      "section": "Menu",
+      "note": "Voce del menu.",
+      "priority": 65,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "MENU.INFORMAZIONI"
+        },
+        {
+          "app": "webapp",
+          "key": "MENU.INFORMAZIONI"
+        }
+      ]
+    },
+    {
+      "text": "Chiudi",
+      "context": "finestra",
+      "section": "Menu",
+      "note": "Chiude la finestra aperta.",
+      "priority": 60,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "COMMON.CLOSE_DIALOG"
+        }
+      ]
+    },
+    {
+      "text": "Chiudi",
+      "context": "negozio",
+      "section": "Menu",
+      "note": "Chiude il negozio: l'orario è finito.",
+      "priority": 60,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "SHOP.CLOSED"
+        }
+      ]
+    },
+    {
+      "text": "Annulla",
+      "context": "",
+      "section": "Menu",
+      "note": "Pulsante per annullare.",
+      "priority": 65,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "COMMON.CANCEL"
+        },
+        {
+          "app": "webapp",
+          "key": "COMMON.CANCEL"
+        }
+      ]
+    },
+    {
+      "text": "Salva",
+      "context": "",
+      "section": "Menu",
+      "note": "Pulsante per salvare.",
+      "priority": 65,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "COMMON.SAVE"
+        },
+        {
+          "app": "webapp",
+          "key": "COMMON.SAVE"
+        }
+      ]
+    },
+    {
+      "text": "Sì",
+      "context": "",
+      "section": "Menu",
+      "note": "Risposta affermativa.",
+      "priority": 65,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "COMMON.YES"
+        },
+        {
+          "app": "webapp",
+          "key": "COMMON.YES"
+        }
+      ]
+    },
+    {
+      "text": "No",
+      "context": "",
+      "section": "Menu",
+      "note": "Risposta negativa.",
+      "priority": 65,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "COMMON.NO"
+        },
+        {
+          "app": "webapp",
+          "key": "COMMON.NO"
+        }
+      ]
+    },
+    {
+      "text": "Ciao {{name}}",
+      "context": "",
+      "section": "Home",
+      "note": "Saluto in cima alla pagina. {{name}} è il nome della persona.",
+      "priority": 110,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "HOME.HELLO"
+        },
+        {
+          "app": "webapp",
+          "key": "HOME.HELLO"
+        }
+      ]
+    },
+    {
+      "text": "Buongiorno",
+      "context": "",
+      "section": "Home",
+      "note": "Saluto del mattino.",
+      "priority": 100,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "HOME.MORNING"
+        },
+        {
+          "app": "webapp",
+          "key": "HOME.MORNING"
+        }
+      ]
+    },
+    {
+      "text": "Buonasera",
+      "context": "",
+      "section": "Home",
+      "note": "Saluto della sera.",
+      "priority": 100,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "HOME.EVENING"
+        },
+        {
+          "app": "webapp",
+          "key": "HOME.EVENING"
+        }
+      ]
+    },
+    {
+      "text": "Hai {{count}} nuovi messaggi",
+      "context": "",
+      "section": "Home",
+      "note": "{{count}} è un numero.",
+      "priority": 95,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "HOME.NEW_MESSAGES"
+        },
+        {
+          "app": "webapp",
+          "key": "HOME.NEW_MESSAGES"
+        }
+      ]
+    },
+    {
+      "text": "Oggi è {{date}}",
+      "context": "",
+      "section": "Home",
+      "note": "{{date}} è la data di oggi, già scritta.",
+      "priority": 90,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "HOME.TODAY"
+        },
+        {
+          "app": "webapp",
+          "key": "HOME.TODAY"
+        }
+      ]
+    },
+    {
+      "text": "Scrivi qui un messaggio",
+      "context": "",
+      "section": "Home",
+      "note": "Testo grigio dentro il campo vuoto.",
+      "priority": 85,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "HOME.PLACEHOLDER"
+        },
+        {
+          "app": "webapp",
+          "key": "HOME.PLACEHOLDER"
+        }
+      ]
+    },
+    {
+      "text": "Leggi le <b>novità</b> di questa settimana",
+      "context": "",
+      "section": "Home",
+      "note": "Il grassetto va lasciato com'è.",
+      "priority": 80,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "HOME.NEWS"
+        },
+        {
+          "app": "webapp",
+          "key": "HOME.NEWS"
+        }
+      ]
+    },
+    {
+      "text": "Prima riga<br>seconda riga",
+      "context": "",
+      "section": "Home",
+      "note": "<br> manda a capo.",
+      "priority": 75,
+      "keys": [
+        {
+          "app": "webapp",
+          "key": "HOME.TWO_LINES"
+        }
+      ]
+    },
+    {
+      "text": "Invia",
+      "context": "",
+      "section": "Chat",
+      "note": "Pulsante per inviare il messaggio.",
+      "priority": 100,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "CHAT.SEND"
+        },
+        {
+          "app": "webapp",
+          "key": "CHAT.SEND"
+        }
+      ]
+    },
+    {
+      "text": "{{name}} sta scrivendo…",
+      "context": "",
+      "section": "Chat",
+      "note": "Appare mentre l'altra persona scrive.",
+      "priority": 95,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "CHAT.TYPING"
+        },
+        {
+          "app": "webapp",
+          "key": "CHAT.TYPING"
+        }
+      ]
+    },
+    {
+      "text": "Messaggio inviato",
+      "context": "",
+      "section": "Chat",
+      "note": "Conferma.",
+      "priority": 90,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "CHAT.SENT"
+        },
+        {
+          "app": "webapp",
+          "key": "CHAT.SENT"
+        }
+      ]
+    },
+    {
+      "text": "Messaggio non inviato. Riprova.",
+      "context": "",
+      "section": "Chat",
+      "note": "Errore di rete.",
+      "priority": 90,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "CHAT.FAILED"
+        },
+        {
+          "app": "webapp",
+          "key": "CHAT.FAILED"
+        }
+      ]
+    },
+    {
+      "text": "Nessun messaggio",
+      "context": "",
+      "section": "Chat",
+      "note": "Quando la lista è vuota.",
+      "priority": 80,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "CHAT.EMPTY"
+        },
+        {
+          "app": "webapp",
+          "key": "CHAT.EMPTY"
+        }
+      ]
+    },
+    {
+      "text": "{{from}} ti ha scritto: {{text}}",
+      "context": "",
+      "section": "Chat",
+      "note": "Due segnaposto: il nome e il messaggio.",
+      "priority": 85,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "CHAT.RECEIVED"
+        },
+        {
+          "app": "webapp",
+          "key": "CHAT.RECEIVED"
+        }
+      ]
+    },
+    {
+      "text": "Elimina la conversazione con <b>{{name}}</b>?",
+      "context": "",
+      "section": "Chat",
+      "note": "Domanda di conferma, con segnaposto e grassetto.",
+      "priority": 70,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "CHAT.DELETE_CONFIRM"
+        },
+        {
+          "app": "webapp",
+          "key": "CHAT.DELETE_CONFIRM"
+        }
+      ]
+    },
+    {
+      "text": "Conversazioni",
+      "context": "",
+      "section": "Chat",
+      "note": "Titolo della lista.",
+      "priority": 100,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "CHAT.TITLE"
+        },
+        {
+          "app": "webapp",
+          "key": "CHAT.TITLE"
+        }
+      ]
+    },
+    {
+      "text": "Cerca",
+      "context": "",
+      "section": "Chat",
+      "note": "Campo di ricerca.",
+      "priority": 75,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "CHAT.SEARCH"
+        },
+        {
+          "app": "webapp",
+          "key": "CHAT.SEARCH"
+        }
+      ]
+    },
+    {
+      "text": "Hai ricevuto un nuovo messaggio da {{name}}",
+      "context": "",
+      "section": "Chat",
+      "note": "Notifica.",
+      "priority": 70,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "NOTIF.NEW_MESSAGE"
+        }
+      ]
+    }
+  ],
+  "existing": [
+    {
+      "app": "ionic",
+      "key": "LOGIN.SUBMIT",
+      "language": "sdc",
+      "text": "[ESEMPIO] Accedi"
+    },
+    {
+      "app": "webapp",
+      "key": "HOME.HELLO",
+      "language": "sdc",
+      "text": "[ESEMPIO] Ciao {{name}}"
+    },
+    {
+      "app": "ionic",
+      "key": "HOME.HELLO",
+      "language": "sdc",
+      "text": "[ESEMPIO] Ciao {{name}}"
+    },
+    {
+      "app": "ionic",
+      "key": "HOME.NEWS",
+      "language": "sdc",
+      "text": "[ESEMPIO] <b>novità</b> della settimana"
+    },
+    {
+      "app": "ionic",
+      "key": "MENU.CHAT",
+      "language": "sdc",
+      "text": "Chat"
+    },
+    {
+      "app": "ionic",
+      "key": "HOME.TODAY",
+      "language": "sdc",
+      "text": "[ESEMPIO] Oggi"
+    },
+    {
+      "app": "ionic",
+      "key": "HOME.NEWS",
+      "language": "sdc",
+      "text": "[ESEMPIO] <script>x</script>"
+    },
+    {
+      "app": "ionic",
+      "key": "NON.ESISTE",
+      "language": "sdc",
+      "text": "[ESEMPIO] x"
+    },
+    {
+      "app": "ionic",
+      "key": "MENU.HOME",
+      "language": "xxx",
+      "text": "[ESEMPIO] Home"
+    }
+  ]
+}
