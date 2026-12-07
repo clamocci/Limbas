@@ -4,9 +4,10 @@ import Logo from '../components/Logo.astro';
 
 interface Props {
   title: string;
+  demo?: boolean;
   active?: 'cerca' | 'atlante' | 'contribuisci' | 'traduci' | 'archivio' | 'dati-aperti' | '';
 }
-const { title, active = '' } = Astro.props;
+const { title, active = '', demo = true } = Astro.props;
 
 const navItems = [
   { key: 'cerca', href: '/', label: 'Cerca' },
@@ -103,11 +104,11 @@ const navItems = [
     </div>
   </div>
 
-  <div style="background:#F4E9D8; border-bottom:1px solid #DFD8CD;">
+  {demo && <div style="background:#F4E9D8; border-bottom:1px solid #DFD8CD;">
     <div class="wrap" style="padding:10px 32px; font-size:12px; color:#6B655C; font-family:'IBM Plex Mono',monospace;">
       Dimostrazione (F0) — dati e registrazioni di prova da un solo comune, Bitti. Non è ancora l'archivio pubblico.
     </div>
-  </div>
+  </div>}
 
   <main>
     <slot />
