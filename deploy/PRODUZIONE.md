@@ -28,7 +28,7 @@ e un servizio che invia la posta (SMTP) per quel dominio.
    Poi, dalla pagina Amministrazione, nominare i curatori.
 7. **Collegare Macondo**: creare il token di caricamento (si vede una volta sola, conservarlo):
    ```bash
-   docker compose -f deploy/docker-compose.prod.yml exec api dotnet Limbas.Api.dll project-token macondo | grep '^lmb_'
+   docker compose -f deploy/docker-compose.prod.yml exec -T api dotnet Limbas.Api.dll project-token macondo | grep '^lmb_'
    ```
    Rifarlo invalida il token precedente.
 
@@ -45,7 +45,9 @@ deploy/backup/restore-test.sh "$BACKUP_DIR"/limbas-….dump
 ```
 
 `restore-test.sh` carica la copia in un database di prova, confronta le righe di ogni tabella con quello in uso e poi
-toglie il database di prova: **non tocca mai quello vero**. Esce con errore se la copia è rotta.
+toglie il database di prova: **non tocca mai quello vero**. Esce con errore se la copia è rotta o se le righe non coincidono: su un database che riceve scritture, provare con una copia appena fatta.
+
+Se il server ha IPv6 ma la rete Docker no, i visitatori IPv6 possono apparire tutti con lo stesso indirizzo e dividersi il limite di accessi: controllare con `docker logs limbas-api` dopo i primi accessi veri.
 
 Per averla ogni notte alle 03:15 (`crontab -e`):
 
@@ -63,7 +65,7 @@ Per averla ogni notte alle 03:15 (`crontab -e`):
 ```bash
 docker compose -f deploy/docker-compose.prod.yml stop api
 docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" -T template0 "$POSTGRES_DB"'
-docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner' < backups/limbas-….dump
+docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner' < "$BACKUP_DIR"/limbas-….dump
 docker compose -f deploy/docker-compose.prod.yml start api
 ```
 
@@ -77,7 +79,7 @@ docker compose -f deploy/docker-compose.prod.yml up -d --build
 ```
 
 Le migration si applicano da sole all'avvio. **Prima di un aggiornamento che cambia lo schema fare una copia** (`backup.sh`).
-Dopo il riavvio del server tutto riparte da solo; se l'API parte prima del database riprova per circa un minuto.
+Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se l'API parte prima del database riprova la migration per circa un minuto.
 
 ## Cose da sapere
 
@@ -85,8 +87,8 @@ Dopo il riavvio del server tutto riparte da solo; se l'API parte prima del datab
   fissa del compose, `172.28.0.0/24`). Se quella rete si scontra con un'altra del server, cambiarla in entrambi i punti
   del compose.
 - **Cookie**: in produzione hanno `Secure` (l'ambiente è `Production`). Provare l'accesso solo via `https://`.
-- **Limite di accessi**: 20 richieste l'ora per indirizzo IP (link e conferma insieme). Si cambia con `RateLimits__AuthPerHour`
-  nel compose, se un'associazione o una scuola accede da un'unica connessione.
+- **Limite di accessi**: 20 richieste l'ora per indirizzo IP (link e conferma insieme). Si cambia aggiungendo `RateLimits__AuthPerHour: "100"`
+  fra le variabili dell'API nel compose, se un'associazione o una scuola accede da un'unica connessione.
 - **Dati di prova**: il database di produzione parte vuoto. Le frasi di Macondo si caricano con `make carica` adattato
   all'indirizzo vero (`https://…/api/v1/projects/macondo/source`) e il token del punto 7.
 - **Manca ancora** (L5, lo decidi tu): i testi veri di informativa (`/privacy/`) e regole di grafia (`/regole-sassarese/`),

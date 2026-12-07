@@ -10,6 +10,7 @@
 #   KEEP_DAYS      per quanti giorni tenerle (predefinito: 14)
 #   BACKUP_RSYNC   se impostato (es. utente@host:/percorso/), copia lì anche il file nuovo
 set -euo pipefail
+umask 077   # cartella e file solo del proprietario, anche mentre la copia è in scrittura
 
 COMPOSE_FILE="${COMPOSE_FILE:-deploy/docker-compose.local.yml}"
 BACKUP_DIR="${BACKUP_DIR:-backups}"
@@ -32,7 +33,7 @@ mv "$tmp" "$out"
 chmod 600 "$out"
 echo "Copia scritta: $out ($(wc -c < "$out") byte)"
 
-find "$BACKUP_DIR" -name 'limbas-*.dump' -mtime "+$KEEP_DAYS" -print -delete | sed 's/^/Tolta la vecchia: /'
+find "$BACKUP_DIR" \( -name 'limbas-*.dump' -o -name 'limbas-*.dump.partial' \) -mtime "+$KEEP_DAYS" -print -delete | sed 's/^/Tolta la vecchia: /'
 
 if [ -n "${BACKUP_RSYNC:-}" ]; then
   rsync -a "$out" "$BACKUP_RSYNC"

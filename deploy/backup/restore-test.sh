@@ -5,8 +5,8 @@
 #
 #   COMPOSE_FILE=deploy/docker-compose.prod.yml deploy/backup/restore-test.sh backups/limbas-....dump
 #
-# Se il database in uso è cambiato dopo la copia, le righe possono non coincidere: lo script lo dice
-# e mostra le differenze, senza considerarlo per forza un errore (usare una copia fatta un momento prima).
+# Esce con errore (3) anche se le righe non coincidono con il database in uso: se nel frattempo qualcuno ha
+# scritto, la differenza è normale. Provare con una copia appena fatta, o leggere le differenze che mostra.
 set -euo pipefail
 
 dump="${1:?Uso: restore-test.sh <file.dump>}"
@@ -19,30 +19,29 @@ counts_sql="select table_name, (xpath('/row/c/text()', query_to_xml(format('sele
             from information_schema.tables where table_schema = 'limbas' and table_type = 'BASE TABLE' order by 1"
 counts() { compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d $1 -At -F ' ' -c \"$counts_sql\""; }
 
-cleanup() { compose exec -T db sh -c "dropdb -U \"\$POSTGRES_USER\" --if-exists $scratch" > /dev/null 2>&1 || true; }
+tmp="$(mktemp -d)"
+drop_scratch() { compose exec -T db sh -c "dropdb -U \"\$POSTGRES_USER\" --if-exists $scratch" > /dev/null 2>&1 || true; }
+cleanup() { drop_scratch; rm -rf "$tmp"; }
 trap cleanup EXIT
 
-cleanup
+drop_scratch
 compose exec -T db sh -c "createdb -U \"\$POSTGRES_USER\" -T template0 $scratch"
 # --exit-on-error: un ripristino a metà non deve passare per riuscito.
 compose exec -T db sh -c "pg_restore -U \"\$POSTGRES_USER\" -d $scratch --exit-on-error --no-owner" < "$dump"
 
 live="$(compose exec -T db sh -c 'echo $POSTGRES_DB' | tr -d '\r')"
-counts "$live" > /tmp/limbas-counts-live.$$
-counts "$scratch" > /tmp/limbas-counts-restored.$$
-trap 'cleanup; rm -f /tmp/limbas-counts-*.$$' EXIT
+counts "$live" > "$tmp/live"
+counts "$scratch" > "$tmp/restored"
 
-tables="$(wc -l < /tmp/limbas-counts-restored.$$ | tr -d ' ')"
+tables="$(wc -l < "$tmp/restored" | tr -d ' ')"
 [ "$tables" -gt 0 ] || { echo "ERRORE: il database ripristinato non ha nessuna tabella dello schema limbas." >&2; exit 1; }
 
 echo "Tabelle ripristinate: $tables"
-echo "Righe (ripristinato)  :"; sed 's/^/  /' /tmp/limbas-counts-restored.$$
-if diff -u /tmp/limbas-counts-live.$$ /tmp/limbas-counts-restored.$$ > /tmp/limbas-diff.$$; then
+echo "Righe (ripristinato)  :"; sed 's/^/  /' "$tmp/restored"
+if diff -u "$tmp/live" "$tmp/restored" > "$tmp/diff"; then
   echo "Il numero di righe coincide con il database in uso: ripristino riuscito."
 else
   echo "ATTENZIONE: le righe non coincidono con il database in uso (-in uso / +ripristinato):"
-  cat /tmp/limbas-diff.$$
-  rm -f /tmp/limbas-diff.$$
+  cat "$tmp/diff"
   exit 3
 fi
-rm -f /tmp/limbas-diff.$$

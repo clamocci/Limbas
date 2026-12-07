@@ -94,7 +94,7 @@ public partial class Program
 {
     /// <summary>
     /// Dopo il riavvio di un server o di Docker l'API può partire prima che il database accetti connessioni:
-    /// si riprova per circa un minuto invece di uscire (o peggio, restare mezza viva).
+    /// si riprova per circa un minuto invece di uscire (o peggio, restare mezza viva). Si riprova solo per errori di connessione: un errore SQL vero esce subito.
     /// </summary>
     internal static async Task MigrateWithRetryAsync(LimbasDb db, ILogger log)
     {
@@ -102,9 +102,9 @@ public partial class Program
         for (var attempt = 1; ; attempt++)
         {
             try { await db.Database.MigrateAsync(); return; }
-            catch (Npgsql.NpgsqlException e) when (attempt < attempts)
+            catch (Npgsql.NpgsqlException e) when (e.IsTransient && attempt < attempts)
             {
-                log.LogWarning("Database non ancora pronto ({Tipo}), tentativo {N} di {Max}", e.GetType().Name, attempt, attempts);
+                log.LogWarning(e, "Database non ancora pronto, tentativo {N} di {Max}", attempt, attempts);
                 await Task.Delay(TimeSpan.FromSeconds(5));
             }
         }
