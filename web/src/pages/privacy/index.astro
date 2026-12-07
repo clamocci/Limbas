@@ -1,37 +1,104 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// BOZZA. Descrive ciò che fa il codice (AuthService, SocialLoginService, AuthEndpoints, VoiceEndpoints, Cleanup,
+// StaffLog, deploy/backup): se uno di questi cambia, cambia anche questa pagina. Ciò che sa solo il committente
+// resta «DA COMPLETARE»: niente di legale si scrive qui di testa propria.
 import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
 ---
-<Base title="Privacy" active="traduci" demo={false}>
-  <div class="wrap stretta" style="padding-top:52px;">
-    <p class="errore" role="note">BOZZA da far rivedere (A5): non è ancora l'informativa definitiva e non va pubblicata così.</p>
+<Base title="Privacy">
+  <div class="wrap stretta privacy" style="padding-top:52px;">
+    <p class="errore" role="note">BOZZA da far rivedere: non è ancora l'informativa definitiva e non va pubblicata così.</p>
     <div class="occhiello" style="margin-top:24px;">Privacy</div>
     <h1 class="titolo">Quali dati teniamo di te</h1>
-    <p class="intro">Per tradurre le frasi di Macondo ci servono pochi dati. Qui sotto c'è tutto quello che conserviamo.</p>
+    <p class="intro">Per leggere il sito non serve un account. I dati qui sotto riguardano chi entra per tradurre, aggiungere parole, frasi e voci, segnalare o curare una lingua.</p>
 
-    <h2 class="titolo-2">Cosa conserviamo</h2>
+    <h2 class="titolo-2">Chi è il titolare</h2>
+    <p>[DA COMPLETARE: nome del titolare, indirizzo, contatto per le richieste, eventuale responsabile della protezione dei dati.]</p>
+    <p>Base giuridica di ciascun trattamento: [DA COMPLETARE E CONFERMARE].</p>
+
+    <h2 class="titolo-2">Se leggi soltanto</h2>
     <ul>
-      <li><b>La tua email.</b> Serve solo a mandarti il link per entrare. Non è mai mostrata ad altri volontari né ai curatori.</li>
-      <li><b>Il soprannome</b> che scegli. Compare fra chi ha aiutato solo se lasci spuntata la casella «Mostra il mio soprannome».</li>
-      <li><b>Le frasi che proponi o sostieni</b> e cosa ne decide il curatore (con l'eventuale motivo del rifiuto).</li>
-      <li><b>La voce che registri</b>, se decidi di farlo (è facoltativo): il file audio, il paese scelto, se parli tu o un'altra persona, la dichiarazione che chi parla è maggiorenne e d'accordo, e quando. La ascoltano solo tu, i curatori di quella lingua e chi amministra, finché non è approvata.</li>
-      <li><b>Le segnalazioni che mandi.</b> Chi ha proposto non sa chi ha segnalato.</li>
-      <li><b>Che hai dichiarato di avere almeno 14 anni</b> e quando hai accettato queste regole. Per mandare una voce chi parla deve avere almeno 18 anni.</li>
-      <li><b>Un cookie di accesso</b> (<code>limbas_session</code>), che dura 30 giorni, serve a tenerti dentro e non traccia nulla.</li>
+      <li>Non usiamo cookie di pubblicità né di statistica, e le pagine non caricano caratteri, mappe o statistiche da altri siti.</li>
+      <li>Il server usa il tuo indirizzo IP, in memoria, per limitare il numero di richieste.</li>
+      <li>L'applicazione scrive nei log tecnici avvisi ed errori; negli errori di invio e di accesso non scrive la tua email. Che cosa registra il server che la ospita, e per quanto: [DA COMPLETARE].</li>
     </ul>
-    <p class="piccolo">Non usiamo cookie di pubblicità né di statistica.</p>
 
-    <h2 class="titolo-2" style="margin-top:32px;">Cosa succede alle tue frasi</h2>
-    <p class="intro" style="margin-bottom:12px;">Le frasi approvate diventano parte di Macondo e sono rilasciate come dominio pubblico (CC0): chiunque può usarle. Per questo restano anche se cancelli l'account: tolgono solo il tuo nome.</p>
+    <h2 class="titolo-2">Account e accesso</h2>
+    <ul>
+      <li><b>La tua email.</b> Serve a mandarti il link per entrare. Non la vedono gli altri volontari né i curatori; la vede chi amministra il sito.</li>
+      <li><b>Il link di accesso</b> vale 30 minuti e una volta sola; ne teniamo solo un'impronta, cancellata circa un giorno dopo la scadenza. Un indirizzo che non ha mai usato un link viene cancellato dopo 24 ore.</li>
+      <li><b>Accesso con Google, Apple o Macondo</b>, quando è disponibile: chiediamo solo l'email. Riceviamo l'indirizzo, se risulta verificato e un identificativo del tuo account presso quel servizio; conserviamo l'identificativo, il nome del servizio e la data. Non chiediamo nome, foto o contatti. Quel servizio tratta i dati secondo la sua informativa.</li>
+      <li><b>Il soprannome</b> che scegli, e la scelta di mostrarlo o no. In pubblico (ringraziamenti, classifica, frasi per Macondo) compare solo se lasci spuntata la casella. Chi amministra lo vede comunque; se curi una lingua, lo staff lo vede nella storia delle tue decisioni.</li>
+      <li><b>Che hai dichiarato di avere almeno 14 anni</b>, quando hai accettato e quale versione del testo. Per scrivere servono 14 anni.</li>
+      <li><b>I cookie</b>: <code>limbas_session</code> ti tiene dentro per 30 giorni; durante l'accesso con Google, Apple o Macondo c'è per 10 minuti un cookie <code>limbas_oidc_…</code>. Servono solo a questo.</li>
+    </ul>
 
-    <h2 class="titolo-2" style="margin-top:32px;">Cosa succede alle voci</h2>
-    <p class="intro" style="margin-bottom:12px;">Una voce approvata viene pubblicata nell'archivio con licenza CC BY-SA 4.0 e resta anche se lasci il sito o cancelli l'account, senza il tuo nome. Il file di una voce non accettata o ritirata viene cancellato. Chi parla può chiedere di togliere la sua voce: scrivi a [DA COMPLETARE: contatto], oppure usa «Segnala» sulla pagina della parola.</p>
+    <h2 class="titolo-2">Quello che aggiungi</h2>
+    <ul>
+      <li><b>Proposte</b> di frasi, parole, proverbi e modi di dire: testo, lingua, paese, data, per i proverbi anche significato e fonte (per esempio titolo, autore e pagina di un libro).</li>
+      <li><b>La loro storia</b>: chi ha deciso, quando, con quale esito e con quale motivo.</li>
+      <li><b>I sostegni</b> alle proposte altrui e le frasi o parole che hai <b>saltato</b>, per non riproportele subito.</li>
+      <li>Le forme approvate diventano pubbliche, con il paese se l'hai indicato.</li>
+    </ul>
 
-    <h2 class="titolo-2" style="margin-top:32px;">Cancellare tutto</h2>
-    <p class="intro" style="margin-bottom:12px;">In «I miei contributi» puoi cancellare il tuo account. L'email e il soprannome vengono tolti, le proposte in attesa ritirate e gli accessi chiusi. I link di accesso non usati si cancellano da soli dopo 30 minuti.</p>
+    <h2 class="titolo-2">Le voci</h2>
+    <ul>
+      <li>Registrare è facoltativo. Chi parla nella registrazione deve avere <b>almeno 18 anni</b> ed essere d'accordo.</li>
+      <li>Conserviamo il file audio, il paese, se parli tu o un'altra persona, la dichiarazione di consenso con versione e data, la durata, chi l'ha mandata e la decisione del curatore. Di chi parla non chiediamo il nome. Il file viene riscritto togliendo le informazioni aggiunte dal dispositivo.</li>
+      <li>Finché è in attesa la ascoltano solo chi l'ha mandata, i curatori di quella lingua e chi amministra; il primo ascolto di ciascuno di loro resta nel registro dello staff.</li>
+      <li>Una voce approvata si ascolta in pubblico solo quando la pubblicazione delle voci è accesa. La licenza dichiarata è CC BY-SA 4.0.</li>
+      <li>Il file di una voce non accettata, ritirata o tolta viene cancellato; resta la riga senza file.</li>
+      <li>Chi parla può chiedere di togliere la sua voce: [DA COMPLETARE: contatto]. Chi ha un account può anche usare «Segnala».</li>
+      <li>[DA COMPLETARE: parere sulle voci approvate che restano quando chi le ha mandate se ne va.]</li>
+    </ul>
 
-    <h2 class="titolo-2" style="margin-top:32px;">Chi è il titolare</h2>
-    <p class="intro">[DA COMPLETARE: nome del titolare, contatto per le richieste, base giuridica, dove stanno i server, per quanto si conservano i dati.]</p>
+    <h2 class="titolo-2">Segnalazioni</h2>
+    <p>Di una segnalazione teniamo il motivo, l'eventuale nota, chi l'ha mandata, la data e l'esito. Chi l'ha mandata non viene mostrato, né all'autore né ai curatori.</p>
+
+    <h2 class="titolo-2">Curatori e inviti</h2>
+    <ul>
+      <li>Per invitare qualcuno a curare una lingua, chi amministra scrive la sua email: la conserviamo con la lingua, la data e chi ha invitato, anche se la persona non ha un account e non accetta. L'invito vale 7 giorni, ma la riga non si cancella da sola: [DA COMPLETARE: per quanto si conserva].</li>
+      <li>Di un curatore teniamo la lingua, da quando, chi l'ha invitato e quale versione delle regole ha accettato.</li>
+      <li>Per copiare da un libro con un permesso, chi amministra annota il libro, chi ha dato il permesso e dov'è la copia.</li>
+    </ul>
+
+    <h2 class="titolo-2">Registro dello staff</h2>
+    <p>Nomine, revoche, inviti, sospensioni, correzioni, rimozioni, chiusura delle segnalazioni e primi ascolti restano in un registro, con data ed eventuale motivo scritto da chi agisce. Il registro indica le persone con un codice interno, non con nome o email; si possono solo aggiungere righe, non modificarle o cancellarle. Lo legge chi amministra. Chi amministra può anche cercare gli account per email o soprannome e sospenderli.</p>
+
+    <h2 class="titolo-2">Le email che mandiamo</h2>
+    <p>Solo il link per entrare e l'invito a curare una lingua. Niente pubblicità né newsletter. Servizio che invia la posta: [DA COMPLETARE].</p>
+
+    <h2 class="titolo-2">Dove stanno i dati e per quanto</h2>
+    <ul>
+      <li>Server, fornitore, paese ed eventuali trasferimenti fuori dall'Unione europea: [DA COMPLETARE].</li>
+      <li>La sessione dura 30 giorni. Proposte, voci approvate, segnalazioni, inviti e registro oggi non hanno una scadenza automatica: [DA COMPLETARE: tempi di conservazione].</li>
+      <li>Delle copie di sicurezza (dati e voci) la procedura prevista tiene 14 giorni: ciò che si cancella resta lì fino alla scadenza. Dove si conservano le copie: [DA COMPLETARE].</li>
+    </ul>
+
+    <h2 class="titolo-2">Cancellare l'account</h2>
+    <p>Lo fai da «I miei contributi».</p>
+    <ul>
+      <li>Si tolgono email e soprannome; si cancellano accessi collegati, sessioni, link, sostegni, frasi saltate e ruoli di curatore; negli inviti l'email diventa anonima.</li>
+      <li>Le proposte e le voci in attesa vengono ritirate, i file di quelle voci cancellati, le note delle tue segnalazioni tolte.</li>
+      <li>Restano, senza il tuo nome: le frasi, le parole e le voci approvate; i testi delle altre proposte e la loro storia; le segnalazioni; le righe del registro.</li>
+      <li>Un account sospeso non può entrare: la richiesta va al contatto del titolare.</li>
+    </ul>
+    <p>Le frasi approvate per Macondo restano utilizzabili; per queste è proposto il dominio pubblico (CC0), [DA CONFERMARE].</p>
+
+    <h2 class="titolo-2">I tuoi diritti</h2>
+    <p>[DA COMPLETARE: diritti dell'interessato, come esercitarli e a chi presentare un reclamo.]</p>
   </div>
 </Base>
+
+<style>
+  .privacy .titolo-2 { margin-top: 32px; }
+  .privacy p, .privacy li { font-size: 15px; line-height: 1.6; color: var(--grigio); }
+  .privacy p.errore { color: var(--terra-scura); font-size: 14px; }
+  .privacy .intro { margin-bottom: 8px; }
+  .privacy p { margin: 0 0 12px; }
+  .privacy ul { margin: 0 0 12px; padding-left: 18px; }
+  .privacy li { margin-bottom: 8px; }
+  .privacy b { color: var(--inchiostro); }
+  .privacy code { overflow-wrap: anywhere; }
+</style>

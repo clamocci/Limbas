@@ -9,7 +9,7 @@ const parole = progetto === 'archivio';
 // Prima che lo script legga lingua e sessione, «Inizia» porta già alla pagina giusta (lingua predefinita).
 const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/parola/' : '/traduci/frase/'}?lingua=sdc`);
 ---
-<Base title={parole ? 'Traduci le parole' : 'Traduci Macondo'} active={parole ? 'parole' : 'traduci'} demo={false}>
+<Base title={parole ? 'Traduci le parole' : 'Traduci Macondo'} active={parole ? 'parole' : 'traduci'}>
   <div class="wrap p-home" id="invito" data-progetto={progetto} style="padding-top:52px;">
     <div class="griglia">
       <div>
@@ -18,7 +18,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
         <p class="intro">
           {parole
             ? 'Ti proponiamo le parole italiane più usate, una alla volta. Tu scrivi come si dicono da te: bastano cinque minuti, anche dal telefono.'
-            : 'Macondo è un\'app che oggi parla italiano. Aiutaci a farla parlare anche come si parla da te: una frase alla volta, anche dal telefono, quando hai cinque minuti.'}
+            : 'Macondo è un\'app scritta in italiano. Aiutaci a farla parlare anche come si parla da te: una frase alla volta, anche dal telefono, quando hai cinque minuti.'}
         </p>
 
         <span class="etichetta" id="lbl-lingua">In quale lingua?</span>
@@ -33,7 +33,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
           <ol class="passi">
             <li>{parole ? 'Ti mostriamo una parola italiana. Tu scrivi come si dice e, se vuoi, in quale paese.' : 'Ti mostriamo una frase dell\'app in italiano. Tu scrivi come la diresti.'}</li>
             <li>Se qualcuno l'ha già tradotta e ti va bene, basta un tocco.</li>
-            <li>{parole ? 'Un curatore della lingua la controlla. Se in due paesi si dice in modo diverso, restano tutte e due.' : 'Un curatore della lingua la controlla. Quando la approva, entra nella versione successiva di Macondo.'}</li>
+            <li>{parole ? 'Un curatore della lingua la controlla. Se in due paesi si dice in modo diverso, restano tutte e due.' : 'Un curatore della lingua la controlla. Quando la approva, entra nell\'elenco delle frasi preparate per Macondo.'}</li>
           </ol>
         </div>
       </div>

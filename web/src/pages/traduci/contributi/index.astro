@@ -3,7 +3,7 @@
 import Base from '../../../layouts/Base.astro';
 import '../../../styles/traduci.css';
 ---
-<Base title="I miei contributi" active="traduci" demo={false}>
+<Base title="I miei contributi" active="traduci">
   <div class="wrap p-contrib" style="padding-top:52px;">
     <div class="occhiello">Il tuo spazio</div>
     <h1 class="titolo">I miei contributi</h1>
@@ -13,7 +13,7 @@ import '../../../styles/traduci.css';
     <div class="testa" aria-hidden="true"><div>Italiano</div><div>La tua proposta</div><div>Com'è andata</div><div></div></div>
     <div id="righe"></div>
     <p class="piccolo" id="vuoto" style="margin:24px 0 0;" hidden>Non hai ancora proposto nessuna frase. <a href="/traduci/">Comincia da qui</a>.</p>
-    <p class="piccolo" style="margin:16px 0 0;">Quello che è approvato resta, in Macondo o nell'archivio. Puoi togliere il tuo nome, ma non il testo né la voce.</p>
+    <p class="piccolo" style="margin:16px 0 0;">Quello che è approvato resta, fra le frasi di Macondo o nell'archivio. Puoi togliere il tuo nome, ma non il testo né la voce.</p>
     <p class="errore" id="errore" style="margin-top:16px;" hidden></p>
 
     <section style="margin-top:64px;" aria-labelledby="t-profilo">

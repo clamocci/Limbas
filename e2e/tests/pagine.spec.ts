@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { expect, test } from '@playwright/test';
+
+// Pagine senza dati dimostrativi: «Dati aperti», privacy in bozza, vecchi indirizzi.
+
+test('dati aperti: fonti e licenze vere, nessun file dimostrativo', async ({ page }) => {
+  await page.goto('/dati-aperti/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Cosa si può prendere, e da dove viene.' })).toBeVisible();
+  const main = page.locator('main');
+  for (const testo of ['CC BY-SA 4.0', 'AGPL-3.0-or-later', 'Camillo Bellieni', 'Località puntuali', 'openpolis/geojson-italy'])
+    await expect(main).toContainText(testo);
+  await expect(main.locator('a[href*="demo"]')).toHaveCount(0);
+  await expect(main.locator('a[href="/api/v1/archive"]')).toBeVisible();
+  for (const f of ['OFL-Archivo', 'OFL-BodoniModa', 'OFL-IBMPlexMono'])
+    expect((await page.request.get(`/fonts/${f}.txt`)).ok()).toBeTruthy();
+});
+
+test('privacy: segnata come bozza, raggiungibile dal piè di pagina, con le due età', async ({ page }) => {
+  await page.goto('/dati-aperti/');
+  await page.locator('footer').getByRole('link', { name: 'Privacy (bozza)' }).click();
+  await expect(page.getByRole('note')).toContainText('BOZZA');
+  await expect(page.locator('main')).toContainText('almeno 14 anni');
+  await expect(page.locator('main')).toContainText('almeno 18 anni');
+  await expect(page.locator('main')).toContainText('DA COMPLETARE');
+});
+
+test('vecchi indirizzi: portano ai percorsi veri', async ({ page }) => {
+  await page.goto('/contribuisci/');
+  await expect(page).toHaveURL(/\/#pt$/);
+  await expect(page.getByRole('heading', { name: 'Partecipa' })).toBeVisible();
+  await page.goto('/parola/pane/');
+  await expect(page).toHaveURL(/\/voce\/\?p=pane$/);
+});
+
+test('caratteri: serviti da noi, con i pesi veri', async ({ page, baseURL }) => {
+  const fuori: string[] = [];
+  page.on('request', (r) => { if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) fuori.push(r.url()); });
+  await page.goto('/dati-aperti/');
+  const pesi = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].filter((f) => f.family.includes('Archivo')).map((f) => f.weight);
+  });
+  expect(pesi.length).toBeGreaterThan(0);
+  expect(new Set(pesi)).toEqual(new Set(['400 700']));
+  expect(fuori, `richieste fuori da ${baseURL}`).toEqual([]);
+});

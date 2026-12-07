@@ -9,7 +9,7 @@ const { progetto } = Astro.props;
 const parole = progetto === 'archivio';
 const inizio = parole ? '/parole/' : '/traduci/';
 ---
-<Base title={parole ? 'Una parola alla volta' : 'Una frase alla volta'} active={parole ? 'parole' : 'traduci'} demo={false}>
+<Base title={parole ? 'Una parola alla volta' : 'Una frase alla volta'} active={parole ? 'parole' : 'traduci'}>
   <div class="wrap p-frase" id="una" data-progetto={progetto}>
     <div id="v-lavoro" hidden>
       <div class="giro">
@@ -68,7 +68,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
             Finché il curatore non la approva, puoi ritirarla da «I miei contributi».{' '}
             {parole
               ? 'Dopo l\'approvazione la parola resta nell\'archivio: potrai togliere il tuo nome, ma non la parola.'
-              : 'Dopo l\'approvazione la frase resta in Macondo: potrai togliere il tuo nome, ma non la frase.'}
+              : 'Dopo l\'approvazione la frase resta fra quelle di Macondo: potrai togliere il tuo nome, ma non la frase.'}
           </div>
 
           <div class="azioni">
