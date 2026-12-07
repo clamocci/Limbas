@@ -249,6 +249,7 @@ const COPIARE = [
       else if (r.data?.error === 'already_proposed') errore('err-invio', 'Lo hai già mandato per questo paese: sta aspettando un curatore.');
       else if (r.data?.error === 'language_closed') errore('err-lingua', 'Per questa lingua le proposte non sono aperte.');
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
+      else if (r.data?.error === 'busy') errore('err-invio', 'Stiamo ricevendo molte voci insieme: riprova fra un minuto.');
       else if (r.status === 422) errore('err-invio', 'Qualcosa non va nei testi: non vanno i segni < >. Controlla e riprova.');
       else errore('err-invio', 'Non sono riuscito a mandarlo. Riprova fra poco.');
     }
