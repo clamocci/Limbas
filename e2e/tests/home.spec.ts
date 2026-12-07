@@ -49,6 +49,27 @@ test('home: si carica dal server, con mappa, ricerca e Partecipa', async ({ page
   await expect(page.getByText(/Dimostrazione \(F0\)/)).toHaveCount(0);
 });
 
+test('home: la parola in vetrina e le ultime voci aprono la pagina della parola', async ({ page }) => {
+  await page.route('**/api/v1/home', (r) => r.fulfill({ json: PIENA }));
+  await page.route('**/api/v1/word?*', (r) => {
+    const italian = new URL(r.request().url()).searchParams.get('it')!;
+    return r.fulfill({ json: { results: [{ italian, category: 'nome m', forms: PIENA.featured.forms }] } });
+  });
+  await page.goto('/');
+  await page.locator('#v-lemma').click();
+  await expect(page).toHaveURL(/\/voce\/\?p=e2e-vetrina$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'e2e-vetrina' })).toBeVisible();
+  await expect(page.getByText('e2e-forma-uno')).toBeVisible();
+  await page.goto('/');
+  await page.locator('#voci').getByRole('link', { name: /e2e-ultima/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'e2e-ultima' })).toBeVisible();
+});
+
+test('parola che non c\'è: lo dice, e dal server vero', async ({ page }) => {
+  await page.goto('/voce/?p=parola-che-non-esiste');
+  await expect(page.getByText('Questa parola non è nell\'archivio.')).toBeVisible();
+});
+
 test('home vuota: inviti brevi al posto delle sezioni', async ({ page }) => {
   await page.route('**/api/v1/home', (r) => r.fulfill({ json: VUOTA }));
   await page.goto('/');

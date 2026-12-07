@@ -1,0 +1,79 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// La pagina di una parola dell'archivio: /voce/?p=cavallo. I dati arrivano dal server nel browser (GET /api/v1/word).
+import Base from '../../layouts/Base.astro';
+---
+<Base title="Parola" active="cerca" demo={false}>
+  <div class="wrap voce">
+    <a class="torna" href="/">← Torna alla ricerca</a>
+    <p class="stato" id="stato" role="status">Carico…</p>
+    <h1 id="lemma" hidden></h1>
+    <div id="categorie"></div>
+    <a class="vai" id="vai" href="/parole/" hidden>Traduci le parole →</a>
+  </div>
+
+  <style is:global>
+    .voce { padding-top: 40px; padding-bottom: 90px; --serif: 'Bodoni Moda', Didot, Georgia, serif; }
+    .voce .torna { font-size: 14px; color: #6B655C; display: inline-flex; align-items: center; min-height: 44px; }
+    .voce .stato { font-size: 16px; color: #3A362F; }
+    .voce h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(44px, 7vw, 72px); line-height: 1.05; margin: 18px 0 8px; overflow-wrap: anywhere; }
+    .voce h2 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: #6B655C; margin: 22px 0 10px; }
+    .voce ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid #DFD8CD; }
+    .voce li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; padding: 14px 0; border-bottom: 1px solid #DFD8CD; }
+    .voce li b { font-family: var(--serif); font-weight: 600; font-size: 26px; color: var(--c); }
+    .voce li span { margin-left: auto; font-size: 15px; color: #6B655C; }
+    .voce .manca { font-size: 15px; color: #6B655C; margin: 0; }
+    .voce .vai { font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; margin-top: 22px; }
+  </style>
+
+  <script>
+    import { api } from '../../lib/traduci';
+
+    type Form = { text: string; language: string; languageName: string; place: string | null };
+    type Entry = { italian: string; category: string; forms: Form[] };
+    const COLORE: Record<string, string> = { sdc: '#6E7331', sdn: '#9A7526', src: '#A9522C', sro: '#7A4257' };
+    const $ = (id: string) => document.getElementById(id) as HTMLElement;
+    // Solo createElement e textContent: né il server né l'indirizzo passano da innerHTML.
+    const el = (tag: string, text = '') => { const e = document.createElement(tag); e.textContent = text; return e; };
+
+    const parola = new URLSearchParams(location.search).get('p')?.trim() ?? '';
+
+    async function carica() {
+      const r = parola ? await api<{ results: Entry[] }>('/v1/word?it=' + encodeURIComponent(parola)) : null;
+      if (!r || r.status === 400 || r.status === 404) {
+        $('stato').textContent = 'Questa parola non è nell\'archivio.';
+        return;
+      }
+      if (!r.ok || !r.data) {
+        $('stato').textContent = 'Non riesco a caricare l\'archivio, riprova fra poco.';
+        return;
+      }
+      const voci = r.data.results;
+      document.title = `${voci[0].italian} · Limbas`;
+      $('lemma').textContent = voci[0].italian;
+      $('lemma').hidden = false;
+      for (const v of voci) {
+        const box = el('section');
+        box.append(el('h2', v.category));
+        if (v.forms.length) {
+          const ul = el('ul');
+          for (const f of v.forms) {
+            const li = el('li');
+            li.style.setProperty('--c', COLORE[f.language] ?? '#6B655C');
+            li.append(el('b', f.text), el('span', f.place ? `${f.place}, ${f.languageName.toLowerCase()}` : f.languageName));
+            ul.append(li);
+          }
+          box.append(ul);
+        } else {
+          const p = el('p', 'Non ancora tradotta.');
+          p.className = 'manca';
+          box.append(p);
+        }
+        $('categorie').append(box);
+      }
+      $('stato').hidden = true;
+      $('vai').hidden = false;
+    }
+    carica();
+  </script>
+</Base>

@@ -116,6 +116,28 @@ public class PublicApiTests : IDisposable
     // ---- home -----------------------------------------------------------------------------
 
     [Fact]
+    public async Task Parola_tutte_le_categorie_e_solo_le_forme_approvate()
+    {
+        var nome = Unit("porta", "nome f");
+        Unit("porta", "verbo");
+        Unit("porta", "avverbio", active: false);
+        Unit("porta", "altro", project: Macondo);
+        Form(nome, "[ESEMPIO] approvata");
+        Form(nome, "[ESEMPIO] attesa", ProposalStatus.Pending);
+
+        var (res, json, raw) = await Get("/v1/word?it=porta");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var results = json.GetProperty("results");
+        Assert.Equal(["nome f", "verbo"], Strings(results, "category"));
+        Assert.Equal(["[ESEMPIO] approvata"], Strings(results[0].GetProperty("forms"), "text"));
+        Assert.Empty(results[1].GetProperty("forms").EnumerateArray());
+        Assert.DoesNotContain("attesa", raw);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Get("/v1/word?it=inesistente")).Res.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Get("/v1/word?it=")).Res.StatusCode);
+    }
+
+    [Fact]
     public async Task Home_anonima_con_cache_pubblica_di_60_secondi()
     {
         var (res, json, _) = await Home();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Globalization;
 using System.Text;
+using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -79,6 +80,19 @@ public static class PublicEndpoints
             var ids = found.Take(q.Length > 0 ? SearchMax : LetterMax).Select(e => e.Id).ToList();
             Cache(ctx);
             return Results.Ok(new { results = await Entries(db, ids, ct), total = found.Count });
+        });
+
+        // La pagina di una parola: tutte le sue categorie, ciascuna con le forme approvate (anche nessuna).
+        group.MapGet("/word", async (string? it, HttpContext ctx, LimbasDb db, CancellationToken ct) =>
+        {
+            var word = TextRules.Normalize(it?.Trim() ?? "");
+            if (word.Length == 0 || word.Length > QueryMax) return Invalid();
+            var archiveId = await ProjectId(db, ArchiveSlug, ct);
+            var ids = await db.Units.AsNoTracking().Where(u => u.ProjectId == archiveId && u.Active && u.Text == word)
+                .OrderBy(u => u.Context).Select(u => u.Id).ToListAsync(ct);
+            if (ids.Count == 0) return Results.NotFound(new { error = "unknown_word" });
+            Cache(ctx);
+            return Results.Ok(new { results = await Entries(db, ids, ct) });
         });
     }
 

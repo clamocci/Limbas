@@ -73,7 +73,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       <section aria-labelledby="vt" id="vetrina-sez">
         <h2 class="wk" id="vt">Parola in vetrina</h2>
         <div id="vetrina" hidden>
-          <h3 class="lemma" id="v-lemma"></h3>
+          <h3 class="lemma"><a id="v-lemma"></a></h3>
           <div class="cat" id="v-cat"></div>
           <table class="forme"><tbody id="v-forme"></tbody></table>
           <a class="vai" href="/parole/">Aggiungi come la dici tu <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
@@ -228,7 +228,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .foglio .n { font-size: 14px; color: var(--grigio); display: flex; justify-content: space-between; gap: 12px; }
     /* --- elenchi --- */
     .voci { list-style: none; margin: 0; padding: 0; }
-    .voci li { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; min-height: 54px; padding: 13px 0; border-bottom: 1px solid var(--linea); color: var(--inchiostro); }
+    .voci li { border-bottom: 1px solid var(--linea); } .voci a { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; min-height: 54px; padding: 13px 0; color: var(--inchiostro); } .voci a:hover { color: var(--inchiostro); } .voci a:hover b, .lemma a:hover, .trovate .ti a:hover b { text-decoration: underline; text-underline-offset: 4px; } .lemma a, .lemma a:hover { color: var(--inchiostro); }
     .voci b { font-family: var(--serif); font-weight: 600; font-size: 21px; } .voci em { font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--c); }
     .voci span { margin-left: auto; font-size: 14.5px; color: var(--grigio); text-align: right; }
     .fai { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); } .fai a { display: block; padding: 2px 32px 4px; border-left: 1px solid var(--linea); } .fai a:first-child { border-left: 0; padding-left: 0; } .fai a:last-child { padding-right: 0; }
@@ -319,6 +319,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       s.append(p);
       return s;
     }
+    const pagina = (italiano: string) => '/voce/?p=' + encodeURIComponent(italiano);
     function link(testo: string, href: string) {
       const a = el('a', { text: testo }, freccia());
       a.href = href;
@@ -357,7 +358,9 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         testa.textContent = total > entries.length ? `${n}, ecco le prime ${entries.length}` : n;
       }
       for (const e of entries) {
-        const li = el('li', {}, el('div', { class: 'ti' }, el('b', { text: e.italian }), el('i', { text: e.category })));
+        const nome = el('a', {}, el('b', { text: e.italian }));
+        nome.href = pagina(e.italian);
+        const li = el('li', {}, el('div', { class: 'ti' }, nome, el('i', { text: e.category })));
         if (e.forms.length) {
           const fm = el('ul', { class: 'fm' });
           for (const f of e.forms) fm.append(el('li', { c: colore(f.language) }, el('strong', { text: f.text }), dove(f)));
@@ -463,6 +466,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       const f = h.featured;
       if (f && f.forms.length) {
         $('v-lemma').textContent = f.italian;
+        $<HTMLAnchorElement>('v-lemma').href = pagina(f.italian);
         $('v-cat').textContent = f.category;
         const tb = $('v-forme');
         for (const x of f.forms)
@@ -499,7 +503,11 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       const voci = h.latest ?? [];
       if (voci.length) {
         const ul = $('voci');
-        for (const v of voci) ul.append(el('li', {}, el('b', { text: v.italian }), el('em', { text: v.text, c: colore(v.language) }), el('span', { text: dove(v) })));
+        for (const v of voci) {
+          const a = el('a', {}, el('b', { text: v.italian }), el('em', { text: v.text, c: colore(v.language) }), el('span', { text: dove(v) }));
+          a.href = pagina(v.italian);
+          ul.append(el('li', {}, a));
+        }
         ul.hidden = false;
       } else $('voci-vuote').hidden = false;
     }
