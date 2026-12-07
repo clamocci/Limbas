@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Prova di ripristino: carica una copia in un database di prova (mai quello vero), confronta il numero di
 # righe di ogni tabella con quello del database in uso e poi toglie il database di prova.
+# Controlla anche l'archivio delle voci che sta accanto alla copia (…-voci.tar): si deve leggere per intero e
+# contenere il file di ogni voce in attesa o approvata del database ripristinato.
 #
 #   COMPOSE_FILE=deploy/docker-compose.prod.yml deploy/backup/restore-test.sh backups/limbas-....dump
 #
@@ -37,6 +39,23 @@ tables="$(wc -l < "$tmp/restored" | tr -d ' ')"
 [ "$tables" -gt 0 ] || { echo "ERRORE: il database ripristinato non ha nessuna tabella dello schema limbas." >&2; exit 1; }
 
 echo "Tabelle ripristinate: $tables"
+
+# Le voci: l'archivio si estrae in una cartella di prova (mai nel volume vero) e si confronta con il database ripristinato.
+voices="${dump%.dump}-voci.tar"
+needed_sql="select \\\"FileName\\\" from limbas.recordings where \\\"FileName\\\" is not null and \\\"Status\\\" in ('Pending','Approved') order by 1"
+has_recordings="$(grep -c '^recordings ' "$tmp/restored" || true)"
+if [ "$has_recordings" -gt 0 ]; then
+  compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d $scratch -At -c \"$needed_sql\"" | tr -d '\r' > "$tmp/needed"
+  [ -r "$voices" ] || { echo "ERRORE: manca l'archivio delle voci $voices." >&2; exit 1; }
+  mkdir "$tmp/voices"
+  tar -xf "$voices" -C "$tmp/voices"
+  missing=0
+  while IFS= read -r name; do
+    [ -s "$tmp/voices/$name" ] || { echo "  manca la voce $name" >&2; missing=$((missing + 1)); }
+  done < "$tmp/needed"
+  [ "$missing" -eq 0 ] || { echo "ERRORE: nell'archivio delle voci mancano $missing file." >&2; exit 1; }
+  echo "Voci ripristinate: $(find "$tmp/voices" -type f | wc -l | tr -d ' ') file, di cui richiesti dal database $(wc -l < "$tmp/needed" | tr -d ' ')."
+fi
 echo "Righe (ripristinato)  :"; sed 's/^/  /' "$tmp/restored"
 if diff -u "$tmp/live" "$tmp/restored" > "$tmp/diff"; then
   echo "Il numero di righe coincide con il database in uso: ripristino riuscito."

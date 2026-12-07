@@ -21,15 +21,16 @@ public static class Cleanup
         {
             // Tutto ciò che non è più in attesa né approvato non tiene file (le righe restano).
             var limit = now - RejectedVoiceGrace;
-            var gone = await db.Recordings.Where(r => r.FileName != null
+            var gone = await db.Recordings.AsNoTracking().Where(r => r.FileName != null
                 && (r.Status == RecordingStatus.Withdrawn || r.Status == RecordingStatus.Removed
                     || (r.Status == RecordingStatus.Rejected && (r.DecidedAt == null || r.DecidedAt <= limit)))).ToListAsync(ct);
             foreach (var r in gone)
             {
-                audio.Delete(r.FileName);
-                r.FileName = null;
+                // Solo se la riga è ancora in quello stato: un «Annulla» arrivato nel frattempo tiene il suo file.
+                if (await db.Recordings.Where(x => x.Id == r.Id && x.Status == r.Status && x.FileName == r.FileName)
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.FileName, (string?)null), ct) == 1)
+                    audio.Delete(r.FileName);
             }
-            await db.SaveChangesAsync(ct);
         }
         await db.Sessions.Where(s => s.ExpiresAt < now).ExecuteDeleteAsync(ct);
         await db.LoginTokens.Where(t => t.ExpiresAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);

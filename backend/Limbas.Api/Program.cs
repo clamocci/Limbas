@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMemoryCache();     // home e indice della ricerca pubblica, 60 s
+builder.Services.AddSingleton<VoiceUploadLimit>();
 
 // Dietro Caddy: l'IP vero e lo schema arrivano dalle intestazioni X-Forwarded-*.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>

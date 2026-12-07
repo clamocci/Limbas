@@ -136,7 +136,16 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
                 user = new User { Id = Guid.NewGuid(), Email = verifiedEmail, CreatedAt = now, EmailConfirmedAt = now };
                 db.Users.Add(user);
             }
-            else if (!canLinkExisting && user.EmailConfirmedAt is not null) return (null, "usa_email");     // un account già confermato non si aggancia: chi lo possiede entra con il link via email
+            else if (!canLinkExisting && user.EmailConfirmedAt is not null)
+            {
+                // Un callback parallelo dello stesso accesso può aver creato utente e collegamento dopo la prima lettura.
+                if (await db.ExternalLogins.AnyAsync(l => l.Provider == provider && l.Subject == subject, ct))
+                {
+                    db.ChangeTracker.Clear();
+                    continue;
+                }
+                return (null, "usa_email");     // un account già confermato non si aggancia: chi lo possiede entra con il link via email
+            }
             else if (user.EmailConfirmedAt is null)
             {
                 // Pre-hijacking: chi aveva chiesto un link per questo indirizzo non deve restare in gioco.

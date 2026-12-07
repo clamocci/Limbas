@@ -46,6 +46,7 @@ deploy/backup/restore-test.sh "$BACKUP_DIR"/limbas-….dump
 
 `restore-test.sh` carica la copia in un database di prova, confronta le righe di ogni tabella con quello in uso e poi
 toglie il database di prova: **non tocca mai quello vero**. Esce con errore se la copia è rotta o se le righe non coincidono: su un database che riceve scritture, provare con una copia appena fatta.
+Controlla anche il `-voci.tar` che sta accanto alla copia: deve contenere il file di ogni voce in attesa o approvata.
 
 Se il server ha IPv6 ma la rete Docker no, i visitatori IPv6 possono apparire tutti con lo stesso indirizzo e dividersi il limite di accessi: controllare con `docker logs limbas-api` dopo i primi accessi veri.
 

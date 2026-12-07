@@ -100,6 +100,8 @@ public static class AuthEndpoints
             var now = clock.GetUtcNow();
             db.ProposalEvents.AddRange(pending.Select(id => new ProposalEvent
                 { Id = Guid.NewGuid(), ProposalId = id, FromStatus = ProposalStatus.Pending, ToStatus = ProposalStatus.Withdrawn, ActorId = user.Id, At = now }));
+            // Le segnalazioni restano, senza le parole scritte da chi se ne va.
+            await db.Reports.Where(r => r.ReporterId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Note, (string?)null), ct);
             // Le voci in attesa se ne vanno col file; quelle approvate restano nell'archivio, senza il nome.
             var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && r.Status == RecordingStatus.Pending).ToListAsync(ct);
             var files = voices.Select(r => r.FileName).ToList();

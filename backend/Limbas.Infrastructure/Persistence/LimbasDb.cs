@@ -223,6 +223,9 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.Outcome).HasMaxLength(20);
             e.HasIndex(x => x.ProposalId);
             e.HasIndex(x => x.ClosedAt);
+            e.HasIndex(x => x.ReporterId);
+            // Una segnalazione aperta per persona e bersaglio (la forma intera ha la voce vuota, che qui conta come valore).
+            e.HasIndex(x => new { x.ReporterId, x.ProposalId, x.RecordingId }).IsUnique().HasFilter("\"ClosedAt\" IS NULL").AreNullsDistinct(false);
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Recording>().WithMany().HasForeignKey(x => x.RecordingId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.ReporterId);

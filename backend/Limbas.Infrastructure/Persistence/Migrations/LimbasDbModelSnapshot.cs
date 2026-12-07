@@ -596,6 +596,12 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ReporterId");
 
+                    b.HasIndex("ReporterId", "ProposalId", "RecordingId")
+                        .IsUnique()
+                        .HasFilter("\"ClosedAt\" IS NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ReporterId", "ProposalId", "RecordingId"), false);
+
                     b.ToTable("reports", "limbas");
                 });
 

@@ -16,7 +16,7 @@ namespace Limbas.Api.Endpoints;
 /// </summary>
 public static class VoiceEndpoints
 {
-    /// <summary>BOZZA da approvare: la versione del testo del consenso mostrato da web/src/lib/voce.ts. Se il testo cambia, cambia anche questa.</summary>
+    /// <summary>BOZZA da approvare: la versione del testo del consenso mostrato da web/src/pages/voce/index.astro, ripetuta in web/src/lib/registra.ts (VERSIONE_CONSENSO). Se il testo cambia, cambiano anche queste.</summary>
     public const string ConsentVersion = "voce-2026-12-07-bozza";
     public const string AudioPolicy = "voice-audio";
     public const int MaxPerFormAndPlace = 3;
@@ -35,10 +35,12 @@ public static class VoiceEndpoints
     {
         // La parola scritta e la voce, insieme: la voce da sola non si manda.
         app.MapPost("/v1/units/{id:guid}/proposals/voice", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock,
-            AudioStore store, AudioConverter converter, CancellationToken ct) =>
+            AudioStore store, AudioConverter converter, VoiceUploadLimit uploads, CancellationToken ct) =>
         {
             var (user, error) = await TranslateEndpoints.CompleteUser(ctx, auth);
             if (error is not null) return error;
+            // Conta ogni tentativo, anche quello che poi viene rifiutato, e prima di leggere il file.
+            if (!uploads.Try(user!.Id)) return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
             if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size) size.MaxRequestBodySize = AudioConverter.MaxBytes + 64 * 1024;
             if (!ctx.Request.HasFormContentType) return Results.BadRequest(new { error = "invalid_payload" });
             IFormCollection form;
@@ -71,17 +73,24 @@ public static class VoiceEndpoints
             if (await VoicesOf(db, id, draft.Language, draft.Text, draft.Place, ct) >= MaxPerFormAndPlace)
                 return Results.Json(new { error = "voice_limit" }, statusCode: 409);
 
-            using var bytes = new MemoryStream();
-            await file.CopyToAsync(bytes, ct);
             var name = AudioStore.NewName();
-            var converted = await converter.ConvertAsync(bytes.ToArray(), store.PathOf(name), ct);
+            await using var audio = file.OpenReadStream();
+            var converted = await converter.ConvertAsync(audio, store.PathOf(name), ct);
+            if (converted.Error == "busy")
+            {
+                ctx.Response.Headers.RetryAfter = "30";
+                return Results.Json(new { error = "busy" }, statusCode: 503);
+            }
             if (converted.Error is { } why) return Audio(why);
 
             var saved = false;
             try
             {
                 await using var tx = await db.Database.BeginTransactionAsync(ct);
-                // In fila: due invii insieme non superano il massimo.
+                // In fila: due invii insieme non superano i massimi, né della persona (prima) né della forma (poi).
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.users WHERE \"Id\" = {user!.Id} FOR NO KEY UPDATE", ct);
+                if (await db.Recordings.CountAsync(r => r.AuthorId == user.Id && r.CreatedAt > now.AddHours(-1), ct) >= MaxPerHour)
+                    return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
                 await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {id} FOR UPDATE", ct);
                 if (await VoicesOf(db, id, draft.Language, draft.Text, draft.Place, ct) >= MaxPerFormAndPlace)
                     return Results.Json(new { error = "voice_limit" }, statusCode: 409);
@@ -162,7 +171,9 @@ public static class VoiceEndpoints
                 Id = Guid.NewGuid(), ProposalId = req.ProposalId!.Value, RecordingId = req.RecordingId, ReporterId = user!.Id,
                 Reason = req.Reason!, Note = string.IsNullOrEmpty(note) ? null : note, CreatedAt = now,
             });
-            await db.SaveChangesAsync(ct);
+            try { await db.SaveChangesAsync(ct); }
+            // Due invii insieme: l'indice unico ne tiene una sola.
+            catch (DbUpdateException e) when (e.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation }) { }
             return Results.NoContent();
         });
 

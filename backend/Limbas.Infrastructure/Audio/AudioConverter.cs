@@ -20,7 +20,9 @@ public class AudioConverter(IConfiguration config, ILogger<AudioConverter> log)
     /// <summary>Il registratore del browser si ferma a 15 secondi, con qualche decimo di ritardo.</summary>
     private const int ToleranceMs = 500;
     private const int MinMs = 300;
-    private static readonly SemaphoreSlim Gate = new(2);
+    /// <summary>Quante conversioni insieme, e quanto si aspetta il proprio turno prima di dire «occupato».</summary>
+    private readonly SemaphoreSlim _gate = new(config.GetValue("Audio:Parallel", 2));
+    private readonly TimeSpan _wait = TimeSpan.FromSeconds(config.GetValue("Audio:WaitSeconds", 15));
 
     /// <summary>Il demuxer di ffmpeg per questi byte, o null se non è un formato ammesso.</summary>
     public static string? Sniff(ReadOnlySpan<byte> b) =>
@@ -31,20 +33,27 @@ public class AudioConverter(IConfiguration config, ILogger<AudioConverter> log)
         : b[..4].SequenceEqual("RIFF"u8) && b[8..12].SequenceEqual("WAVE"u8) ? "wav"
         : null;
 
-    public async Task<AudioResult> ConvertAsync(byte[] input, string outputPath, CancellationToken ct)
+    /// <summary>L'audio passa dallo stream al file di lavoro senza copie intere in memoria.</summary>
+    public async Task<AudioResult> ConvertAsync(Stream input, string outputPath, CancellationToken ct)
     {
         if (input.Length > MaxBytes) return new("too_big");
-        if (Sniff(input) is not { } format) return new("unsupported_type");
+        var head = new byte[12];
+        var read = await input.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct);
+        if (Sniff(head.AsSpan(0, read)) is not { } format) return new("unsupported_type");
 
+        if (!await _gate.WaitAsync(_wait, ct)) return new("busy");
         var source = Path.Combine(Path.GetTempPath(), "limbas-" + Guid.NewGuid().ToString("N"));
-        await Gate.WaitAsync(ct);
         var done = false;
         try
         {
-            await File.WriteAllBytesAsync(source, input, ct);
+            await using (var file = File.Create(source))
+            {
+                await file.WriteAsync(head.AsMemory(0, read), ct);
+                await input.CopyToAsync(file, ct);
+            }
             // Si legge solo quel file, con quel demuxer; si taglia poco oltre il massimo, così chi è più lungo si riconosce.
             var (code, _) = await RunAsync(config["Audio:Ffmpeg"] ?? "ffmpeg",
-                ["-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file", "-f", format, "-i", source,
+                ["-hide_banner", "-loglevel", "error", "-nostdin", "-max_alloc", "67108864", "-threads", "1", "-protocol_whitelist", "file", "-f", format, "-i", source,
                  "-map", "0:a:0", "-vn", "-t", (MaxSeconds + 1).ToString(CultureInfo.InvariantCulture), "-ac", "1", "-ar", "44100",
                  "-b:a", "64k", "-map_metadata", "-1", "-f", "mp3", "-y", outputPath], ct);
             if (code != 0) return new("unreadable");
@@ -60,7 +69,7 @@ public class AudioConverter(IConfiguration config, ILogger<AudioConverter> log)
         }
         finally
         {
-            Gate.Release();
+            _gate.Release();
             File.Delete(source);
             if (!done && File.Exists(outputPath)) File.Delete(outputPath);
         }

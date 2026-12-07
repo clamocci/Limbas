@@ -71,6 +71,7 @@ services:
       dockerfile: backend/Limbas.Api/Dockerfile
     container_name: limbas-api
     restart: unless-stopped
+    mem_limit: ${API_MEM_LIMIT:-768m}      # API e conversioni audio (ffmpeg, al massimo due insieme)
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Database__MigrateOnStartup: "true"

@@ -636,6 +636,7 @@ import { LINGUE } from '../../lib/lingue.ts';
       else if (r.data?.error === 'consent_changed') errore('err-invio', 'Il testo del consenso è cambiato: ricarica la pagina.');
       else if (r.status === 409) errore('err-invio', 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.');
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
+      else if (r.data?.error === 'busy') errore('err-invio', 'Stiamo ricevendo molte voci insieme: riprova fra un minuto.');
       else if (r.status === 422) errore('err-forma', errorMessage(r.data?.errors?.[0] ?? '', parola, testo, true));
       else errore('err-invio', 'Non sono riuscito a mandarla. Riprova fra poco.');
     }

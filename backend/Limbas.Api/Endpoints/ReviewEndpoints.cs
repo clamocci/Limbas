@@ -300,6 +300,9 @@ public static partial class ReviewEndpoints
             p.RejectionReason = null;
             db.ProposalEvents.Add(Event(p.Id, was, p.Status, user.Id, "annullata", now));
             // La voce decisa insieme torna in attesa sulla proposta con cui era arrivata, se il file c'è ancora.
+            // Le righe si bloccano prima di leggerle: la pulizia non toglie il file mentre si annulla.
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM limbas.recordings WHERE \"SubmittedProposalId\" = {id} OR \"SubmittedProposalId\" = {p.OriginalProposalId} FOR UPDATE", ct);
             foreach (var v in await db.Recordings.Where(r => (r.SubmittedProposalId == id || r.SubmittedProposalId == p.OriginalProposalId)
                          && r.DecidedById == user.Id && r.DecidedAt == decidedAt && r.FileName != null).ToListAsync(ct))
             {

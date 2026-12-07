@@ -324,6 +324,69 @@ public class VoiceApiTests : IDisposable
     }
 
     [Fact]
+    public async Task La_pulizia_non_toglie_il_file_di_un_rifiuto_annullato_mentre_lavora()
+    {
+        await Load();
+        var (a, _) = await SignIn("a");
+        var (cur, _) = await SignIn("cur", curator: ["sdc"]);
+        var (p, voice) = await Sent(a);
+        Assert.Equal(HttpStatusCode.NoContent, (await cur.PostAsJsonAsync($"/v1/proposals/{p}/reject", new { reason = "[ESEMPIO] no" })).StatusCode);
+        var file = (await Row(voice)).FileName;
+        // Un «Annulla» a metà: la riga è bloccata, la pulizia l'ha già letta come rifiutata e aspetta.
+        await using var undo = _pg.NewDb();
+        await using var tx = await undo.Database.BeginTransactionAsync();
+        await undo.Recordings.Where(r => r.Id == voice).ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, RecordingStatus.Pending));
+        await using var db = _pg.NewDb();
+        var cleanup = Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow.AddMinutes(11), default, _on.Services.GetRequiredService<AudioStore>());
+        await Task.Delay(500);
+        Assert.False(cleanup.IsCompleted);
+        await tx.CommitAsync();
+        await cleanup;
+        Assert.True(FileExists(file));
+        Assert.Equal(file, (await Row(voice)).FileName);
+    }
+
+    [Fact]
+    public async Task Anche_i_tentativi_rifiutati_contano_nel_limite_degli_invii()
+    {
+        await Load();
+        var (a, _) = await SignIn("a");
+        for (var i = 0; i < 60; i++) Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Send(a, adult: false)).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Send(a)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Se_le_conversioni_sono_tutte_occupate_si_dice_di_riprovare()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Audio:Parallel"] = "0", ["Audio:WaitSeconds"] = "0" }).Build();
+        var converter = new AudioConverter(config, Microsoft.Extensions.Logging.Abstractions.NullLogger<AudioConverter>.Instance);
+        var result = await converter.ConvertAsync(new MemoryStream(Sound()), Path.Combine(_audio, "no.mp3"), default);
+        Assert.Equal("busy", result.Error);
+    }
+
+    [Fact]
+    public async Task Una_segnalazione_aperta_per_persona_e_bersaglio_e_la_nota_se_ne_va_con_l_account()
+    {
+        await Load();
+        var (a, _) = await SignIn("a");
+        var (uno, unoId) = await SignIn("uno");
+        var (cur, _) = await SignIn("cur", curator: ["sdc"]);
+        var (p, _) = await Sent(a);
+        await Approve(cur, p);
+        Assert.Equal(HttpStatusCode.NoContent, (await uno.PostAsJsonAsync("/v1/reports", new { proposalId = p, reason = "place", note = "[ESEMPIO] nota" })).StatusCode);
+        await using (var db = _pg.NewDb())
+        {
+            db.Reports.Add(new Report { Id = Guid.NewGuid(), ProposalId = p, ReporterId = unoId, Reason = "other", CreatedAt = DateTimeOffset.UtcNow });
+            await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());       // anche con la voce vuota
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await uno.DeleteAsync("/v1/me")).StatusCode);
+        await using var after = _pg.NewDb();
+        var report = await after.Reports.SingleAsync(r => r.ReporterId == unoId);
+        Assert.Null(report.Note);
+        Assert.Equal("place", report.Reason);
+    }
+
+    [Fact]
     public async Task Correggendo_la_grafia_la_voce_resta_solo_se_il_curatore_conferma()
     {
         await Load();

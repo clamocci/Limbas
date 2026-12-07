@@ -204,3 +204,5 @@ button.link-piccolo { text-decoration: none; font-size: 13.5px; font-family: inh
 /* la scheda con la voce ha dentro dei tasti: non può essere un bottone */
 div.scelta[role='radio'] .scelta-testo, div.scelta[role='radio'] .scelta-chi { width: 100%; }
 .azioni-riga .link-btn.rosso { color: #A2331E; }
+/* Amministrazione ha quattro linguette: sul telefono stanno tutte, con il nome breve dell'ultima. */
+@media (max-width: 430px) { #schede { gap: 20px; } #schede .intero { display: none; } }
