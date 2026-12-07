@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.local.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-app down stop logs ps db shell reset seed migrate script urls backup ripristino-prova token carica e2e
+.PHONY: help up up-app down stop logs ps db shell reset seed migrate script urls backup ripristino-prova token parole carica e2e
 
 help: ## Mostra i comandi disponibili
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -54,6 +54,11 @@ seed: ## Carica lingue, varietà e comuni da data/seed
 
 token: ## Crea il token di caricamento di Macondo (si vede una volta sola)
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll project-token macondo | grep '^lmb_'
+
+parole: ## Carica i lemmi dell'archivio nel database locale (FILE=data/archivio/lemmi-3000.tsv); ricaricabile
+	@test -f "$(or $(FILE),data/archivio/lemmi-3000.tsv)" || { echo "File non trovato."; exit 1; }
+	@docker cp "$(or $(FILE),data/archivio/lemmi-3000.tsv)" limbas-api:/tmp/parole.tsv
+	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-words /tmp/parole.tsv
 
 carica: ## Carica le frasi di prova:  TOKEN=lmb_... make carica  [FILE=...] [FORCE=1]
 	@test -n "$(TOKEN)" || { echo "Manca TOKEN: prima 'make token'."; exit 1; }
