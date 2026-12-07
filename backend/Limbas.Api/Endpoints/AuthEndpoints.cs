@@ -84,6 +84,8 @@ public static class AuthEndpoints
             foreach (var language in curated)
                 db.Record(clock.GetUtcNow(), user.Id, StaffActionKinds.CuratorLeft, user.Id, language, reason: "Ha cancellato il suo account.");
             await db.Curators.Where(c => c.UserId == user.Id).ExecuteDeleteAsync(ct);
+            if (user.IsAdmin)
+                db.Record(clock.GetUtcNow(), user.Id, StaffActionKinds.AdminLeft, user.Id, reason: "Ha cancellato il suo account.");
             // Gli inviti non tengono l'email di chi se ne va, e quelli aperti si chiudono.
             var address = AuthService.NormalizeEmail(user.Email);
             var gone = $"anonimo-{user.Id:N}@anonimo.invalid";

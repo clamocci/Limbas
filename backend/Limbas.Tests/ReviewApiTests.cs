@@ -683,4 +683,57 @@ public class ReviewApiTests : IDisposable
         Assert.Equal(["Maria S."], cat.GetProperty("contributors").EnumerateArray().Select(e => e.GetString()));
         Assert.Equal("Esci", (await J(await vol.GetAsync($"/v1/projects/{_slug}/next?language=sdc"))).GetProperty("unit").GetProperty("text").GetString());   // la frase approvata non si ripropone
     }
+
+    // ---- correzioni dalla review ------------------------------------------------------------------------
+
+    private async Task<Guid> Importata(string key)
+    {
+        var unit = await UnitIdByKey(key);
+        var id = Guid.NewGuid();
+        await using var db = _pg.NewDb();
+        db.Proposals.Add(new Proposal { Id = id, UnitId = unit, LanguageCode = "sdc", Text = "[ESEMPIO] importata", Origin = ProposalOrigin.Import, Status = ProposalStatus.Pending, CreatedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+        return id;
+    }
+
+    [Fact]
+    public async Task Un_importata_in_attesa_non_e_fonte_scritta_e_chi_la_corregge_non_entra_nei_ringraziamenti()
+    {
+        await Load(U("Uno", 1, "A"));
+        var (cur, _, _) = await SignIn("cur", nickname: "Curatore Imp", curator: ["sdc"]);
+        var id = await Importata("A");
+        var voce = (await J(await cur.GetAsync($"/v1/review/list?language=sdc&project={_slug}"))).GetProperty("items").EnumerateArray().Single();
+        Assert.False(voce.GetProperty("fromSource").GetBoolean());
+        Assert.Equal("l'app", voce.GetProperty("author").GetString());
+
+        Assert.Equal(HttpStatusCode.OK, (await Approve(cur, id, "[ESEMPIO] importata corretta")).StatusCode);
+        Assert.Empty((await Catalog()).GetProperty("contributors").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Un_invito_scaduto_resta_in_elenco_come_scaduto_e_si_rimanda()
+    {
+        var (admin, _, _) = await SignIn("adm", admin: true);
+        var email = $"scade.{Guid.NewGuid():N}@esempio.it";
+        await Invite(admin, email, "sdn");
+        var id = Guid.Parse(InvitationLink(email));
+        await using (var db = _pg.NewDb())
+            await db.CuratorInvitations.Where(i => i.Id == id).ExecuteUpdateAsync(s => s.SetProperty(i => i.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        async Task<JsonElement> Mio() => (await J(await admin.GetAsync("/v1/admin/curators"))).GetProperty("invitations").EnumerateArray().Single(i => i.GetProperty("email").GetString() == email);
+        Assert.True((await Mio()).GetProperty("expired").GetBoolean());
+        Assert.Equal(HttpStatusCode.NoContent, (await Invite(admin, email, "sdn")).StatusCode);
+        Assert.False((await Mio()).GetProperty("expired").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Il_registro_non_si_modifica_non_si_svuota_e_ricorda_l_amministratore_che_se_ne_va()
+    {
+        var (admin, adminId, _) = await SignIn("adm", admin: true);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync("/v1/me")).StatusCode);
+        await using var db = _pg.NewDb();
+        Assert.Contains(await db.StaffActions.Where(x => x.ActorId == adminId).ToListAsync(), x => x.Kind == StaffActionKinds.AdminLeft);
+        await Assert.ThrowsAnyAsync<Exception>(() => db.Database.ExecuteSqlRawAsync("TRUNCATE limbas.staff_actions"));
+        await Assert.ThrowsAnyAsync<Exception>(() => db.Database.ExecuteSqlRawAsync("DELETE FROM limbas.staff_actions"));
+        Assert.True(await db.StaffActions.AnyAsync(x => x.ActorId == adminId));
+    }
 }

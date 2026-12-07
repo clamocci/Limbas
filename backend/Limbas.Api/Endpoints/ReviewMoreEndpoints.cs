@@ -121,7 +121,8 @@ public static partial class ReviewEndpoints
                         id = p.Id, text = p.Text, place = p.Place, createdAt = p.CreatedAt, decidedAt = p.DecidedAt,
                         unitText = u.Text, context = u.Context, section = u.Section, project = u.Slug, allowsVariants = u.AllowsVariants,
                         fromImport = p.Origin == ProposalOrigin.Import,
-                        fromSource = p.Origin == ProposalOrigin.Import && p.CuratorId == null,
+                        // «Fonte scritta» solo ciò che è entrato già approvato: le frasi dell'app in attesa (o decise) sono dell'app.
+                        fromSource = p.Origin == ProposalOrigin.Import && p.CuratorId == null && p.Status == ProposalStatus.Approved,
                         author = own ? user.Nickname : p.AuthorNameHidden ? "una persona" : Display(a),
                         own,
                         blocked = own && shared && p.Status == ProposalStatus.Pending,

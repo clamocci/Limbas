@@ -5,7 +5,7 @@ import { api, initChrome, renderRich, checkFor, errorMessage, type Me } from './
 import { pannelloSposta, type Significato } from './sposta';
 import { LINGUE, COLORE_LINGUA } from './lingue';
 import { descriviCategoria, pezziEsempio } from './categorie';
-import { $, mk, bottone, nomeLingua, linguaTag, delParlato, giorni, giorniDa, dataCorta, dataLunga, entra, delNome } from './staff';
+import { $, mk, bottone, nomeLingua, linguaTag, delParlato, giorni, daQuando, giorniDa, dataCorta, dataLunga, entra, delNome } from './staff';
 
 type Unit = { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean; example: string | null; meanings: Significato[] };
 type Prop = {
@@ -31,7 +31,12 @@ const cerca = params.get('q') ?? '';
 let progetto = params.get('progetto') ?? '';
 let focus = params.get('focus') ?? '';
 
-const fail = (m: string) => { $('errore').textContent = m; $('errore').hidden = !m; };
+/** L'errore sta in cima alla pagina: da telefono, in fondo alla scheda, va portato in vista. */
+const fail = (m: string) => {
+  $('errore').textContent = m;
+  $('errore').hidden = !m;
+  if (m) $('errore').scrollIntoView({ block: 'center' });
+};
 const wide = () => matchMedia('(min-width: 861px)').matches;
 const colore = (e: HTMLElement) => e.style.setProperty('--c', COLORE_LINGUA[lingua] ?? '#6B655C');
 
@@ -95,7 +100,7 @@ async function testa(me: Me) {
   }
   const qui = mie.find((l) => l.code === lingua);
   const pezzi = qui ? [`${qui.pending} in attesa`] : [];
-  if (qui?.oldest) pezzi.push(`la più vecchia da ${giorni(giorniDa(qui.oldest))}`);
+  if (qui?.oldest) pezzi.push(`la più vecchia ${daQuando(giorniDa(qui.oldest))}`);
   pezzi.push(`ne hai decise ${r.data.decidedToday} oggi`);
   $('conteggi').textContent = pezzi.join(' · ');
   $('testa').hidden = me.curatorLanguages.length === 0;
@@ -298,6 +303,9 @@ function render() {
     $('finita-titolo').textContent = restano ? 'Per ora hai finito.' : 'Hai deciso tutto.';
     $('finita-testo').textContent = restano ? 'Quelle che restano sono saltate o aspettano un altro curatore: le trovi nell\'elenco.'
       : 'In questa lingua non ci sono altre proposte da guardare. Le nuove arrivano qui da sole.';
+    const vai = $<HTMLAnchorElement>('finita-vai');
+    vai.textContent = restano ? 'Vai all\'elenco' : 'Torna a Traduci Macondo';
+    vai.href = restano ? indirizzo('elenco') : '/traduci/';
     return;
   }
   const u = q!.unit!;

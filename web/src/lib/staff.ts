@@ -35,7 +35,10 @@ export const delParlato = (code: string) => delNome(nomeLingua(code).replace(/^S
 
 const GIORNO = 86_400_000;
 export const giorniDa = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / GIORNO));
-export const giorni = (n: number) => (n === 0 ? 'oggi' : n === 1 ? '1 giorno' : `${n} giorni`);
+/** Quanto aspetta: «meno di un giorno», «1 giorno», «5 giorni». */
+export const giorni = (n: number) => (n === 0 ? 'meno di un giorno' : n === 1 ? '1 giorno' : `${n} giorni`);
+/** Dopo «la più vecchia»: «di oggi», «da 5 giorni». */
+export const daQuando = (n: number) => (n === 0 ? 'di oggi' : `da ${giorni(n)}`);
 
 const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('it-IT', o);
 const corto = fmt({ day: 'numeric', month: 'short' });

@@ -151,6 +151,7 @@ main { padding-bottom: 72px; }
 button.altre { background: none; border: none; padding: 0; font-family: inherit; color: var(--terra); cursor: pointer; }
 .conf-riga button { background: none; border: none; padding: 0; font: inherit; cursor: pointer; }
 .conf-riga select { min-height: 44px; }
+.inv-g .ancora { background: none; border: none; padding: 0; font: inherit; color: var(--terra); cursor: pointer; min-height: 32px; }
 .righe > p.piccolo { padding: 13px 0; margin: 0; }
 /* Safari disegna le tendine a modo suo (basse e senza la cornice): stessa forma ovunque, con la freccia di Chrome. */
 .invito-form select, .conf-riga select {
@@ -177,7 +178,7 @@ button.link-piccolo { text-decoration: none; font-size: 13.5px; font-family: inh
 .motivo-riga { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; padding: 12px 0; border-top: 1px solid var(--linea-chiara); }
 .motivo-riga input, .motivo-riga textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--linea); border-radius: 8px; background: var(--carta); font-size: 16px; font-family: var(--sans); color: var(--inchiostro); }
 .motivo-riga textarea { grid-column: 1 / -1; resize: vertical; line-height: 1.5; }
-.motivo-riga .link-btn { font-size: 13.5px; }
+.motivo-riga .link-btn { font-size: 13.5px; text-decoration: none; font-family: inherit; }
 /* la colonna stretta del mockup: sul sito vero «.wrap» ha la precedenza e va ripetuta. */
 .wrap.stretta { max-width: 640px; }
 

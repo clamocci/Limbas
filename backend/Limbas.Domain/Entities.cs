@@ -100,6 +100,7 @@ public static class StaffActionKinds
     public const string CuratorAdded = "curator_added";
     public const string CuratorRemoved = "curator_removed";
     public const string CuratorLeft = "curator_left";
+    public const string AdminLeft = "admin_left";
     public const string CuratorInvited = "curator_invited";
     public const string InvitationWithdrawn = "invitation_withdrawn";
     public const string InvitationAccepted = "invitation_accepted";

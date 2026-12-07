@@ -47,7 +47,7 @@ export function pannelloSposta(box: HTMLElement, opts: {
     radio.value = s.id;
     radio.checked = s.id === scelto;
     const testo = mk('span', '');
-    if (s.example) testo.append(...pezziEsempio(s.example));
+    if (s.example) testo.append(mk('span', 'es-it', ...pezziEsempio(s.example)));
     testo.append(mk('span', 'cat', descriviCategoria(s.context)));
     const riga = mk('label', radio.checked ? 'on' : '', radio, mk('span', 'dot'), testo);
     radio.addEventListener('change', () => {

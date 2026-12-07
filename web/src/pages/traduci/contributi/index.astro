@@ -158,21 +158,38 @@ import '../../../styles/traduci.css';
     }
 
     // Il ruolo di curatore si lascia da qui, una lingua alla volta.
+    let daLasciare: string | null = null;
     function ruoli() {
       const box = $('ruoli');
       box.textContent = '';
       const lingue: string[] = me.curatorLanguages ?? [];
       $('revisione').hidden = lingue.length === 0;
       for (const code of lingue) {
+        // La conferma si chiede in pagina, al posto del bottone.
+        if (daLasciare === code) {
+          const si = mk('button', 'rosso', 'Lascia');
+          const no = mk('button', 'no', 'No');
+          si.type = no.type = 'button';
+          si.addEventListener('click', async () => {
+            si.disabled = true;
+            const r = await api(`/v1/me/curator/${encodeURIComponent(code)}`, { method: 'DELETE' });
+            daLasciare = null;
+            if (r.ok) { me.curatorLanguages = lingue.filter((c) => c !== code); fail(''); }
+            else fail('Non sono riuscito a toglierti il ruolo. Riprova.');
+            ruoli();
+          });
+          no.addEventListener('click', () => { daLasciare = null; ruoli(); });
+          const riga = mk('div', 'conf-riga');
+          riga.setAttribute('role', 'group');
+          riga.append(mk('span', undefined, `Lasciare il ruolo di curatore ${delParlato(code)}? Per tornare servirà un nuovo invito.`), si, no);
+          box.append(riga);
+          no.focus();
+          continue;
+        }
         const b = mk('button', 'azione', `Lascia il ruolo di curatore ${delParlato(code)}`);
         b.type = 'button';
         b.style.color = 'var(--testo)';
-        b.addEventListener('click', async () => {
-          if (!window.confirm(`Vuoi lasciare il ruolo di curatore ${delParlato(code)}? Per tornare servirà un nuovo invito.`)) return;
-          const r = await api(`/v1/me/curator/${encodeURIComponent(code)}`, { method: 'DELETE' });
-          if (r.ok) { me.curatorLanguages = lingue.filter((c) => c !== code); ruoli(); fail(''); }
-          else fail('Non sono riuscito a toglierti il ruolo. Riprova.');
-        });
+        b.addEventListener('click', () => { daLasciare = code; ruoli(); });
         box.append(b);
       }
     }

@@ -64,8 +64,8 @@ const inizio = parole ? '/parole/' : '/traduci/';
           </p>
 
           <div class="avviso" style="margin-top:24px;">
-            <strong style="font-weight:600;">Prima di inviare.</strong>
-            Finché il curatore non la approva, puoi ritirarla da «I miei contributi».
+            <strong style="font-weight:600;">Prima di inviare.</strong>{' '}
+            Finché il curatore non la approva, puoi ritirarla da «I miei contributi».{' '}
             {parole
               ? 'Dopo l\'approvazione la parola resta nell\'archivio: potrai togliere il tuo nome, ma non la parola.'
               : 'Dopo l\'approvazione la frase resta in Macondo: potrai togliere il tuo nome, ma non la frase.'}
@@ -107,6 +107,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
 
   <script>
     import { campoComune, PAESE_DALL_ELENCO } from '../lib/comuni';
+    import { NOME_LINGUA } from '../lib/lingue';
     import { api, checkFor, errorMessage, MAX_PAROLA, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../lib/traduci';
 
     const $ = (id: string) => document.getElementById(id)!;
@@ -118,7 +119,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
 
     type Unit = { id: string; text: string; context: string; section: string | null; note: string | null };
     let unit: Unit | null = null;
-    let langName = lingua;
+    let langName = NOME_LINGUA[lingua] ?? lingua;       // il nome subito: l'avanzamento arriva dopo la prima parola
     let approved = 0, total = 0;
 
     const views = ['v-lavoro', 'v-inviata', 'v-fine'];

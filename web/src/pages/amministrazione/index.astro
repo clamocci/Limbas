@@ -67,10 +67,10 @@ import '../../styles/revisione.css';
   <script>
     import { api, initChrome } from '../../lib/traduci';
     import { LINGUE } from '../../lib/lingue';
-    import { $, mk, bottone, nomeLingua, linguaTag, delNome, delParlato, giorni, giorniDa, dataCorta, dataLunga, dataOra, entra } from '../../lib/staff';
+    import { $, mk, bottone, nomeLingua, linguaTag, delNome, delParlato, giorni, daQuando, giorniDa, dataCorta, dataLunga, dataOra, entra } from '../../lib/staff';
 
     type Cur = { userId: string; email: string; nickname: string | null; suspended: boolean; language: string; since: string | null; invited: boolean; invitedBy: string | null };
-    type Invito = { id: string; email: string; language: string; createdAt: string; expiresAt: string };
+    type Invito = { id: string; email: string; language: string; createdAt: string; expiresAt: string; expired: boolean };
     type Lang = { code: string; name: string; curators: number; pending: number; oldest: string | null };
     type Persona = { id: string; email: string; nickname: string | null; suspended: boolean; suspendedAt: string | null; admin: boolean };
     type Voce = { at: string; kind: string; actor: string; target: string | null; languageName: string | null; detail: string | null; reason: string | null };
@@ -137,7 +137,7 @@ import '../../styles/revisione.css';
         const cur = mk('span', 'dx-tel');
         if (senza) cur.append(mk('span', 'ocra', 'nessun curatore'));
         else cur.append(mk('span', 'n', String(l.curators)), ' ', mk('span', 'lbl-g', l.curators === 1 ? 'curatore' : 'curatori'));
-        const vecchia = l.oldest ? giorni(giorniDa(l.oldest)) : '—';
+        const vecchia = l.oldest ? (giorniDa(l.oldest) ? giorni(giorniDa(l.oldest)) : daQuando(0)) : '—';
         const riga = mk('div', 'ad-riga lingue-g', mk('span', 'forte', linguaTag(l.code)), cur,
           mk('span', 'tel-piena', mk('span', 'n', String(l.pending)), ' ', mk('span', 'lbl-g', 'in attesa')),
           mk('span', senza && l.pending ? 'ocra' : '', mk('span', 'lbl-g', 'la più vecchia '), vecchia),
@@ -196,10 +196,15 @@ import '../../styles/revisione.css';
       for (const i of inviti) {
         const aperta = conferma === i.id;
         const restano = Math.max(0, Math.ceil((Date.parse(i.expiresAt) - Date.now()) / 86_400_000));
+        const quando = mk('span', 'tel-piena grigio', `mandato il ${dataCorta(i.createdAt)} · `);
+        if (i.expired) {
+          const ancora = bottone('ancora', 'Manda di nuovo', () => { ancora.disabled = true; void manda(i.email, i.language); });
+          ancora.setAttribute('aria-label', `Manda di nuovo l'invito a ${i.email}`);
+          quando.append(mk('span', 'ocra', 'scaduto'), ' · ', ancora);
+        } else quando.append(`scade ${restano <= 1 ? 'entro un giorno' : `fra ${restano} giorni`}`);
         const riga = mk('div', 'ad-riga inv-g', mk('span', 'forte', i.email),
           azione(aperta ? '' : 'Ritira', () => { conferma = i.id; fail(''); disegnaInviti(); }, `Ritira l'invito a ${i.email}`),
-          mk('span', 'tel-piena', nomeLingua(i.language)),
-          mk('span', 'tel-piena grigio', `mandato il ${dataCorta(i.createdAt)} · scade ${restano <= 1 ? 'entro un giorno' : `fra ${restano} giorni`}`));
+          mk('span', 'tel-piena', nomeLingua(i.language)), quando);
         riga.dataset.email = i.email;
         if (aperta) riga.append(rigaConferma(`Ritirare l'invito a ${i.email}?`, 'Ritira', async () => {
           const r = await api(`/v1/admin/invitations/${i.id}/withdraw`, { method: 'POST' });
@@ -216,18 +221,22 @@ import '../../styles/revisione.css';
       user_suspended: 'Quella persona è sospesa: prima va riammessa.', mail_failed: 'L\'invito è salvato ma l\'email non è partita. Mandalo di nuovo.',
     };
 
-    $('f-cur').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = $<HTMLInputElement>('c-email').value.trim();
+    async function manda(email: string, language: string) {
       $('mandato').hidden = true;
-      const r = await api('/v1/admin/invitations', { body: { email, language: $<HTMLSelectElement>('c-lingua').value } });
+      const r = await api('/v1/admin/invitations', { body: { email, language } });
       if (r.ok) {
         fail('');
-        $<HTMLInputElement>('c-email').value = '';
         $('mandato').textContent = `Invito mandato a ${email}.`;
         $('mandato').hidden = false;
       } else fail(ERRORI_INVITO[(r.data as any)?.error] ?? 'Non sono riuscito a mandare l\'invito. Riprova.');
       await caricaCuratori();
+      return r.ok;
+    }
+
+    $('f-cur').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const campo = $<HTMLInputElement>('c-email');
+      if (await manda(campo.value.trim(), $<HTMLSelectElement>('c-lingua').value)) campo.value = '';
     });
 
     // ---- persone -------------------------------------------------------------------------------------
@@ -283,6 +292,7 @@ import '../../styles/revisione.css';
         case 'invitation_withdrawn': return `Ha ritirato l'invito a ${v.target ?? 'una persona'}, curatore ${lingua}`;
         case 'invitation_accepted': return `Ha accettato l'invito: curatore ${lingua}`;
         case 'curator_left': return `Ha lasciato il ruolo di curatore ${lingua}`;
+        case 'admin_left': return 'Ha lasciato il ruolo di amministratore';
         case 'curator_added': return `Ha nominato ${v.target} curatore ${lingua}`;
         case 'curator_removed': return `Ha tolto ${v.target} dai curatori ${lingua}`;
         case 'self_decision': return `Ha deciso una sua proposta, da unico curatore ${lingua}: «${v.detail}»`;

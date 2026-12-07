@@ -74,8 +74,8 @@ test('giro completo: carica, propone, il curatore approva e la frase è nel cata
 
   // ---- il curatore lascia il ruolo dal profilo, e lo staff lo legge nel registro -------------
   await cur.goto('/traduci/contributi/');
-  cur.once('dialog', (d) => d.accept());
   await cur.getByRole('button', { name: 'Lascia il ruolo di curatore del sassarese' }).click();
+  await cur.getByRole('button', { name: 'Lascia', exact: true }).click();
   await expect(cur.getByRole('button', { name: /Lascia il ruolo/ })).toHaveCount(0);
   await adm.goto('/amministrazione/?scheda=registro');
   await adm.getByRole('button', { name: 'Curatori', exact: true }).click();

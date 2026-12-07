@@ -150,6 +150,8 @@ public static partial class ReviewEndpoints
                     Id = Guid.NewGuid(), UnitId = fresh.UnitId, LanguageCode = fresh.LanguageCode, Text = corrected,
                     AuthorId = user!.Id, Origin = ProposalOrigin.User, Status = ProposalStatus.Pending, CreatedAt = now,
                     OriginalProposalId = fresh.Id, Place = fresh.Place, IsVariant = fresh.IsVariant,
+                    // Chi corregge una forma importata non entra nei ringraziamenti (le importate non contano per nessuno).
+                    AuthorNameHidden = fresh.Origin == ProposalOrigin.Import,
                 };
                 db.Proposals.Add(approved);
                 await db.SaveChangesAsync(ct);

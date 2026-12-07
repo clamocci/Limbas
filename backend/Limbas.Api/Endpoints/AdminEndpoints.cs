@@ -34,8 +34,9 @@ public static class AdminEndpoints
             var languages = await db.Languages.AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct);
             var now = clock.GetUtcNow();
             var invitations = await db.CuratorInvitations.AsNoTracking()
-                .Where(i => i.AcceptedAt == null && i.WithdrawnAt == null && i.ExpiresAt > now).OrderByDescending(i => i.CreatedAt)
-                .Select(i => new { id = i.Id, email = i.Email, language = i.LanguageCode, createdAt = i.CreatedAt, expiresAt = i.ExpiresAt })
+                .Where(i => i.AcceptedAt == null && i.WithdrawnAt == null).OrderByDescending(i => i.CreatedAt)
+                // Quelli scaduti restano in elenco, segnati: si possono rimandare o ritirare.
+                .Select(i => new { id = i.Id, email = i.Email, language = i.LanguageCode, createdAt = i.CreatedAt, expiresAt = i.ExpiresAt, expired = i.ExpiresAt <= now })
                 .ToListAsync(ct);
             return Results.Ok(new
             {
