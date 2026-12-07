@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Same projection used to build the coastline in components/SardegnaMap.astro
+// Same projection used to build the coastline in lib/sardegna-path.ts
 // (see web/scripts/build-sardegna-map.py): equirectangular, longitude scaled
 // by cos(mean latitude of the main island), fitted to the 0..360 x 0..664.5
 // viewBox. Use this to place a pin for any real lon/lat so it lands in the

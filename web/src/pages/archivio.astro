@@ -1,66 +1,42 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Archivio = tutte le parole. Mockup approvato: docs/Da fare/2026-12-07-atlante-dati-veri/mockup/.
+// I dati arrivano dal server nel browser (GET /api/v1/archive e /api/v1/comuni); il codice è in lib/archivio.ts.
 import Base from '../layouts/Base.astro';
-import { getVoci, getComuni } from '../lib/data.ts';
-
-const voci = getVoci();
-const comuni = getComuni();
-const comuneDi = (slug: string) => comuni.find((c) => c.slug === slug) ?? comuni[0];
-
-const forme = voci.flatMap((v) => v.forme.map((f) => ({ voce: v, forma: f })));
-const totaleSecondi = forme.reduce((acc, { forma }) => {
-  const [m, s] = forma.durata.split(':').map(Number);
-  return acc + m * 60 + s;
-}, 0);
-const min = Math.floor(totaleSecondi / 60);
-const durataTotale = `${min}:${String(totaleSecondi % 60).padStart(2, '0')}`;
+import '../styles/consulta.css';
 ---
-<Base title="Archivio" active="archivio">
-  <div class="wrap" style="padding-top:56px; padding-bottom:100px;">
-    <div style="font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:#9A9184;">
-      Stato, per ora
-    </div>
-    <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:clamp(30px,4.5vw,50px); margin:12px 0 12px;">
-      Non è ancora un archivio.
-    </h1>
-    <p style="font-size:14.5px; color:#6B655C; max-width:640px; line-height:1.6; margin:0 0 44px;">
-      Nell'archivio vero questa pagina interrogherebbe l'API in tempo reale, su tutte le lingue.
-      In questa dimostrazione i numeri qui sotto sono solo il conteggio dei file di prova in
-      <code style="font-family:'IBM Plex Mono',monospace; background:#EFEAE1; padding:2px 6px; border-radius:2px; font-size:0.9em;">data/demo/</code>.
-    </p>
-
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:0; border-top:1px solid #1C1A17; border-bottom:1px solid #DFD8CD; margin-bottom:48px;">
-      <div style="padding:24px 20px; border-right:1px solid #DFD8CD;">
-        <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:44px; font-weight:600; line-height:1;">{voci.length}</div>
-        <div style="font-size:12px; color:#6B655C; margin-top:8px;">Parole di prova</div>
-      </div>
-      <div style="padding:24px 20px; border-right:1px solid #DFD8CD;">
-        <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:44px; font-weight:600; line-height:1;">{forme.length}</div>
-        <div style="font-size:12px; color:#6B655C; margin-top:8px;">Forme raccolte</div>
-      </div>
-      <div style="padding:24px 20px; border-right:1px solid #DFD8CD;">
-        <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:44px; font-weight:600; line-height:1;">{comuni.length}</div>
-        <div style="font-size:12px; color:#6B655C; margin-top:8px;">Comuni ({comuni.map((c) => c.nome).join(', ')})</div>
-      </div>
-      <div style="padding:24px 20px;">
-        <div style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:44px; font-weight:600; line-height:1;">{durataTotale}</div>
-        <div style="font-size:12px; color:#6B655C; margin-top:8px;">Audio segnaposto</div>
-      </div>
+<Base title="Archivio" active="archivio" demo={false}>
+  <div class="wrap atl arch">
+    <div class="ey">Archivio · tutte le parole</div>
+    <h1>Tutte le parole</h1>
+    <p class="sotto" id="sotto"></p>
+    <p class="stato" id="stato" role="status">Carico…</p>
+    <div id="niente" hidden>
+      <p class="primo">Nessuna parola è ancora tradotta: l'archivio comincia adesso, e le prime parole le scrive chi le parla.</p>
+      <a class="vai" href="/parole/">Traduci le parole →</a>
     </div>
 
-    <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:16px;">
-      Le forme della demo
-    </div>
-    <div style="display:grid; grid-template-columns:1.1fr 1fr 1fr 1fr; gap:0; font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:#9A9184; padding-bottom:9px; border-bottom:1px solid #1C1A17; max-width:620px;">
-      <div>Italiano</div><div>Comune</div><div>Forma</div><div>Stato</div>
-    </div>
-    {forme.map(({ voce, forma }) => (
-      <div style="display:grid; grid-template-columns:1.1fr 1fr 1fr 1fr; gap:0; align-items:center; padding:12px 0; border-bottom:1px solid #E4DED4; font-size:13.5px; max-width:620px;">
-        <a href={`/parola/${voce.slug}/`} style="color:#1C1A17;">{voce.italiano}</a>
-        <span style="color:#6B655C; font-size:12.5px;">{comuneDi(forma.comune).nome}</span>
-        <span style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:16px;">{forma.forma}</span>
-        <span style="font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:0.04em; text-transform:uppercase; color:#8A6520;">dimostrazione</span>
+    <div id="pieno" hidden>
+      <div class="arc-cerca" id="cerca" role="search"></div>
+      <div class="lettere" id="lettere" role="group" aria-label="Per lettera"></div>
+      <div class="riga-t">
+        <div id="b-filtri"></div>
+        <div id="ordina-tel"></div>
       </div>
-    ))}
+      <div class="arc-g">
+        <aside class="filtri" id="colonna" aria-label="Filtri"></aside>
+        <div>
+          <div class="attivi" id="attivi" hidden></div>
+          <div class="ris-t" id="ris-t"></div>
+          <div id="risultati"></div>
+        </div>
+      </div>
+      <dialog class="foglio" id="foglio" aria-label="Filtri"></dialog>
+    </div>
   </div>
+
+  <script>
+    import { avviaArchivio } from '../lib/archivio';
+    avviaArchivio();
+  </script>
 </Base>

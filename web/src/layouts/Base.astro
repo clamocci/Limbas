@@ -12,9 +12,9 @@ const { title, active = '', demo = true } = Astro.props;
 const navItems = [
   { key: 'cerca', href: '/', label: 'Cerca' },
   { key: 'atlante', href: '/atlante/', label: 'Atlante' },
+  { key: 'archivio', href: '/archivio/', label: 'Archivio' },
   { key: 'parole', href: '/parole/', label: 'Traduci le parole' },
   { key: 'traduci', href: '/traduci/', label: 'Traduci Macondo' },
-  { key: 'archivio', href: '/archivio/', label: 'Archivio' },
   { key: 'dati-aperti', href: '/dati-aperti/', label: 'Dati aperti' },
 ];
 ---
@@ -128,6 +128,7 @@ const navItems = [
       <span>Software AGPL-3.0-or-later</span>
       <span>Corpus e registrazioni CC BY-SA 4.0</span>
       <span>Confini della Sardegna: ISTAT via openpolis/geojson-italy, CC BY 4.0</span>
+      <span>Posizione dei comuni: ISTAT, CC BY 4.0</span>
     </div>
   </footer>
 </body>
