@@ -1,0 +1,119 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* «Frasi e proverbi»: misure del mockup approvato (docs/Da fare/2026-12-07-frasari/mockup). */
+.frasi { padding-top: 36px; padding-bottom: 40px; --carta: #F7F4EE; --carta-chiara: #FCFAF5; --inchiostro: #1C1A17; --testo: #3A362F; --grigio: #6B655C; --grigio-chiaro: #9A9184;
+  --linea: #DFD8CD; --linea-chiara: #E4DED4; --terra: #A9522C; --rosso: #A2331E; --serif: 'Bodoni Moda', Didot, Georgia, serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace; }
+.frasi button, .frasi select, .frasi input { font-family: inherit; }
+.frasi button { cursor: pointer; }
+.frasi :focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }
+.frasi [tabindex="-1"]:focus { outline: none; }
+.frasi .torna { font-size: 14px; color: var(--grigio); display: inline-flex; align-items: center; min-height: 44px; }
+.frasi .tit { font-family: var(--serif); font-weight: 600; font-size: clamp(40px, 5vw, 60px); line-height: 1.05; margin: 8px 0 10px; }
+.frasi .sotto { font-size: 16px; line-height: 1.6; color: var(--grigio); margin: 0; max-width: 660px; }
+.frasi .stato { font-size: 16px; color: var(--testo); line-height: 1.55; margin: 26px 0 0; max-width: 660px; }
+.frasi .lng { display: inline-flex; align-items: center; gap: 7px; font-size: 14.5px; color: var(--testo); white-space: nowrap; }
+.frasi .pal { width: 9px; height: 9px; border-radius: 50%; background: var(--l); flex-shrink: 0; }
+.frasi button.ascolta { white-space: nowrap; }
+
+/* ricerca: la stessa della home, a sinistra e più bassa */
+.frasi .cerca-f { display: flex; align-items: stretch; max-width: 680px; margin: 26px 0 0; border: 1.5px solid var(--inchiostro); background: var(--carta-chiara); }
+.frasi .cerca-f input { flex: 1; min-width: 0; border: 0; background: none; padding: 0 18px; height: 54px; font-family: var(--serif); font-style: italic; font-size: 20px; color: var(--inchiostro); }
+.frasi .cerca-f input::placeholder { color: #7D7568; opacity: 1; }
+.frasi .cerca-f button { width: 58px; border: 0; background: var(--terra); color: #fff; display: grid; place-items: center; }
+.frasi .cerca-f:focus-within { border-color: var(--terra); }
+.frasi .cerca-f input:focus-visible { outline: none; }
+
+/* tipo: le schede della classifica in home */
+.frasi .schede { display: flex; gap: 28px; margin: 30px 0 0; border-bottom: 1px solid var(--linea); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.frasi .schede a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 15.5px; font-weight: 600; color: var(--grigio); white-space: nowrap; border-bottom: 2px solid transparent; }
+.frasi .schede a[aria-current] { color: var(--inchiostro); border-bottom-color: var(--terra); }
+.frasi .schede b { font-family: var(--mono); font-weight: 400; font-size: 11.5px; color: var(--grigio-chiaro); }
+
+/* filtri: righe di testo, come nell'elenco della revisione */
+.frasi .filtri { display: flex; flex-wrap: wrap; gap: 4px 26px; align-items: center; padding: 10px 0 4px; font-size: 14px; color: var(--grigio); }
+.frasi .filtri > span, .frasi .filtri > label { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; white-space: nowrap; }
+.frasi .scelta-f { display: inline-flex; align-items: center; gap: 6px; border-bottom: 1px dashed var(--grigio-chiaro); }
+.frasi .scelta-f select { appearance: none; border: 0; border-radius: 0; background: transparent; color: var(--inchiostro); font-size: 14px; padding: 0 18px 0 0; min-height: 30px; max-width: 210px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231C1A17' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right center; }
+.frasi .scelta-f.piena select { background-image: none; padding-right: 0; }
+.frasi .togli { border: 0; background: none; color: var(--grigio-chiaro); font-size: 18px; line-height: 1; padding: 0 4px; min-height: 30px; min-width: 24px; }
+.frasi .filtri input[type=checkbox] { width: 17px; height: 17px; accent-color: #6E7331; margin: 0; }
+.frasi .filtri .conta { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--grigio-chiaro); }
+.frasi .sit { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.frasi .sit a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 15px; border-radius: 999px; border: 1.5px solid var(--linea); font-size: 14px; color: var(--testo); white-space: nowrap; }
+.frasi .sit a[aria-current] { background: var(--inchiostro); border-color: var(--inchiostro); color: var(--carta); }
+
+/* elenco */
+.frasi .el { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--linea); }
+.frasi .el > li { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 6px 40px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--linea); }
+.frasi .el .apri { display: block; color: inherit; min-width: 0; overflow-wrap: anywhere; }
+.frasi .el .tipo { display: block; font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--grigio-chiaro); }
+.frasi .el .loc { display: block; font-family: var(--mono); font-size: 18px; color: var(--c); margin: 5px 0; overflow-wrap: anywhere; }
+.frasi .el .sig-f { display: block; font-family: var(--serif); font-style: italic; font-size: 18px; line-height: 1.4; color: var(--testo); }
+.frasi .el .dx { display: flex; flex-direction: column; align-items: flex-end; }
+.frasi .el .dx .ascolta { min-height: 40px; }
+.frasi .el .dx small { font-size: 13px; color: var(--grigio-chiaro); }
+.frasi .el .senza-voce { font-size: 14px; color: var(--grigio); min-height: 40px; display: inline-flex; align-items: center; }
+.frasi .gruppo { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: var(--grigio); margin: 30px 0 0; }
+.frasi .el .it { display: block; font-family: var(--serif); font-weight: 600; font-size: 24px; line-height: 1.2; color: var(--inchiostro); }
+.frasi .el .manca { display: block; font-size: 14px; color: var(--grigio); margin-top: 4px; }
+.frasi .el .manca a { font-weight: 600; }
+.frasi .altre { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 14.5px; background: none; border: 0; padding: 0; color: var(--terra); }
+.frasi .invito { padding: 26px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.frasi .invito p { flex: 1 1 420px; margin: 0; font-size: 15px; line-height: 1.55; color: var(--testo); max-width: 620px; }
+.frasi .agg { font-size: 16px; font-weight: 600; color: var(--terra); background: none; border: 0; padding: 0; display: inline-flex; align-items: center; min-height: 44px; }
+.frasi .rosso-t { background: none; border: 0; padding: 0 4px; min-height: 40px; font-size: 13px; color: var(--rosso); }
+.frasi .neutro-t { background: none; border: 0; padding: 0 4px; min-height: 40px; font-size: 13px; color: var(--grigio); }
+.frasi .conferma { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-size: 13.5px; color: var(--testo); }
+
+/* il modulo dei curatori: una frase in più nell'elenco */
+.frasi .aggiungi-frase { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin-top: 18px; padding: 18px 0; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
+.frasi .aggiungi-frase label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--grigio); flex: 1 1 240px; }
+.frasi .aggiungi-frase input { border: 0; border-bottom: 1.5px solid var(--inchiostro); background: transparent; font-size: 16px; text-transform: none; letter-spacing: 0; padding: 10px 0; color: var(--inchiostro); }
+.frasi .aggiungi-frase .errore { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--rosso); }
+.frasi .primario { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border: 0; border-radius: 8px; background: var(--terra); color: #F7F4EE; font-weight: 600; font-size: 14.5px; }
+
+/* pagina di un modo di dire */
+.frasi .tipo-t { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--grigio-chiaro); margin-top: 18px; }
+.frasi .esp { font-family: var(--mono); font-weight: 400; font-size: clamp(26px, 3.4vw, 38px); line-height: 1.25; color: var(--c); margin: 10px 0 12px; overflow-wrap: anywhere; }
+.frasi .esp.mia { color: var(--grigio-chiaro); }
+.frasi .meta { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; font-size: 14.5px; color: var(--grigio); }
+.frasi .dati { margin: 26px 0 0; border-top: 1px solid var(--linea); }
+.frasi .dati > div { display: grid; grid-template-columns: 200px minmax(0, 620px); gap: 4px 32px; padding: 16px 0; border-bottom: 1px solid var(--linea-chiara); }
+.frasi .dati dt { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--grigio); padding-top: 5px; }
+.frasi .dati dd { margin: 0; font-size: 16px; line-height: 1.6; color: var(--testo); white-space: pre-line; overflow-wrap: anywhere; }
+.frasi .dati dd.ser { font-family: var(--serif); font-style: italic; font-size: 20px; line-height: 1.45; color: var(--inchiostro); }
+.frasi .dati dd small { display: block; font-size: 13px; color: var(--grigio-chiaro); margin-top: 2px; }
+.frasi h2.sez { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: var(--grigio); margin: 40px 0 10px; }
+.frasi .forme { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); }
+.frasi .forme > li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; padding: 12px 0; border-bottom: 1px solid var(--linea); min-height: 67px; }
+.frasi .forme .f { font-family: var(--mono); font-weight: 400; font-size: 17px; color: var(--c); overflow-wrap: anywhere; min-width: 0; }
+.frasi .forme .voci { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.frasi .forme .dx { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.frasi .forme .senza { font-size: 14px; color: var(--grigio-chiaro); }
+.frasi .piccoli { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 6px; }
+.frasi .piccoli button { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--grigio); background: none; border: 0; padding: 0; }
+.frasi .stato-mio { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 8px 0 0; font-size: 14px; color: var(--grigio-chiaro); }
+.frasi .stato-mio .rosso-t { font-size: 14px; min-height: 44px; }
+.frasi .grazie { display: flex; gap: 14px; padding: 24px 0 0; max-width: 640px; }
+.frasi .ok { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; background: #6E7331; color: #F7F4EE; display: flex; align-items: center; justify-content: center; margin-top: -3px; }
+.frasi .grazie-t { font-size: 16px; font-weight: 600; }
+.frasi .grazie p { font-size: 14.5px; line-height: 1.55; color: var(--testo); margin: 6px 0 4px; }
+.frasi .grazie p.nota-cur { font-size: 13px; color: var(--grigio-chiaro); }
+
+@media (max-width: 860px) {
+  .frasi { padding-top: 20px; }
+  .frasi .el > li { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 16px 0; }
+  .frasi .el .dx { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+  .frasi .el .loc { font-size: 17px; }
+  .frasi .filtri { gap: 0 18px; }
+  .frasi .filtri .conta { margin-left: 0; width: 100%; }
+  .frasi .sit { flex-wrap: nowrap; overflow-x: auto; margin-right: -20px; padding-right: 20px; }
+  .frasi .schede { gap: 22px; margin-right: -20px; }
+  .frasi .cerca-f input { font-size: 18px; padding: 0 14px; height: 52px; }
+  .frasi .dati > div { grid-template-columns: 1fr; gap: 4px; padding: 14px 0; }
+  .frasi .dati dt { padding-top: 0; }
+  .frasi .forme > li { gap: 2px 12px; }
+  .frasi .forme .voci { width: 100%; order: 3; }
+  .frasi .forme .dx { order: 2; }
+  .frasi .invito p { flex-basis: 100%; }
+}

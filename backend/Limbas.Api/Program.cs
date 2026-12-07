@@ -159,6 +159,7 @@ app.MapInvitations();
 app.MapAdmin();
 app.MapPublic();
 app.MapArchive();
+app.MapPhrases();
 
 app.Run();
 return 0;

@@ -225,9 +225,9 @@ test('archivio con 3000 parole: numeri col punto, ricerca, e un luogo che non è
   await expect(page.getByText('e2e-non-un-comune')).toHaveCount(0);
 });
 
-test('menu: Archivio sta accanto ad Atlante', async ({ page }) => {
+test('menu: le voci nell\'ordine, con Frasi e proverbi', async ({ page }) => {
   await finto(page, PIENO);
   await page.goto('/archivio/');
   const voci = await page.locator('.nav-voci a').allTextContents();
-  expect(voci.map((v) => v.trim())).toEqual(['Cerca', 'Atlante', 'Archivio', 'Traduci le parole', 'Traduci Macondo', 'Dati aperti']);
+  expect(voci.map((v) => v.trim())).toEqual(['Cerca', 'Atlante', 'Frasi e proverbi', 'Archivio', 'Traduci le parole', 'Traduci Macondo', 'Dati aperti']);
 });

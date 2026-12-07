@@ -23,7 +23,8 @@ public static class TranslateEndpoints
         app.MapGet("/v1/projects/{slug}/progress", async (string slug, LimbasDb db, CatalogBuilder catalog, CancellationToken ct) =>
         {
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
-            if (project is null) return Results.NotFound(new { error = "not_found" });
+            // I modi di dire in attesa li vede solo chi li ha mandati: di qui non si sfogliano.
+            if (project is null || project.Slug == PhraseProjects.Sayings) return Results.NotFound(new { error = "not_found" });
 
             var units = await db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active)
                 .Select(u => new { u.Id, u.Section }).ToListAsync(ct);
@@ -61,7 +62,7 @@ public static class TranslateEndpoints
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
             var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == language, ct);
-            if (project is null || lang is null || !lang.ListedIn(project)) return Results.NotFound(new { error = "not_found" });
+            if (project is null || lang is null || !lang.ListedIn(project) || project.Slug == PhraseProjects.Sayings) return Results.NotFound(new { error = "not_found" });
             if (!lang.OpenIn(project)) return Results.Json(new { error = "language_closed" }, statusCode: 403);
 
             // Con le varianti una parola resta proponibile anche se ha già una forma approvata; non lo è più per chi ha già una sua proposta (in attesa o approvata).
@@ -242,11 +243,12 @@ public static class TranslateEndpoints
                 .ToDictionary(r => r.SubmittedProposalId);
             return Results.Ok(mine.Select(p =>
             {
+                var context = PhraseProjects.Context(p.Project, p.Context);
                 var voice = voices.GetValueOrDefault(p.Id);
                 var added = p.Status == ProposalStatus.Superseded && voice is { Status: RecordingStatus.Approved or RecordingStatus.Removed };
                 return new
                 {
-                    id = p.Id, unitId = p.UnitId, project = p.Project, place = p.Place, unitText = p.UnitText, context = p.Context, language = p.LanguageCode, text = p.Text,
+                    id = p.Id, unitId = p.UnitId, project = p.Project, place = p.Place, unitText = p.UnitText, context, language = p.LanguageCode, text = p.Text,
                     status = p.Corrected != null ? "approved_corrected" : added ? "approved" : p.Status.ToString().ToLowerInvariant(),
                     correctedText = p.Corrected, rejectionReason = p.RejectionReason, createdAt = p.CreatedAt,
                     supports = p.Supports, nameHidden = p.AuthorNameHidden,
@@ -277,8 +279,10 @@ public static class TranslateEndpoints
         if (await db.Proposals.CountAsync(p => p.AuthorId == user.Id && p.CreatedAt > now.AddHours(-1), ct) >= MaxProposalsPerHour)
             return (null, Results.Json(new { error = "too_many_requests" }, statusCode: 429));
 
+        // Un modo di dire vuole anche significato e fonte: si manda solo da POST /v1/sayings.
+        if (project.Slug == PhraseProjects.Sayings) return (null, Results.Json(new { error = "use_sayings" }, statusCode: 422));
         var variants = project.AllowsVariants;
-        var check = TextRules.For(variants, unit.Text, text ?? "");
+        var check = TextRules.For(project.Slug, variants, unit.Text, text ?? "");
         if (!check.Ok) return (null, Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422));
         if (!variants && check.Normalized == TextRules.Normalize(unit.Text))
             return (null, Results.Json(new { error = "invalid_text", errors = new[] { "same_as_source" } }, statusCode: 422));

@@ -1,0 +1,37 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// «Segnala un errore o una voce»: il tasto e il suo modulo, comandati da lib/segnala.ts. Stile: styles/voce.css.
+interface Props { apri?: string }
+const { apri = 'Segnala un errore o una voce' } = Astro.props;
+---
+<button type="button" class="neutro piccolo segnala-apri" id="segnala-apri" aria-expanded="false" hidden>{apri}</button>
+<p class="nota" id="segnalata" role="status" tabindex="-1" hidden>Grazie: la segnalazione è arrivata ai curatori.</p>
+<form class="modulo segnala" id="segnala" aria-labelledby="segnala-t" novalidate hidden>
+  <h2 id="segnala-t" tabindex="-1">Segnala un errore o una voce</h2>
+  <div class="riga">
+    <label class="et" for="sg-cosa">Che cosa</label>
+    <div class="ctl"><select id="sg-cosa"></select></div>
+  </div>
+  <div class="riga" role="radiogroup" aria-labelledby="et-motivo">
+    <div class="et" id="et-motivo">Perché</div>
+    <div class="ctl">
+      <div class="chips" id="sg-motivi">
+        {[['spelling', 'Grafia sbagliata'], ['place', 'Paese sbagliato'], ['unwanted_voice', 'Voce di una persona che non vuole esserci'], ['offensive', 'Contenuto offensivo'], ['other', 'Altro']].map(([v, n]) => (
+          <label class="chip" style="--c:#6B655C"><input type="radio" name="motivo" value={v} /><span>{n}</span></label>
+        ))}
+      </div>
+    </div>
+  </div>
+  <div class="riga">
+    <label class="et" for="sg-nota">Due parole <i>facoltative</i></label>
+    <div class="ctl"><textarea id="sg-nota" maxlength="500" rows="3"></textarea></div>
+  </div>
+  <div class="invia">
+    <p class="errore" id="err-segnala" role="alert" hidden></p>
+    <div class="bottoni">
+      <button type="submit" class="primario">Manda la segnalazione</button>
+      <button type="button" class="neutro" id="sg-annulla">Annulla</button>
+    </div>
+    <p class="nota">La leggono i curatori di quella lingua. Chi ha proposto non sa chi ha segnalato.</p>
+  </div>
+</form>

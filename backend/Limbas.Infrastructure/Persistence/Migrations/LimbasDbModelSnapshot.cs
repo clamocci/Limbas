@@ -23,6 +23,46 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Limbas.Domain.BookPermission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(420)
+                        .HasColumnType("character varying(420)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RegisteredById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("book_permissions", "limbas");
+                });
+
             modelBuilder.Entity("Limbas.Domain.Curator", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -333,6 +373,22 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                             AllowsVariants = true,
                             Name = "Archivio delle parole",
                             Slug = "archivio"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000a003"),
+                            AllLanguages = true,
+                            AllowsVariants = true,
+                            Name = "Modi di dire e proverbi",
+                            Slug = "proverbi"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000a004"),
+                            AllLanguages = true,
+                            AllowsVariants = true,
+                            Name = "Frasi di tutti i giorni",
+                            Slug = "frasi"
                         });
                 });
 
@@ -603,6 +659,59 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ReporterId", "ProposalId", "RecordingId"), false);
 
                     b.ToTable("reports", "limbas");
+                });
+
+            modelBuilder.Entity("Limbas.Domain.SayingDetail", b =>
+                {
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BookAuthor")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("BookPage")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("BookTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("BookYear")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Copy")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Literal")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Meaning")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Usage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("ProposalId");
+
+                    b.ToTable("saying_details", "limbas");
                 });
 
             modelBuilder.Entity("Limbas.Domain.Session", b =>
@@ -981,6 +1090,15 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.HasOne("Limbas.Domain.User", null)
                         .WithMany()
                         .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.SayingDetail", b =>
+                {
+                    b.HasOne("Limbas.Domain.Proposal", null)
+                        .WithOne()
+                        .HasForeignKey("Limbas.Domain.SayingDetail", "ProposalId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

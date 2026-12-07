@@ -99,6 +99,18 @@ export function checkWord(translation: string): string[] {
   return errors;
 }
 
+/** Proverbi, modi di dire e frasi di tutti i giorni: come TextRules.CheckPhrase sul server. */
+export const MAX_FRASE = 300;
+export function checkPhrase(translation: string): string[] {
+  const tr = norm(translation);
+  const errors: string[] = [];
+  if (!tr.trim()) return ['empty'];
+  if (tr !== tr.trim()) errors.push('surrounding_whitespace');
+  if (tr.length > MAX_FRASE) errors.push('too_long');
+  if (/[<>{}\p{Cc}]/u.test(tr)) errors.push('forbidden_chars');
+  return errors;
+}
+
 /** Il controllo giusto: parole dell'archivio o frasi di un'app. */
 export const checkFor = (parola: boolean, source: string, translation: string) => (parola ? checkWord(translation) : checkText(source, translation));
 

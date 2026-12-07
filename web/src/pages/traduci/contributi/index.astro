@@ -48,7 +48,7 @@ import '../../../styles/traduci.css';
     import { delParlato } from '../../../lib/staff';
     import { tastoVoce, durata } from '../../../lib/ascolta';
 
-    type P = { id: string; project: string; place: string | null; unitText: string; context: string; language: string; text: string; status: string;
+    type P = { id: string; unitId: string; project: string; place: string | null; unitText: string; context: string; language: string; text: string; status: string;
       correctedText: string | null; rejectionReason: string | null; createdAt: string; supports: number; nameHidden: boolean;
       voice: { id: string; status: string; seconds: number; reason: string | null } | null };
     const $ = (id: string) => document.getElementById(id)!;
@@ -119,8 +119,10 @@ import '../../../styles/traduci.css';
       } else if (p.status === 'approved' || p.status === 'approved_corrected') {
         c.append(mk('span', 'piccolo', 'Il tuo nome non compare'));
       } else if (p.status === 'rejected') {
-        const a = mk('a', 'azione', p.project === 'archivio' ? 'Riprova' : 'Riprova questa frase');
-        a.setAttribute('href', (p.project === 'archivio' ? '/parole/parola/' : '/traduci/frase/') + `?lingua=${encodeURIComponent(p.language)}`);
+        const a = mk('a', 'azione', p.project === 'macondo' ? 'Riprova questa frase' : 'Riprova');
+        const lingua = `?lingua=${encodeURIComponent(p.language)}`;
+        a.setAttribute('href', p.project === 'proverbi' ? '/frasi/aggiungi/' : p.project === 'frasi' ? `/voce/?frase=${encodeURIComponent(p.unitId)}&aggiungi=1`
+          : (p.project === 'archivio' ? '/parole/parola/' : '/traduci/frase/') + lingua);
         c.append(a);
       }
       return c;
@@ -153,6 +155,8 @@ import '../../../styles/traduci.css';
         const it = mk('div', 'it');
         renderRich(it, p.unitText);
         if (p.context) it.append(mk('small', undefined, p.context));
+        if (p.project === 'proverbi') it.append(mk('small', undefined, 'Proverbio o modo di dire'));
+        if (p.project === 'frasi') it.append(mk('small', undefined, 'Frase di tutti i giorni'));
 
         const mia = mk('div');
         mia.append(mk('span', 'lbl-tel', 'La tua proposta'));

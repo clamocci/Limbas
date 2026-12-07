@@ -95,8 +95,26 @@ public static partial class TextRules
         return new TextCheck(text, errors, warnings);
     }
 
+    /// <summary>Un proverbio, un modo di dire o una frase di tutti i giorni.</summary>
+    public const int MaxPhraseLength = 300;
+
+    public static TextCheck CheckPhrase(string source, string translation)
+    {
+        var text = Normalize(translation);
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(text)) errors.Add("empty");
+        else if (text != text.Trim()) errors.Add("surrounding_whitespace");
+        if (text.Length > MaxPhraseLength) errors.Add("too_long");
+        if (text.Any(c => c is '<' or '>' or '{' or '}' || char.IsControl(c))) errors.Add("forbidden_chars");
+        return new TextCheck(text, errors, []);
+    }
+
     /// <summary>Il controllo giusto per il progetto: parole (con varianti) o frasi di un'app.</summary>
     public static TextCheck For(bool word, string source, string translation) => word ? CheckWord(source, translation) : Check(source, translation);
+
+    /// <summary>Come sopra, ma proverbi e frasi di tutti i giorni (progetti «proverbi» e «frasi») hanno la loro misura.</summary>
+    public static TextCheck For(string project, bool word, string source, string translation) =>
+        project is "proverbi" or "frasi" ? CheckPhrase(source, translation) : For(word, source, translation);
 
     /// <summary>Due grafie con la stessa chiave differiscono solo per maiuscole, accenti, apostrofi, trattini o spazi: quasi doppioni.</summary>
     public static string NearKey(string text)

@@ -1,0 +1,71 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Le righe «Chi parla», «Voce» e «Consenso» di un modulo: le comanda lib/registra.ts. I testi del consenso sono una BOZZA.
+interface Props { vuota?: string; cosa?: string; scritto?: string }
+const { vuota = 'Solo insieme alla parola scritta: non si manda la voce da sola.', cosa = 'la parola', scritto = 'la parola scritta' } = Astro.props;
+---
+<div class="riga" role="radiogroup" aria-labelledby="et-chi" id="r-chi" hidden>
+  <div class="et" id="et-chi">Chi parla</div>
+  <div class="ctl">
+    <div class="chips">
+      <label class="chip" style="--c:#6E7331"><input type="radio" name="chi" value="self" checked /><span>Io</span></label>
+      <label class="chip" style="--c:#6E7331"><input type="radio" name="chi" value="other" /><span>Un'altra persona</span></label>
+    </div>
+    <p class="nota">Puoi registrare anche un'altra persona, per esempio un nonno, se è d'accordo.</p>
+  </div>
+</div>
+
+<div class="riga" id="r-voce" role="group" aria-labelledby="et-voce">
+  <div class="et" id="et-voce">Voce <i id="voce-facoltativa">facoltativa</i></div>
+  <div class="ctl">
+    <div id="v-vuota">
+      <button type="button" class="contorno" id="rec-prepara"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> Registra la voce</button>
+      <p class="nota">{vuota}</p>
+    </div>
+    <div id="v-pronta" hidden>
+      <div class="reg">
+        <button type="button" class="rec" id="rec-avvia" aria-label="Registra"><span class="pallino"></span></button>
+        <div><div class="reg-t">Tocca e di' {cosa} una volta, con calma.</div><div id="barre-pronta"></div></div>
+      </div>
+      <button type="button" class="neutro piccolo" data-togli-voce>Togli la voce</button>
+    </div>
+    <div id="v-registra" hidden>
+      <div class="reg">
+        <button type="button" class="rec in" id="rec-ferma" aria-label="Ferma"><span class="quadro"></span></button>
+        <div><div class="reg-t" role="status"><span class="live"></span>Sto registrando… tocca per fermare <span class="mono" id="durata-registra" aria-hidden="true">0:00</span></div><div id="barre-registra"></div></div>
+      </div>
+    </div>
+    <div id="v-riascolto" hidden>
+      <div class="reg">
+        <button type="button" class="play" id="rec-riascolta" aria-label="Riascolta"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1v10l8-5z" fill="currentColor"/></svg></button>
+        <div><div class="reg-t">Riascolta prima di mandarla <span class="mono" id="durata-riascolto"></span></div><div id="barre-riascolto"></div></div>
+      </div>
+      <div class="azioni-reg">
+        <button type="button" class="neutro piccolo" id="rec-rifai">Rifai</button>
+        <button type="button" class="neutro piccolo" data-togli-voce>Togli la voce</button>
+      </div>
+    </div>
+    <div id="v-negata" hidden>
+      <div class="negato" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/></svg><div>
+        <div class="neg-t">Il browser non lascia usare il microfono.</div>
+        <p>Per registrare, permetti il microfono a questo sito dalle impostazioni del browser (di solito dal simbolo accanto all'indirizzo) e tocca Riprova. Intanto puoi mandare solo {scritto}.</p>
+        <button type="button" class="contorno" id="rec-riprova">Riprova</button>
+      </div></div>
+    </div>
+    <p class="errore" id="err-voce" role="alert" hidden></p>
+  </div>
+</div>
+
+<div class="riga" id="r-consenso" role="group" aria-labelledby="et-consenso" hidden>
+  <div class="et" id="et-consenso">Consenso</div>
+  <div class="ctl">
+    <div id="consenso-io"><label class="spunta"><input type="checkbox" id="c-eta" /> Ho almeno 18 anni.</label></div>
+    <div id="consenso-altro" hidden>
+      <label class="spunta"><input type="checkbox" id="c-accordo" /> Chi parla è d'accordo a essere registrato e a mandare la voce a Limbas.</label>
+      <label class="spunta"><input type="checkbox" id="c-eta-altro" /> Chi parla ha almeno 18 anni.</label>
+    </div>
+    <p class="errore" id="err-consenso" role="alert" hidden>Senza questa spunta la voce non si può mandare.</p>
+    <p class="nota">Non si registrano minori.</p>
+    <p class="nota">Se un curatore la approva, la voce resta nell'archivio con licenza CC BY-SA 4.0 anche se un giorno lasci il sito o cancelli l'account: resta il file, senza il tuo nome. Testo in bozza.</p>
+  </div>
+</div>

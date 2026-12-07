@@ -28,6 +28,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<RejectionReason> RejectionReasons => Set<RejectionReason>();
     public DbSet<Recording> Recordings => Set<Recording>();
     public DbSet<Report> Reports => Set<Report>();
+    public DbSet<SayingDetail> Sayings => Set<SayingDetail>();
+    public DbSet<BookPermission> BookPermissions => Set<BookPermission>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -138,7 +140,9 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasIndex(x => x.Slug).IsUnique();
             e.HasData(
                 new Project { Id = new Guid("00000000-0000-0000-0000-00000000a001"), Slug = "macondo", Name = "Macondo" },
-                new Project { Id = new Guid("00000000-0000-0000-0000-00000000a002"), Slug = "archivio", Name = "Archivio delle parole", AllowsVariants = true, AllLanguages = true });
+                new Project { Id = new Guid("00000000-0000-0000-0000-00000000a002"), Slug = "archivio", Name = "Archivio delle parole", AllowsVariants = true, AllLanguages = true },
+                new Project { Id = PhraseProjects.SayingsId, Slug = PhraseProjects.Sayings, Name = "Modi di dire e proverbi", AllowsVariants = true, AllLanguages = true },
+                new Project { Id = PhraseProjects.DailyId, Slug = PhraseProjects.Daily, Name = "Frasi di tutti i giorni", AllowsVariants = true, AllLanguages = true });
         });
 
         b.Entity<Unit>(e =>
@@ -229,6 +233,33 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Recording>().WithMany().HasForeignKey(x => x.RecordingId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.ReporterId);
+        });
+
+        b.Entity<SayingDetail>(e =>
+        {
+            e.ToTable("saying_details");
+            e.HasKey(x => x.ProposalId);
+            e.Property(x => x.Kind).HasMaxLength(10);
+            e.Property(x => x.Meaning).HasMaxLength(500);
+            e.Property(x => x.Literal).HasMaxLength(300);
+            e.Property(x => x.Usage).HasMaxLength(500);
+            e.Property(x => x.Source).HasMaxLength(10);
+            e.Property(x => x.BookTitle).HasMaxLength(200);
+            e.Property(x => x.BookAuthor).HasMaxLength(200);
+            e.Property(x => x.BookYear).HasMaxLength(20);
+            e.Property(x => x.BookPage).HasMaxLength(20);
+            e.Property(x => x.Copy).HasMaxLength(12);
+            e.HasOne<Proposal>().WithOne().HasForeignKey<SayingDetail>(x => x.ProposalId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<BookPermission>(e =>
+        {
+            e.ToTable("book_permissions");
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Author).HasMaxLength(200);
+            e.Property(x => x.Key).HasMaxLength(420);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.HasIndex(x => x.Key).IsUnique();
         });
 
         b.Entity<Skip>(e =>

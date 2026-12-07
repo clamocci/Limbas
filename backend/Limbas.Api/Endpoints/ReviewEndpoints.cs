@@ -17,7 +17,14 @@ public static partial class ReviewEndpoints
     /// Se la proposta ha una voce va detto che cosa se ne fa: `Voice` = «approve» o «reject» (con `VoiceReason`);
     /// correggendo la grafia, `VoiceSays` = la voce dice proprio la forma corretta.
     /// </summary>
-    public record ApproveRequest(string? Text, string? Voice = null, string? VoiceReason = null, bool? VoiceSays = null);
+    /// <remarks>
+    /// Solo per i modi di dire: `Join` = «è lo stesso proverbio» di quell'unità, `Separate` = non è lo stesso di quello suggerito;
+    /// `Meaning`, `Literal`, `Usage` = le correzioni del curatore (assenti = com'erano).
+    /// </remarks>
+    public record ApproveRequest(string? Text, string? Voice = null, string? VoiceReason = null, bool? VoiceSays = null,
+        Guid? Join = null, bool? Separate = null, string? Meaning = null, string? Literal = null, string? Usage = null);
+    /// <summary>La proposta ha cambiato unità approvandola: serve per «Annulla».</summary>
+    private const string JoinedPrefix = "unito:";
     private const string VoicePrefix = "voce:";
     private const string OtherWord = "Dice un'altra parola.";
     public record RejectRequest(string? Reason);
@@ -76,7 +83,8 @@ public static partial class ReviewEndpoints
             var current = approved.Select(a => a.text).FirstOrDefault();
             var uses = await db.UnitKeys.CountAsync(k => k.UnitId == next.Id, ct);
             var proj = await db.Projects.AsNoTracking().Where(pr => pr.Id == next.ProjectId).Select(pr => new { pr.Slug, pr.AllowsVariants }).SingleAsync(ct);
-            var meanings = proj.AllowsVariants ? await OtherMeanings(db, next, ct) : [];
+            var meanings = proj.AllowsVariants && proj.Slug != PhraseProjects.Sayings ? await OtherMeanings(db, next, ct) : [];
+            var sayings = proj.Slug == PhraseProjects.Sayings ? await SayingsInQueue(db, next.Id, language, props, ct) : null;
             // Quasi doppioni: grafie diverse solo per accenti, apostrofi, trattini o spazi, fra approvate e in attesa.
             var spellings = approved.Select(a => a.text).Concat(props.Select(p => p.Text)).ToList();
             List<string> Near(string text) => !proj.AllowsVariants ? [] : spellings
@@ -87,7 +95,7 @@ public static partial class ReviewEndpoints
             {
                 unit = new
                 {
-                    id = next.Id, text = next.Text, context = next.Context, section = next.Section, note = next.Note, uses, project = proj.Slug, allowsVariants = proj.AllowsVariants,
+                    id = next.Id, text = next.Text, context = PhraseProjects.Context(proj.Slug, next.Context), section = next.Section, note = next.Note, uses, project = proj.Slug, allowsVariants = proj.AllowsVariants,
                     example = proj.AllowsVariants ? Examples.Find(next.Text, next.Context) : null,
                     meanings,
                 },
@@ -103,8 +111,9 @@ public static partial class ReviewEndpoints
                     supports = supporters.Count(s => s.ProposalId == p.Id),
                     supporters = supporters.Where(s => s.ProposalId == p.Id).Take(5).Select(s => s.ShowName && s.Nickname != null ? s.Nickname : "una persona"),
                     muchLonger = p.Text.Length > next.Text.Length * 2 + 20,
-                    check = TextRules.For(proj.AllowsVariants, next.Text, p.Text).Errors,
-                    warnings = proj.AllowsVariants ? TextRules.CheckWord(next.Text, p.Text).Warnings : [],
+                    check = TextRules.For(proj.Slug, proj.AllowsVariants, next.Text, p.Text).Errors,
+                    warnings = proj.AllowsVariants ? TextRules.For(proj.Slug, true, next.Text, p.Text).Warnings : [],
+                    saying = sayings?.GetValueOrDefault(p.Id),
                     near = Near(p.Text),
                     voice = voices.TryGetValue(p.Id, out var v) ? new { id = v.Id, seconds = v.DurationMs / 1000.0, place = v.Place, otherSpeaker = v.OtherSpeaker } : null,
                     // La stessa grafia è già nell'archivio: la voce si aggiunge a quella riga.
@@ -123,22 +132,20 @@ public static partial class ReviewEndpoints
             var (user, error, proposal) = await Decide(id, ctx, auth, db, ct);
             if (error is not null) return error;
             var now = clock.GetUtcNow();
+            var (unitText, slug) = await TextAndProject(db, proposal!.UnitId, ct);
 
             string? corrected = null;
             if (!string.IsNullOrWhiteSpace(req.Text))
             {
-                var unitText = await db.Units.AsNoTracking().Where(u => u.Id == proposal!.UnitId).Select(u => u.Text).SingleAsync(ct);
-                var check = TextRules.For(proposal!.IsVariant, unitText, req.Text);
+                var check = TextRules.For(slug, proposal!.IsVariant, unitText, req.Text);
                 if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
                 corrected = check.Normalized;
                 if (corrected == proposal!.Text) corrected = null;       // «correzione» uguale all'originale: è un'approvazione semplice
             }
 
-            if (corrected is null && string.IsNullOrWhiteSpace(req.Text))
-            {
-                var unitText = await db.Units.AsNoTracking().Where(u => u.Id == proposal!.UnitId).Select(u => u.Text).SingleAsync(ct);
-                if (!TextRules.For(proposal!.IsVariant, unitText, proposal.Text).Ok) return Results.Json(new { error = "invalid_text" }, statusCode: 422);
-            }
+            if (corrected is null && string.IsNullOrWhiteSpace(req.Text)
+                && !TextRules.For(slug, proposal!.IsVariant, unitText, proposal.Text).Ok)
+                return Results.Json(new { error = "invalid_text" }, statusCode: 422);
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             // Una sola decisione alla volta per frase: due approvazioni insieme vanno in fila.
@@ -147,6 +154,13 @@ public static partial class ReviewEndpoints
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.proposals WHERE \"UnitId\" = {proposal!.UnitId} AND \"LanguageCode\" = {proposal.LanguageCode} FOR UPDATE", ct);
             var fresh = await db.Proposals.SingleAsync(p => p.Id == id, ct);
             if (fresh.Status != ProposalStatus.Pending) return Results.Json(new { error = "already_decided" }, statusCode: 409);
+
+            SayingDetail? detail = null;
+            if (slug == PhraseProjects.Sayings)
+            {
+                detail = await db.Sayings.SingleAsync(d => d.ProposalId == id, ct);
+                if (await ApproveSaying(db, req, fresh, detail, user!.Id, now, ct) is { } refused) return refused;
+            }
 
             // Testo e voce si decidono separatamente: la decisione sulla voce si dice sempre.
             var voice = await db.Recordings.SingleOrDefaultAsync(r => r.ProposalId == id && r.Status == RecordingStatus.Pending, ct);
@@ -205,6 +219,7 @@ public static partial class ReviewEndpoints
                     AuthorNameHidden = fresh.Origin == ProposalOrigin.Import,
                 };
                 db.Proposals.Add(approved);
+                if (detail is not null) db.Sayings.Add(detail.For(approved.Id));
                 await db.SaveChangesAsync(ct);
             }
 
@@ -327,6 +342,12 @@ public static partial class ReviewEndpoints
                 o.Status = back;
                 db.ProposalEvents.Add(Event(o.Id, ProposalStatus.Superseded, o.Status, user.Id, "annullata", now));
             }
+            await db.SaveChangesAsync(ct);
+            // Se approvando era passata a un altro proverbio (o si era staccata), torna dov'era.
+            var original = p.OriginalProposalId;
+            foreach (var e in await db.ProposalEvents.Where(e => (e.ProposalId == id || e.ProposalId == original)
+                         && e.At >= decidedAt && e.Reason!.StartsWith(JoinedPrefix)).ToListAsync(ct))
+                (await db.Proposals.SingleAsync(x => x.Id == e.ProposalId, ct)).UnitId = Guid.Parse(e.Reason![JoinedPrefix.Length..]);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return Results.NoContent();

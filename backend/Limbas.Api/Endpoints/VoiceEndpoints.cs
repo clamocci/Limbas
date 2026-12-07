@@ -41,76 +41,10 @@ public static class VoiceEndpoints
             if (error is not null) return error;
             // Conta ogni tentativo, anche quello che poi viene rifiutato, e prima di leggere il file.
             if (!uploads.Try(user!.Id)) return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
-            if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size) size.MaxRequestBodySize = AudioConverter.MaxBytes + 64 * 1024;
-            if (!ctx.Request.HasFormContentType) return Results.BadRequest(new { error = "invalid_payload" });
-            IFormCollection form;
-            try { form = await ctx.Request.ReadFormAsync(new FormOptions { MultipartBodyLengthLimit = AudioConverter.MaxBytes + 64 * 1024 }, ct); }
-            catch (Exception e) when (e is InvalidDataException or BadHttpRequestException) { return Audio("too_big"); }
-
-            var now = clock.GetUtcNow();
-            var (draft, refused) = await TranslateEndpoints.Prepare(db, id, form["language"], form["text"], form["comune"], null, user!, now, ct);
-            if (refused is not null) return refused;
-            if (!draft!.Variants) return Results.Json(new { error = "voice_not_allowed" }, statusCode: 422);
-            if (draft.Place is null) return Results.Json(new { error = "invalid_text", errors = new[] { "comune_required" } }, statusCode: 422);
-
-            // Il consenso: chi parla è maggiorenne e, se è un'altra persona, è d'accordo.
-            var speaker = form["speaker"].ToString();
-            if (speaker is not ("self" or "other") || form["adult"] != "true" || (speaker == "other" && form["agreed"] != "true"))
-                return Results.Json(new { error = "consent_required" }, statusCode: 422);
-            if (form["consentVersion"] != ConsentVersion) return Results.Json(new { error = "consent_changed" }, statusCode: 409);
-
-            var file = form.Files.GetFile("audio");
-            if (file is null || file.Length == 0) return Audio("missing");
-            if (file.Length > AudioConverter.MaxBytes) return Audio("too_big");
-            if (await db.Recordings.CountAsync(r => r.AuthorId == user!.Id && r.CreatedAt > now.AddHours(-1), ct) >= MaxPerHour)
-                return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
-
-            var lower = draft.Text.ToLower();
-            var place = draft.Place.ToLower();
-            if (await db.Proposals.AsNoTracking().AnyAsync(p => p.UnitId == id && p.LanguageCode == draft.Language && p.AuthorId == user!.Id
-                    && p.Status == ProposalStatus.Pending && p.Text.ToLower() == lower && p.Place != null && p.Place.ToLower() == place, ct))
-                return Results.Json(new { error = "already_proposed" }, statusCode: 409);
-            if (await VoicesOf(db, id, draft.Language, draft.Text, draft.Place, ct) >= MaxPerFormAndPlace)
-                return Results.Json(new { error = "voice_limit" }, statusCode: 409);
-
-            var name = AudioStore.NewName();
-            await using var audio = file.OpenReadStream();
-            var converted = await converter.ConvertAsync(audio, store.PathOf(name), ct);
-            if (converted.Error == "busy")
-            {
-                ctx.Response.Headers.RetryAfter = "30";
-                return Results.Json(new { error = "busy" }, statusCode: 503);
-            }
-            if (converted.Error is { } why) return Audio(why);
-
-            var saved = false;
-            try
-            {
-                await using var tx = await db.Database.BeginTransactionAsync(ct);
-                // In fila: due invii insieme non superano i massimi, né della persona (prima) né della forma (poi).
-                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.users WHERE \"Id\" = {user!.Id} FOR NO KEY UPDATE", ct);
-                if (await db.Recordings.CountAsync(r => r.AuthorId == user.Id && r.CreatedAt > now.AddHours(-1), ct) >= MaxPerHour)
-                    return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
-                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {id} FOR UPDATE", ct);
-                if (await VoicesOf(db, id, draft.Language, draft.Text, draft.Place, ct) >= MaxPerFormAndPlace)
-                    return Results.Json(new { error = "voice_limit" }, statusCode: 409);
-                var proposal = TranslateEndpoints.NewProposal(db, draft, user!.Id, now);
-                var recording = new Recording
-                {
-                    Id = Guid.NewGuid(), ProposalId = proposal.Id, SubmittedProposalId = proposal.Id, AuthorId = user.Id, Place = draft.Place,
-                    OtherSpeaker = speaker == "other", ConsentVersion = ConsentVersion, ConsentAt = now, DurationMs = converted.DurationMs,
-                    FileName = name, CreatedAt = now,
-                };
-                db.Recordings.Add(recording);
-                await db.SaveChangesAsync(ct);
-                await tx.CommitAsync(ct);
-                saved = true;
-                return Results.Json(new { id = proposal.Id, recordingId = recording.Id, warnings = draft.Warnings }, statusCode: 201);
-            }
-            finally
-            {
-                if (!saved) store.Delete(name);
-            }
+            var (form, bad) = await ReadVoiceForm(ctx, ct);
+            if (bad is not null) return bad;
+            return await SaveWithVoice(form!, user!, now => TranslateEndpoints.Prepare(db, id, form!["language"], form["text"], form["comune"], null, user!, now, ct),
+                null, db, clock, store, converter, ct);
         });
 
         // Una voce approvata si ascolta liberamente solo se la pubblicazione è accesa; altrimenti, e finché aspetta,
@@ -194,7 +128,7 @@ public static class VoiceEndpoints
                                    join u in db.Units on p.UnitId equals u.Id
                                    join pr in db.Projects on u.ProjectId equals pr.Id
                                    where ids.Contains(p.Id)
-                                   select new { p, u.Text, u.Context, pr.AllowsVariants }).ToDictionaryAsync(x => x.p.Id, ct);
+                                   select new { p, u.Text, u.Context, pr.AllowsVariants, pr.Slug }).ToDictionaryAsync(x => x.p.Id, ct);
             var recordingIds = open.Where(r => r.RecordingId != null).Select(r => r.RecordingId!.Value).Distinct().ToList();
             var recordings = await db.Recordings.AsNoTracking().Where(r => recordingIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
             // Di una correzione conta chi aveva proposto l'originale.
@@ -217,7 +151,7 @@ public static class VoiceEndpoints
                 return new
                 {
                     proposalId = g.Key.ProposalId, recordingId = g.Key.RecordingId,
-                    text = x.p.Text, unitText = x.Text, context = x.Context,
+                    text = x.p.Text, unitText = x.Text, context = PhraseProjects.Context(x.Slug, x.Context),
                     example = x.AllowsVariants ? Limbas.Application.Examples.Find(x.Text, x.Context) : null,
                     place = recording?.Place ?? x.p.Place, approvedAt = recording?.DecidedAt ?? x.p.DecidedAt,
                     seconds = recording is null ? (double?)null : recording.DurationMs / 1000.0,
@@ -322,6 +256,96 @@ public static class VoiceEndpoints
     }
 
     private static IResult Audio(string reason) => Results.Json(new { error = "invalid_audio", reason }, statusCode: 422);
+
+    /// <summary>Il modulo con il file della voce, entro la misura ammessa.</summary>
+    internal static async Task<(IFormCollection?, IResult?)> ReadVoiceForm(HttpContext ctx, CancellationToken ct)
+    {
+        if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size) size.MaxRequestBodySize = AudioConverter.MaxBytes + 64 * 1024;
+        if (!ctx.Request.HasFormContentType) return (null, Results.BadRequest(new { error = "invalid_payload" }));
+        try { return (await ctx.Request.ReadFormAsync(new FormOptions { MultipartBodyLengthLimit = AudioConverter.MaxBytes + 64 * 1024 }, ct), null); }
+        catch (Exception e) when (e is InvalidDataException or BadHttpRequestException) { return (null, Audio("too_big")); }
+    }
+
+    /// <summary>
+    /// Salva insieme la proposta scritta e la sua voce: consenso, limiti, conversione del file.
+    /// `prepare` controlla il testo; `also` aggiunge nella stessa transazione ciò che la proposta ha in più (un modo di dire).
+    /// </summary>
+    internal static async Task<IResult> SaveWithVoice(IFormCollection form, User user, Func<DateTimeOffset, Task<(TranslateEndpoints.Draft?, IResult?)>> prepare,
+        Action<Proposal>? also, LimbasDb db, TimeProvider clock, AudioStore store, AudioConverter converter, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var (draft, refused) = await prepare(now);
+        if (refused is not null) return refused;
+        if (!draft!.Variants) return Results.Json(new { error = "voice_not_allowed" }, statusCode: 422);
+        if (draft.Place is null) return Results.Json(new { error = "invalid_text", errors = new[] { "comune_required" } }, statusCode: 422);
+
+        // Il consenso: chi parla è maggiorenne e, se è un'altra persona, è d'accordo.
+        var speaker = form["speaker"].ToString();
+        if (speaker is not ("self" or "other") || form["adult"] != "true" || (speaker == "other" && form["agreed"] != "true"))
+            return Results.Json(new { error = "consent_required" }, statusCode: 422);
+        if (form["consentVersion"] != ConsentVersion) return Results.Json(new { error = "consent_changed" }, statusCode: 409);
+
+        var file = form.Files.GetFile("audio");
+        if (file is null || file.Length == 0) return Audio("missing");
+        if (file.Length > AudioConverter.MaxBytes) return Audio("too_big");
+        if (await db.Recordings.CountAsync(r => r.AuthorId == user.Id && r.CreatedAt > now.AddHours(-1), ct) >= MaxPerHour)
+            return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
+
+        var id = draft.UnitId;
+        var lower = draft.Text.ToLower();
+        var place = draft.Place.ToLower();
+        if (await db.Proposals.AsNoTracking().AnyAsync(p => p.UnitId == id && p.LanguageCode == draft.Language && p.AuthorId == user.Id
+                && p.Status == ProposalStatus.Pending && p.Text.ToLower() == lower && p.Place != null && p.Place.ToLower() == place, ct))
+            return Results.Json(new { error = "already_proposed" }, statusCode: 409);
+        if (await VoicesOf(db, id, draft.Language, draft.Text, draft.Place, ct) >= MaxPerFormAndPlace)
+            return Results.Json(new { error = "voice_limit" }, statusCode: 409);
+
+        var name = AudioStore.NewName();
+        await using var audio = file.OpenReadStream();
+        var converted = await converter.ConvertAsync(audio, store.PathOf(name), ct);
+        if (converted.Error == "busy") return new BusyResult();
+        if (converted.Error is { } why) return Audio(why);
+
+        var saved = false;
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            // In fila: due invii insieme non superano i massimi, né della persona (prima) né della forma (poi).
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.users WHERE \"Id\" = {user.Id} FOR NO KEY UPDATE", ct);
+            if (await db.Recordings.CountAsync(r => r.AuthorId == user.Id && r.CreatedAt > now.AddHours(-1), ct) >= MaxPerHour)
+                return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {id} FOR UPDATE", ct);
+            if (await VoicesOf(db, id, draft.Language, draft.Text, draft.Place, ct) >= MaxPerFormAndPlace)
+                return Results.Json(new { error = "voice_limit" }, statusCode: 409);
+            var proposal = TranslateEndpoints.NewProposal(db, draft, user.Id, now);
+            also?.Invoke(proposal);
+            var recording = new Recording
+            {
+                Id = Guid.NewGuid(), ProposalId = proposal.Id, SubmittedProposalId = proposal.Id, AuthorId = user.Id, Place = draft.Place,
+                OtherSpeaker = speaker == "other", ConsentVersion = ConsentVersion, ConsentAt = now, DurationMs = converted.DurationMs,
+                FileName = name, CreatedAt = now,
+            };
+            db.Recordings.Add(recording);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            saved = true;
+            return Results.Json(new { id = proposal.Id, recordingId = recording.Id, warnings = draft.Warnings }, statusCode: 201);
+        }
+        finally
+        {
+            if (!saved) store.Delete(name);
+        }
+    }
+
+    /// <summary>Troppe conversioni insieme: 503, con quando riprovare.</summary>
+    private sealed class BusyResult : IResult
+    {
+        public Task ExecuteAsync(HttpContext ctx)
+        {
+            ctx.Response.Headers.RetryAfter = "30";
+            return Results.Json(new { error = "busy" }, statusCode: 503).ExecuteAsync(ctx);
+        }
+    }
 
     /// <summary>Quante voci, approvate o in attesa, ha già quella grafia in quel paese per quel significato.</summary>
     internal static Task<int> VoicesOf(LimbasDb db, Guid unitId, string language, string text, string place, CancellationToken ct)
