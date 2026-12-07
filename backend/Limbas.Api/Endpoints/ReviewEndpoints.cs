@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Limbas.Api.Endpoints;
 
 /// <summary>Revisione dei curatori (piano §4, §6.2): coda, approva, correggi e approva, rifiuta, annulla.</summary>
-public static class ReviewEndpoints
+public static partial class ReviewEndpoints
 {
     public static readonly TimeSpan UndoWindow = TimeSpan.FromMinutes(10);
 
@@ -19,7 +19,7 @@ public static class ReviewEndpoints
     public static void MapReview(this IEndpointRouteBuilder app)
     {
         // La coda, una frase alla volta. `exclude` = frasi saltate «decido dopo»; `q` = cerca nel testo delle proposte.
-        app.MapGet("/v1/review", async (string language, string? exclude, string? q, string? project, HttpContext ctx, AuthService auth,
+        app.MapGet("/v1/review", async (string language, string? exclude, string? q, string? project, Guid? focus, HttpContext ctx, AuthService auth,
             LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
             var (user, error) = await Curator(ctx, auth, db, language, ct);
@@ -37,16 +37,24 @@ public static class ReviewEndpoints
             var unitIds = pending.Select(p => p.UnitId).Distinct();
             var remaining = await unitIds.CountAsync(ct);
 
-            var next = await (from u in db.Units.AsNoTracking()
-                              where unitIds.Contains(u.Id) && !skip.Contains(u.Id)
-                              orderby u.Priority descending,
-                                  pending.Where(p => p.UnitId == u.Id).Min(p => p.CreatedAt)
-                              select u).FirstOrDefaultAsync(ct);
+            // Le proprie proposte che può decidere solo un altro non entrano nella coda (restano nell'elenco).
+            var shared = await db.AnotherCuratorAsync(user!.Id, language, ct);
+            var all = await (from p in pending
+                             join u in db.Units on p.UnitId equals u.Id
+                             select new { p.UnitId, p.AuthorId, p.CreatedAt, u.Priority }).ToListAsync(ct);
+            var order = all.GroupBy(x => x.UnitId)
+                .Select(g => new { g.Key, g.First().Priority, Oldest = g.Min(x => x.CreatedAt), Count = g.Count(), Mine = shared && g.All(x => x.AuthorId == user.Id) })
+                .OrderByDescending(g => g.Priority).ThenBy(g => g.Oldest).ThenBy(g => g.Key).ToList();
+
+            var focused = focus is null ? null : await pending.Where(p => p.Id == focus).Select(p => (Guid?)p.UnitId).SingleOrDefaultAsync(ct);
+            var chosen = focused ?? order.Where(g => !g.Mine && !skip.Contains(g.Key)).Select(g => (Guid?)g.Key).FirstOrDefault();
+            var next = chosen is null ? null : await db.Units.AsNoTracking().SingleAsync(u => u.Id == chosen, ct);
+            var before = order.TakeWhile(g => g.Key != chosen).Sum(g => g.Count);
 
             var since = clock.GetUtcNow().AddHours(-24);
             var decided = await db.ProposalEvents.CountAsync(e => e.ActorId == user!.Id
                 && (e.ToStatus == ProposalStatus.Approved || e.ToStatus == ProposalStatus.Rejected) && e.At > since, ct);
-            if (next is null) return Results.Ok(new { unit = (object?)null, approved = Array.Empty<object>(), proposals = Array.Empty<object>(), remaining, decidedToday = decided, finished = true });
+            if (next is null) return Results.Ok(new { unit = (object?)null, approved = Array.Empty<object>(), proposals = Array.Empty<object>(), remaining, decidedToday = decided, finished = true, pending = all.Count });
 
             var props = await db.Proposals.AsNoTracking()
                 .Where(p => p.UnitId == next.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending)
@@ -56,20 +64,24 @@ public static class ReviewEndpoints
             var people = await db.Users.AsNoTracking().Where(u => authors.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
             var supporters = await (from s in db.Supports.AsNoTracking() join u in db.Users on s.UserId equals u.Id
                                     where ids.Contains(s.ProposalId) select new { s.ProposalId, u.Nickname, u.ShowName }).ToListAsync(ct);
-            var approved = await db.Proposals.AsNoTracking().Where(p => p.UnitId == next.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved)
-                .OrderBy(p => p.DecidedAt).ThenBy(p => p.Text).Select(p => new { text = p.Text, place = p.Place }).ToListAsync(ct);
+            var approved = await ApprovedForms(db, next.Id, language, ct);
             var current = approved.Select(a => a.text).FirstOrDefault();
             var uses = await db.UnitKeys.CountAsync(k => k.UnitId == next.Id, ct);
             var proj = await db.Projects.AsNoTracking().Where(pr => pr.Id == next.ProjectId).Select(pr => new { pr.Slug, pr.AllowsVariants }).SingleAsync(ct);
 
             return Results.Ok(new
             {
-                unit = new { id = next.Id, text = next.Text, context = next.Context, section = next.Section, note = next.Note, uses, project = proj.Slug, allowsVariants = proj.AllowsVariants },
+                unit = new
+                {
+                    id = next.Id, text = next.Text, context = next.Context, section = next.Section, note = next.Note, uses, project = proj.Slug, allowsVariants = proj.AllowsVariants,
+                    example = proj.AllowsVariants ? Examples.Find(next.Text, next.Context) : null,
+                },
                 currentApproved = current,
                 approved,
                 proposals = props.Select(p => new
                 {
                     id = p.Id, text = p.Text, place = p.Place, fromApp = p.Origin == ProposalOrigin.Import, createdAt = p.CreatedAt,
+                    blocked = shared && p.AuthorId == user!.Id,
                     author = Display(p.AuthorId is { } a && people.TryGetValue(a, out var au) ? au : null),
                     suspended = p.AuthorId is { } s && people.TryGetValue(s, out var su) && su.IsSuspended,
                     own = p.AuthorId == user!.Id,
@@ -78,7 +90,7 @@ public static class ReviewEndpoints
                     muchLonger = p.Text.Length > next.Text.Length * 2 + 20,
                     check = TextRules.Check(next.Text, p.Text).Errors,
                 }),
-                remaining, decidedToday = decided, finished = false,
+                remaining, decidedToday = decided, finished = false, pending = all.Count, before,
             });
         });
 

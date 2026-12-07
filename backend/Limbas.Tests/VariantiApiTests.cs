@@ -20,7 +20,7 @@ namespace Limbas.Tests;
 
 /// <summary>Progetti con varianti (l'archivio delle parole) e, per confronto, Macondo che resta com'era.</summary>
 [Collection("pg")]
-public class VariantiApiTests : IDisposable
+public partial class VariantiApiTests : IDisposable
 {
     private const string Origin = "http://limbas.localhost";
     private readonly PostgresFixture _pg;
@@ -48,6 +48,7 @@ public class VariantiApiTests : IDisposable
         db.SaveChanges();
         db.Proposals.Where(x => x.Status == ProposalStatus.Pending)
             .ExecuteUpdate(u => u.SetProperty(x => x.Status, ProposalStatus.Withdrawn));
+        db.Curators.ExecuteDelete();
     }
 
     public void Dispose() => _factory.Dispose();

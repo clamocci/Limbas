@@ -159,3 +159,22 @@ button.altre { background: none; border: none; padding: 0; font-family: inherit;
   border: 1.5px solid var(--linea); border-radius: 8px;
 }
 .conf-riga select { min-height: 44px; padding-left: 12px; font-size: 15px; font-family: var(--sans); color: var(--inchiostro); }
+/* revisione: i controlli veri sotto l'aspetto del mockup */
+a.el-riga { text-decoration: none; }
+a.el-riga:hover { color: var(--testo); background: rgba(60, 40, 20, 0.025); }
+.el-riga .forma .sp, .el-riga .it .sp { font-size: 12px; vertical-align: 0.1em; }
+.el-riga .forma { overflow-wrap: anywhere; }
+@media (max-width: 860px) { .el-riga .meta > span:empty { display: none; } }
+.filtri2 span { position: relative; }
+.filtri2 select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.filtri2 span:focus-within { outline: 2px solid var(--inchiostro); outline-offset: 3px; }
+.forma-titolo { overflow-wrap: anywhere; }
+.p-rev .scelta { position: relative; }
+.p-rev .scelta > kbd { position: absolute; top: 10px; right: 12px; }
+.secondaria .link-btn { font-family: inherit; }
+button.link-piccolo { text-decoration: none; font-size: 13.5px; font-family: inherit; }
+.azioni-riga .link-btn { min-height: 44px; font-size: 14.5px; text-decoration: none; font-family: inherit; }
+.motivo-riga { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; padding: 12px 0; border-top: 1px solid var(--linea-chiara); }
+.motivo-riga input, .motivo-riga textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--linea); border-radius: 8px; background: var(--carta); font-size: 16px; font-family: var(--sans); color: var(--inchiostro); }
+.motivo-riga textarea { grid-column: 1 / -1; resize: vertical; line-height: 1.5; }
+.motivo-riga .link-btn { font-size: 13.5px; }

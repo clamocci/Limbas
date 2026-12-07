@@ -1,315 +1,145 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Mockup approvato: docs/Da fare/2026-12-07-backoffice-revisione/mockup/ (schermate 1, 2, 4, 5, 6).
 import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
+import '../../styles/revisione.css';
 ---
 <Base title="Revisione" active="traduci" demo={false}>
-  <div class="wrap p-rev">
+  <div class="wrap p-rev" id="pagina">
     <div id="fatto" class="fatto" role="status" hidden>
       <span id="fatto-testo"></span>
       <button type="button" id="annulla-decisione">Annulla</button>
     </div>
     <p class="errore" id="errore" role="alert" style="margin-top:16px;" hidden></p>
 
-    <div class="scegli-lingua" id="scegli-lingua" hidden>
-      <label class="etichetta" for="lingua">Lingua da rivedere</label>
-      <select id="lingua"></select>
-    </div>
-
-    <div id="lavoro" hidden>
-      <div class="cima">
-        <div class="occhiello" style="color:var(--inchiostro);" id="titolo-lingua">Revisione</div>
+    <div id="testa" hidden>
+      <div class="cima-rev">
+        <div class="lingue" id="lingue" role="radiogroup" aria-label="Lingua"></div>
         <span class="mono" id="conteggi"></span>
       </div>
-      <div class="griglia">
-        <section class="colonna-it" aria-labelledby="frase">
-          <div class="occhiello" id="sezione"></div>
-          <h1 class="frase-it" id="frase"></h1>
+      <nav class="schede" aria-label="Viste">
+        <a id="s-prossima">La prossima</a>
+        <a id="s-elenco">Elenco</a>
+      </nav>
+    </div>
+
+    <div class="griglia" id="v-prossima" hidden>
+      <section class="colonna-it" aria-labelledby="frase">
+        <div class="occhiello" id="sezione"></div>
+        <h1 class="frase-it" id="frase" style="margin-bottom:12px"></h1>
+        <p class="es-it" id="esempio"></p>
+        <div id="di-macondo" hidden>
           <div class="riquadro nota" id="nota-box"><span class="etichetta" style="margin-bottom:6px;">Dove si vede</span><span id="nota"></span></div>
           <p class="piccolo" style="margin:14px 0 0;" id="usi"></p>
-          <div class="scorciatoie solo-tastiera">
-            <span class="etichetta">Dalla tastiera</span>
-            <dl>
-              <dt><kbd>1</kbd> … <kbd>9</kbd></dt><dd>scegli la proposta</dd>
-              <dt><kbd>A</kbd></dt><dd>approva</dd>
-              <dt><kbd>C</kbd></dt><dd>correggi e approva</dd>
-              <dt><kbd>R</kbd></dt><dd>rifiuta, con un motivo</dd>
-              <dt><kbd>S</kbd></dt><dd>salta, decidi dopo</dd>
-              <dt><kbd>Ctrl</kbd> + <kbd>Invio</kbd></dt><dd>conferma</dd>
-              <dt><kbd>Esc</kbd></dt><dd>annulla</dd>
-            </dl>
-          </div>
-        </section>
-        <section aria-labelledby="t-proposte">
-          <span class="etichetta" id="t-proposte"></span>
-          <div role="radiogroup" aria-labelledby="t-proposte" id="scelte" style="display:flex; flex-direction:column; gap:10px;"></div>
-          <p class="piccolo" id="attuale" style="margin-top:12px;" hidden></p>
+        </div>
+        <span class="etichetta" style="margin-top:22px" id="t-gia"></span>
+        <ul class="gia" id="gia"></ul>
+        <p class="piccolo" id="sostituira" style="margin-top:10px" hidden>Approvando, sarà sostituita.</p>
+        <a class="link-piccolo" id="link-storia"></a>
+        <div class="scorciatoie solo-tastiera">
+          <span class="etichetta">Dalla tastiera</span>
+          <dl>
+            <dt id="dt-numeri"><kbd>1</kbd> … <kbd>9</kbd></dt><dd id="dd-numeri">scegli la proposta</dd>
+            <dt><kbd>A</kbd></dt><dd>approva</dd>
+            <dt><kbd>C</kbd></dt><dd>correggi la grafia e approva</dd>
+            <dt><kbd>R</kbd></dt><dd>rifiuta, con un motivo</dd>
+            <dt><kbd>S</kbd></dt><dd>salta, decidi dopo</dd>
+          </dl>
+        </div>
+      </section>
+      <section aria-labelledby="t-proposte">
+        <span class="etichetta" id="t-proposte"></span>
+        <div role="radiogroup" aria-labelledby="t-proposte" id="scelte" style="display:flex; flex-direction:column; gap:10px;"></div>
+        <div class="sotto-scelta" id="avvisi"></div>
+        <p class="tua" id="tua" hidden></p>
 
-          <div class="decisioni" id="decisioni">
-            <button class="btn btn-pieno" type="button" id="b-approva">Approva <span class="tasto">A</span></button>
-            <button class="btn btn-vuoto" type="button" id="b-correggi">Correggi <span class="tasto">C</span></button>
-            <button class="btn btn-vuoto btn-rifiuta" type="button" id="b-rifiuta">Rifiuta <span class="tasto">R</span></button>
-          </div>
-          <div style="text-align:center; margin-top:6px;" id="salta-box">
-            <button class="link-btn" type="button" id="b-salta" style="min-height:44px; color:var(--grigio); text-decoration:none;">Salta, decido dopo <kbd class="solo-tastiera">S</kbd></button>
-          </div>
+        <div class="decisioni" id="decisioni">
+          <button class="btn btn-pieno" type="button" id="b-approva">Approva <span class="tasto">A</span></button>
+          <button class="btn btn-vuoto" type="button" id="b-correggi">Correggi <span class="tasto">C</span></button>
+          <button class="btn btn-vuoto btn-rifiuta" type="button" id="b-rifiuta">Rifiuta <span class="tasto">R</span></button>
+        </div>
+        <div class="secondaria" id="salta-box">
+          <button class="link-btn grigio" type="button" id="b-salta" style="margin-left:auto">Salta, decido dopo <kbd class="solo-tastiera">S</kbd></button>
+        </div>
 
-          <div class="pannello" id="p-correggi" hidden>
-            <label class="etichetta" for="correzione">Correggi e approva la proposta di <span class="chi"></span></label>
-            <textarea id="correzione" class="area" rows="3" spellcheck="false"></textarea>
-            <div id="err-corr" class="errore" role="alert" style="margin-top:12px;" hidden></div>
-            <p class="piccolo" style="margin:10px 0 0;">Nei ringraziamenti compariranno sia <span class="chi"></span> sia tu.</p>
-            <div class="pannello-azioni">
-              <button class="btn btn-vuoto" type="button" data-annulla>Annulla <span class="tasto">Esc</span></button>
-              <button class="btn btn-pieno" type="button" id="ok-corr">Approva corretta <span class="tasto">Ctrl+Invio</span></button>
-            </div>
+        <div class="pannello" id="p-correggi" hidden>
+          <label class="etichetta" for="correzione" id="t-correggi"></label>
+          <textarea id="correzione" class="area" rows="2" spellcheck="false"></textarea>
+          <div id="err-corr" class="errore" role="alert" style="margin-top:12px;" hidden></div>
+          <p class="piccolo" style="margin:10px 0 0;" id="nota-correggi"></p>
+          <div class="pannello-azioni">
+            <button class="btn btn-vuoto" type="button" data-annulla>Annulla <span class="tasto">Esc</span></button>
+            <button class="btn btn-pieno" type="button" id="ok-corr">Approva corretta <span class="tasto">Ctrl+Invio</span></button>
           </div>
+        </div>
 
-          <div class="pannello" id="p-rifiuta" hidden>
-            <label class="etichetta" for="motivo">Perché la rifiuti? <span class="chi"></span> lo leggerà</label>
-            <div class="motivi">
-              <button type="button" data-motivo="Dice un'altra cosa rispetto all'italiano.">Dice un'altra cosa</button>
-              <button type="button" id="motivo-grafia" data-motivo="">Grafia</button>
-              <button type="button" data-motivo="Sembra un'altra lingua, non quella richiesta.">Non è la lingua giusta</button>
-              <button type="button" data-motivo="Troppo lunga per lo spazio che c'è nell'app.">Troppo lunga</button>
-            </div>
+        <div class="pannello" id="p-rifiuta" hidden>
+          <label class="etichetta" for="motivo" id="t-rifiuta"></label>
+          <div class="motivi-lingua"><span id="di-chi-motivi"></span><button type="button" class="link-btn link-piccolo" style="min-height:0" id="modifica-motivi">Modifica</button></div>
+          <div id="scegli-motivo">
+            <div class="motivi" id="motivi"></div>
             <textarea id="motivo" class="campo-motivo" maxlength="500" placeholder="Scrivi il motivo con parole gentili…"></textarea>
             <div class="pannello-azioni">
               <button class="btn btn-vuoto" type="button" data-annulla>Annulla <span class="tasto">Esc</span></button>
               <button class="btn btn-pieno" type="button" id="ok-rif" disabled>Rifiuta <span class="tasto">Ctrl+Invio</span></button>
             </div>
           </div>
-        </section>
+          <div id="scrivi-motivi" hidden>
+            <div id="righe-motivi"></div>
+            <button type="button" class="link-btn link-piccolo" id="altro-motivo">+ Aggiungi un motivo</button>
+            <p class="piccolo" style="margin:6px 0 0">Valgono per tutti i curatori di questa lingua. Senza nessun motivo tornano quelli di partenza.</p>
+            <div class="pannello-azioni">
+              <button class="btn btn-vuoto" type="button" id="lascia-motivi">Annulla</button>
+              <button class="btn btn-pieno" type="button" id="salva-motivi">Salva i motivi</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="v-elenco" hidden>
+      <div class="filtri" id="stati" role="group" aria-label="Stato" style="margin-top:20px"></div>
+      <div class="filtri2" id="filtri2"></div>
+      <div class="el-testa"><span>Proposta</span><span>Parola</span><span>Paese</span><span></span><span>Chi</span><span style="text-align:right" id="t-quando">Aspetta da</span></div>
+      <div id="righe"></div>
+      <p class="piccolo" id="nessuna-riga" style="margin-top:16px" hidden>Niente da mostrare con questi filtri.</p>
+      <button type="button" class="altre" id="altre" hidden></button>
+    </div>
+
+    <div id="v-storia" style="padding-top:28px" hidden>
+      <a class="link-piccolo" style="color:var(--grigio)" id="torna">← Torna all'elenco</a>
+      <h1 class="forma-titolo" id="st-forma"></h1>
+      <p class="es-it" style="margin-top:8px" id="st-esempio"></p>
+      <span class="etichetta" style="margin-top:26px" id="st-t-archivio">Nell'archivio</span>
+      <ul class="gia" id="st-gia"></ul>
+      <p class="fonte" id="st-fonte" hidden>Importata da una fonte scritta, senza autore.</p>
+      <div class="azioni-riga" id="st-azioni">
+        <button type="button" class="link-btn" id="st-correggi">Correggi la grafia</button>
       </div>
+      <div class="pannello" id="st-pannello" hidden>
+        <label class="etichetta" for="st-testo" id="st-t-testo"></label>
+        <textarea id="st-testo" class="area" rows="2" spellcheck="false"></textarea>
+        <div id="st-err" class="errore" role="alert" style="margin-top:12px;" hidden></div>
+        <p class="piccolo" style="margin:10px 0 0;">La grafia di prima resta nella storia.</p>
+        <div class="pannello-azioni">
+          <button class="btn btn-vuoto" type="button" id="st-annulla">Annulla <span class="tasto">Esc</span></button>
+          <button class="btn btn-pieno" type="button" id="st-ok">Salva la grafia <span class="tasto">Ctrl+Invio</span></button>
+        </div>
+      </div>
+      <span class="etichetta" style="margin-top:34px">Storia</span>
+      <ul class="storia" id="st-storia"></ul>
+      <p class="piccolo" style="margin-top:12px">I nomi dei curatori li vede solo lo staff. Chi propone compare con il soprannome solo se ha scelto di mostrarlo.</p>
     </div>
 
     <div id="finita" class="stretta" style="margin:0 auto; text-align:center; padding:80px 0 24px;" hidden>
-      <h1 class="titolo">Hai deciso tutto.</h1>
-      <p class="intro">In questa lingua non ci sono altre proposte da guardare. Le nuove arrivano qui da sole.</p>
+      <h1 class="titolo" id="finita-titolo"></h1>
+      <p class="intro" id="finita-testo"></p>
       <a class="btn btn-vuoto" href="/traduci/">Torna a Traduci Macondo</a>
     </div>
   </div>
 
-  <style>
-    .scegli-lingua { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding-top: 20px; }
-    .scegli-lingua .etichetta { margin: 0; }
-    .scegli-lingua select { min-height: 44px; min-width: 220px; max-width: 100%; border: none; border-bottom: 1.5px solid var(--inchiostro); background: transparent; font: inherit; font-size: 16px; color: var(--inchiostro); }
-  </style>
-
   <script>
-    import { api, initChrome, renderRich, checkText, errorMessage } from '../../lib/traduci';
-    import { NOME_LINGUA } from '../../lib/lingue';
-
-    type Prop = { id: string; place: string | null; text: string; fromApp: boolean; author: string; supports: number; supporters: string[]; muchLonger: boolean; check: string[] };
-    type Queue = { unit: { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean } | null; proposals: Prop[];
-      currentApproved: string | null; approved?: { text: string; place: string | null }[]; remaining: number; decidedToday: number; finished: boolean };
-
-    const $ = (id: string) => document.getElementById(id)!;
-    const params = new URLSearchParams(location.search);
-    let lingua = params.get('lingua') ?? 'sdc';
-    const nomeLingua = () => NOME_LINGUA[lingua] ?? lingua;
-    const cerca = params.get('q') ?? '';
-    const skipped: string[] = [];
-    let q: Queue | null = null;
-    let sel = 0;
-    let modo: 'decidi' | 'correggi' | 'rifiuta' = 'decidi';
-    let busy = false;
-    let last: { id: string; label: string } | null = null;
-
-    const fail = (m: string) => { $('errore').textContent = m; $('errore').hidden = !m; };
-    const mk = (tag: string, cls?: string, text?: string) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-    const chi = () => q!.proposals[sel]?.author ?? '';
-
-    function setMode(m: typeof modo) {
-      modo = m;
-      $('p-correggi').hidden = m !== 'correggi';
-      $('p-rifiuta').hidden = m !== 'rifiuta';
-      $('decisioni').hidden = m !== 'decidi';
-      $('salta-box').hidden = m !== 'decidi';
-      document.querySelectorAll('.chi').forEach((c) => (c.textContent = chi()));
-      const wide = matchMedia('(min-width: 861px)').matches;
-      if (m === 'correggi') {
-        ($('correzione') as HTMLTextAreaElement).value = q!.proposals[sel].text;
-        checkCorr();
-        if (wide) $('correzione').focus(); else $('p-correggi').scrollIntoView({ block: 'nearest' });
-      }
-      if (m === 'rifiuta') {
-        ($('motivo') as HTMLTextAreaElement).value = '';
-        ($('ok-rif') as HTMLButtonElement).disabled = true;
-        if (wide) $('motivo').focus(); else $('p-rifiuta').scrollIntoView({ block: 'nearest' });
-      }
-    }
-
-    // Attorno a una parola gli spazi non contano.
-    const correzione = () => { const v = ($('correzione') as HTMLTextAreaElement).value; return q?.unit?.allowsVariants ? v.trim() : v; };
-
-    function checkCorr() {
-      const v = correzione();
-      const errs = checkText(q!.unit!.text, v);
-      const e = $('err-corr');
-      e.hidden = errs.length === 0;
-      e.textContent = errs.length ? errorMessage(errs[0], q!.unit!.text, v) : '';
-      ($('ok-corr') as HTMLButtonElement).disabled = errs.length > 0;
-    }
-
-    function pick(i: number) {
-      if (!q?.proposals[i]) return;
-      sel = i;
-      [...$('scelte').children].forEach((b, j) => b.setAttribute('aria-checked', String(i === j)));
-      document.querySelectorAll('.chi').forEach((c) => (c.textContent = chi()));
-      ($('scelte').children[i] as HTMLElement).focus();
-      if (modo !== 'decidi') setMode('decidi');
-    }
-
-    function render() {
-      fail('');
-      const finished = !q || q.finished || !q.unit;
-      $('lavoro').hidden = finished;
-      $('finita').hidden = !finished;
-      if (finished) return;
-      const u = q!.unit!;
-      sel = 0;
-      $('titolo-lingua').textContent = `Revisione · ${nomeLingua()}`;
-      $('conteggi').textContent = `${q!.remaining} ${q!.remaining === 1 ? 'frase' : 'frasi'} da decidere · ne hai decise ${q!.decidedToday} oggi`;
-      $('sezione').textContent = `Sezione · ${u.section}`;
-      renderRich($('frase'), u.text);
-      $('nota').textContent = u.note || u.context || '—';
-      $('nota-box').hidden = !(u.note || u.context);
-      $('usi').hidden = u.allowsVariants;
-      $('usi').textContent = `Usata in ${u.uses} ${u.uses === 1 ? 'punto' : 'punti'} dell'app.`;
-      $('t-proposte').textContent = `${q!.proposals.length} ${q!.proposals.length === 1 ? 'proposta' : 'proposte'} · scegline una`;
-      const at = $('attuale');
-      at.hidden = !q!.currentApproved;
-      const gia = (q!.approved ?? []).map((x) => `«${x.text}»` + (x.place ? ` (${x.place})` : '')).join(', ');
-      at.textContent = !q!.currentApproved ? ''
-        : u.allowsVariants ? `Già nell'archivio: ${gia}. Approvando, si aggiunge.`
-        : `Oggi nel catalogo: «${q!.currentApproved}». Approvando, sarà sostituita.`;
-      const box = $('scelte');
-      box.textContent = '';
-      q!.proposals.forEach((p, i) => {
-        const b = mk('button', 'scelta') as HTMLButtonElement;
-        b.type = 'button';
-        b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', String(i === 0));
-        b.dataset.id = p.id;
-        b.append(mk('kbd', 'solo-tastiera', String(i + 1)));
-        const d = mk('div');
-        const t = mk('div', 'scelta-testo');
-        renderRich(t, p.text);
-        const c = mk('div', 'scelta-chi');
-        if (p.fromApp) { c.append(mk('span', 'bollino', 'Era già nell\'app, mai controllata')); }
-        else {
-          c.append(document.createTextNode(p.author + (p.place ? ` · ${p.place}` : '') + ' · ' + (p.supports ? `${p.supports} d'accordo (${p.supporters.join(', ')})` : 'nessuno d\'accordo')));
-        }
-        if (p.muchLonger && !u.allowsVariants) { c.append(document.createElement('br'), mk('span', 'lunga', 'Molto più lunga dell\'italiano: controlla che stia nello spazio.')); }
-        if (p.check.length) { c.append(document.createElement('br'), mk('span', 'lunga', 'Attenzione: ' + errorMessage(p.check[0], u.text, p.text))); }
-        d.append(t, c);
-        b.append(d);
-        b.addEventListener('click', () => pick(i));
-        box.append(b);
-      });
-      setMode('decidi');
-    }
-
-    async function load() {
-      const ex = skipped.length ? '&exclude=' + skipped.join(',') : '';
-      const r = await api<Queue>(`/v1/review?language=${encodeURIComponent(lingua)}${ex}${cerca ? '&q=' + encodeURIComponent(cerca) : ''}`);
-      if (r.status === 401) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
-      if (r.status === 403) { $('lavoro').hidden = true; fail('Questa pagina è per i curatori di questa lingua.'); return; }
-      if (!r.ok) { fail('Non riesco a leggere la coda. Riprova fra poco.'); return; }
-      q = r.data;
-      if (q.unit && q.proposals.length === 0) { skipped.push(q.unit.id); return load(); }
-      render();
-    }
-
-    function done(msg: string, id: string) {
-      last = { id, label: msg };
-      $('fatto-testo').textContent = '✓ ' + msg;
-      $('fatto').hidden = false;
-    }
-
-    async function decide(path: string, body: unknown, msg: string) {
-      if (busy || !q?.unit || !q.proposals[sel]) return;
-      busy = true;
-      try {
-        const id = q.proposals[sel].id;
-        const r = await api(`/v1/proposals/${id}/${path}`, { method: 'POST', body });
-        if (r.ok) {
-          done(msg, path === 'approve' && r.data?.approvedId ? r.data.approvedId : id);
-          await load();
-          $('fatto').scrollIntoView({ block: 'start' });        // da telefono «Annulla» deve restare in vista
-        } else if (r.status === 409 && r.data?.error === 'duplicate_variant') fail('Questa forma è già nell\'archivio per lo stesso paese: puoi rifiutare il doppione.');
-        else if (r.status === 409) { await load(); fail('Qualcun altro ha già deciso su questa frase. Ecco la prossima.'); }
-        else if (r.status === 403) fail('Prima completa il tuo profilo (soprannome e consenso).');
-        else if (r.status === 422) fail('Il testo corretto non va bene: controlla segnaposto e tag.');
-        else fail('Non sono riuscito a salvare. Riprova.');
-      } finally { busy = false; }
-    }
-
-    const nome = () => q?.unit?.text ?? '';
-    const approva = () => decide('approve', {}, `Approvata la proposta di ${chi()} per «${nome()}». Ecco la prossima.`);
-    const conferma = () => {
-      if (modo === 'correggi' && !($('ok-corr') as HTMLButtonElement).disabled)
-        return decide('approve', { text: correzione() }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
-      if (modo === 'rifiuta' && !($('ok-rif') as HTMLButtonElement).disabled)
-        return decide('reject', { reason: ($('motivo') as HTMLTextAreaElement).value.trim() }, `Non accettata la proposta di ${chi()} per «${nome()}». Ecco la prossima.`);
-    };
-    const salta = async () => { if (q?.unit) { skipped.push(q.unit.id); await load(); } };
-
-    $('b-approva').addEventListener('click', approva);
-    $('b-correggi').addEventListener('click', () => setMode('correggi'));
-    $('b-rifiuta').addEventListener('click', () => setMode('rifiuta'));
-    $('b-salta').addEventListener('click', salta);
-    document.querySelectorAll('[data-annulla]').forEach((b) => b.addEventListener('click', () => setMode('decidi')));
-    $('ok-corr').addEventListener('click', conferma);
-    $('ok-rif').addEventListener('click', conferma);
-    $('correzione').addEventListener('input', checkCorr);
-    $('motivo').addEventListener('input', () => { ($('ok-rif') as HTMLButtonElement).disabled = !($('motivo') as HTMLTextAreaElement).value.trim(); });
-    document.querySelectorAll('[data-motivo]').forEach((b) => b.addEventListener('click', () => {
-      ($('motivo') as HTMLTextAreaElement).value = (b as HTMLElement).dataset.motivo!;
-      ($('ok-rif') as HTMLButtonElement).disabled = false;
-      $('motivo').focus();
-    }));
-    $('annulla-decisione').addEventListener('click', async () => {
-      if (!last) return;
-      const r = await api(`/v1/proposals/${last.id}/undo`, { method: 'POST' });
-      $('fatto').hidden = true;
-      if (r.ok) { skipped.length = 0; await load(); } else fail('Non si può più annullare: sono passati più di 10 minuti o la frase è cambiata.');
-      last = null;
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (!q?.unit || e.repeat || e.isComposing) return;
-      const typing = (e.target as HTMLElement).matches('textarea, input');
-      if (e.key === 'Escape' && modo !== 'decidi') { e.preventDefault(); return setMode('decidi'); }
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && modo !== 'decidi') { e.preventDefault(); return void conferma(); }
-      if (typing || e.ctrlKey || e.metaKey || e.altKey || modo !== 'decidi') return;
-      const k = e.key.toLowerCase();
-      if (/^[1-9]$/.test(k)) { e.preventDefault(); pick(Number(k) - 1); }
-      else if (k === 'a') { e.preventDefault(); void approva(); }
-      else if (k === 'c') { e.preventDefault(); setMode('correggi'); }
-      else if (k === 'r') { e.preventDefault(); setMode('rifiuta'); }
-      else if (k === 's') { e.preventDefault(); void salta(); }
-    });
-
-    /** Il selettore elenca le lingue di cui si è curatori: cambiarlo riapre la coda di quella lingua. */
-    function lingueDelCuratore(mie: string[]) {
-      if (!params.get('lingua') && mie.length) lingua = mie[0];
-      const n = nomeLingua().toLowerCase();
-      $('motivo-grafia').dataset.motivo = `La grafia non segue le regole ${/^[aeiou]/.test(n) ? 'dell\'' : 'del '}${n}.`;
-      if (!mie.length) return;
-      const s = $('lingua') as HTMLSelectElement;
-      for (const c of mie) s.add(new Option(NOME_LINGUA[c] ?? c, c, false, c === lingua));
-      if (!mie.includes(lingua)) s.selectedIndex = -1;
-      s.addEventListener('change', () => { location.href = '/revisione/?lingua=' + encodeURIComponent(s.value) + (cerca ? '&q=' + encodeURIComponent(cerca) : ''); });
-      $('scegli-lingua').hidden = false;
-    }
-
-    (async () => {
-      const me = await initChrome();
-      if (!me) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
-      lingueDelCuratore(me.curatorLanguages ?? []);
-      await load();
-    })();
+    import '../../lib/revisione';
   </script>
 </Base>

@@ -148,6 +148,7 @@ app.MapAuth();
 app.MapSocial();
 app.MapTranslate();
 app.MapReview();
+app.MapReviewMore();
 app.MapAdmin();
 app.MapPublic();
 

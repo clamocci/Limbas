@@ -397,6 +397,37 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.ToTable("proposal_events", "limbas");
                 });
 
+            modelBuilder.Entity("Limbas.Domain.RejectionReason", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("LanguageCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LanguageCode", "Position");
+
+                    b.ToTable("rejection_reasons", "limbas");
+                });
+
             modelBuilder.Entity("Limbas.Domain.Session", b =>
                 {
                     b.Property<Guid>("Id")
@@ -711,6 +742,15 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ProposalId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.RejectionReason", b =>
+                {
+                    b.HasOne("Limbas.Domain.Language", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageCode")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

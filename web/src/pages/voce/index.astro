@@ -201,19 +201,12 @@ import { LINGUE } from '../../lib/lingue.ts';
   <script>
     import { api, errorMessage, initChrome, type Me } from '../../lib/traduci';
     import { COLORE_LINGUA, NOME_LINGUA } from '../../lib/lingue';
+    import { descriviCategoria, pezziEsempio } from '../../lib/categorie';
 
     type Form = { text: string; language: string; languageName: string; place: string | null };
     type Meaning = { unitId: string; italian: string; category: string; example: string | null; forms: Form[] };
     type Mine = { id: string; unitId: string; project: string; language: string; text: string; place: string | null; status: string };
     type Comune = { name: string; province: string; language: string | null };
-
-    // Che cosa vuol dire la categoria, in parole semplici: serve a scegliere il significato.
-    const SPIEGA: Record<string, string> = {
-      'nome m': 'indica una persona, un animale o una cosa', 'nome f': 'indica una persona, un animale o una cosa',
-      verbo: 'dice un\'azione o uno stato', aggettivo: 'descrive o precisa un nome', avverbio: 'precisa un verbo o un aggettivo',
-      pronome: 'sta al posto di un nome', determinante: 'accompagna un nome', preposizione: 'introduce un complemento',
-      congiunzione: 'lega parole o frasi', interiezione: 'si dice da sola, per esclamare',
-    };
 
     const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
     // Solo createElement e textContent: né il server né l'indirizzo passano da innerHTML.
@@ -238,14 +231,12 @@ import { LINGUE } from '../../lib/lingue.ts';
 
     // ---- elenco ---------------------------------------------------------------------------------
 
-    /** «*questo* libro è mio» → la parola fra asterischi va in evidenza. */
     function esempio(testo: string) {
-      const s = el('span', 'es', '«');
-      testo.split('*').forEach((pezzo, i) => s.append(i % 2 ? el('em', '', pezzo) : document.createTextNode(pezzo)));
-      s.append('»');
+      const s = el('span', 'es');
+      s.append(...pezziEsempio(testo));
       return s;
     }
-    const categoria = (v: Meaning) => el('span', 'cat', SPIEGA[v.category] ? `${v.category} · ${SPIEGA[v.category]}` : v.category);
+    const categoria = (v: Meaning) => el('span', 'cat', descriviCategoria(v.category));
 
     function linguaTag(code: string, nome: string) {
       const t = el('span', 'lng');

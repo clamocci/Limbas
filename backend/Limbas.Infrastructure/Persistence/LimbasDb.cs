@@ -24,6 +24,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<Support> Supports => Set<Support>();
     public DbSet<Skip> Skips => Set<Skip>();
     public DbSet<StaffAction> StaffActions => Set<StaffAction>();
+    public DbSet<RejectionReason> RejectionReasons => Set<RejectionReason>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -73,6 +74,16 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.Detail).HasMaxLength(300);
             e.Property(x => x.Reason).HasMaxLength(500);
             e.HasIndex(x => x.At);
+        });
+
+        b.Entity<RejectionReason>(e =>
+        {
+            e.ToTable("rejection_reasons");
+            e.Property(x => x.LanguageCode).HasMaxLength(LanguageCodeLength);
+            e.Property(x => x.Label).HasMaxLength(40);
+            e.Property(x => x.Text).HasMaxLength(500);
+            e.HasIndex(x => new { x.LanguageCode, x.Position });
+            e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<LoginToken>(e =>

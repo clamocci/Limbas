@@ -83,6 +83,7 @@ public static class StaffActionKinds
     public const string CuratorAdded = "curator_added";
     public const string CuratorRemoved = "curator_removed";
     public const string SelfDecision = "self_decision";
+    public const string FormCorrected = "form_corrected";
 }
 
 /// <summary>
@@ -101,6 +102,18 @@ public class StaffAction
     public string? Detail { get; set; }
     public string? Reason { get; set; }
     public DateTimeOffset At { get; set; }
+}
+
+/// <summary>Un motivo di rifiuto pronto, scritto dai curatori di una lingua. Senza righe valgono quelli di partenza.</summary>
+public class RejectionReason
+{
+    public Guid Id { get; set; }
+    public string LanguageCode { get; set; } = "";
+    /// <summary>La scritta sul bottone.</summary>
+    public string Label { get; set; } = "";
+    /// <summary>Il testo che legge chi ha proposto.</summary>
+    public string Text { get; set; } = "";
+    public int Position { get; set; }
 }
 
 public class LoginToken

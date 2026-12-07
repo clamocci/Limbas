@@ -140,13 +140,12 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     try {
       await signIn(cur, curEmail, 'Curatore voce');
       await cur.goto(`/revisione/?q=${run}`);
-      const scegli = cur.getByLabel('Lingua da rivedere');
-      await expect(scegli).toHaveValue('algherese');
-      await expect(scegli.locator('option')).toHaveText(['Algherese', 'Tabarchino']);
-      await scegli.selectOption('tabarchino');
+      const lingue = cur.getByRole('radiogroup', { name: 'Lingua' }).getByRole('radio');
+      await expect(lingue).toHaveText([/^Algherese\d+$/, /^Tabarchino\d+$/]);
+      await expect(lingue.first()).toHaveAttribute('aria-checked', 'true');
+      await lingue.nth(1).click();
       await expect(cur).toHaveURL(/\/revisione\/\?lingua=tabarchino(&q=.*)?$/);
-      await cur.goto(`/revisione/?lingua=tabarchino&q=${run}`);
-      await expect(cur.locator('#titolo-lingua')).toHaveText('Revisione · Tabarchino');
+      await expect(cur.getByRole('radio', { name: /^Tabarchino/ })).toHaveAttribute('aria-checked', 'true');
       await cur.locator('.scelta', { hasText: run }).click();
       await cur.getByRole('button', { name: /^Rifiuta/ }).first().click();
       await cur.getByRole('button', { name: 'Grafia' }).click();
@@ -154,6 +153,21 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
       await cur.locator('#ok-rif').click();
       await expect(cur.getByRole('heading', { name: 'Hai deciso tutto.' })).toBeVisible();
       expect((await mie(ctx)).find((p) => p.text.includes(`rev ${run}`))?.status).toBe('rejected');
+
+      // ---- elenco e storia --------------------------------------------------------------------------
+      await cur.getByRole('link', { name: 'Elenco' }).click();
+      await cur.getByRole('button', { name: /^Rifiutate/ }).click();
+      await cur.getByLabel('Progetto').selectOption('archivio');
+      await expect(cur).toHaveURL(/stato=rejected/);
+      const voce = cur.locator('a.el-riga', { hasText: run });
+      await expect(voce).toContainText('questo');
+      await voce.click();
+      await expect(cur.locator('#st-storia')).toContainText('Rifiutata');
+      await expect(cur.locator('#st-storia')).toContainText('La grafia non segue le regole del tabarchino.');
+      await expect(cur.locator('#st-storia')).toContainText('Curatore voce, curatore');
+      expect(await cur.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await cur.getByRole('link', { name: '← Torna all\'elenco' }).click();
+      await expect(cur.locator('a.el-riga', { hasText: run })).toBeVisible();
     } finally {
       // i curatori di prova non restano
       const list = (await (await adm.context().request.get(`${BASE}/api/v1/admin/curators`)).json()) as { curators: { userId: string; email: string; language: string }[] };
