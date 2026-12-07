@@ -29,6 +29,8 @@ import '../../styles/revisione.css';
         <div class="occhiello" id="sezione"></div>
         <h1 class="frase-it" id="frase" style="margin-bottom:12px"></h1>
         <p class="es-it" id="esempio"></p>
+        <button type="button" class="link-btn link-piccolo" id="b-sposta" hidden>Sposta su un altro significato</button>
+        <div class="pannello p-sposta" id="p-sposta" hidden></div>
         <div id="di-macondo" hidden>
           <div class="riquadro nota" id="nota-box"><span class="etichetta" style="margin-bottom:6px;">Dove si vede</span><span id="nota"></span></div>
           <p class="piccolo" style="margin:14px 0 0;" id="usi"></p>
@@ -116,7 +118,9 @@ import '../../styles/revisione.css';
       <p class="fonte" id="st-fonte" hidden>Importata da una fonte scritta, senza autore.</p>
       <div class="azioni-riga" id="st-azioni">
         <button type="button" class="link-btn" id="st-correggi">Correggi la grafia</button>
+        <button type="button" class="link-btn" id="st-sposta" hidden>Sposta su un altro significato</button>
       </div>
+      <div class="pannello p-sposta" id="st-p-sposta" hidden></div>
       <div class="pannello" id="st-pannello" hidden>
         <label class="etichetta" for="st-testo" id="st-t-testo"></label>
         <textarea id="st-testo" class="area" rows="2" spellcheck="false"></textarea>

@@ -86,10 +86,29 @@ export function checkText(source: string, translation: string): string[] {
   return errors;
 }
 
+/** Le parole dell'archivio: gli stessi errori di TextRules.CheckWord sul server. Gli spazi attorno si tolgono prima. */
+export const MAX_PAROLA = 80;
+export function checkWord(translation: string): string[] {
+  const tr = norm(translation);
+  const errors: string[] = [];
+  if (!tr.trim()) return ['empty'];
+  if (tr !== tr.trim()) errors.push('surrounding_whitespace');
+  if (tr.length > MAX_PAROLA) errors.push('too_long');
+  if (/[<>{}\p{Cc}]/u.test(tr)) errors.push('forbidden_chars');
+  return errors;
+}
+
+/** Il controllo giusto: parole dell'archivio o frasi di un'app. */
+export const checkFor = (parola: boolean, source: string, translation: string) => (parola ? checkWord(translation) : checkText(source, translation));
+
 /** Frasi per chi non è tecnico: dicono cosa fare. */
-export function errorMessage(code: string, source: string, translation: string): string {
+export function errorMessage(code: string, source: string, translation: string, parola = false): string {
   const ph = (s: string) => s.match(PLACEHOLDER) ?? [];
   switch (code) {
+    case 'forbidden_chars':
+      return 'In una parola non vanno i segni < > { } né gli a capo.';
+    case 'comune':
+      return 'Scegli il paese dall\'elenco, oppure lascia il campo vuoto.';
     case 'surrounding_whitespace':
       return 'Gli spazi all\'inizio e alla fine devono essere come nella frase italiana.';
     case 'placeholders_mismatch': {
@@ -104,9 +123,7 @@ export function errorMessage(code: string, source: string, translation: string):
     case 'same_as_source':
       return 'È uguale alla frase italiana: scrivi come la diresti tu.';
     case 'too_long':
-      return 'È troppo lunga rispetto alla frase italiana. Accorciala.';
-    case 'place':
-      return 'Il nome del paese non va bene: massimo 80 caratteri, senza < e >.';
+      return parola ? `Troppo lunga per una parola: al massimo ${MAX_PAROLA} caratteri.` : 'È troppo lunga rispetto alla frase italiana. Accorciala.';
     case 'already_proposed':
       return 'Questa traduzione è già stata proposta: la trovi qui sopra, basta toccare «Va bene così».';
     default:

@@ -92,4 +92,31 @@ public class TextRulesTests
         Assert.True(TextRules.Check("Ciao", new string('a', limite)).Ok);
         Assert.Equal(5000 + 0, TextRules.MaxLength(new string('x', 1000)));
     }
+
+    [Theory]
+    [InlineData("a<b>", "forbidden_chars")]
+    [InlineData("{{nome}}", "forbidden_chars")]
+    [InlineData("[ESEMPIO]\nuno", "forbidden_chars")]
+    [InlineData(" [ESEMPIO] uno", "surrounding_whitespace")]
+    [InlineData("", "empty")]
+    public void Una_parola_non_ha_tag_segnaposto_o_a_capo(string testo, string errore) =>
+        Assert.Contains(errore, TextRules.CheckWord("pane", testo).Errors);
+
+    [Fact]
+    public void Una_parola_e_breve_e_il_resto_sono_avvisi()
+    {
+        Assert.True(TextRules.CheckWord("pane", new string('a', TextRules.MaxWordLength)).Ok);
+        Assert.Contains("too_long", TextRules.CheckWord("pane", new string('a', TextRules.MaxWordLength + 1)).Errors);
+        var check = TextRules.CheckWord("pane", "[ESEMPIO] uno / due tre quattro 5");
+        Assert.True(check.Ok);
+        Assert.Equal(["digits", "several_forms", "many_words"], check.Warnings);
+        Assert.Equal(["same_as_source"], TextRules.CheckWord("pane", "Pane").Warnings);
+    }
+
+    [Fact]
+    public void I_quasi_doppioni_hanno_la_stessa_chiave()
+    {
+        Assert.Equal(TextRules.NearKey("[ESEMPIO] l'abba"), TextRules.NearKey("[Esempio] L’àbba"));
+        Assert.NotEqual(TextRules.NearKey("[ESEMPIO] abba"), TextRules.NearKey("[ESEMPIO] aba"));
+    }
 }

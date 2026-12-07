@@ -68,7 +68,7 @@ import { LINGUE } from '../../lib/lingue.ts';
       <div class="riga">
         <label class="et" for="forma">Come si dice</label>
         <div class="ctl">
-          <input class="forma" id="forma" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="nota-forma err-forma" placeholder="scrivi come lo dici tu" />
+          <input class="forma" id="forma" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="nota-forma err-forma" placeholder="scrivi come lo dici tu" />
           <p class="errore" id="err-forma" role="alert" hidden></p>
           <p class="nota" id="nota-forma">Scrivi come lo dici tu: non serve l'ortografia ufficiale.</p>
         </div>
@@ -199,14 +199,14 @@ import { LINGUE } from '../../lib/lingue.ts';
   </style>
 
   <script>
-    import { api, errorMessage, initChrome, type Me } from '../../lib/traduci';
+    import { api, checkWord, errorMessage, initChrome, type Me } from '../../lib/traduci';
     import { COLORE_LINGUA, NOME_LINGUA } from '../../lib/lingue';
     import { descriviCategoria, pezziEsempio } from '../../lib/categorie';
+    import { campoComune, PAESE_DALL_ELENCO, type Comune } from '../../lib/comuni';
 
     type Form = { text: string; language: string; languageName: string; place: string | null };
     type Meaning = { unitId: string; italian: string; category: string; example: string | null; forms: Form[] };
     type Mine = { id: string; unitId: string; project: string; language: string; text: string; place: string | null; status: string };
-    type Comune = { name: string; province: string; language: string | null };
 
     const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
     // Solo createElement e textContent: né il server né l'indirizzo passano da innerHTML.
@@ -341,7 +341,7 @@ import { LINGUE } from '../../lib/lingue.ts';
       }
       preparaModulo();
       mostra('modulo');
-      void caricaComuni();
+      void campoPaese.carica();
       $('modulo-t').focus({ preventScroll: true });
       $('modulo').scrollIntoView({ block: 'start' });
     }
@@ -356,9 +356,6 @@ import { LINGUE } from '../../lib/lingue.ts';
     const forma = $<HTMLInputElement>('forma');
     const lista = $('lista-paesi');
     const radioLingua = [...document.querySelectorAll<HTMLInputElement>('input[name=lingua]')];
-    let comuni: Comune[] | null = null;
-    let trovati: Comune[] = [];
-    let attivo = 0;
     let daPaese = true;        // la lingua la propone il paese finché non la sceglie la persona
 
     const errore = (id: string, testo: string) => {
@@ -374,7 +371,7 @@ import { LINGUE } from '../../lib/lingue.ts';
     function preparaModulo() {
       $<HTMLFormElement>('modulo').reset();
       pulisciErrori();
-      chiudiLista();
+      campoPaese.chiudi();
       daPaese = true;
       notaLingua(null);
       const box = $('significati');
@@ -396,20 +393,6 @@ import { LINGUE } from '../../lib/lingue.ts';
       $('nota-significato').textContent = `Scegli la frase in cui usi «${parola}» come la parola che stai aggiungendo.`;
     }
 
-    // Lo stesso confronto del server: senza maiuscole, accenti e tipo di apostrofo.
-    const piega = (s: string) => s.trim().replace(/’/g, '\'').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-    const comuneScritto = () => comuni?.find((c) => piega(c.name) === piega(paese.value)) ?? null;
-
-    let caricamento: Promise<void> | null = null;
-    function caricaComuni() {
-      caricamento ??= (async () => {
-        const r = await api<Comune[]>('/v1/comuni');
-        if (r.ok) { comuni = r.data; if (document.activeElement === paese) cercaPaesi(); }
-        else { caricamento = null; errore('err-paese', 'Non riesco a leggere l\'elenco dei comuni, riprova fra poco.'); }
-      })();
-      return caricamento;
-    }
-
     function notaLingua(c: Comune | null) {
       $('nota-lingua').textContent = c
         ? `Proposta dal paese (${c.name}). Cambiala se da te si parla un'altra lingua: succede nei paesi di confine e a chi si è trasferito.`
@@ -419,78 +402,17 @@ import { LINGUE } from '../../lib/lingue.ts';
     /** Il paese propone la sua lingua solo se l'elenco ne dà una, e mai sopra una scelta fatta a mano. */
     function proponiLingua() {
       if (!daPaese) return;
-      const c = comuneScritto();
+      const c = campoPaese.scritto();
       for (const r of radioLingua) r.checked = r.value === c?.language;
       notaLingua(c?.language ? c : null);
     }
     for (const r of radioLingua) r.addEventListener('change', () => { daPaese = false; notaLingua(null); errore('err-lingua', ''); });
 
-    function chiudiLista() {
-      lista.hidden = true;
-      paese.setAttribute('aria-expanded', 'false');
-      paese.removeAttribute('aria-activedescendant');
-    }
-
-    function segna(i: number) {
-      attivo = i;
-      [...lista.children].forEach((li, j) => li.setAttribute('aria-selected', String(i === j)));
-      paese.setAttribute('aria-activedescendant', `comune-${i}`);
-      lista.children[i]?.scrollIntoView({ block: 'nearest' });
-    }
-
-    function scegli(c: Comune) {
-      paese.value = c.name;
-      chiudiLista();
-      errore('err-paese', '');
-      $('cerca-paese').classList.remove('err');
-      proponiLingua();
-    }
-
-    function cercaPaesi() {
-      const q = piega(paese.value);
-      if (!q || !comuni) return chiudiLista();
-      // Prima chi comincia così, poi chi ha una parola che comincia così («torres» trova Porto Torres).
-      const peso = (c: Comune) => { const n = piega(c.name); return n.startsWith(q) ? 0 : n.split(/[\s'-]+/).some((p) => p.startsWith(q)) || n.includes(' ' + q) ? 1 : n.includes(q) ? 2 : 3; };
-      trovati = comuni.map((c) => ({ c, p: peso(c) })).filter((x) => x.p < 3).sort((a, b) => a.p - b.p || Number(!a.c.language) - Number(!b.c.language) || a.c.name.localeCompare(b.c.name, 'it')).slice(0, 8).map((x) => x.c);
-      lista.textContent = '';
-      trovati.forEach((c, i) => {
-        const li = el('li');
-        li.id = `comune-${i}`;
-        li.setAttribute('role', 'option');
-        const nome = el('span');
-        const inizio = piega(c.name).startsWith(q) ? paese.value.trim().length : 0;
-        nome.append(el('b', '', c.name.slice(0, inizio)), c.name.slice(inizio) + ' ', el('small', '', `· ${c.province}`));
-        li.append(nome);
-        if (c.language) li.append(linguaTag(c.language, NOME_LINGUA[c.language] ?? c.language));
-        li.addEventListener('mousedown', (e) => e.preventDefault());      // il campo non perde il fuoco prima del tocco
-        li.addEventListener('click', () => scegli(c));
-        lista.append(li);
-      });
-      if (!trovati.length) return chiudiLista();
-      lista.hidden = false;
-      paese.setAttribute('aria-expanded', 'true');
-      segna(0);
-    }
-
-    paese.addEventListener('input', () => {
-      errore('err-paese', '');
-      $('cerca-paese').classList.remove('err');
-      void caricaComuni();
-      cercaPaesi();
-      proponiLingua();
-    });
-    paese.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') e.preventDefault();         // Invio sceglie il comune, non manda il modulo
-      if (lista.hidden) return;
-      if (e.key === 'ArrowDown') { e.preventDefault(); segna((attivo + 1) % trovati.length); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); segna((attivo - 1 + trovati.length) % trovati.length); }
-      else if (e.key === 'Enter') scegli(trovati[attivo]);
-      else if (e.key === 'Escape') { e.preventDefault(); chiudiLista(); }
-    });
-    paese.addEventListener('blur', () => {
-      const c = comuneScritto();
-      if (c) scegli(c);
-      else chiudiLista();
+    const campoPaese = campoComune({
+      input: paese,
+      lista,
+      cambiato: () => { errore('err-paese', ''); $('cerca-paese').classList.remove('err'); proponiLingua(); },
+      guasto: (t) => errore('err-paese', t),
     });
     forma.addEventListener('input', () => errore('err-forma', ''));
 
@@ -509,19 +431,19 @@ import { LINGUE } from '../../lib/lingue.ts';
       const unitId = voci.length > 1 ? document.querySelector<HTMLInputElement>('input[name=significato]:checked')?.value : voci[0].unitId;
       const lingua = radioLingua.find((r) => r.checked)?.value;
       const testo = forma.value.trim();
-      if (paese.value.trim()) await caricaComuni();
-      const comune = comuneScritto();
+      const comune = await campoPaese.leggi();
       let manca = false;
-      if (paese.value.trim() && !comune) {
-        errore('err-paese', 'Scegli il paese dall\'elenco, oppure lascia il campo vuoto.');
+      if (comune === false) {
+        errore('err-paese', PAESE_DALL_ELENCO);
         $('cerca-paese').classList.add('err');
         manca = true;
       }
       if (!lingua) { errore('err-lingua', 'Scegli la lingua.'); manca = true; }
       if (!testo) { errore('err-forma', 'Scrivi come si dice.'); manca = true; }
+      else if (checkWord(testo).length) { errore('err-forma', errorMessage(checkWord(testo)[0], parola, testo, true)); manca = true; }
       if (manca || !unitId) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); return; }
 
-      const r = await api(`/v1/units/${unitId}/proposals`, { body: { language: lingua, text: testo, comune: comune?.name ?? null } });
+      const r = await api(`/v1/units/${unitId}/proposals`, { body: { language: lingua, text: testo, comune: comune ? comune.name : null } });
       if (r.ok) {
         await caricaMie();
         elenco();
@@ -533,7 +455,7 @@ import { LINGUE } from '../../lib/lingue.ts';
       if (r.status === 401 || r.data?.error === 'profile_incomplete') { me = null; apri(); return; }
       if (r.status === 409) errore('err-invio', 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.');
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
-      else if (r.status === 422) errore('err-forma', errorMessage(r.data?.errors?.[0] ?? '', parola, testo));
+      else if (r.status === 422) errore('err-forma', errorMessage(r.data?.errors?.[0] ?? '', parola, testo, true));
       else errore('err-invio', 'Non sono riuscito a mandarla. Riprova fra poco.');
     }
 

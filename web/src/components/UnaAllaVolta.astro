@@ -53,7 +53,9 @@ const inizio = parole ? '/parole/' : '/traduci/';
           {parole && (
             <div style="margin-top:22px;">
               <label class="etichetta" for="luogo">Dove si dice così? (se vuoi)</label>
-              <input id="luogo" class="campo" type="text" maxlength="80" autocomplete="off" placeholder="es. Sassari, Sorso…" />
+              <input id="luogo" class="campo" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="es. Sassari, Sorso…" role="combobox" aria-expanded="false" aria-controls="lista-paesi" aria-autocomplete="list" aria-describedby="err-luogo" />
+              <ul class="cerca-lista" id="lista-paesi" role="listbox" aria-label="Comuni" hidden></ul>
+              <p class="err-luogo" id="err-luogo" role="alert" hidden></p>
             </div>
           )}
           <p class="piccolo" id="avviso-lungo" style="margin:14px 0 0;" hidden>Questa traduzione è molto più lunga dell'italiano: controlla che stia bene nell'app.</p>
@@ -104,7 +106,8 @@ const inizio = parole ? '/parole/' : '/traduci/';
   </div>
 
   <script>
-    import { api, checkText, errorMessage, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../lib/traduci';
+    import { campoComune, PAESE_DALL_ELENCO } from '../lib/comuni';
+    import { api, checkFor, errorMessage, MAX_PAROLA, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../lib/traduci';
 
     const $ = (id: string) => document.getElementById(id)!;
     const progetto = $('una').dataset.progetto!;
@@ -133,9 +136,9 @@ const inizio = parole ? '/parole/' : '/traduci/';
     function validate() {
       if (!unit) return;
       // Attorno a una parola gli spazi non contano: la tastiera del telefono ne lascia spesso uno.
-      const codes = checkText(unit.text, parole ? area.value.trim() : area.value);
+      const codes = checkFor(parole, unit.text, parole ? area.value.trim() : area.value);
       const first = codes.find((c) => c !== 'empty');
-      setError(area.value.trim() && first ? errorMessage(first, unit.text, area.value) : '');
+      setError(area.value.trim() && first ? errorMessage(first, unit.text, area.value, parole) : '');
       send.disabled = codes.length > 0;
       $('avviso-lungo').hidden = parole || !(area.value.length > unit.text.length * 2 + 20);
     }
@@ -217,22 +220,32 @@ const inizio = parole ? '/parole/' : '/traduci/';
       $('approvate').hidden = gia.length === 0;
       $('approvate').textContent = 'Già nell\'archivio: ' + gia.map((a) => a.text + (a.place ? ` (${a.place})` : '')).join(', ') + '. Se da te si dice in un altro modo, scrivilo.';
       $('rivedi-saltate').hidden = !r.data.repeatedSkipped;
-      area.maxLength = maxLength(unit!.text);
+      area.maxLength = parole ? MAX_PAROLA : maxLength(unit!.text);
       await refreshProgress();
       $('giro-testo').textContent = `${langName} · ${approved} di ${total}`;
       $('giro-barra').style.width = (total ? (100 * approved) / total : 0) + '%';
       window.scrollTo(0, 0);
     }
 
+    function erroreLuogo(testo: string) {
+      $('err-luogo').textContent = testo;
+      $('err-luogo').hidden = !testo;
+      $('luogo').classList.toggle('sbagliato', !!testo);
+    }
+    const paese = parole ? campoComune({ input: $('luogo') as HTMLInputElement, lista: $('lista-paesi'), cambiato: () => erroreLuogo(''), guasto: erroreLuogo }) : null;
+
     async function submit() {
       if (!unit || send.disabled) return;
       send.disabled = true;
+      const comune = paese ? await paese.leggi() : null;
+      if (comune === false) { erroreLuogo(PAESE_DALL_ELENCO); send.disabled = false; return; }
       const r = await api(`/v1/units/${unit.id}/proposals`, { body: parole
-        ? { language: lingua, text: area.value.trim(), place: ($('luogo') as HTMLInputElement).value }
+        ? { language: lingua, text: area.value.trim(), comune: comune ? comune.name : null }
         : { language: lingua, text: area.value } });
       if (r.status === 201) { view('v-inviata'); window.scrollTo(0, 0); return; }
       send.disabled = false;
-      if (r.status === 422) setError(errorMessage(r.data.errors?.[0] ?? '', unit.text, area.value));
+      if (r.status === 422 && r.data.errors?.[0] === 'comune') erroreLuogo(PAESE_DALL_ELENCO);
+      else if (r.status === 422) setError(errorMessage(r.data.errors?.[0] ?? '', unit.text, area.value, parole));
       else if (r.status === 409) setError(errorMessage('already_proposed', unit.text, area.value));
       else if (r.status === 429) setError('Hai mandato molte proposte in poco tempo. Riposati un attimo e riprova.');
       else if (r.status === 0) setError('Non riesco a raggiungere Limbas. Riprova fra poco.');

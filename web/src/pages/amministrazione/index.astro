@@ -286,6 +286,7 @@ import '../../styles/revisione.css';
         case 'curator_added': return `Ha nominato ${v.target} curatore ${lingua}`;
         case 'curator_removed': return `Ha tolto ${v.target} dai curatori ${lingua}`;
         case 'self_decision': return `Ha deciso una sua proposta, da unico curatore ${lingua}: «${v.detail}»`;
+        case 'meaning_moved': return `Ha spostato una forma su un altro significato in ${v.languageName}: ${v.detail}`;
         case 'form_corrected': return `Ha corretto una grafia approvata in ${v.languageName}: ${v.detail}`;
         default: return v.kind;
       }

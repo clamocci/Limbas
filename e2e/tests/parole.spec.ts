@@ -35,9 +35,16 @@ test('archivio: una parola alla volta, con il paese; forma uguale all\'italiano 
     // la pagina svuota il campo a fine caricamento: si riscrive finché «Invia» non si accende
     await expect(async () => {
       await a.getByLabel(/Come lo diresti/).fill(forma);
-      await a.getByLabel(/Dove si dice così/).fill('Sassari');
+      await a.getByLabel(/Dove si dice così/).fill('Paese inventato');
       await expect(a.getByRole('button', { name: /Invia/ })).toBeEnabled({ timeout: 1000 });
     }).toPass({ timeout: 10_000 });
+    // il paese si sceglie dall'elenco dei comuni: un nome inventato non parte
+    await a.getByRole('button', { name: /Invia/ }).click();
+    await expect(a.getByText('Scegli il paese dall\'elenco, oppure lascia il campo vuoto.')).toBeVisible();
+    const paese = a.getByLabel(/Dove si dice così/);
+    await paese.fill('Sassar');
+    await a.getByRole('option', { name: /Sassari/ }).first().click();
+    await expect(paese).toHaveValue('Sassari');
     await a.getByRole('button', { name: /Invia/ }).click();
     await expect(a.getByRole('heading', { name: 'Grazie, è arrivata.' })).toBeVisible();
 
@@ -105,6 +112,49 @@ test('archivio: una parola alla volta, con il paese; forma uguale all\'italiano 
   } finally {
     await ritiraTutto(ctxA, run).catch(() => {});
     await ctxA.close();
+  }
+});
+
+test('revisione: una proposta sul significato sbagliato si sposta, con gli avvisi sul paese e sulla grafia', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const run = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const opt = test.info().project.use;
+  const ctxA = await browser.newContext(opt);
+  const a = await ctxA.newPage();
+  const adm = await (await browser.newContext(opt)).newPage();
+  const cur = await (await browser.newContext(opt)).newPage();
+  try {
+    await signUp(a, 'pm');
+    const headers = { Origin: BASE };
+    const parola = (await (await ctxA.request.get(`${BASE}/api/v1/word?it=questo`)).json()) as { results: { unitId: string }[] };
+    expect(parola.results.length).toBeGreaterThan(1);
+    const mandata = await ctxA.request.post(`${BASE}/api/v1/units/${parola.results[0].unitId}/proposals`, {
+      headers, data: { language: 'sdc', text: `[ESEMPIO] ${run} 1`, comune: 'Nuoro' },
+    });
+    expect(mandata.status()).toBe(201);
+
+    await signIn(adm, ADMIN, 'Admin E2E');
+    const curEmail = uniqueEmail('cur');
+    await signIn(cur, curEmail, 'Curatore E2E');
+    await invitaCuratore(adm, cur, curEmail, 'sdc');
+    await cur.goto(`/revisione/?lingua=sdc&q=${run}`);
+    await expect(cur.locator('.scelta', { hasText: run })).toBeVisible();
+    await expect(cur.locator('#avvisi')).toContainText('Nuoro è fra i paesi del Sardo nuorese');
+    await expect(cur.locator('#avvisi')).toContainText('Ci sono dei numeri');
+    const prima = await cur.locator('#esempio').innerText();
+
+    await cur.getByRole('button', { name: 'Sposta su un altro significato' }).click();
+    const pannello = cur.locator('#p-sposta');
+    await pannello.locator('label').first().click();
+    await pannello.getByRole('button', { name: 'Sposta', exact: true }).click();
+    await expect(cur.locator('#avvisi')).toContainText('Spostata su questo significato');
+    await expect(cur.locator('#esempio')).not.toHaveText(prima);
+    await expect(cur.locator('.scelta', { hasText: run })).toBeVisible();
+  } finally {
+    await ritiraTutto(ctxA, run).catch(() => {});
+    await ctxA.close();
+    await cur.context().close();
+    await adm.context().close();
   }
 });
 

@@ -180,3 +180,13 @@ button.link-piccolo { text-decoration: none; font-size: 13.5px; font-family: inh
 .motivo-riga .link-btn { font-size: 13.5px; }
 /* la colonna stretta del mockup: sul sito vero «.wrap» ha la precedenza e va ripetuta. */
 .wrap.stretta { max-width: 640px; }
+
+/* Sposta su un altro significato */
+.scelta-tipo { display: flex; flex-direction: column; border-top: 1px solid var(--linea-chiara); margin-bottom: 14px; }
+.scelta-tipo label { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 0; border-bottom: 1px solid var(--linea-chiara); font-size: 14.5px; color: var(--inchiostro); cursor: pointer; position: relative; }
+.scelta-tipo input { position: absolute; opacity: 0; pointer-events: none; }
+.scelta-tipo input:focus-visible + .dot { outline: 2px solid var(--terra); outline-offset: 2px; }
+.scelta-tipo .dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--grigio-chiaro); flex-shrink: 0; }
+.scelta-tipo .on .dot { border: 5px solid var(--inchiostro); }
+.avviso b { font-weight: 600; }
+.p-sposta { margin: 6px 0 4px; }

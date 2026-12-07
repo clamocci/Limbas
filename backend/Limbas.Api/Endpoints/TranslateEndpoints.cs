@@ -11,9 +11,8 @@ namespace Limbas.Api.Endpoints;
 public static class TranslateEndpoints
 {
     public const int MaxProposalsPerHour = 120;
-    public const int MaxPlaceLength = 80;
 
-    /// <summary>`Comune`: il paese scelto dall'elenco dei comuni (si rifiuta ciò che non c'è). `Place`: testo libero della pagina «una parola alla volta».</summary>
+    /// <summary>Il paese si sceglie dall'elenco dei comuni (`Comune`; `Place` vale uguale): ciò che non c'è si rifiuta.</summary>
     public record ProposalRequest(string? Language, string? Text, string? Place = null, string? Comune = null);
     public record SkipRequest(string? Language);
 
@@ -135,26 +134,18 @@ public static class TranslateEndpoints
                 return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
 
             var variants = project.AllowsVariants;
-            var check = TextRules.Check(unit.Text, req.Text ?? "");
+            var check = TextRules.For(variants, unit.Text, req.Text ?? "");
             if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
             if (!variants && check.Normalized == TextRules.Normalize(unit.Text))
                 return Results.Json(new { error = "invalid_text", errors = new[] { "same_as_source" } }, statusCode: 422);
 
-            // «Dove si dice così»: facoltativo, breve, senza < >; negli altri progetti si ignora.
+            // «Dove si dice così»: facoltativo, e solo un comune dell'elenco; negli altri progetti si ignora.
             string? place = null;
-            if (variants)
+            var named = !string.IsNullOrWhiteSpace(req.Comune) ? req.Comune : req.Place;
+            if (variants && !string.IsNullOrWhiteSpace(named))
             {
-                place = (req.Place ?? "").Trim();
-                if (place.Length > MaxPlaceLength || place.Contains('<') || place.Contains('>'))
-                    return Results.Json(new { error = "invalid_text", errors = new[] { "place" } }, statusCode: 422);
-                if (!string.IsNullOrWhiteSpace(req.Comune))
-                {
-                    place = Comuni.Find(req.Comune)?.Name;
-                    if (place is null) return Results.Json(new { error = "invalid_text", errors = new[] { "comune" } }, statusCode: 422);
-                }
-                // Un comune scritto a mano prende il nome dell'elenco, così il doppione si riconosce.
-                else place = Comuni.Find(place)?.Name ?? place;
-                if (place.Length == 0) place = null;
+                place = Comuni.Find(named)?.Name;
+                if (place is null) return Results.Json(new { error = "invalid_text", errors = new[] { "comune" } }, statusCode: 422);
             }
 
             // Con le varianti il confronto non distingue le maiuscole (testo e luogo).

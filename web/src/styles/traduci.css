@@ -250,3 +250,14 @@ kbd { font-family: var(--mono); font-size: 11px; min-width: 20px; display: inlin
 .p-entra .btn-apple, .p-entra .btn-apple:hover { background: #000; border-color: #000; color: #fff; }
 .p-entra .oppure { display: flex; align-items: center; gap: 14px; margin-top: 14px; font-size: 13px; color: var(--grigio); }
 .p-entra .oppure::before, .p-entra .oppure::after { content: ''; flex: 1; border-top: 1px solid var(--linea); }
+
+/* ---------- il paese dall'elenco, su «una parola alla volta» ---------- */
+.cerca-lista { list-style: none; margin: 0; padding: 0; }
+.cerca-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 46px; padding: 4px; border-bottom: 1px solid var(--linea-chiara); font-size: 15px; color: var(--testo); cursor: pointer; }
+.cerca-lista li[aria-selected="true"], .cerca-lista li:hover { background: #EFE9DE; }
+.cerca-lista b { font-weight: 600; color: var(--inchiostro); }
+.cerca-lista small { color: var(--grigio-chiaro); font-size: 12.5px; }
+.cerca-lista .lng { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--grigio); white-space: nowrap; }
+.cerca-lista .pal { width: 9px; height: 9px; border-radius: 50%; background: var(--l); flex-shrink: 0; }
+.campo.sbagliato { border-bottom-color: #A2331E; }
+.err-luogo { font-size: 13px; color: #A2331E; line-height: 1.5; margin: 8px 0 0; }

@@ -16,7 +16,11 @@ public static partial class ReviewEndpoints
     private const int ReasonLabelMax = 40;
     private const int ReasonTextMax = 500;
 
+    private const string MovedPrefix = "spostata:";
+
     public record CorrectRequest(string? Text);
+    public record MoveRequest(Guid? UnitId);
+    public record Meaning(Guid id, string context, string? example);
     public record ReasonItem(string? Label, string? Text);
     public record ReasonsRequest(string? Language, List<ReasonItem>? Items);
     public record ApprovedForm(string text, string? place, bool fromSource);
@@ -34,7 +38,8 @@ public static partial class ReviewEndpoints
                 .GroupBy(p => p.LanguageCode).Select(g => new { g.Key, Count = g.Count(), Oldest = g.Min(p => p.CreatedAt) }).ToListAsync(ct);
             var since = clock.GetUtcNow().AddHours(-24);
             var decided = await db.ProposalEvents.CountAsync(e => e.ActorId == user.Id
-                && (e.ToStatus == ProposalStatus.Approved || e.ToStatus == ProposalStatus.Rejected) && e.At > since, ct);
+                && (e.ToStatus == ProposalStatus.Approved || e.ToStatus == ProposalStatus.Rejected) && e.At > since
+                && (e.Reason == null || !e.Reason.StartsWith(MovedPrefix)), ct);
             return Results.Ok(new
             {
                 decidedToday = decided,
@@ -154,13 +159,20 @@ public static partial class ReviewEndpoints
                 .Concat(byId.Values.Where(p => p.AuthorId != null).Select(p => p.AuthorId!.Value)).Distinct().ToList();
             var people = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
 
+            var contexts = await db.Units.AsNoTracking().Where(u => u.ProjectId == unit.ProjectId && u.Text == unit.Text).ToDictionaryAsync(u => u.Id, u => u.Context, ct);
             var lines = new List<object>();
             foreach (var e in events)
             {
                 if (!byId.TryGetValue(e.ProposalId, out var p)) continue;
                 var reason = e.Reason ?? "";
                 string what;
-                if (reason == "annullata") what = e.ToStatus == ProposalStatus.Withdrawn ? "correction_undone" : "undone";
+                string? from = null;
+                if (reason.StartsWith(MovedPrefix, StringComparison.Ordinal))
+                {
+                    what = "moved";
+                    if (Guid.TryParse(reason[MovedPrefix.Length..], out var origin)) contexts.TryGetValue(origin, out from);
+                }
+                else if (reason == "annullata") what = e.ToStatus == ProposalStatus.Withdrawn ? "correction_undone" : "undone";
                 else if (e.ToStatus == ProposalStatus.Pending) what = p.Origin == ProposalOrigin.Import ? "in_app" : "proposed";
                 else if (e.ToStatus == ProposalStatus.Approved && p.Origin == ProposalOrigin.Import && e.ActorId is null) what = "imported";
                 else if (e.ToStatus == ProposalStatus.Approved) what = reason.StartsWith("correzione:", StringComparison.Ordinal) ? "corrected" : "approved";
@@ -186,6 +198,7 @@ public static partial class ReviewEndpoints
                     at = e.At, what, who = name, curator = !byAuthor, text = p.Text, place = p.Place,
                     reason = what == "rejected" ? reason : null,
                     self = reason == "autoapprovazione",
+                    from,
                 });
             }
 
@@ -201,11 +214,14 @@ public static partial class ReviewEndpoints
                 {
                     id = unit.Id, text = unit.Text, context = unit.Context, section = unit.Section, project = project.Slug, allowsVariants = project.AllowsVariants,
                     example = project.AllowsVariants ? Examples.Find(unit.Text, unit.Context) : null,
+                    meanings = project.AllowsVariants ? await OtherMeanings(db, unit, ct) : [],
                 },
                 approved,
                 approvedId = live?.Id,
                 fromSource = events.Any(e => e.ActorId == null && e.ToStatus == ProposalStatus.Approved && byId.TryGetValue(e.ProposalId, out var i) && i.Origin == ProposalOrigin.Import),
                 canCorrect = live is not null && unit.Active && !(shared && rootAuthor == user.Id),
+                // Si sposta ciò che è vivo: la forma approvata o, se non c'è, la proposta in attesa.
+                movableId = live?.Id ?? byId.Values.Where(p => p.Status == ProposalStatus.Pending).Select(p => (Guid?)p.Id).FirstOrDefault(),
                 events = lines,
             });
         });
@@ -218,7 +234,7 @@ public static partial class ReviewEndpoints
             if (error is not null) return error;
             if (proposal!.Status != ProposalStatus.Approved) return Results.Json(new { error = "not_approved" }, statusCode: 409);
             var unit = await db.Units.AsNoTracking().SingleAsync(u => u.Id == proposal.UnitId, ct);
-            var check = TextRules.Check(unit.Text, req.Text ?? "");
+            var check = TextRules.For(proposal.IsVariant, unit.Text, req.Text ?? "");
             if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
             if (check.Normalized == proposal.Text) return Results.Json(new { error = "unchanged" }, statusCode: 409);
             var now = clock.GetUtcNow();
@@ -269,6 +285,63 @@ public static partial class ReviewEndpoints
             return Results.Ok(new { approvedId = replacements[0].Id });
         });
 
+        // La proposta è finita sul significato sbagliato della stessa parola italiana («questo» pronome o determinante).
+        // In attesa si sposta da sola; approvata si sposta con tutte le righe della stessa grafia. La storia la segue.
+        app.MapPost("/v1/proposals/{id:guid}/move", async (Guid id, MoveRequest req, HttpContext ctx, AuthService auth,
+            LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var (user, error, proposal) = await Decide(id, ctx, auth, db, ct, requirePending: false, notOwn: false);
+            if (error is not null) return error;
+            var unit = await db.Units.AsNoTracking().SingleAsync(u => u.Id == proposal!.UnitId, ct);
+            var target = await db.Units.AsNoTracking().SingleOrDefaultAsync(u => u.Id == req.UnitId, ct);
+            if (!proposal!.IsVariant || target is null || !target.Active || target.Id == unit.Id || target.ProjectId != unit.ProjectId || target.Text != unit.Text)
+                return Results.Json(new { error = "invalid_meaning" }, statusCode: 422);
+            var language = proposal.LanguageCode;
+            var now = clock.GetUtcNow();
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            // Sempre nello stesso ordine, perché due spostamenti incrociati non si blocchino a vicenda.
+            foreach (var unitId in new[] { unit.Id, target.Id }.Order()) await LockUnit(db, unitId, language, ct);
+            var here = await db.Proposals.Where(p => p.UnitId == unit.Id && p.LanguageCode == language).ToListAsync(ct);
+            var chosen = here.SingleOrDefault(p => p.Id == id);
+            if (chosen is null || chosen.Status is not (ProposalStatus.Pending or ProposalStatus.Approved))
+                return Results.Json(new { error = "not_movable" }, statusCode: 409);
+
+            var moving = chosen.Status == ProposalStatus.Pending ? [chosen]
+                : here.Where(p => p.Status == ProposalStatus.Approved && string.Equals(p.Text, chosen.Text, StringComparison.OrdinalIgnoreCase)).ToList();
+            // Con le forme vive vanno le righe da cui vengono (gli originali delle correzioni).
+            var ids = moving.Select(p => p.Id).ToHashSet();
+            var linked = new List<Proposal>();
+            for (var grew = true; grew;)
+            {
+                grew = false;
+                foreach (var p in here.Where(p => !ids.Contains(p.Id) && p.Status is not (ProposalStatus.Pending or ProposalStatus.Approved)))
+                {
+                    if (!here.Any(m => ids.Contains(m.Id) && (m.OriginalProposalId == p.Id || p.OriginalProposalId == m.Id))) continue;
+                    ids.Add(p.Id);
+                    linked.Add(p);
+                    grew = true;
+                }
+            }
+
+            if (chosen.Status == ProposalStatus.Approved && await db.AnotherCuratorAsync(user!.Id, language, ct)
+                && moving.Concat(linked.Where(p => moving.Any(m => m.OriginalProposalId == p.Id))).Any(p => p.AuthorId == user.Id && p.OriginalProposalId == null))
+                return Results.Json(new { error = "own_proposal" }, statusCode: 403);
+
+            var there = await db.Proposals.AsNoTracking().Where(p => p.UnitId == target.Id && p.LanguageCode == language
+                && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved)).Select(p => new { p.Text, p.Place }).ToListAsync(ct);
+            if (moving.Any(m => there.Any(t => string.Equals(t.Text, m.Text, StringComparison.OrdinalIgnoreCase) && string.Equals(t.Place, m.Place, StringComparison.OrdinalIgnoreCase))))
+                return Results.Json(new { error = "duplicate_variant" }, statusCode: 409);
+
+            foreach (var p in moving) db.ProposalEvents.Add(Event(p.Id, p.Status, p.Status, user!.Id, MovedPrefix + unit.Id, now));
+            foreach (var p in moving.Concat(linked)) p.UnitId = target.Id;
+            db.Record(now, user!.Id, StaffActionKinds.MeaningMoved, language: language, proposal: chosen.Id,
+                detail: $"«{Short(chosen.Text)}» per «{Short(unit.Text)}»: da {unit.Context} a {target.Context}");
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Results.NoContent();
+        });
+
         app.MapGet("/v1/review/reasons", async (string language, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
         {
             var (_, error) = await Curator(ctx, auth, db, language, ct);
@@ -311,6 +384,12 @@ public static partial class ReviewEndpoints
             ("Doppione", "C'è già la stessa forma nell'archivio."),
         ];
     }
+
+    /// <summary>Gli altri significati della stessa parola italiana nello stesso progetto.</summary>
+    private static async Task<List<Meaning>> OtherMeanings(LimbasDb db, Unit unit, CancellationToken ct) =>
+        (await db.Units.AsNoTracking().Where(u => u.ProjectId == unit.ProjectId && u.Text == unit.Text && u.Id != unit.Id && u.Active)
+            .OrderBy(u => u.Context).Select(u => new { u.Id, u.Context }).ToListAsync(ct))
+        .Select(u => new Meaning(u.Id, u.Context, Examples.Find(unit.Text, u.Context))).ToList();
 
     private static string Short(string s) => s.Length <= 80 ? s : s[..79] + "…";
 

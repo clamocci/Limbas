@@ -66,6 +66,47 @@ public static partial class TextRules
         return new TextCheck(text, errors.Distinct().ToList(), warnings);
     }
 
+    /// <summary>Una forma dell'archivio è una parola (o una locuzione breve), non una frase dell'app.</summary>
+    public const int MaxWordLength = 80;
+
+    private const int ManyWords = 4;
+
+    /// <summary>
+    /// Controllo delle parole dell'archivio. Gli errori fermano; gli avvisi sono per il curatore, che decide.
+    /// La forma uguale all'italiano è ammessa.
+    /// </summary>
+    public static TextCheck CheckWord(string source, string translation)
+    {
+        var text = Normalize(translation);
+        var errors = new List<string>();
+        var warnings = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(text)) errors.Add("empty");
+        else if (text != text.Trim()) errors.Add("surrounding_whitespace");
+        if (text.Length > MaxWordLength) errors.Add("too_long");
+        // Segnaposto, tag e a capo non esistono in una parola.
+        if (text.Any(c => c is '<' or '>' or '{' or '}' || char.IsControl(c))) errors.Add("forbidden_chars");
+
+        if (text.Any(char.IsDigit)) warnings.Add("digits");
+        if (text.IndexOfAny(['/', ',', ';']) >= 0) warnings.Add("several_forms");
+        if (Spaces().Split(text.Trim()).Length > ManyWords) warnings.Add("many_words");
+        if (string.Equals(text, Normalize(source), StringComparison.OrdinalIgnoreCase)) warnings.Add("same_as_source");
+
+        return new TextCheck(text, errors, warnings);
+    }
+
+    /// <summary>Il controllo giusto per il progetto: parole (con varianti) o frasi di un'app.</summary>
+    public static TextCheck For(bool word, string source, string translation) => word ? CheckWord(source, translation) : Check(source, translation);
+
+    /// <summary>Due grafie con la stessa chiave differiscono solo per maiuscole, accenti, apostrofi, trattini o spazi: quasi doppioni.</summary>
+    public static string NearKey(string text)
+    {
+        var key = new StringBuilder(text.Length);
+        foreach (var c in text.Normalize(NormalizationForm.FormD))
+            if (char.IsLetterOrDigit(c)) key.Append(char.ToLowerInvariant(c));
+        return key.ToString();
+    }
+
     /// <summary>Oltre questo una traduzione non è credibile: si rifiuta (e la pagina non la lascia scrivere).</summary>
     public static int MaxLength(string source) => Math.Max(1000, source.Length * 5);
 

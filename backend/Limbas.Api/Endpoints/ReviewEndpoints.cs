@@ -53,7 +53,8 @@ public static partial class ReviewEndpoints
 
             var since = clock.GetUtcNow().AddHours(-24);
             var decided = await db.ProposalEvents.CountAsync(e => e.ActorId == user!.Id
-                && (e.ToStatus == ProposalStatus.Approved || e.ToStatus == ProposalStatus.Rejected) && e.At > since, ct);
+                && (e.ToStatus == ProposalStatus.Approved || e.ToStatus == ProposalStatus.Rejected) && e.At > since
+                && (e.Reason == null || !e.Reason.StartsWith(MovedPrefix)), ct);
             if (next is null) return Results.Ok(new { unit = (object?)null, approved = Array.Empty<object>(), proposals = Array.Empty<object>(), remaining, decidedToday = decided, finished = true, pending = all.Count });
 
             var props = await db.Proposals.AsNoTracking()
@@ -68,6 +69,12 @@ public static partial class ReviewEndpoints
             var current = approved.Select(a => a.text).FirstOrDefault();
             var uses = await db.UnitKeys.CountAsync(k => k.UnitId == next.Id, ct);
             var proj = await db.Projects.AsNoTracking().Where(pr => pr.Id == next.ProjectId).Select(pr => new { pr.Slug, pr.AllowsVariants }).SingleAsync(ct);
+            var meanings = proj.AllowsVariants ? await OtherMeanings(db, next, ct) : [];
+            // Quasi doppioni: grafie diverse solo per accenti, apostrofi, trattini o spazi, fra approvate e in attesa.
+            var spellings = approved.Select(a => a.text).Concat(props.Select(p => p.Text)).ToList();
+            List<string> Near(string text) => !proj.AllowsVariants ? [] : spellings
+                .Where(s => !string.Equals(s, text, StringComparison.OrdinalIgnoreCase) && TextRules.NearKey(s) == TextRules.NearKey(text))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
             return Results.Ok(new
             {
@@ -75,6 +82,7 @@ public static partial class ReviewEndpoints
                 {
                     id = next.Id, text = next.Text, context = next.Context, section = next.Section, note = next.Note, uses, project = proj.Slug, allowsVariants = proj.AllowsVariants,
                     example = proj.AllowsVariants ? Examples.Find(next.Text, next.Context) : null,
+                    meanings,
                 },
                 currentApproved = current,
                 approved,
@@ -88,7 +96,12 @@ public static partial class ReviewEndpoints
                     supports = supporters.Count(s => s.ProposalId == p.Id),
                     supporters = supporters.Where(s => s.ProposalId == p.Id).Take(5).Select(s => s.ShowName && s.Nickname != null ? s.Nickname : "una persona"),
                     muchLonger = p.Text.Length > next.Text.Length * 2 + 20,
-                    check = TextRules.Check(next.Text, p.Text).Errors,
+                    check = TextRules.For(proj.AllowsVariants, next.Text, p.Text).Errors,
+                    warnings = proj.AllowsVariants ? TextRules.CheckWord(next.Text, p.Text).Warnings : [],
+                    near = Near(p.Text),
+                    // Il paese si controlla solo dove si sa che lingua si parla; i vecchi nomi scritti a mano si segnalano.
+                    placeLanguage = Comuni.Find(p.Place)?.Language is { } spoken && spoken != language ? spoken : null,
+                    placeUnknown = p.Place != null && Comuni.Find(p.Place) == null,
                 }),
                 remaining, decidedToday = decided, finished = false, pending = all.Count, before,
             });
@@ -105,7 +118,7 @@ public static partial class ReviewEndpoints
             if (!string.IsNullOrWhiteSpace(req.Text))
             {
                 var unitText = await db.Units.AsNoTracking().Where(u => u.Id == proposal!.UnitId).Select(u => u.Text).SingleAsync(ct);
-                var check = TextRules.Check(unitText, req.Text);
+                var check = TextRules.For(proposal!.IsVariant, unitText, req.Text);
                 if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
                 corrected = check.Normalized;
                 if (corrected == proposal!.Text) corrected = null;       // «correzione» uguale all'originale: è un'approvazione semplice
@@ -114,7 +127,7 @@ public static partial class ReviewEndpoints
             if (corrected is null && string.IsNullOrWhiteSpace(req.Text))
             {
                 var unitText = await db.Units.AsNoTracking().Where(u => u.Id == proposal!.UnitId).Select(u => u.Text).SingleAsync(ct);
-                if (!TextRules.Check(unitText, proposal!.Text).Ok) return Results.Json(new { error = "invalid_text" }, statusCode: 422);
+                if (!TextRules.For(proposal!.IsVariant, unitText, proposal.Text).Ok) return Results.Json(new { error = "invalid_text" }, statusCode: 422);
             }
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -205,7 +218,9 @@ public static partial class ReviewEndpoints
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {proposal!.UnitId} FOR UPDATE", ct);
             var p = await db.Proposals.SingleAsync(x => x.Id == id, ct);
             if (p.CuratorId != user!.Id || p.DecidedAt is null || now - p.DecidedAt > UndoWindow
-                || (p.Status != ProposalStatus.Approved && p.Status != ProposalStatus.Rejected))
+                || (p.Status != ProposalStatus.Approved && p.Status != ProposalStatus.Rejected)
+                // Dopo uno spostamento la decisione non si annulla più: la storia sarebbe su un altro significato.
+                || await db.ProposalEvents.AnyAsync(e => e.ProposalId == id && e.At >= p.DecidedAt && e.Reason!.StartsWith(MovedPrefix), ct))
                 return Results.Json(new { error = "not_undoable" }, statusCode: 409);
 
             var was = p.Status;

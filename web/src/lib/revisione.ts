@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // La revisione: la prossima proposta, l'elenco e la storia di una forma. Lo stato della vista sta nell'indirizzo.
 // Solo createElement e textContent: niente di ciò che arriva dal server passa da innerHTML.
-import { api, initChrome, renderRich, checkText, errorMessage, type Me } from './traduci';
+import { api, initChrome, renderRich, checkFor, errorMessage, type Me } from './traduci';
+import { pannelloSposta, type Significato } from './sposta';
 import { LINGUE, COLORE_LINGUA } from './lingue';
 import { descriviCategoria, pezziEsempio } from './categorie';
-import { $, mk, bottone, nomeLingua, linguaTag, delParlato, giorni, giorniDa, dataCorta, dataLunga, entra } from './staff';
+import { $, mk, bottone, nomeLingua, linguaTag, delParlato, giorni, giorniDa, dataCorta, dataLunga, entra, delNome } from './staff';
 
-type Unit = { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean; example: string | null };
+type Unit = { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean; example: string | null; meanings: Significato[] };
 type Prop = {
   id: string; place: string | null; text: string; fromApp: boolean; createdAt: string; author: string; suspended: boolean; own: boolean; blocked: boolean;
   supports: number; supporters: string[]; muchLonger: boolean; check: string[];
+  warnings: string[]; near: string[]; placeLanguage: string | null; placeUnknown: boolean;
 };
 type Form = { text: string; place: string | null; fromSource: boolean };
 type Queue = { unit: Unit | null; proposals: Prop[]; approved: Form[]; pending: number; before: number; finished: boolean };
@@ -18,8 +20,8 @@ type Item = {
   project: string; allowsVariants: boolean; fromImport: boolean; fromSource: boolean; author: string; own: boolean; blocked: boolean; suspended: boolean;
 };
 type Elenco = { counts: Record<string, number>; total: number; places: string[]; authors: { id: string; name: string }[]; items: Item[] };
-type Evento = { at: string; what: string; who: string; curator: boolean; text: string; place: string | null; reason: string | null; self: boolean };
-type Storia = { language: string; text: string; unit: Unit; approved: Form[]; approvedId: string | null; fromSource: boolean; canCorrect: boolean; events: Evento[] };
+type Evento = { at: string; what: string; who: string; curator: boolean; text: string; place: string | null; reason: string | null; self: boolean; from: string | null };
+type Storia = { language: string; text: string; unit: Unit; approved: Form[]; approvedId: string | null; fromSource: boolean; canCorrect: boolean; movableId: string | null; events: Evento[] };
 type Motivo = { label: string; text: string };
 
 const params = new URLSearchParams(location.search);
@@ -114,7 +116,9 @@ function schede() {
 const skipped: string[] = [];
 let q: Queue | null = null;
 let sel = 0;
-let modo: 'decidi' | 'correggi' | 'rifiuta' = 'decidi';
+let modo: 'decidi' | 'correggi' | 'rifiuta' | 'sposta' = 'decidi';
+/** La proposta appena spostata: sul nuovo significato lo si dice. */
+let appenaSpostata = '';
 let busy = false;
 let last: string | null = null;
 let motivi: Motivo[] = [];
@@ -128,6 +132,19 @@ function setMode(m: typeof modo) {
   const p = prop();
   $('p-correggi').hidden = m !== 'correggi';
   $('p-rifiuta').hidden = m !== 'rifiuta';
+  $('p-sposta').hidden = m !== 'sposta';
+  $('b-sposta').hidden = m === 'sposta' || !q!.unit!.meanings.length;
+  if (m === 'sposta') pannelloSposta($('p-sposta'), {
+    proposta: p.id, testo: p.text, italiano: q!.unit!.text, significati: q!.unit!.meanings,
+    annulla: () => setMode('decidi'),
+    spostata: async () => {
+      // La coda segue la proposta: si vede sul nuovo significato, pronta da decidere.
+      focus = p.id;
+      appenaSpostata = p.id;
+      $('fatto').hidden = true;
+      await Promise.all([carica(), testa(me)]);
+    },
+  });
   $('decisioni').hidden = m !== 'decidi' || p.blocked;
   $('salta-box').hidden = m !== 'decidi';
   if (m === 'correggi') {
@@ -155,9 +172,9 @@ const correzione = () => { const v = $<HTMLTextAreaElement>('correzione').value;
 
 function controllaCorrezione() {
   const v = correzione();
-  const errs = checkText(q!.unit!.text, v);
+  const errs = checkFor(q!.unit!.allowsVariants, q!.unit!.text, v);
   $('err-corr').hidden = errs.length === 0;
-  $('err-corr').textContent = errs.length ? errorMessage(errs[0], q!.unit!.text, v) : '';
+  $('err-corr').textContent = errs.length ? errorMessage(errs[0], q!.unit!.text, v, q!.unit!.allowsVariants) : '';
   $<HTMLButtonElement>('ok-corr').disabled = errs.length > 0;
 }
 
@@ -224,6 +241,13 @@ async function salvaMotivi() {
 
 // ---- la scheda ---------------------------------------------------------------------------------------
 
+const AVVISI_PAROLA: Record<string, string> = {
+  digits: 'Ci sono dei numeri: controlla che sia una parola.',
+  several_forms: 'Sembrano più forme insieme: ogni forma va proposta da sola.',
+  many_words: 'Sono più di quattro parole: controlla che non sia una frase.',
+  same_as_source: 'Uguale all\'italiano: va bene se si dice davvero così.',
+};
+
 function avvisi() {
   const box = $('avvisi');
   box.textContent = '';
@@ -237,8 +261,14 @@ function avvisi() {
     else if (p.place) avviso('Stessa grafia già nell\'archivio: approvando, ', mk('b', '', p.place), ` si aggiunge alla riga di «${uguale.text}».`);
     else avviso(`Stessa grafia già nell'archivio: «${uguale.text}».`);
   }
+  if (appenaSpostata === p.id) avviso('Spostata su questo significato: controlla la frase d\'esempio e decidi.');
+  if (p.near.length) avviso('Quasi uguale a ', p.near.map((n) => `«${n}»`).join(', '), ': cambia solo per accenti, apostrofi, trattini o spazi. Controlla se è un doppione.');
+  if (p.placeLanguage && p.place)
+    avviso(mk('b', '', p.place), ` è fra i paesi ${delNome(nomeLingua(p.placeLanguage))}, e la proposta è in ${nomeLingua(lingua)}: controlla il paese.`);
+  if (p.placeUnknown) avviso(`«${p.place}» non è nell'elenco dei comuni: è un nome scritto a mano.`);
+  for (const w of p.warnings) if (AVVISI_PAROLA[w]) avviso(AVVISI_PAROLA[w]);
   if (p.muchLonger && !u.allowsVariants) avviso('Molto più lunga dell\'italiano: controlla che stia nello spazio.');
-  if (p.check.length) avviso('Attenzione: ' + errorMessage(p.check[0], u.text, p.text));
+  if (p.check.length) avviso('Attenzione: ' + errorMessage(p.check[0], u.text, p.text, u.allowsVariants));
 }
 
 function pick(i: number, fuoco = true) {
@@ -381,6 +411,7 @@ function ascoltaProssima() {
   $('ok-corr').addEventListener('click', conferma);
   $('ok-rif').addEventListener('click', conferma);
   $('correzione').addEventListener('input', controllaCorrezione);
+  $('b-sposta').addEventListener('click', () => setMode('sposta'));
   $('motivo').addEventListener('input', () => { $<HTMLButtonElement>('ok-rif').disabled = !$<HTMLTextAreaElement>('motivo').value.trim(); });
   $('modifica-motivi').addEventListener('click', () => scriviMotivi(true));
   $('lascia-motivi').addEventListener('click', () => scriviMotivi(false));
@@ -504,6 +535,7 @@ function fraseEvento(e: Evento): (Node | string)[] {
   const forma = `«${e.text}»` + (e.place ? ` da ${e.place}` : '');
   const parola = (cls: string, t: string) => mk('span', cls, t);
   switch (e.what) {
+    case 'moved': return [`Spostata qui ${forma}` + (e.from ? `: prima era in «${e.from}»` : '')];
     case 'imported': return [`Importata da una fonte scritta: ${forma}. Senza autore.`];
     case 'in_app': return [parola('s-att', 'Proposta'), `: ${forma} era già nell'app`];
     case 'proposed': return [parola('s-att', 'Proposta'), ` ${forma}`];
@@ -533,8 +565,9 @@ async function caricaStoria() {
   forme($('st-gia'), qui.map((a) => ({ ...a, fromSource: false })));
   if (!qui.length) $('st-gia').append(mk('li', '', u.allowsVariants ? 'Non è nell\'archivio.' : 'Non è nel catalogo.'));
   $('st-fonte').hidden = !storia.fromSource;
-  $('st-azioni').hidden = !storia.canCorrect;
+  azioniStoria(true);
   $('st-pannello').hidden = true;
+  $('st-p-sposta').hidden = true;
   const ul = $('st-storia');
   ul.textContent = '';
   for (const e of storia.events) {
@@ -544,9 +577,28 @@ async function caricaStoria() {
   }
 }
 
+/** Le azioni in fondo alla forma: correggere la grafia e spostare sul significato giusto, se si può. */
+function azioniStoria(si: boolean) {
+  const sposta = !!storia.movableId && storia.unit.meanings.length > 0;
+  $('st-correggi').hidden = !storia.canCorrect;
+  $('st-sposta').hidden = !sposta;
+  $('st-azioni').hidden = !si || !(storia.canCorrect || sposta);
+}
+
+function spostaStoria() {
+  azioniStoria(false);
+  const id = storia.movableId!;
+  pannelloSposta($('st-p-sposta'), {
+    proposta: id, testo: storia.text, italiano: storia.unit.text, significati: storia.unit.meanings,
+    annulla: () => { $('st-p-sposta').hidden = true; azioniStoria(true); },
+    spostata: () => { location.href = indirizzo('storia', { proposta: id, ...filtriElenco() }); },
+  });
+}
+
 function correggiApprovata(si: boolean) {
   $('st-pannello').hidden = !si;
-  $('st-azioni').hidden = si || !storia.canCorrect;
+  azioniStoria(!si);
+  $('st-p-sposta').hidden = true;
   if (!si) return;
   $('st-t-testo').textContent = `Correggi la grafia di «${storia.text}»`;
   $<HTMLTextAreaElement>('st-testo').value = storia.text;
@@ -556,9 +608,10 @@ function correggiApprovata(si: boolean) {
 
 async function salvaGrafia() {
   const text = $<HTMLTextAreaElement>('st-testo').value.trim();
-  const errs = checkText(storia.unit.text, text);
+  const parola = storia.unit.allowsVariants;
+  const errs = checkFor(parola, storia.unit.text, text);
   const errore = (m: string) => { $('st-err').textContent = m; $('st-err').hidden = false; };
-  if (errs.length) return errore(errorMessage(errs[0], storia.unit.text, text));
+  if (errs.length) return errore(errorMessage(errs[0], storia.unit.text, text, parola));
   const r = await api<{ approvedId: string }>(`/v1/proposals/${storia.approvedId}/correct`, { body: { text } });
   if (r.ok) { location.href = indirizzo('storia', { proposta: r.data.approvedId, ...filtriElenco() }); return; }
   const codice = (r.data as any)?.error;
@@ -569,6 +622,7 @@ async function salvaGrafia() {
 function ascoltaStoria() {
   $<HTMLAnchorElement>('torna').href = indirizzo('elenco', filtriElenco());
   $('st-correggi').addEventListener('click', () => correggiApprovata(true));
+  $('st-sposta').addEventListener('click', spostaStoria);
   $('st-annulla').addEventListener('click', () => correggiApprovata(false));
   $('st-ok').addEventListener('click', salvaGrafia);
   $('st-testo').addEventListener('keydown', (e) => {

@@ -141,20 +141,20 @@ public partial class VariantiApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Place_si_ripulisce_si_valida_e_negli_altri_progetti_si_ignora()
+    public async Task Il_paese_e_solo_un_comune_dell_elenco_e_negli_altri_progetti_si_ignora()
     {
         await Load(_var, _tokenVar, ("pane", 1, "Nomi"));
         await Load(_std, _tokenStd, ("pane", 1, "Nomi"));
         var (c, _) = await SignIn("a");
         var unit = await UnitId(_varId, "pane");
 
-        foreach (var bad in new[] { new string('x', 81), "a<b", "a>b" })
+        foreach (var bad in new[] { new string('x', 81), "a<b", "una frazione" })
         {
             var res = await Propose(c, unit, "[ESEMPIO] pane", bad);
             Assert.Equal(HttpStatusCode.UnprocessableEntity, res.StatusCode);
             var body = await J(res);
             Assert.Equal("invalid_text", body.GetProperty("error").GetString());
-            Assert.Equal("place", body.GetProperty("errors")[0].GetString());
+            Assert.Equal("comune", body.GetProperty("errors")[0].GetString());
         }
 
         var p1 = await Proposed(c, unit, "[ESEMPIO] pane", "  Bitti  ");
@@ -479,7 +479,7 @@ public partial class VariantiApiTests : IDisposable
         var (e, _) = await SignIn("e");
         var (cur, _) = await SignIn("c", curator: ["sdc"]);
         var p1 = await Proposed(a, unit, "[ESEMPIO] Pane", "Bitti");
-        var p2 = await Proposed(b, unit, "[ESEMPIO] pane", "Bitti 2");
+        var p2 = await Proposed(b, unit, "[ESEMPIO] pane", "Nuoro");
         await using (var db = _pg.NewDb())      // un doppione già in attesa (la proposta, ora, lo rifiuterebbe)
             await db.Proposals.Where(x => x.Id == p2).ExecuteUpdateAsync(u => u.SetProperty(x => x.Place, "bitti"));
         var p3 = await Proposed(e, unit, "[ESEMPIO] pane", "Orune");

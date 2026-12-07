@@ -114,14 +114,14 @@ public class LingueEComuniTests : IDisposable
         Assert.Equal("comune", (await J(res)).GetProperty("errors")[0].GetString());
 
         Assert.Equal(HttpStatusCode.Created, (await Propose(c, _archUnit, "sdc", "[ESEMPIO] uno", comune: "  sorso ")).StatusCode);
-        // Il testo libero di «una parola alla volta» resta, ma un comune riconosciuto prende il nome dell'elenco.
+        // Anche `place` accetta solo l'elenco, e salva il nome giusto.
         Assert.Equal(HttpStatusCode.Created, (await Propose(c, _archUnit, "sdc", "[ESEMPIO] due", place: "PORTO TORRES")).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await Propose(c, _archUnit, "sdc", "[ESEMPIO] tre", place: "una frazione")).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Propose(c, _archUnit, "sdc", "[ESEMPIO] tre", place: "una frazione")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Propose(c, _archUnit, "sdc", "[ESEMPIO] due", comune: "Porto Torres")).StatusCode);
 
         await using var db = _pg.NewDb();
         var places = await db.Proposals.Where(p => p.UnitId == _archUnit).OrderBy(p => p.CreatedAt).Select(p => p.Place).ToListAsync();
-        Assert.Equal(["Sorso", "Porto Torres", "una frazione"], places);
+        Assert.Equal(["Sorso", "Porto Torres"], places);
     }
 
     [Fact]

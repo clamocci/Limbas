@@ -105,6 +105,7 @@ public static class StaffActionKinds
     public const string InvitationAccepted = "invitation_accepted";
     public const string SelfDecision = "self_decision";
     public const string FormCorrected = "form_corrected";
+    public const string MeaningMoved = "meaning_moved";
 }
 
 /// <summary>
