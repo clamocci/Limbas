@@ -70,6 +70,10 @@ parole: ## Carica i lemmi dell'archivio nel database locale (FILE=data/archivio/
 	@docker cp "$(or $(FILE),data/archivio/lemmi-3000.tsv)" limbas-api:/tmp/parole.tsv
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-words /tmp/parole.tsv
 
+forme: ## Carica le forme in sassarese dallo standard ortografico (dopo 'make parole'); ricaricabile
+	@docker cp data/archivio/sassarese-standard.tsv limbas-api:/tmp/forme.tsv
+	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-forms /tmp/forme.tsv sdc
+
 carica: ## Carica le frasi di prova:  TOKEN=lmb_... make carica  [FILE=...] [FORCE=1]
 	@test -n "$(TOKEN)" || { echo "Manca TOKEN: prima 'make token'."; exit 1; }
 	@printf 'Authorization: Bearer %s\n' "$(TOKEN)" | curl -sS --fail-with-body -X PUT \

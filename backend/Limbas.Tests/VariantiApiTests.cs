@@ -366,6 +366,35 @@ public class VariantiApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Load_forms_approva_senza_autore_sulle_parole_esistenti_e_non_duplica()
+    {
+        var lemmi = Tsv();
+        var forme = Path.Combine(Path.GetDirectoryName(lemmi)!, "sassarese-standard.tsv");
+        var righe = File.ReadAllLines(forme).Length - 1;
+
+        async Task<WordLoader.FormsResult> Run()
+        {
+            await using var db = _pg.NewDb();
+            var loader = new WordLoader(db, new SourceImporter(db, TimeProvider.System));
+            await loader.LoadAsync(lemmi);
+            return await loader.LoadFormsAsync(forme, "sdc");
+        }
+        var prima = await Run();
+        var seconda = await Run();
+
+        Assert.Equal(0, prima.Skipped);
+        Assert.Equal(righe, prima.Added + prima.AlreadyThere);
+        Assert.Equal(0, seconda.Added);
+        Assert.Equal(righe, seconda.AlreadyThere);
+        await using var check = _pg.NewDb();
+        var cavallo = await check.Proposals.SingleAsync(p => p.Text == "cabaddu" && p.LanguageCode == "sdc");
+        Assert.Equal(ProposalStatus.Approved, cavallo.Status);
+        Assert.Equal(ProposalOrigin.Import, cavallo.Origin);
+        Assert.Null(cavallo.AuthorId);
+        Assert.True(cavallo.IsVariant);
+    }
+
+    [Fact]
     public async Task Load_words_carica_tutte_le_righe_del_tsv_e_il_rilancio_non_aggiunge_niente()
     {
         var file = Tsv();

@@ -100,6 +100,24 @@ if (args is ["load-words", var wordsFile])
     }
 }
 
+// `dotnet Limbas.Api.dll load-forms /file.tsv sdc`: forme già note da una fonte scritta, approvate (si può rilanciare).
+if (args is ["load-forms", var formsFile, var formsLanguage])
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<LimbasDb>().Database.MigrateAsync();
+    try
+    {
+        var r = await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Macondo.WordLoader>().LoadFormsAsync(formsFile, formsLanguage);
+        Console.WriteLine($"Aggiunte {r.Added}, già presenti {r.AlreadyThere}, saltate {r.Skipped}.");
+        return 0;
+    }
+    catch (Limbas.Infrastructure.Macondo.SourceException e)
+    {
+        Console.Error.WriteLine($"{e.Code}: {System.Text.Json.JsonSerializer.Serialize(e.Details)}");
+        return 1;
+    }
+}
+
 // In sviluppo e nei contenitori locali lo schema si applica da solo all'avvio.
 if (builder.Configuration.GetValue("Database:MigrateOnStartup", false))
 {
