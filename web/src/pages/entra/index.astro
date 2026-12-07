@@ -116,7 +116,8 @@ import '../../styles/traduci.css';
     const err = (id: string, msg: string) => { const e = $(id); e.textContent = msg; e.hidden = !msg; };
 
     async function sendLink(): Promise<boolean> {
-      const r = await api('/v1/auth/link', { body: { email } });
+      // `next` va nel link dell'email, così chi lo apre dalla posta torna dov'era.
+      const r = await api('/v1/auth/link', { body: rawNext ? { email, next } : { email } });
       if (r.status === 400) { err('err-email', 'Questo indirizzo non sembra giusto. Controlla e riprova.'); return false; }
       if (r.status === 429) { err('err-email', 'Troppi tentativi. Riprova fra un po\'.'); return false; }
       if (!r.ok) { err('err-email', 'Non riesco a mandare il link. Riprova fra poco.'); return false; }

@@ -23,8 +23,9 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         return e;
     }
 
-    /// <summary>Crea (se serve) l'utente e manda il link. Non dice mai se l'indirizzo esisteva già.</summary>
-    public async Task RequestLinkAsync(string normalizedEmail, CancellationToken ct)
+    /// <summary>Crea (se serve) l'utente e manda il link. Non dice mai se l'indirizzo esisteva già.
+    /// `next` (percorso locale, regola di <see cref="SocialLoginService.SafeNext"/>) finisce solo nel link, mai nel database.</summary>
+    public async Task RequestLinkAsync(string normalizedEmail, CancellationToken ct, string? next = null)
     {
         var now = clock.GetUtcNow();
         var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, ct);
@@ -54,8 +55,15 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         var baseUrl = (config["Web:BaseUrl"] ?? "http://limbas.localhost").TrimEnd('/');
         await email.SendAsync(user.Email, "Il tuo link per entrare in Limbas",
             $"Ciao,\n\nper entrare in Limbas apri questo link (vale 30 minuti e si può usare una volta sola):\n\n" +
-            $"{baseUrl}/entra/?token={token}\n\n" +
+            $"{baseUrl}/entra/?token={token}{NextParam(next)}\n\n" +
             "Se non l'hai chiesto tu, ignora questo messaggio.\n", ct);
+    }
+
+    /// <summary>`&next=…` se `next` è un percorso locale valido; altrimenti niente (si ignora).</summary>
+    private static string NextParam(string? next)
+    {
+        if (string.IsNullOrEmpty(next) || SocialLoginService.SafeNext(next) != next || next == SocialLoginService.DefaultNext) return "";
+        return "&next=" + Uri.EscapeDataString(next);
     }
 
     /// <summary>Consuma il link e apre una sessione. Restituisce il token di sessione, o null.</summary>

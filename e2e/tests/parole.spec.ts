@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { signIn, signUp, uniqueEmail } from '../helpers';
+import { linkFromMail, signIn, signUp, uniqueEmail } from '../helpers';
 
 const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
 const BASE = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
@@ -110,4 +110,25 @@ test('archivio: una parola alla volta, con il paese; forma uguale all\'italiano 
     await ritiraTutto(ctxA, run).catch(() => {});
     await ctxA.close();
   }
+});
+
+test('chi entra da /parole/ con il link dell\'email torna alla parola, non alla Home', async ({ page }) => {
+  const email = uniqueEmail('pn');
+  await page.goto('/parole/');
+  await page.getByRole('radio', { name: /Sassarese/ }).click();
+  await page.getByRole('link', { name: /Inizia/ }).click();
+  await expect(page).toHaveURL(/\/entra\/\?next=/);
+  await page.getByLabel('La tua email').fill(email);
+  await page.getByRole('button', { name: /Mandami il link/ }).click();
+  await expect(page.getByRole('heading', { name: 'Controlla la posta' })).toBeVisible();
+
+  const link = await linkFromMail(email);
+  expect(link).toContain('&next=' + encodeURIComponent('/parole/parola/?lingua=sdc'));
+  await page.goto(link);
+  await page.getByRole('button', { name: /^Entra/ }).click();
+  await expect(page.getByRole('heading', { name: 'Come vuoi farti chiamare?' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Soprannome' }).fill(`E2E pn ${Date.now().toString(36).slice(-4)}`);
+  await page.getByLabel(/Ho almeno 14 anni/).check();
+  await page.getByRole('button', { name: /Comincia a tradurre/ }).click();
+  await expect(page).toHaveURL(/\/parole\/parola\/\?lingua=sdc$/);
 });

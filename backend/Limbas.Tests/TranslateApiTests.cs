@@ -152,6 +152,38 @@ public class TranslateApiTests : IDisposable
         Assert.Contains("/entra/?token=", _mail.Sent.Last(m => m.To == email).Body);
     }
 
+    private string LinkLine(string email) =>
+        _mail.Sent.Last(m => m.To == email).Body.Split('\n').Single(l => l.Contains("/entra/?token=")).Trim();
+
+    [Fact]
+    public async Task Un_next_valido_finisce_nel_link_codificato()
+    {
+        var email = EmailFor("n");
+        await NewClient().PostAsJsonAsync("/v1/auth/link", new { email, next = "/parole/parola/?lingua=sdc" });
+        var link = LinkLine(email);
+        Assert.Matches(@"^http://limbas\.localhost/entra/\?token=lnk_[A-Za-z0-9_\-]+&next=%2Fparole%2Fparola%2F%3Flingua%3Dsdc$", link);
+    }
+
+    [Fact]
+    public async Task Un_next_malevolo_si_ignora_e_il_link_resta_come_prima()
+    {
+        foreach (var next in new[] { "//sito-cattivo.example", "/\\sito-cattivo.example", "https://sito-cattivo.example/", "javascript:alert(1)",
+                                     "/a\u0000b", "/a\nb", "parole/", "/" + new string('a', 512) })
+        {
+            var email = EmailFor("m");
+            Assert.Equal(HttpStatusCode.Accepted, (await NewClient().PostAsJsonAsync("/v1/auth/link", new { email, next })).StatusCode);
+            Assert.Matches(@"^http://limbas\.localhost/entra/\?token=lnk_[A-Za-z0-9_\-]+$", LinkLine(email));
+        }
+    }
+
+    [Fact]
+    public async Task Senza_next_il_link_e_come_prima()
+    {
+        var email = EmailFor("s");
+        await NewClient().PostAsJsonAsync("/v1/auth/link", new { email });
+        Assert.Matches(@"^http://limbas\.localhost/entra/\?token=lnk_[A-Za-z0-9_\-]+$", LinkLine(email));
+    }
+
     [Fact]
     public async Task Il_link_si_usa_una_volta_sola_e_non_dopo_la_scadenza()
     {

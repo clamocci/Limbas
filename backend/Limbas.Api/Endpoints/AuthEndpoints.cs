@@ -10,7 +10,7 @@ public static class AuthEndpoints
 {
     public const string TermsVersion = "2026-12-06-bozza";     // il testo vero è da scrivere (A5)
 
-    public record LinkRequest(string? Email);
+    public record LinkRequest(string? Email, string? Next = null);
     public record ConfirmRequest(string? Token);
     public record ProfileRequest(string? Nickname, bool ShowName, bool AcceptTerms, bool Over14);
 
@@ -20,7 +20,7 @@ public static class AuthEndpoints
         {
             var email = AuthService.NormalizeEmail(req.Email);
             if (email is null) return Results.Json(new { error = "invalid_email" }, statusCode: 400);
-            await auth.RequestLinkAsync(email, ct);
+            await auth.RequestLinkAsync(email, ct, req.Next);
             return Results.Accepted(value: new { status = "sent" });      // sempre uguale, l'email esista o no
         }).RequireRateLimiting("auth-link");
 
