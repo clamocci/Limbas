@@ -7,6 +7,7 @@ namespace Limbas.Infrastructure.Persistence;
 public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
 {
     public const string Schema = "limbas";
+    public const int LanguageCodeLength = 20;
 
     public DbSet<Language> Languages => Set<Language>();
     public DbSet<User> Users => Set<User>();
@@ -31,13 +32,17 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
         {
             e.ToTable("languages");
             e.HasKey(x => x.Code);
-            e.Property(x => x.Code).HasMaxLength(3);
+            e.Property(x => x.Code).HasMaxLength(LanguageCodeLength);
             e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Iso6393).HasMaxLength(3);
             e.HasData(
-                new Language { Code = "sdc", Name = "Sassarese", OpenForProposals = true },
-                new Language { Code = "src", Name = "Logudorese" },
-                new Language { Code = "sro", Name = "Campidanese" },
-                new Language { Code = "sdn", Name = "Gallurese" });
+                new Language { Code = "sdc", Name = "Sassarese", Iso6393 = "sdc", OpenForProposals = true },
+                new Language { Code = "src", Name = "Sardo logudorese", Iso6393 = "src" },
+                new Language { Code = "sro", Name = "Sardo campidanese", Iso6393 = "sro" },
+                new Language { Code = "sdn", Name = "Gallurese", Iso6393 = "sdn" },
+                new Language { Code = "algherese", Name = "Algherese", ArchiveOnly = true },
+                new Language { Code = "tabarchino", Name = "Tabarchino", ArchiveOnly = true },
+                new Language { Code = "nuorese", Name = "Sardo nuorese", ArchiveOnly = true });
         });
 
         b.Entity<User>(e =>
@@ -97,7 +102,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasIndex(x => x.Slug).IsUnique();
             e.HasData(
                 new Project { Id = new Guid("00000000-0000-0000-0000-00000000a001"), Slug = "macondo", Name = "Macondo" },
-                new Project { Id = new Guid("00000000-0000-0000-0000-00000000a002"), Slug = "archivio", Name = "Archivio delle parole", AllowsVariants = true });
+                new Project { Id = new Guid("00000000-0000-0000-0000-00000000a002"), Slug = "archivio", Name = "Archivio delle parole", AllowsVariants = true, AllLanguages = true });
         });
 
         b.Entity<Unit>(e =>
@@ -160,7 +165,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
         b.Entity<Skip>(e =>
         {
             e.ToTable("skips");
-            e.Property(x => x.LanguageCode).HasMaxLength(3);
+            e.Property(x => x.LanguageCode).HasMaxLength(LanguageCodeLength);
             e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode);
             e.HasIndex(x => new { x.UnitId, x.LanguageCode, x.UserId }).IsUnique();
             e.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId);

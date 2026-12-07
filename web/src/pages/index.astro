@@ -6,26 +6,28 @@
 import Base from '../layouts/Base.astro';
 import { SARDEGNA_PATH } from '../lib/sardegna-path.ts';
 import { projectSardegna } from '../lib/sardegna-projection.ts';
+import { COLORE_LINGUA, NOME_LINGUA } from '../lib/lingue.ts';
 
 // Scena della mappa: le stesse misure del mockup.
 const W = 1120, H = 476, S = 0.7;
 const OX = (W - 360 * S) / 2, OY = (H - 664.5 * S) / 2;
 
-// chiave, nome, come si chiama da sé, luoghi, colore, lon, lat, lato, y dell'etichetta
+// chiave (quella del server), come si chiama da sé, luoghi, lon, lat, lato, y dell'etichetta. Nome e colore: lib/lingue.ts.
+// I paesi scritti qui sono anche gli unici a cui il sito associa una lingua (data/seed/costruisci-comuni.py).
 const lingue = [
-  { k: 'sdc', nome: 'Sassarese', da: 'sassaresu', luoghi: 'Sassari, Porto Torres, Sorso', c: '#6E7331', lon: 8.50, lat: 40.78, lato: 'l', y: 84 },
-  { k: 'alg', nome: 'Algherese', da: 'alguerés', luoghi: 'Alghero', c: '#2E6B66', lon: 8.32, lat: 40.565, lato: 'l', y: 190 },
-  { k: 'log', nome: 'Sardo logudorese', da: 'sardu logudoresu', luoghi: 'Ozieri, Bonorva, Macomer, Bosa', c: '#A9522C', lon: 8.90, lat: 40.45, lato: 'l', y: 296 },
-  { k: 'tab', nome: 'Tabarchino', da: 'tabarchin', luoghi: 'Carloforte, Calasetta', c: '#34557F', lon: 8.31, lat: 39.15, lato: 'l', y: 400 },
-  { k: 'gal', nome: 'Gallurese', da: 'gadduresu', luoghi: 'Tempio, La Maddalena, Arzachena', c: '#9A7526', lon: 9.20, lat: 40.95, lato: 'r', y: 66 },
-  { k: 'nuo', nome: 'Sardo nuorese', da: 'sardu nugoresu', luoghi: 'Nuoro, Orgosolo, Orune, Barbagia', c: '#6B3FA0', lon: 9.30, lat: 40.30, lato: 'r', y: 200 },
-  { k: 'cam', nome: 'Sardo campidanese', da: 'sardu campidanesu', luoghi: 'Cagliari, Oristano, Campidano, Ogliastra', c: '#7A4257', lon: 8.95, lat: 39.55, lato: 'r', y: 400 },
+  { k: 'sdc', da: 'sassaresu', luoghi: 'Sassari, Porto Torres, Sorso', lon: 8.50, lat: 40.78, lato: 'l', y: 84 },
+  { k: 'algherese', da: 'alguerés', luoghi: 'Alghero', lon: 8.32, lat: 40.565, lato: 'l', y: 190 },
+  { k: 'src', da: 'sardu logudoresu', luoghi: 'Ozieri, Bonorva, Macomer, Bosa', lon: 8.90, lat: 40.45, lato: 'l', y: 296 },
+  { k: 'tabarchino', da: 'tabarchin', luoghi: 'Carloforte, Calasetta', lon: 8.31, lat: 39.15, lato: 'l', y: 400 },
+  { k: 'sdn', da: 'gadduresu', luoghi: 'Tempio, La Maddalena, Arzachena', lon: 9.20, lat: 40.95, lato: 'r', y: 66 },
+  { k: 'nuorese', da: 'sardu nugoresu', luoghi: 'Nuoro, Orgosolo, Orune, Barbagia', lon: 9.30, lat: 40.30, lato: 'r', y: 200 },
+  { k: 'sro', da: 'sardu campidanesu', luoghi: 'Cagliari, Oristano, Campidano, Ogliastra', lon: 8.95, lat: 39.55, lato: 'r', y: 400 },
 ].map((l) => {
   const p = projectSardegna(l.lon, l.lat);
   const X = (OX + p.x * S).toFixed(1), Y = (OY + p.y * S).toFixed(1);
   const lx = l.lato === 'l' ? 318 : W - 318;
   const mid = lx + (l.lato === 'l' ? 46 : -46);
-  return { ...l, X, Y, punti: `${lx},${l.y} ${mid},${l.y} ${X},${Y}`, top: ((l.y / H) * 100).toFixed(2) };
+  return { ...l, nome: NOME_LINGUA[l.k], c: COLORE_LINGUA[l.k], X, Y, punti: `${lx},${l.y} ${mid},${l.y} ${X},${Y}`, top: ((l.y / H) * 100).toFixed(2) };
 });
 const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 ---
@@ -76,7 +78,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
           <h3 class="lemma"><a id="v-lemma"></a></h3>
           <div class="cat" id="v-cat"></div>
           <table class="forme"><tbody id="v-forme"></tbody></table>
-          <a class="vai" href="/parole/">Aggiungi come la dici tu <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
+          <a class="vai" id="v-aggiungi" href="/parole/">Aggiungi come la dici tu <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
         </div>
         <div id="vetrina-vuota" hidden>
           <p class="invito">Nessuna parola è ancora tradotta: l'archivio comincia adesso, e le prime parole le scrive chi le parla.</p>
@@ -281,6 +283,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
   <script>
     import { api } from '../lib/traduci';
+    import { COLORE_LINGUA } from '../lib/lingue';
 
     type Form = { text: string; language: string; languageName: string; place: string | null };
     type Entry = { italian: string; category: string; forms: Form[] };
@@ -293,9 +296,8 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       macondo: { language: string; languageName: string; approved: number; total: number } | null;
     };
 
-    // Colori delle lingue del server (gli stessi della mappa); una lingua nuova prende il grigio.
-    const COLORE: Record<string, string> = { sdc: '#6E7331', sdn: '#9A7526', src: '#A9522C', sro: '#7A4257' };
-    const colore = (code: string) => COLORE[code] ?? '#6B655C';
+    // Colori delle lingue del server (gli stessi della mappa); una lingua sconosciuta prende il grigio.
+    const colore = (code: string) => COLORE_LINGUA[code] ?? '#6B655C';
     const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
     // Solo createElement e textContent: i dati del server non passano mai da innerHTML.
@@ -467,6 +469,8 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       if (f && f.forms.length) {
         $('v-lemma').textContent = f.italian;
         $<HTMLAnchorElement>('v-lemma').href = pagina(f.italian);
+        // «Aggiungi come la dici tu» apre il modulo di questa parola.
+        $<HTMLAnchorElement>('v-aggiungi').href = pagina(f.italian) + '&aggiungi=1';
         $('v-cat').textContent = f.category;
         const tb = $('v-forme');
         for (const x of f.forms)

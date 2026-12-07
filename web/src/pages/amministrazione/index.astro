@@ -46,7 +46,8 @@ import '../../styles/traduci.css';
         const tr = document.createElement('tr');
         const act = document.createElement('td');
         act.append(btn('Togli', async () => { await api(`/v1/admin/curators/${c.userId}/${c.language}`, { method: 'DELETE' }); loadCur(); }));
-        tr.append(cell(c.nickname ? `${c.nickname} (${c.email})` : c.email), cell(c.language), act);
+        const nome = r.data.languages.find((l: { code: string }) => l.code === c.language)?.name ?? c.language;
+        tr.append(cell(c.nickname ? `${c.nickname} (${c.email})` : c.email), cell(nome), act);
         body.append(tr);
       }
     }

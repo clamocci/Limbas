@@ -29,7 +29,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("LanguageCode")
-                        .HasColumnType("character varying(3)");
+                        .HasColumnType("character varying(20)");
 
                     b.HasKey("UserId", "LanguageCode");
 
@@ -120,6 +120,13 @@ namespace Limbas.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Limbas.Domain.Language", b =>
                 {
                     b.Property<string>("Code")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("ArchiveOnly")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Iso6393")
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
@@ -142,25 +149,54 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         new
                         {
                             Code = "sdc",
+                            ArchiveOnly = false,
+                            Iso6393 = "sdc",
                             Name = "Sassarese",
                             OpenForProposals = true
                         },
                         new
                         {
                             Code = "src",
-                            Name = "Logudorese",
+                            ArchiveOnly = false,
+                            Iso6393 = "src",
+                            Name = "Sardo logudorese",
                             OpenForProposals = false
                         },
                         new
                         {
                             Code = "sro",
-                            Name = "Campidanese",
+                            ArchiveOnly = false,
+                            Iso6393 = "sro",
+                            Name = "Sardo campidanese",
                             OpenForProposals = false
                         },
                         new
                         {
                             Code = "sdn",
+                            ArchiveOnly = false,
+                            Iso6393 = "sdn",
                             Name = "Gallurese",
+                            OpenForProposals = false
+                        },
+                        new
+                        {
+                            Code = "algherese",
+                            ArchiveOnly = true,
+                            Name = "Algherese",
+                            OpenForProposals = false
+                        },
+                        new
+                        {
+                            Code = "tabarchino",
+                            ArchiveOnly = true,
+                            Name = "Tabarchino",
+                            OpenForProposals = false
+                        },
+                        new
+                        {
+                            Code = "nuorese",
+                            ArchiveOnly = true,
+                            Name = "Sardo nuorese",
                             OpenForProposals = false
                         });
                 });
@@ -200,6 +236,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AllLanguages")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("AllowsVariants")
                         .HasColumnType("boolean");
 
@@ -228,6 +267,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-0000-0000-00000000a001"),
+                            AllLanguages = false,
                             AllowsVariants = false,
                             Name = "Macondo",
                             Slug = "macondo"
@@ -235,6 +275,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-0000-0000-00000000a002"),
+                            AllLanguages = true,
                             AllowsVariants = true,
                             Name = "Archivio delle parole",
                             Slug = "archivio"
@@ -267,7 +308,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("LanguageCode")
                         .IsRequired()
-                        .HasColumnType("character varying(3)");
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Origin")
                         .IsRequired()
@@ -387,8 +428,8 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("LanguageCode")
                         .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("character varying(3)");
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<DateTimeOffset>("SkippedAt")
                         .HasColumnType("timestamp with time zone");

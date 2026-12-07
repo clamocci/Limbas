@@ -22,3 +22,13 @@ Note nella colonna `nota`: `volgare`; `grammaticale` (parole che le lingue di Sa
 - **Non c'è il significato**: «porta» (nome) e «porta» (verbo) sono righe diverse, ma «tipo» o «carta» hanno più sensi dentro la stessa categoria. Il significato lo aggiunge chi cura l'archivio.
 - La ripartizione delle forme ambigue è una stima, non un'analisi grammaticale. Le righe `categoria incerta` vanno guardate a mano.
 - Morph-it! è del 2009: mancano parole nuove (smartphone, selfie) e qualche forma.
+
+# Esempi d'uso dei significati (`esempi-significati.tsv`)
+
+**Da rileggere.** Per ogni parola che in `lemmi-3000.tsv` ha più categorie (72 parole, 146 righe) un esempio **italiano**
+di uso quotidiano, con la parola fra asterischi: il sito lo mostra evidenziata nella pagina della parola, per far
+scegliere il significato. Nessuna frase sarda.
+
+Colonne: `lemma`, `categoria`, `esempio`, `nota`. Dove `esempio` è vuoto la categoria non ha un uso sensato (lo dice la
+nota): il sito mostra solo il nome grammaticale. Le righe con una nota sono quelle da guardare per prime.
+Il file è incluso nell'API quando si costruisce: dopo una modifica serve ricostruire (`make up-app`).

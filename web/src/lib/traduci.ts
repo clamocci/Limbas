@@ -189,4 +189,4 @@ export function insertAtCursor(area: HTMLTextAreaElement, ins: string): void {
   area.dispatchEvent(new Event('input'));
 }
 
-export const LANG_COLOR: Record<string, string> = { sdc: '#6E7331', src: '#A9522C', sro: '#A9522C', sdn: '#9A7526' };
+export { COLORE_LINGUA as LANG_COLOR } from './lingue';

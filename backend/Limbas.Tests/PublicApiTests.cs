@@ -116,6 +116,45 @@ public class PublicApiTests : IDisposable
     // ---- home -----------------------------------------------------------------------------
 
     [Fact]
+    public async Task Parola_con_piu_significati_porta_id_ed_esempio_d_uso_e_con_uno_solo_nessun_esempio()
+    {
+        var det = Unit("questo", "determinante");
+        var pro = Unit("questo", "pronome");
+        var solo = Unit("cavallo", "nome m");
+
+        var (res, json, _) = await Get("/v1/word?it=questo");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var due = json.GetProperty("results").EnumerateArray().ToList();
+        Assert.Equal([det, pro], due.Select(r => r.GetProperty("unitId").GetGuid()));
+        Assert.Equal("*questo* libro è mio", due[0].GetProperty("example").GetString());
+        Assert.Equal("preferisco *questo*", due[1].GetProperty("example").GetString());
+
+        var uno = (await Get("/v1/word?it=cavallo")).Json.GetProperty("results")[0];
+        Assert.Equal(solo, uno.GetProperty("unitId").GetGuid());
+        Assert.Equal(JsonValueKind.Null, uno.GetProperty("example").ValueKind);
+    }
+
+    [Fact]
+    public async Task Le_lingue_e_i_comuni_sono_pubblici()
+    {
+        var lingue = (await Get("/v1/languages")).Json.EnumerateArray().ToList();
+        Assert.Equal(7, lingue.Count);
+        var comuni = (await Get("/v1/comuni")).Json.EnumerateArray().ToList();
+        Assert.Equal(377, comuni.Count);
+        var sorso = comuni.Single(c => c.GetProperty("name").GetString() == "Sorso");
+        Assert.Equal("sdc", sorso.GetProperty("language").GetString());
+        Assert.Equal(JsonValueKind.Null, comuni.Single(c => c.GetProperty("name").GetString() == "Bitti").GetProperty("language").ValueKind);
+    }
+
+    [Fact]
+    public async Task La_home_di_macondo_resta_in_sassarese_anche_con_le_lingue_dell_archivio()
+    {
+        Unit("Ciao", "", Macondo);
+        var m = (await Home()).Json.GetProperty("macondo");
+        Assert.Equal("sdc", m.GetProperty("language").GetString());
+    }
+
+    [Fact]
     public async Task Parola_tutte_le_categorie_e_solo_le_forme_approvate()
     {
         var nome = Unit("porta", "nome f");
@@ -230,7 +269,7 @@ public class PublicApiTests : IDisposable
         Assert.Equal("Anna", all[0].GetProperty("name").GetString());
         Assert.Equal(5, all[0].GetProperty("approved").GetInt32());
         Assert.Equal("src", all[0].GetProperty("language").GetString());
-        Assert.Equal("Logudorese", all[0].GetProperty("languageName").GetString());
+        Assert.Equal("Sardo logudorese", all[0].GetProperty("languageName").GetString());
         var anMese = lb.GetProperty("month").EnumerateArray().Single(e => e.GetProperty("name").GetString() == "Anna");
         Assert.Equal("sdc", anMese.GetProperty("language").GetString());
         Assert.Equal("Sassarese", anMese.GetProperty("languageName").GetString());
@@ -359,7 +398,7 @@ public class PublicApiTests : IDisposable
         Assert.Equal("Sorso", forms[0].GetProperty("place").GetString());
         Assert.Equal(JsonValueKind.Null, forms[1].GetProperty("place").ValueKind);
         Assert.Equal("src", forms[2].GetProperty("language").GetString());
-        Assert.Equal("Logudorese", forms[2].GetProperty("languageName").GetString());
+        Assert.Equal("Sardo logudorese", forms[2].GetProperty("languageName").GetString());
     }
 
     [Fact]

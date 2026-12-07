@@ -89,7 +89,7 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
     {
         var byKey = units.Where(u => u.Active).SelectMany(u => u.Keys.Select(k => (Key: (k.App, k.Key), Unit: u)))
             .ToDictionary(x => x.Key, x => x.Unit);
-        var languages = await db.Languages.Select(l => l.Code).ToHashSetAsync(ct);
+        var languages = (await db.Languages.AsNoTracking().ToListAsync(ct)).Where(l => l.ListedIn(project)).Select(l => l.Code).ToHashSet();
         var unitIds = units.Select(u => u.Id).ToList();
         var known = (await db.Proposals.Where(x => unitIds.Contains(x.UnitId))
             .Select(x => new { x.UnitId, x.LanguageCode, x.Text }).ToListAsync(ct))

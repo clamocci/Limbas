@@ -15,7 +15,8 @@ public class CatalogBuilder(LimbasDb db)
     public async Task<CatalogResponse?> BuildAsync(string slug, string language, CancellationToken ct)
     {
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
-        if (project is null || !await db.Languages.AnyAsync(l => l.Code == language, ct)) return null;
+        var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == language, ct);
+        if (project is null || lang is null || !lang.ListedIn(project)) return null;
 
         var approved = await (
             from p in db.Proposals

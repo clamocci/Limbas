@@ -166,7 +166,8 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
         const r = await api(`/v1/projects/${progetto}/progress`);
         if (!r.ok) throw new Error();
         langs = r.data.languages;
-        current = langs.find((l) => l.open)?.code ?? current;
+        // Il sassarese resta la scelta di partenza; se fosse chiuso, la prima lingua aperta.
+        current = (langs.find((l) => l.open && l.code === current) ?? langs.find((l) => l.open))?.code ?? current;
       } catch {
         $('errore-rete').hidden = false;
       }

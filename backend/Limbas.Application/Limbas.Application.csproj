@@ -6,6 +6,12 @@
     <ProjectReference Include="..\Limbas.Contracts\Limbas.Contracts.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Elenchi fissi tenuti in data/: i comuni della Sardegna e gli esempi d'uso italiani. -->
+    <EmbeddedResource Include="..\..\data\seed\comuni-sardegna.tsv" LogicalName="comuni-sardegna.tsv" />
+    <EmbeddedResource Include="..\..\data\archivio\esempi-significati.tsv" LogicalName="esempi-significati.tsv" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

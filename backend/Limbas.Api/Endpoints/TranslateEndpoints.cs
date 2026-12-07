@@ -13,7 +13,8 @@ public static class TranslateEndpoints
     public const int MaxProposalsPerHour = 120;
     public const int MaxPlaceLength = 80;
 
-    public record ProposalRequest(string? Language, string? Text, string? Place = null);
+    /// <summary>`Comune`: il paese scelto dall'elenco dei comuni (si rifiuta ciò che non c'è). `Place`: testo libero della pagina «una parola alla volta».</summary>
+    public record ProposalRequest(string? Language, string? Text, string? Place = null, string? Comune = null);
     public record SkipRequest(string? Language);
 
     public static void MapTranslate(this IEndpointRouteBuilder app)
@@ -26,7 +27,7 @@ public static class TranslateEndpoints
 
             var units = await db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active)
                 .Select(u => new { u.Id, u.Section }).ToListAsync(ct);
-            var languages = await db.Languages.AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct);
+            var languages = (await db.Languages.AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct)).Where(l => l.ListedIn(project)).ToList();
             var proposals = await db.Proposals.AsNoTracking()
                 .Where(p => db.Units.Any(u => u.Id == p.UnitId && u.ProjectId == project.Id && u.Active)
                             && (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Pending))
@@ -43,10 +44,10 @@ public static class TranslateEndpoints
                     .Select(g => new { name = g.Key, total = g.Count(), approved = g.Count(u => approved.Contains(u.Id)) });
                 result.Add(new
                 {
-                    code = l.Code, name = l.Name, open = l.OpenForProposals,
+                    code = l.Code, name = l.Name, open = l.OpenIn(project),
                     total = units.Count, approved = approved.Count, pending = pending.Except(approved).Count(),
                     sections,
-                    contributors = l.OpenForProposals ? await catalog.ContributorsAsync(project.Id, l.Code, ct) : [],
+                    contributors = l.OpenIn(project) ? await catalog.ContributorsAsync(project.Id, l.Code, ct) : [],
                 });
             }
             return Results.Ok(new { project = project.Slug, languages = result });
@@ -60,8 +61,8 @@ public static class TranslateEndpoints
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
             var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == language, ct);
-            if (project is null || lang is null) return Results.NotFound(new { error = "not_found" });
-            if (!lang.OpenForProposals) return Results.Json(new { error = "language_closed" }, statusCode: 403);
+            if (project is null || lang is null || !lang.ListedIn(project)) return Results.NotFound(new { error = "not_found" });
+            if (!lang.OpenIn(project)) return Results.Json(new { error = "language_closed" }, statusCode: 403);
 
             // Con le varianti una parola resta proponibile anche se ha già una forma approvata; non lo è più per chi ha già una sua proposta (in attesa o approvata).
             var variants = project.AllowsVariants;
@@ -125,13 +126,15 @@ public static class TranslateEndpoints
             var unit = await db.Units.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.Active, ct);
             var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == (req.Language ?? ""), ct);
             if (unit is null || lang is null) return Results.NotFound(new { error = "not_found" });
-            if (!lang.OpenForProposals) return Results.Json(new { error = "language_closed" }, statusCode: 403);
+            var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == unit.ProjectId, ct);
+            if (!lang.ListedIn(project)) return Results.NotFound(new { error = "not_found" });
+            if (!lang.OpenIn(project)) return Results.Json(new { error = "language_closed" }, statusCode: 403);
 
             var now = clock.GetUtcNow();
             if (await db.Proposals.CountAsync(p => p.AuthorId == user!.Id && p.CreatedAt > now.AddHours(-1), ct) >= MaxProposalsPerHour)
                 return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
 
-            var variants = await db.Projects.AsNoTracking().Where(p => p.Id == unit.ProjectId).Select(p => p.AllowsVariants).SingleAsync(ct);
+            var variants = project.AllowsVariants;
             var check = TextRules.Check(unit.Text, req.Text ?? "");
             if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
             if (!variants && check.Normalized == TextRules.Normalize(unit.Text))
@@ -144,6 +147,13 @@ public static class TranslateEndpoints
                 place = (req.Place ?? "").Trim();
                 if (place.Length > MaxPlaceLength || place.Contains('<') || place.Contains('>'))
                     return Results.Json(new { error = "invalid_text", errors = new[] { "place" } }, statusCode: 422);
+                if (!string.IsNullOrWhiteSpace(req.Comune))
+                {
+                    place = Comuni.Find(req.Comune)?.Name;
+                    if (place is null) return Results.Json(new { error = "invalid_text", errors = new[] { "comune" } }, statusCode: 422);
+                }
+                // Un comune scritto a mano prende il nome dell'elenco, così il doppione si riconosce.
+                else place = Comuni.Find(place)?.Name ?? place;
                 if (place.Length == 0) place = null;
             }
 
@@ -174,8 +184,7 @@ public static class TranslateEndpoints
             var (user, error) = await CompleteUser(ctx, auth);
             if (error is not null) return error;
             var language = req.Language ?? "";
-            if (!await db.Units.AnyAsync(u => u.Id == id && u.Active, ct) || !await db.Languages.AnyAsync(l => l.Code == language && l.OpenForProposals, ct))
-                return Results.NotFound(new { error = "not_found" });
+            if (!await OpenFor(db, id, language, ct)) return Results.NotFound(new { error = "not_found" });
             var now = clock.GetUtcNow();
             var updated = await db.Skips.Where(s => s.UnitId == id && s.LanguageCode == language && s.UserId == user!.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.SkippedAt, now), ct);
@@ -194,8 +203,7 @@ public static class TranslateEndpoints
             var p = await db.Proposals.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
             if (p is null) return Results.NotFound(new { error = "not_found" });
             if (p.Status != ProposalStatus.Pending) return Results.Json(new { error = "not_pending" }, statusCode: 409);
-            if (!await db.Languages.AnyAsync(l => l.Code == p.LanguageCode && l.OpenForProposals, ct)
-                || !await db.Units.AnyAsync(u => u.Id == p.UnitId && u.Active, ct))
+            if (!await OpenFor(db, p.UnitId, p.LanguageCode, ct))
                 return Results.Json(new { error = "not_available" }, statusCode: 409);
             if (p.AuthorId == user!.Id) return Results.Json(new { error = "own_proposal" }, statusCode: 403);
             if (!await db.Supports.AnyAsync(s => s.ProposalId == id && s.UserId == user.Id, ct))
@@ -259,12 +267,24 @@ public static class TranslateEndpoints
                               }).ToListAsync(ct);
             return Results.Ok(mine.Select(p => new
             {
-                id = p.Id, project = p.Project, place = p.Place, unitText = p.UnitText, context = p.Context, language = p.LanguageCode, text = p.Text,
+                id = p.Id, unitId = p.UnitId, project = p.Project, place = p.Place, unitText = p.UnitText, context = p.Context, language = p.LanguageCode, text = p.Text,
                 status = p.Corrected != null ? "approved_corrected" : p.Status.ToString().ToLowerInvariant(),
                 correctedText = p.Corrected, rejectionReason = p.RejectionReason, createdAt = p.CreatedAt,
                 supports = p.Supports, nameHidden = p.AuthorNameHidden,
             }));
         });
+    }
+
+    /// <summary>La frase è attiva e il suo progetto accetta proposte in quella lingua.</summary>
+    private static async Task<bool> OpenFor(LimbasDb db, Guid unitId, string language, CancellationToken ct)
+    {
+        var project = await (from u in db.Units.AsNoTracking()
+                             join p in db.Projects on u.ProjectId equals p.Id
+                             where u.Id == unitId && u.Active
+                             select p).SingleOrDefaultAsync(ct);
+        if (project is null) return false;
+        var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == language, ct);
+        return lang is not null && lang.OpenIn(project);
     }
 
     /// <summary>Scrivere richiede un profilo completo (soprannome e consenso).</summary>

@@ -29,6 +29,11 @@ public static class PublicEndpoints
 
     public record Form(string Text, string Language, string LanguageName, string? Place);
     public record Entry(string Italian, string Category, IReadOnlyList<Form> Forms);
+    /// <summary>
+    /// Un significato nella pagina di una parola: serve l'id della frase per proporre.
+    /// `Example` è un uso italiano con la parola fra asterischi, solo per le parole con più categorie (null se non c'è).
+    /// </summary>
+    public record Meaning(Guid UnitId, string Italian, string Category, string? Example, IReadOnlyList<Form> Forms);
     public record Latest(string Italian, string Text, string Language, string LanguageName, string? Place, DateTimeOffset ApprovedAt);
     /// <summary>Una persona in classifica, con la lingua in cui ha più frasi approvate nel periodo.</summary>
     public record Leader(string Name, int Approved, string Language, string LanguageName);
@@ -92,7 +97,26 @@ public static class PublicEndpoints
                 .OrderBy(u => u.Context).Select(u => u.Id).ToListAsync(ct);
             if (ids.Count == 0) return Results.NotFound(new { error = "unknown_word" });
             Cache(ctx);
-            return Results.Ok(new { results = await Entries(db, ids, ct) });
+            var entries = await Entries(db, ids, ct);
+            return Results.Ok(new
+            {
+                results = entries.Select((e, i) => new Meaning(ids[i], e.Italian, e.Category,
+                    ids.Count > 1 ? Examples.Find(e.Italian, e.Category) : null, e.Forms)),
+            });
+        });
+
+        // Le lingue (chiave e nome) e i comuni della Sardegna: elenchi fissi, uguali per tutti.
+        group.MapGet("/languages", async (HttpContext ctx, LimbasDb db, CancellationToken ct) =>
+        {
+            Cache(ctx);
+            return Results.Ok(await db.Languages.AsNoTracking().OrderBy(l => l.Name)
+                .Select(l => new { code = l.Code, name = l.Name, iso = l.Iso6393 }).ToListAsync(ct));
+        });
+
+        group.MapGet("/comuni", (HttpContext ctx) =>
+        {
+            Cache(ctx);
+            return Results.Ok(Comuni.All.Select(c => new { name = c.Name, province = c.Province, language = c.Language }));
         });
     }
 
@@ -161,7 +185,7 @@ public static class PublicEndpoints
 
         object? macondo = null;
         var macondoId = await ProjectId(db, MacondoSlug, ct);
-        var lang = await db.Languages.AsNoTracking().Where(l => l.OpenForProposals).OrderBy(l => l.Code).FirstOrDefaultAsync(ct);
+        var lang = await db.Languages.AsNoTracking().Where(l => l.OpenForProposals && !l.ArchiveOnly).OrderBy(l => l.Code).FirstOrDefaultAsync(ct);
         if (lang is not null)
         {
             var units = db.Units.AsNoTracking().Where(u => u.ProjectId == macondoId && u.Active);

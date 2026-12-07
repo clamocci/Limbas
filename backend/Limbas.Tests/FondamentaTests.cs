@@ -38,9 +38,13 @@ public class FondamentaTests(PostgresFixture pg)
     {
         await using var db = pg.NewDb();
         var lingue = await db.Languages.OrderBy(l => l.Code).ToListAsync();
-        Assert.Equal(["sdc", "sdn", "src", "sro"], lingue.Select(l => l.Code));
+        Assert.Equal(["algherese", "nuorese", "sdc", "sdn", "src", "sro", "tabarchino"], lingue.Select(l => l.Code).Order(StringComparer.Ordinal));
+        Assert.Equal(["Algherese", "Gallurese", "Sardo campidanese", "Sardo logudorese", "Sardo nuorese", "Sassarese", "Tabarchino"],
+            lingue.Select(l => l.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["algherese", "nuorese", "tabarchino"], lingue.Where(l => l.Iso6393 == null).Select(l => l.Code).Order(StringComparer.Ordinal));
         Assert.Equal(["sdc"], lingue.Where(l => l.OpenForProposals).Select(l => l.Code));
-        Assert.True(await db.Projects.AnyAsync(p => p.Slug == "macondo"));
+        Assert.False((await db.Projects.SingleAsync(p => p.Slug == "macondo")).AllLanguages);
+        Assert.True((await db.Projects.SingleAsync(p => p.Slug == "archivio")).AllLanguages);
     }
 
     [Fact]

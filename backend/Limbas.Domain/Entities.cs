@@ -6,10 +6,22 @@ public enum ProposalOrigin { User, Import }
 
 public class Language
 {
-    public string Code { get; set; } = "";          // ISO 639-3: sdc, src, sro, sdn
+    /// <summary>Chiave interna. Per le prime quattro coincide col codice ISO (sdc, src, sro, sdn); le altre non ne hanno uno proprio.</summary>
+    public string Code { get; set; } = "";
     public string Name { get; set; } = "";
+    /// <summary>Codice ISO 639-3, per i dati aperti; null se la lingua non ne ha uno suo.</summary>
+    public string? Iso6393 { get; set; }
+    /// <summary>Aperta alle proposte nei progetti delle app (Macondo). Nell'archivio sono aperte tutte.</summary>
     public bool OpenForProposals { get; set; }
+    /// <summary>Esiste solo nell'archivio: nei progetti delle app non compare.</summary>
+    public bool ArchiveOnly { get; set; }
     public string? OrthographyRules { get; set; }
+
+    /// <summary>La lingua compare nel catalogo e nell'avanzamento del progetto?</summary>
+    public bool ListedIn(Project project) => project.AllLanguages || !ArchiveOnly;
+
+    /// <summary>Il progetto accetta proposte in questa lingua (anche senza un curatore)?</summary>
+    public bool OpenIn(Project project) => project.AllLanguages || (!ArchiveOnly && OpenForProposals);
 }
 
 public class User
@@ -76,6 +88,8 @@ public class Project
     public string? SourceRevision { get; set; }
     /// <summary>Più forme valide per la stessa frase (parole con le loro varianti): più approvate insieme, forma uguale all'italiano ammessa, «dove si dice».</summary>
     public bool AllowsVariants { get; set; }
+    /// <summary>Tutte le lingue sono elencate e aperte alle proposte (l'archivio).</summary>
+    public bool AllLanguages { get; set; }
 }
 
 public class Unit

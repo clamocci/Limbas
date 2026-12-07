@@ -11,6 +11,11 @@ import '../../styles/traduci.css';
     </div>
     <p class="errore" id="errore" role="alert" style="margin-top:16px;" hidden></p>
 
+    <div class="scegli-lingua" id="scegli-lingua" hidden>
+      <label class="etichetta" for="lingua">Lingua da rivedere</label>
+      <select id="lingua"></select>
+    </div>
+
     <div id="lavoro" hidden>
       <div class="cima">
         <div class="occhiello" style="color:var(--inchiostro);" id="titolo-lingua">Revisione</div>
@@ -64,7 +69,7 @@ import '../../styles/traduci.css';
             <label class="etichetta" for="motivo">Perché la rifiuti? <span class="chi"></span> lo leggerà</label>
             <div class="motivi">
               <button type="button" data-motivo="Dice un'altra cosa rispetto all'italiano.">Dice un'altra cosa</button>
-              <button type="button" data-motivo="La grafia non segue le regole del sassarese.">Grafia</button>
+              <button type="button" id="motivo-grafia" data-motivo="">Grafia</button>
               <button type="button" data-motivo="Sembra un'altra lingua, non quella richiesta.">Non è la lingua giusta</button>
               <button type="button" data-motivo="Troppo lunga per lo spazio che c'è nell'app.">Troppo lunga</button>
             </div>
@@ -80,13 +85,20 @@ import '../../styles/traduci.css';
 
     <div id="finita" class="stretta" style="margin:0 auto; text-align:center; padding:80px 0 24px;" hidden>
       <h1 class="titolo">Hai deciso tutto.</h1>
-      <p class="intro">Non ci sono altre proposte da guardare. Le nuove arrivano qui da sole.</p>
+      <p class="intro">In questa lingua non ci sono altre proposte da guardare. Le nuove arrivano qui da sole.</p>
       <a class="btn btn-vuoto" href="/traduci/">Torna a Traduci Macondo</a>
     </div>
   </div>
 
+  <style>
+    .scegli-lingua { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding-top: 20px; }
+    .scegli-lingua .etichetta { margin: 0; }
+    .scegli-lingua select { min-height: 44px; min-width: 220px; max-width: 100%; border: none; border-bottom: 1.5px solid var(--inchiostro); background: transparent; font: inherit; font-size: 16px; color: var(--inchiostro); }
+  </style>
+
   <script>
     import { api, initChrome, renderRich, checkText, errorMessage } from '../../lib/traduci';
+    import { NOME_LINGUA } from '../../lib/lingue';
 
     type Prop = { id: string; place: string | null; text: string; fromApp: boolean; author: string; supports: number; supporters: string[]; muchLonger: boolean; check: string[] };
     type Queue = { unit: { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean } | null; proposals: Prop[];
@@ -94,7 +106,8 @@ import '../../styles/traduci.css';
 
     const $ = (id: string) => document.getElementById(id)!;
     const params = new URLSearchParams(location.search);
-    const lingua = params.get('lingua') ?? 'sdc';
+    let lingua = params.get('lingua') ?? 'sdc';
+    const nomeLingua = () => NOME_LINGUA[lingua] ?? lingua;
     const cerca = params.get('q') ?? '';
     const skipped: string[] = [];
     let q: Queue | null = null;
@@ -156,7 +169,7 @@ import '../../styles/traduci.css';
       if (finished) return;
       const u = q!.unit!;
       sel = 0;
-      $('titolo-lingua').textContent = `Revisione · ${lingua}`;
+      $('titolo-lingua').textContent = `Revisione · ${nomeLingua()}`;
       $('conteggi').textContent = `${q!.remaining} ${q!.remaining === 1 ? 'frase' : 'frasi'} da decidere · ne hai decise ${q!.decidedToday} oggi`;
       $('sezione').textContent = `Sezione · ${u.section}`;
       renderRich($('frase'), u.text);
@@ -279,9 +292,23 @@ import '../../styles/traduci.css';
       else if (k === 's') { e.preventDefault(); void salta(); }
     });
 
+    /** Il selettore elenca le lingue di cui si è curatori: cambiarlo riapre la coda di quella lingua. */
+    function lingueDelCuratore(mie: string[]) {
+      if (!params.get('lingua') && mie.length) lingua = mie[0];
+      const n = nomeLingua().toLowerCase();
+      $('motivo-grafia').dataset.motivo = `La grafia non segue le regole ${/^[aeiou]/.test(n) ? 'dell\'' : 'del '}${n}.`;
+      if (!mie.length) return;
+      const s = $('lingua') as HTMLSelectElement;
+      for (const c of mie) s.add(new Option(NOME_LINGUA[c] ?? c, c, false, c === lingua));
+      if (!mie.includes(lingua)) s.selectedIndex = -1;
+      s.addEventListener('change', () => { location.href = '/revisione/?lingua=' + encodeURIComponent(s.value); });
+      $('scegli-lingua').hidden = false;
+    }
+
     (async () => {
       const me = await initChrome();
       if (!me) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+      lingueDelCuratore(me.curatorLanguages ?? []);
       await load();
     })();
   </script>

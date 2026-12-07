@@ -3,6 +3,9 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY backend/ backend/
+# Elenchi inclusi nell'API quando si costruisce (vedi Limbas.Application.csproj).
+COPY data/seed/comuni-sardegna.tsv data/seed/
+COPY data/archivio/esempi-significati.tsv data/archivio/
 RUN dotnet publish backend/Limbas.Api/Limbas.Api.csproj -c Release -o /out
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0

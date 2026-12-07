@@ -1,0 +1,378 @@
+catasto	istat	nome	provincia	lingua
+A007	115001	Abbasanta	Oristano	
+A069	113001	Aggius	Gallura Nord-Est Sardegna	
+H848	113002	Aglientu	Gallura Nord-Est Sardegna	
+A097	115002	Aidomaggiore	Oristano	
+A126	115003	Albagiara	Oristano	
+A180	115004	Ales	Oristano	
+A192	112001	Alghero	Sassari	algherese
+A204	115005	Allai	Oristano	
+A115	113003	Alà dei Sardi	Gallura Nord-Est Sardegna	
+A287	112002	Anela	Sassari	
+A357	115006	Arborea	Oristano	
+A359	117001	Arbus	Medio Campidano	
+A379	112003	Ardara	Sassari	
+A380	115007	Ardauli	Oristano	
+A407	114001	Aritzo	Nuoro	
+A419	118001	Armungia	Cagliari	
+A453	113004	Arzachena	Gallura Nord-Est Sardegna	sdn
+A454	116001	Arzana	Ogliastra	
+A474	118002	Assemini	Cagliari	
+A477	115008	Assolo	Oristano	
+A480	115009	Asuni	Oristano	
+A492	114002	Atzara	Nuoro	
+A503	114003	Austis	Nuoro	
+M214	113005	Badesi	Gallura Nord-Est Sardegna	
+A597	118003	Ballao	Cagliari	
+A606	112004	Banari	Sassari	
+A614	115010	Baradili	Oristano	
+A621	115011	Baratili San Pietro	Oristano	
+A655	115012	Baressa	Oristano	
+A663	116002	Bari Sardo	Ogliastra	
+A677	118004	Barrali	Cagliari	
+A681	117002	Barumini	Medio Campidano	
+A721	115013	Bauladu	Oristano	
+A722	116003	Baunei	Ogliastra	
+A776	114004	Belvì	Nuoro	
+A781	112005	Benetutti	Sassari	
+A789	113006	Berchidda	Gallura Nord-Est Sardegna	
+A827	112006	Bessude	Sassari	
+A856	115014	Bidonì	Oristano	
+A880	114005	Birori	Nuoro	
+A895	114006	Bitti	Nuoro	
+A948	114007	Bolotana	Nuoro	
+A960	115015	Bonarcado	Oristano	
+A976	112007	Bonnanaro	Sassari	
+A977	112008	Bono	Sassari	
+A978	112009	Bonorva	Sassari	src
+B055	115016	Boroneddu	Oristano	
+B056	114008	Borore	Nuoro	
+B062	114009	Bortigali	Nuoro	
+B063	113007	Bortigiadas	Gallura Nord-Est Sardegna	
+B064	112010	Borutta	Sassari	
+B068	115017	Bosa	Oristano	src
+B094	112011	Bottidda	Sassari	
+B246	113008	Buddusò	Gallura Nord-Est Sardegna	
+B248	113009	Budoni	Gallura Nord-Est Sardegna	
+B250	119001	Buggerru	Sulcis Iglesiente	
+B264	112012	Bultei	Sassari	
+B265	112013	Bulzi	Sassari	
+B274	118005	Burcei	Cagliari	
+B276	112014	Burgos	Sassari	
+B281	115018	Busachi	Oristano	
+B314	115019	Cabras	Oristano	
+B354	118006	Cagliari	Cagliari	sro
+B378	113010	Calangianus	Gallura Nord-Est Sardegna	
+B383	119002	Calasetta	Sulcis Iglesiente	tabarchino
+B675	118007	Capoterra	Cagliari	
+B745	119003	Carbonia	Sulcis Iglesiente	
+M285	116004	Cardedu	Ogliastra	
+B772	112015	Cargeghe	Sassari	
+B789	119004	Carloforte	Sulcis Iglesiente	tabarchino
+C272	112016	Castelsardo	Sassari	
+M288	118008	Castiadas	Cagliari	
+C600	112017	Cheremule	Sassari	
+C613	112018	Chiaramonti	Sassari	
+C818	112019	Codrongianos	Sassari	
+C882	117003	Collinas	Medio Campidano	
+D100	112020	Cossoine	Sassari	
+D200	115020	Cuglieri	Oristano	
+D214	115021	Curcuris	Oristano	
+D259	118009	Decimomannu	Cagliari	
+D260	118010	Decimoputzu	Cagliari	
+D287	114010	Desulo	Nuoro	
+D323	118011	Dolianova	Cagliari	
+D333	118012	Domus de Maria	Cagliari	
+D334	119005	Domusnovas	Sulcis Iglesiente	
+D344	118013	Donori	Cagliari	
+D345	114011	Dorgali	Nuoro	
+D376	114012	Dualchi	Nuoro	
+D395	116005	Elini	Ogliastra	
+D399	118014	Elmas	Cagliari	
+M292	112021	Erula	Sassari	
+D430	118015	Escalaplano	Cagliari	
+D431	118016	Escolca	Cagliari	
+D441	112022	Esporlatu	Sassari	
+D443	118017	Esterzili	Cagliari	
+D637	112023	Florinas	Sassari	
+D639	119006	Fluminimaggiore	Sulcis Iglesiente	
+D640	115022	Flussio	Oristano	
+D665	114013	Fonni	Nuoro	
+D695	115023	Fordongianus	Oristano	
+D827	117004	Furtei	Medio Campidano	
+D842	114014	Gadoni	Nuoro	
+D859	116006	Gairo	Ogliastra	
+D888	114015	Galtellì	Nuoro	
+D947	114016	Gavoi	Nuoro	
+D968	118018	Genoni	Cagliari	
+D970	117005	Genuri	Medio Campidano	
+D982	118019	Gergei	Cagliari	
+D994	118020	Gesico	Cagliari	
+D997	117006	Gesturi	Medio Campidano	
+E004	115024	Ghilarza	Oristano	
+E019	112024	Giave	Sassari	
+E022	119007	Giba	Sulcis Iglesiente	
+E049	116007	Girasole	Ogliastra	
+M274	113011	Golfo Aranci	Gallura Nord-Est Sardegna	
+E084	118021	Goni	Cagliari	
+E086	119008	Gonnesa	Sulcis Iglesiente	
+E087	115025	Gonnoscodina	Oristano	
+E085	117007	Gonnosfanadiga	Medio Campidano	
+D585	115026	Gonnosnò	Oristano	
+E088	115027	Gonnostramatza	Oristano	
+E234	118022	Guamaggiore	Cagliari	
+E252	118023	Guasila	Cagliari	
+E270	117008	Guspini	Medio Campidano	
+E281	119009	Iglesias	Sulcis Iglesiente	
+E283	116008	Ilbono	Ogliastra	
+E285	112025	Illorai	Sassari	
+E323	114017	Irgoli	Nuoro	
+E336	118024	Isili	Cagliari	
+E376	112026	Ittireddu	Sassari	
+E377	112027	Ittiri	Sassari	
+E387	116009	Jerzu	Ogliastra	
+E425	113012	La Maddalena	Gallura Nord-Est Sardegna	sdn
+E400	115028	Laconi	Oristano	
+E401	112028	Laerru	Sassari	
+E441	116010	Lanusei	Ogliastra	
+E464	117009	Las Plassas	Medio Campidano	
+E517	114018	Lei	Nuoro	
+E644	116011	Loceri	Ogliastra	
+E646	114019	Loculi	Nuoro	
+E649	114021	Lodine	Nuoro	
+E647	114020	Lodè	Nuoro	
+M275	113013	Loiri Porto San Paolo	Gallura Nord-Est Sardegna	
+E700	116012	Lotzorai	Ogliastra	
+E736	114022	Lula	Nuoro	
+E742	117010	Lunamatrona	Medio Campidano	
+E747	113014	Luogosanto	Gallura Nord-Est Sardegna	
+E752	113015	Luras	Gallura Nord-Est Sardegna	
+E788	114023	Macomer	Nuoro	src
+E825	115029	Magomadas	Oristano	
+E874	114024	Mamoiada	Nuoro	
+E877	118025	Mandas	Cagliari	
+E902	112029	Mara	Sassari	
+E903	118026	Maracalagonis	Cagliari	
+E972	115030	Marrubiu	Oristano	
+E992	112030	Martis	Sassari	
+M270	119010	Masainas	Sulcis Iglesiente	
+F050	115031	Masullas	Oristano	
+F073	114025	Meana Sardo	Nuoro	
+F208	115032	Milis	Oristano	
+F261	115033	Modolo	Oristano	
+F270	115034	Mogorella	Oristano	
+F272	115035	Mogoro	Oristano	
+F333	118027	Monastir	Cagliari	
+F383	118028	Monserrato	Cagliari	
+F542	112031	Monteleone Rocca Doria	Sassari	
+F667	113016	Monti	Gallura Nord-Est Sardegna	
+F698	115036	Montresta	Oristano	
+F721	112032	Mores	Sassari	
+F727	115037	Morgongiori	Oristano	
+F808	118029	Muravera	Cagliari	
+F818	112033	Muros	Sassari	
+F822	119011	Musei	Sulcis Iglesiente	
+F840	115038	Narbolia	Oristano	
+F841	119012	Narcao	Sulcis Iglesiente	
+F867	115039	Neoneli	Oristano	
+F933	114026	Noragugume	Nuoro	
+F934	115040	Norbello	Oristano	
+F975	112034	Nughedu San Nicolò	Sassari	
+F974	115041	Nughedu Santa Vittoria	Oristano	
+F976	112035	Nule	Sassari	
+F977	112036	Nulvi	Sassari	
+F979	114027	Nuoro	Nuoro	nuorese
+F980	115042	Nurachi	Oristano	
+F981	118030	Nuragus	Cagliari	
+F982	118031	Nurallao	Cagliari	
+F983	118032	Nuraminis	Cagliari	
+F985	115043	Nureci	Oristano	
+F986	118033	Nurri	Cagliari	
+F991	119013	Nuxis	Sulcis Iglesiente	
+G015	113017	Olbia	Gallura Nord-Est Sardegna	
+G031	114028	Oliena	Nuoro	
+G043	115044	Ollastra	Oristano	
+G044	114029	Ollolai	Nuoro	
+G046	112037	Olmedo	Sassari	
+G058	114030	Olzai	Nuoro	
+G064	114031	Onanì	Nuoro	
+G070	114032	Onifai	Nuoro	
+G071	114033	Oniferi	Nuoro	
+G084	114034	Orani	Nuoro	
+G097	114035	Orgosolo	Nuoro	nuorese
+G113	115045	Oristano	Oristano	sro
+G119	114036	Orosei	Nuoro	
+G120	114037	Orotelli	Nuoro	
+G122	118034	Orroli	Cagliari	
+G133	118035	Ortacesus	Cagliari	
+G146	114038	Ortueri	Nuoro	
+G147	114039	Orune	Nuoro	nuorese
+G153	113018	Oschiri	Gallura Nord-Est Sardegna	
+G154	114040	Osidda	Nuoro	
+G156	112038	Osilo	Sassari	
+G158	116013	Osini	Ogliastra	
+G178	112039	Ossi	Sassari	
+G191	114041	Ottana	Nuoro	
+G201	114042	Ovodda	Nuoro	
+G203	112040	Ozieri	Sassari	src
+G207	117011	Pabillonis	Medio Campidano	
+G225	112041	Padria	Sassari	
+M301	113019	Padru	Gallura Nord-Est Sardegna	
+G258	113020	Palau	Gallura Nord-Est Sardegna	
+G286	115046	Palmas Arborea	Oristano	
+G376	112042	Pattada	Sassari	
+G379	115047	Pau	Oristano	
+G382	117012	Pauli Arbarei	Medio Campidano	
+G384	115048	Paulilatino	Oristano	
+G445	116014	Perdasdefogu	Ogliastra	
+G446	119014	Perdaxius	Sulcis Iglesiente	
+G450	112043	Perfugas	Sassari	
+G669	118036	Pimentel	Cagliari	
+M291	119015	Piscinas	Sulcis Iglesiente	
+G740	112044	Ploaghe	Sassari	
+G817	115049	Pompu	Oristano	
+G924	112045	Porto Torres	Sassari	sdc
+G922	119016	Portoscuso	Sulcis Iglesiente	
+G929	114043	Posada	Nuoro	
+G962	112046	Pozzomaggiore	Sassari	
+H088	118037	Pula	Cagliari	
+H095	112047	Putifigari	Sassari	
+H118	118038	Quartu Sant'Elena	Cagliari	
+H119	118039	Quartucciu	Cagliari	
+H301	115050	Riola Sardo	Oristano	
+H507	112048	Romana	Sassari	
+F271	115051	Ruinas	Oristano	
+H659	118040	Sadali	Cagliari	
+H661	115052	Sagama	Oristano	
+H738	117013	Samassi	Medio Campidano	
+H739	118041	Samatzai	Cagliari	
+H756	115053	Samugheo	Oristano	
+H766	118042	San Basilio	Cagliari	
+H856	117014	San Gavino Monreale	Medio Campidano	
+G287	119017	San Giovanni Suergiu	Sulcis Iglesiente	
+A368	115054	San Nicolò d'Arcidano	Oristano	
+G383	118043	San Nicolò Gerrei	Cagliari	
+I166	118044	San Sperate	Cagliari	
+I329	113021	San Teodoro	Gallura Nord-Est Sardegna	
+I384	115055	San Vero Milis	Oristano	
+I402	118045	San Vito	Cagliari	
+H974	117015	Sanluri	Medio Campidano	
+I271	118046	Sant'Andrea Frius	Cagliari	
+M209	119019	Sant'Anna Arresi	Sulcis Iglesiente	
+I294	119020	Sant'Antioco	Sulcis Iglesiente	
+M276	113023	Sant'Antonio di Gallura	Gallura Nord-Est Sardegna	
+I205	115056	Santa Giusta	Oristano	
+M284	112049	Santa Maria Coghinas	Sassari	
+I312	113022	Santa Teresa Gallura	Gallura Nord-Est Sardegna	
+I182	119018	Santadi	Sulcis Iglesiente	
+I374	115057	Santu Lussurgiu	Oristano	
+I428	117016	Sardara	Medio Campidano	
+I443	118047	Sarroch	Cagliari	
+I448	114044	Sarule	Nuoro	
+I452	112050	Sassari	Sassari	sdc
+I503	115058	Scano di Montiferro	Oristano	
+I564	115059	Sedilo	Oristano	
+I565	112051	Sedini	Sassari	
+I570	117017	Segariu	Medio Campidano	
+I580	118048	Selargius	Cagliari	
+I582	118049	Selegas	Cagliari	
+I598	112052	Semestene	Sassari	
+I605	115060	Seneghe	Oristano	
+I609	115061	Senis	Oristano	
+I613	115062	Sennariolo	Oristano	
+I614	112053	Sennori	Sassari	
+I615	118050	Senorbì	Cagliari	
+I624	118051	Serdiana	Cagliari	
+I647	117018	Serramanna	Medio Campidano	
+I667	117019	Serrenti	Medio Campidano	
+I668	118052	Serri	Cagliari	
+I695	118053	Sestu	Cagliari	
+I699	118054	Settimo San Pietro	Cagliari	
+I705	117020	Setzu	Medio Campidano	
+I706	116023	Seui	Ogliastra	
+I707	114045	Seulo	Nuoro	
+I717	115063	Siamaggiore	Oristano	
+I718	115064	Siamanna	Oristano	
+I721	115065	Siapiccia	Oristano	
+I724	117021	Siddi	Medio Campidano	
+I730	114046	Silanus	Nuoro	
+I732	112054	Siligo	Sassari	
+I734	118056	Siliqua	Cagliari	
+I735	118057	Silius	Cagliari	
+I742	115066	Simala	Oristano	
+I743	115067	Simaxis	Oristano	
+I748	114047	Sindia	Nuoro	
+I749	115068	Sini	Oristano	
+I751	114048	Siniscola	Nuoro	
+I752	118058	Sinnai	Cagliari	
+I757	115069	Siris	Oristano	
+I765	118059	Siurgus Donigala	Cagliari	
+I778	115070	Soddì	Oristano	
+I791	115071	Solarussa	Oristano	
+I797	118060	Soleminis	Cagliari	
+I851	114049	Sorgono	Nuoro	
+I861	115072	Sorradile	Oristano	
+I863	112055	Sorso	Sassari	sdc
+M290	112056	Stintino	Sassari	
+I995	118061	Suelli	Cagliari	
+L006	115073	Suni	Oristano	
+L023	115074	Tadasuni	Oristano	
+L036	116015	Talana	Ogliastra	
+L088	113024	Telti	Gallura Nord-Est Sardegna	
+L093	113025	Tempio Pausania	Gallura Nord-Est Sardegna	sdn
+M282	112057	Tergu	Sassari	
+L122	115075	Terralba	Oristano	
+L140	116016	Tertenia	Ogliastra	
+L153	114050	Teti	Nuoro	
+L154	119024	Teulada	Sulcis Iglesiente	
+L158	112058	Thiesi	Sassari	
+L160	114051	Tiana	Nuoro	
+L172	115076	Tinnura	Oristano	
+L180	112059	Tissi	Sassari	
+L202	114052	Tonara	Nuoro	
+L231	114053	Torpè	Nuoro	
+L235	112060	Torralba	Sassari	
+A355	116017	Tortolì	Ogliastra	
+L321	115077	Tramatza	Oristano	
+L337	119021	Tratalias	Sulcis Iglesiente	
+L393	115078	Tresnuraghes	Oristano	
+L423	116018	Triei	Ogliastra	
+L428	113026	Trinità d'Agultu e Vignola	Gallura Nord-Est Sardegna	
+L463	117022	Tuili	Medio Campidano	
+L464	112061	Tula	Sassari	
+L473	117023	Turri	Medio Campidano	
+L489	116019	Ulassai	Ogliastra	
+L488	115079	Ulà Tirso	Oristano	
+L496	115080	Uras	Oristano	
+L503	112062	Uri	Sassari	
+L506	116020	Urzulei	Ogliastra	
+L508	115081	Usellus	Oristano	
+L509	112063	Usini	Sassari	
+L512	118063	Ussana	Cagliari	
+L513	117024	Ussaramanna	Medio Campidano	
+L514	116021	Ussassai	Ogliastra	
+L521	118064	Uta	Cagliari	
+L604	112064	Valledoria	Sassari	
+L613	118065	Vallermosa	Cagliari	
+M259	112065	Viddalba	Sassari	
+I118	118066	Villa San Pietro	Cagliari	
+I298	115082	Villa Sant'Antonio	Oristano	
+A609	115083	Villa Verde	Oristano	
+L924	117025	Villacidro	Medio Campidano	
+L953	116022	Villagrande Strisaili	Ogliastra	
+L966	117026	Villamar	Medio Campidano	
+L968	119022	Villamassargia	Sulcis Iglesiente	
+L989	112066	Villanova Monteleone	Sassari	
+L991	115084	Villanova Truschedu	Oristano	
+L992	118067	Villanova Tulo	Cagliari	
+L986	117027	Villanovaforru	Medio Campidano	
+L987	117028	Villanovafranca	Medio Campidano	
+M278	119023	Villaperuccio	Sulcis Iglesiente	
+L998	118068	Villaputzu	Cagliari	
+M016	118069	Villasalto	Cagliari	
+B738	118070	Villasimius	Cagliari	
+M025	118071	Villasor	Cagliari	
+M026	118072	Villaspeciosa	Cagliari	
+M030	115085	Villaurbana	Oristano	
+M153	115086	Zeddiani	Oristano	
+M168	115087	Zerfaliu	Oristano	
