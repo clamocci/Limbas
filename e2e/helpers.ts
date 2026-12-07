@@ -86,7 +86,7 @@ export async function signIn(page: Page, email: string, nickname = 'E2E ' + Math
 
 /** Solo in locale: azzera i link già mandati a un indirizzo, per non toccare il limite orario (5 all'ora) fra una prova e l'altra. */
 export function resetLinks(email: string) {
-  execFileSync('docker', ['exec', 'limbas-db', 'psql', '-U', process.env.POSTGRES_USER ?? 'limbas_api_user', '-d', process.env.POSTGRES_DB ?? 'limbas_dev', '-c',
+  execFileSync('docker', ['exec', process.env.LIMBAS_DB_CONTAINER ?? 'limbas-db', 'psql', '-U', process.env.POSTGRES_USER ?? 'limbas_api_user', '-d', process.env.POSTGRES_DB ?? 'limbas_dev', '-c',
     `DELETE FROM limbas.login_tokens WHERE "UserId" IN (SELECT "Id" FROM limbas.users WHERE "NormalizedEmail" = '${email.replace(/'/g, '')}')`], { stdio: 'ignore' });
 }
 
