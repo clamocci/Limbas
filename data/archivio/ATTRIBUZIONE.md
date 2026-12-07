@@ -1,9 +1,12 @@
 # Fonti e licenze dell'elenco delle parole
 
 - **Frequenze delle forme**: [FrequencyWords](https://github.com/hermitdave/FrequencyWords) di Hermit Dave, lista italiana
-  del 2018 ricavata da **OpenSubtitles**. Codice MIT, **contenuti CC BY-SA 4.0** (dal suo README).
+  del 2018 ricavata da **[OpenSubtitles](http://www.opensubtitles.org/)**. Codice MIT, **contenuti CC BY-SA 4.0** (dal suo
+  README). Il corpus chiede di citare P. Lison e J. Tiedemann, *OpenSubtitles2016: Extracting Large Parallel Corpora from
+  Movie and TV Subtitles*, LREC 2016.
 - **Forme, lemmi e categorie**: [Morph-it!](https://docs.sslmit.unibo.it/doku.php?id=resources:morph-it) 0.4.8, di Marco Baroni ed
-  Eros Zanchetta (Università di Trento e Bologna), **CC BY-SA 2.0 / LGPL**.
+  Eros Zanchetta (Università di Trento e Bologna), usato secondo la licenza
+  **[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)** (è a doppia licenza: si sceglie questa).
 
 L'elenco finale contiene solo lemma, categoria e conteggi derivati.
 
@@ -19,5 +22,33 @@ a cura di Mario L. Marras, Riccardo Mura, Maurizio Virdis; © Istituto di Studi 
 letteraria riservata»; EDES, 2022, ISBN 978-88-6025-588-4. La colonna `pagina` dice dove si trova ciascuna.
 Nessuna forma con asterisco (sconsigliate), niente frasi, niente varianti di Stintino.
 
-**Prima di pubblicare in rete: chiedere il permesso scritto all'Istituto Bellieni.** Fino ad allora restano solo in locale.
+**Prima di pubblicare in rete: chiedere il permesso scritto all'Istituto Bellieni.** Fino ad allora restano solo in locale
+(nel database sono marcate `riservata` e in produzione l'API non le pubblica: `deploy/PRODUZIONE.md`).
+
+# Forme da Wikimedia (`wikimedia/<lingua>.tsv`)
+
+Licenza di tutte: **[Creative Commons Attribuzione - Condividi allo stesso modo 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.it)**
+(CC BY-SA 4.0). Il materiale è fornito senza garanzie (sezione 5 della licenza). Ogni riga porta la fonte e l'indirizzo
+della voce originale (colonne `fonte`, `indirizzo`; più fonti separate da ` | `): gli autori di ciascuna sono elencati nella
+cronologia di quella pagina.
+
+| Fonte | Autori | File |
+|---|---|---|
+| [Wikizionario sardo nell'Incubator](https://incubator.wikimedia.org/wiki/Wt/sc) (revisione nell'indirizzo) | i contributori del Wikizionario sardo | `src`, `sro`, `nuorese` |
+| [Wikizionario inglese](https://en.wiktionary.org/wiki/Appendix:Swadesh_lists_for_Italian_languages), liste Swadesh: moduli [italiano, rev. 76374976](https://en.wiktionary.org/w/index.php?title=Module:Swadesh/data/it&oldid=76374976) e [sardo «Logudorese», rev. 62358260](https://en.wiktionary.org/w/index.php?title=Module:Swadesh/data/sc/Logudorese&oldid=62358260) | i contributori del Wikizionario inglese | `src` |
+| [Wikizionario catalano](https://ca.wiktionary.org/wiki/Categoria:Alguer%C3%A8s), voci marcate «alguerès» (revisione nell'indirizzo) | i contributori del Wikizionario catalano | `algherese` |
+
+`sdc.tsv`, `sdn.tsv` e `tabarchino.tsv` sono vuoti: nessuna fonte pubblicabile.
+
+**Escluso: il Wikizionario italiano** (anche via Kaikki). Dichiara CC BY-SA, ma molte voci sarde copiano il dizionario
+protetto di Antonino Rubattu (`docs/Da fare/2026-12-07-fonti-parole/verifica-licenze.md`). Il caricatore rifiuta ogni
+file che lo cita e in produzione l'API non parte se il database ne contiene. Una forma che c'è anche lì resta solo se
+una delle fonti in tabella la dà da sé, ed è attribuita a quella.
+
+**Modifiche fatte** (7/12/2026): estratti solo gli abbinamenti fra un lemma di `lemmi-3000.tsv` e una forma di cui la fonte
+dichiara la varietà; dall'Incubator presa la prima forma del campo (senza il plurale e senza il grassetto); righe uguali di
+più fonti unite in una. Nessuna grafia corretta. Nessun parlante le ha ancora riviste. I contributi anteriori a giugno 2023
+possono essere in CC BY-SA 3.0, che permette di ridistribuire l'adattamento in 4.0.
+
+Chi ripubblica queste forme deve tenere fonte, indirizzo e licenza, dire se le ha cambiate e usare la stessa licenza.
 

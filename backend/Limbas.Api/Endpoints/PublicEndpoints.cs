@@ -28,15 +28,16 @@ public static class PublicEndpoints
     public const int CacheSecondsDefault = 60;
 
     public record Voice(Guid Id, string Place);
-    /// <summary>`Id` è quello della forma (serve per «Segnala»); le voci ci sono solo se la pubblicazione è accesa.</summary>
-    public record Form(string Text, string Language, string LanguageName, string? Place, Guid Id, IReadOnlyList<Voice> Voices);
+    /// <summary>`Id` è quello della forma (serve per «Segnala»); le voci ci sono solo se la pubblicazione è accesa.
+    /// `Credit` c'è solo per le forme importate: fonte, indirizzo della voce e licenza.</summary>
+    public record Form(string Text, string Language, string LanguageName, string? Place, Guid Id, IReadOnlyList<Voice> Voices, Credit? Credit = null);
     public record Entry(string Italian, string Category, IReadOnlyList<Form> Forms);
     /// <summary>
     /// Un significato nella pagina di una parola: serve l'id della frase per proporre.
     /// `Example` è un uso italiano con la parola fra asterischi, solo per le parole con più categorie (null se non c'è).
     /// </summary>
     public record Meaning(Guid UnitId, string Italian, string Category, string? Example, IReadOnlyList<Form> Forms);
-    public record Latest(string Italian, string Text, string Language, string LanguageName, string? Place, DateTimeOffset ApprovedAt);
+    public record Latest(string Italian, string Text, string Language, string LanguageName, string? Place, DateTimeOffset ApprovedAt, Credit? Credit = null);
     /// <summary>Una persona in classifica, con la lingua in cui ha più frasi approvate nel periodo.</summary>
     public record Leader(string Name, int Approved, string Language, string LanguageName);
     public record HomeResponse(Entry? Featured, IReadOnlyList<Latest> Latest, object Leaderboard, object? Macondo);
@@ -184,12 +185,13 @@ public static class PublicEndpoints
             """).ToListAsync(ct);
         var featured = picked.Count > 0 ? (await Entries(db, picked, voices, ct)).Single() : null;
 
-        var latest = await (from p in archiveApproved
-                            join u in db.Units on p.UnitId equals u.Id
-                            join l in db.Languages on p.LanguageCode equals l.Code
-                            orderby p.DecidedAt descending, p.Id
-                            select new Latest(u.Text, p.Text, l.Code, l.Name, p.Place, p.DecidedAt!.Value))
-                           .Take(LatestCount).ToListAsync(ct);
+        var latest = (await (from p in archiveApproved
+                             join u in db.Units on p.UnitId equals u.Id
+                             join l in db.Languages on p.LanguageCode equals l.Code
+                             orderby p.DecidedAt descending, p.Id
+                             select new { u.Text, Form = p.Text, l.Code, l.Name, p.Place, At = p.DecidedAt!.Value, p.License, p.Source, p.SourceUrl, p.CuratorId })
+                            .Take(LatestCount).ToListAsync(ct))
+            .Select(r => new Latest(r.Text, r.Form, r.Code, r.Name, r.Place, r.At, Credit.Of(r.License, r.Source, r.SourceUrl, r.CuratorId))).ToList();
 
         var monthStart = new DateTimeOffset(now.UtcDateTime.Year, now.UtcDateTime.Month, 1, 0, 0, 0, TimeSpan.Zero);
         var leaderboard = new
@@ -238,14 +240,15 @@ public static class PublicEndpoints
                            join l in db.Languages on p.LanguageCode equals l.Code
                            where ids.Contains(p.UnitId) && p.Status == ProposalStatus.Approved
                            orderby p.LanguageCode, p.DecidedAt, p.Text
-                           select new { p.UnitId, p.Id, p.Text, l.Code, l.Name, p.Place }).ToListAsync(ct);
+                           select new { p.UnitId, p.Id, p.Text, l.Code, l.Name, p.Place, p.License, p.Source, p.SourceUrl, p.CuratorId }).ToListAsync(ct);
         var voices = !publishVoices ? [] : await (from r in db.Recordings.AsNoTracking()
                                                   join p in db.Proposals on r.ProposalId equals p.Id
                                                   where ids.Contains(p.UnitId) && p.Status == ProposalStatus.Approved && r.Status == RecordingStatus.Approved
                                                   orderby r.DecidedAt, r.Place
                                                   select new { r.ProposalId, r.Id, r.Place }).ToListAsync(ct);
         var byForm = voices.ToLookup(v => v.ProposalId, v => new Voice(v.Id, v.Place));
-        var byUnit = forms.ToLookup(f => f.UnitId, f => new Form(f.Text, f.Code, f.Name, f.Place, f.Id, byForm[f.Id].ToList()));
+        var byUnit = forms.ToLookup(f => f.UnitId, f => new Form(f.Text, f.Code, f.Name, f.Place, f.Id, byForm[f.Id].ToList(),
+            Credit.Of(f.License, f.Source, f.SourceUrl, f.CuratorId)));
         return ids.Select(id => new Entry(units[id].Text, units[id].Context, byUnit[id].ToList())).ToList();
     }
 

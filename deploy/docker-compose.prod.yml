@@ -49,6 +49,8 @@ services:
       # Le voci stanno su un volume proprio e si leggono solo attraverso l'API. La pubblicazione è spenta finché non si decide.
       Audio__StoragePath: /var/limbas/audio
       Voices__Publish: "${VOICES_PUBLISH:-false}"
+      # Forme di un volume di proprietà riservata: `true` solo con il permesso scritto (PRODUZIONE.md).
+      Publication__AllowReservedForms: "${ALLOW_RESERVED_FORMS:-false}"
       # Solo la rete del compose può dire l'IP vero dei visitatori (la rete è fissata qui sotto).
       Proxy__TrustedNetworks: "172.28.0.0/24"
       Web__BaseUrl: "https://${LIMBAS_DOMAIN:?Manca LIMBAS_DOMAIN in deploy/.env}"

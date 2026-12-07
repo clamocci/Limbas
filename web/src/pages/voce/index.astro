@@ -116,8 +116,9 @@ import '../../styles/voce.css';
     import { bersagliDi, segnalazioni } from '../../lib/segnala';
     import { descriviCategoria, pezziEsempio } from '../../lib/categorie';
     import { campoComune, PAESE_DALL_ELENCO, type Comune } from '../../lib/comuni';
+    import { libera, rigaFonte, type Credito } from '../../lib/fonte';
 
-    type Form = { text: string; language: string; languageName: string; place: string | null; id: string; voices: { id: string; place: string }[] };
+    type Form = { text: string; language: string; languageName: string; place: string | null; id: string; voices: { id: string; place: string }[]; credit?: Credito | null };
     type Meaning = { unitId: string; italian: string; category: string; example: string | null; forms: Form[] };
     type Mine = { id: string; unitId: string; project: string; language: string; text: string; place: string | null; status: string; voice: { id: string; status: string } | null };
 
@@ -162,7 +163,7 @@ import '../../styles/voce.css';
       return t;
     }
 
-    function riga(testo: string, lingua: string, nome: string, paesi: string[], voci: { id: string; place: string }[], mia?: Mine) {
+    function riga(testo: string, lingua: string, nome: string, paesi: string[], voci: { id: string; place: string }[], mia?: Mine, credito?: Credito | null) {
       const li = el('li', mia ? 'mia' : '');
       li.dataset.lingua = lingua;
       li.style.setProperty('--c', mia ? '#9A9184' : COLORE_LINGUA[lingua] ?? '#6B655C');
@@ -179,6 +180,7 @@ import '../../styles/voce.css';
       const dx = el('span', 'dx');
       dx.append(linguaTag(lingua, nome));
       li.append(dx);
+      if (libera(credito)) li.append(rigaFonte(credito));
       return li;
     }
 
@@ -212,10 +214,11 @@ import '../../styles/voce.css';
         } else if (!frase) sez.append(el('h2', '', v.category));
 
         // La stessa forma nella stessa lingua da più paesi sta in una riga sola.
-        const righe = new Map<string, { f: Form; paesi: string[]; voci: Form['voices'] }>();
+        const righe = new Map<string, { f: Form; paesi: string[]; voci: Form['voices']; credito: Credito | null }>();
         for (const f of v.forms) {
           const k = f.language + '\n' + f.text;
-          const r = righe.get(k) ?? { f, paesi: [], voci: [] };
+          const r = righe.get(k) ?? { f, paesi: [], voci: [], credito: null };
+          if (libera(f.credit)) r.credito = f.credit;
           r.voci.push(...(f.voices ?? []));
           if (f.place && !r.paesi.includes(f.place)) r.paesi.push(f.place);
           righe.set(k, r);
@@ -223,7 +226,7 @@ import '../../styles/voce.css';
         const attese = mie.filter((p) => p.unitId === v.unitId);
         if (righe.size || attese.length) {
           const ul = el('ul');
-          for (const { f, paesi, voci } of righe.values()) ul.append(riga(f.text, f.language, f.languageName, paesi, voci));
+          for (const { f, paesi, voci, credito } of righe.values()) ul.append(riga(f.text, f.language, f.languageName, paesi, voci, undefined, credito));
           for (const p of attese) {
             const sua = p.voice?.status === 'pending' && p.place ? [{ id: p.voice.id, place: p.place }] : [];
             const nuova = riga(p.text, p.language, NOME_LINGUA[p.language] ?? p.language, p.place ? [p.place] : [], sua, p);

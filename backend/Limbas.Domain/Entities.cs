@@ -218,8 +218,25 @@ public class Proposal
     public string? Place { get; set; }
     /// <summary>Decisa alla creazione dal progetto: una proposta di variante può convivere con altre approvate.</summary>
     public bool IsVariant { get; set; }
-    /// <summary>Per le forme importate: la fonte scritta e la pagina.</summary>
+    /// <summary>Per le forme importate: la fonte scritta (con la pagina o la voce).</summary>
     public string? Source { get; set; }
+    /// <summary>L'indirizzo della voce originale; con più fonti, uno per fonte nello stesso ordine.</summary>
+    public string? SourceUrl { get; set; }
+    /// <summary>La licenza della fonte (<see cref="FormLicenses"/>); null per ciò che scrivono le persone.</summary>
+    public string? License { get; set; }
+}
+
+public static class FormLicenses
+{
+    /// <summary>Wikimedia: si può pubblicare, con l'attribuzione.</summary>
+    public const string CcBySa = "CC BY-SA 4.0";
+    /// <summary>Volume di proprietà riservata: non si pubblica senza permesso scritto.</summary>
+    public const string Reserved = "riservata";
+    /// <summary>
+    /// Il Wikizionario italiano dichiara CC BY-SA, ma molte voci sarde copiano il dizionario protetto di Rubattu
+    /// (docs/Da fare/2026-12-07-fonti-parole/verifica-licenze.md): non si carica e non si pubblica.
+    /// </summary>
+    public const string UnauthorizedHost = "it.wiktionary.org";
 }
 
 public enum RecordingStatus { Pending, Approved, Rejected, Withdrawn, Removed }

@@ -217,9 +217,15 @@ const inizio = parole ? '/parole/' : '/traduci/';
       }
       $('lbl-testo').textContent = `Come lo diresti in ${langName}?`;
       renderProposals(r.data.proposals);
-      const gia: { text: string; place: string | null }[] = r.data.approved ?? [];
+      const gia: { text: string; place: string | null; wikimedia?: boolean }[] = r.data.approved ?? [];
       $('approvate').hidden = gia.length === 0;
       $('approvate').textContent = 'Già nell\'archivio: ' + gia.map((a) => a.text + (a.place ? ` (${a.place})` : '')).join(', ') + '. Se da te si dice in un altro modo, scrivilo.';
+      if (gia.some((a) => a.wikimedia)) {
+        const fonti = document.createElement('a');
+        fonti.href = '/dati-aperti/';
+        fonti.textContent = 'Dati aperti';
+        $('approvate').append(' Alcune vengono da Wikizionario (CC BY-SA 4.0) e non sono ancora riviste: vedi ', fonti, '.');
+      }
       $('rivedi-saltate').hidden = !r.data.repeatedSkipped;
       area.maxLength = parole ? MAX_PAROLA : maxLength(unit!.text);
       await refreshProgress();

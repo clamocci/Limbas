@@ -13,8 +13,8 @@ namespace Limbas.Api.Endpoints;
 /// </summary>
 public static class ArchiveEndpoints
 {
-    /// <summary>`Imported`: la forma viene da una fonte scritta, non da una persona.</summary>
-    public record ArchiveForm(string Text, string Language, string? Place, bool Imported);
+    /// <summary>`Imported`: la forma viene da una fonte scritta, non da una persona. `Credit`: fonte, indirizzo e licenza.</summary>
+    public record ArchiveForm(string Text, string Language, string? Place, bool Imported, Credit? Credit);
     public record ArchiveWord(string Italian, string Category, IReadOnlyList<ArchiveForm> Forms);
 
     public static void MapArchive(this IEndpointRouteBuilder app)
@@ -41,11 +41,12 @@ public static class ArchiveEndpoints
                           join pr in db.Projects on u.ProjectId equals pr.Id
                           where pr.Slug == PublicEndpoints.ArchiveSlug && u.Active && p.Status == ProposalStatus.Approved
                           orderby u.Text, u.Context, u.Id, p.LanguageCode, p.DecidedAt, p.Text
-                          select new { p.UnitId, u.Text, u.Context, p.LanguageCode, Form = p.Text, p.Place, p.Origin }).ToListAsync(ct);
+                          select new { p.UnitId, u.Text, u.Context, p.LanguageCode, Form = p.Text, p.Place, p.Origin, p.License, p.Source, p.SourceUrl, p.CuratorId }).ToListAsync(ct);
         return rows.GroupBy(r => r.UnitId)
             .Select(g => new ArchiveWord(g.First().Text, g.First().Context, g
                 // Il paese esce col nome dell'elenco dei comuni; ciò che non c'è resta com'è scritto (la mappa lo ignora).
-                .Select(r => new ArchiveForm(r.Form, r.LanguageCode, Comuni.Find(r.Place)?.Name ?? r.Place, r.Origin == ProposalOrigin.Import))
+                .Select(r => new ArchiveForm(r.Form, r.LanguageCode, Comuni.Find(r.Place)?.Name ?? r.Place, r.Origin == ProposalOrigin.Import,
+                    Credit.Of(r.License, r.Source, r.SourceUrl, r.CuratorId)))
                 .ToList()))
             .ToList();
     }

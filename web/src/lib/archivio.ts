@@ -3,7 +3,7 @@
 // La voce non c'è ancora: niente colonna «Voci», niente filtro «Voce», niente bottoni per ascoltare.
 import {
   $, GUASTO, LINGUE, a, alfabetico, apriFoglio, bloccoFoglio, bottone, bottoneFiltri, campoCerca, caricaDati, etichette, forma, icona,
-  intestazioneFoglio, mk, nomeLingua, numero, pal, pastiglia, perLingua, piega, quanti, segna, senzaRisultati, tendina, tenendoIlFuoco,
+  intestazioneFoglio, mk, nomeLingua, notaFonti, numero, pal, pastiglia, perLingua, piega, quanti, segna, senzaRisultati, tendina, tenendoIlFuoco,
   type Dati, type Etichetta, type Forma, type Parola, type Suggerimento,
 } from './consulta';
 
@@ -304,8 +304,8 @@ function sottotitolo() {
   const tutte = dati.parole.flatMap((p) => p.forms);
   const sotto = $('sotto');
   if (lingue.length === 1 && !paesi.length) {
-    // La fonte si nomina solo se tutto viene da lì: forme importate, in sassarese.
-    const volume = lingue[0] === 'sdc' && tutte.every((f) => f.imported);
+    // Il volume si nomina solo se tutto viene da lì (le forme di proprietà riservata).
+    const volume = lingue[0] === 'sdc' && tutte.every((f) => f.credit?.license === 'riservata');
     if (volume) sotto.replaceChildren(`Per ora ci sono le ${numero(tutte.length)} forme sassaresi dello `, mk('i', '', 'Standard ortografico'), ' (Istituto «Camillo Bellieni», 2022): nessuna ha ancora un paese.');
     else sotto.textContent = `Per ora ci ${tutte.length === 1 ? 'è' : 'sono'} ${quanti(tutte.length, 'forma', 'forme')} in ${nomeLingua(lingue[0]).toLowerCase()}, senza paese.`;
     return;
@@ -330,6 +330,7 @@ export async function avviaArchivio() {
   province = [...new Set(tutte.map(provinciaDi).filter((x): x is string => !!x))].sort(alfabetico);
   leggiIndirizzo();
   sottotitolo();
+  notaFonti($('nota-fonti'), tutte);
 
   const telefono = matchMedia('(max-width: 760px)');
   campo = campoCerca({

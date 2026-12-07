@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Le forme prese da Wikizionario si vedono con la loro fonte: voce originale, licenza, «non ancora rivista».
+import { execSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { expect, test } from '@playwright/test';
+
+test.beforeAll(() => {
+  // Ripetibile: non aggiunge niente se le parole e le forme ci sono già.
+  execSync('make -s parole forme-wikimedia', { cwd: resolve(__dirname, '../..'), stdio: 'pipe' });
+});
+
+test('pagina della parola, Archivio, Dati aperti e JSON pubblico portano l\'attribuzione', async ({ page, request }) => {
+  await page.goto('/voce/?p=casa');
+  const riga = page.locator('#categorie li', { has: page.locator('b', { hasText: /^domu$/ }) });
+  await expect(riga.locator('.credito')).toContainText('CC BY-SA 4.0 · non ancora rivista');
+  await expect(riga.getByRole('link', { name: 'Wikizionario sardo in Incubator' })).toHaveAttribute('href', /incubator\.wikimedia\.org\/w\/index\.php\?title=Wt\/sc\/domo/);
+  await expect(riga.getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute('href', /creativecommons\.org\/licenses\/by-sa\/4\.0/);
+
+  await page.goto('/archivio/');
+  await expect(page.locator('#nota-fonti')).toContainText('non sono ancora riviste');
+  await page.locator('#nota-fonti').getByRole('link', { name: 'Dati aperti' }).click();
+  await expect(page.getByText('i contributori del Wikizionario sardo')).toBeVisible();
+  await expect(page.locator('footer')).toContainText('contributori di Wikizionario');
+
+  const { words } = await (await request.get('/api/v1/archive')).json();
+  const forme = words.flatMap((w: any) => w.forms).filter((f: any) => f.credit?.license === 'CC BY-SA 4.0');
+  expect(forme.length).toBeGreaterThanOrEqual(368);
+  // Il Wikizionario italiano non si pubblica.
+  expect(JSON.stringify(words)).not.toContain('it.wiktionary.org');
+  expect(forme.every((f: any) => f.credit.sources.every((s: any) => s.name && s.url.startsWith('https://')))).toBe(true);
+});

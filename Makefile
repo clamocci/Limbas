@@ -2,10 +2,10 @@
 COMPOSE := docker compose -f deploy/docker-compose.local.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova token parole forme carica e2e
+.PHONY: help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova token parole forme forme-wikimedia carica e2e
 
 help: ## Mostra i comandi disponibili
-	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
 
 up: ## Avvia l'infrastruttura (database, proxy, posta, adminer)
 	$(COMPOSE) up -d
@@ -67,9 +67,17 @@ parole: ## Carica i lemmi dell'archivio nel database locale (FILE=data/archivio/
 	@docker cp "$(or $(FILE),data/archivio/lemmi-3000.tsv)" limbas-api:/tmp/parole.tsv
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-words /tmp/parole.tsv
 
-forme: ## Carica le forme in sassarese dallo standard ortografico (dopo 'make parole'); ricaricabile
+forme: ## Carica le forme in sassarese dallo standard ortografico (proprietà riservata: solo in locale); ricaricabile
 	@docker cp data/archivio/sassarese-standard.tsv limbas-api:/tmp/forme.tsv
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-forms /tmp/forme.tsv sdc
+
+LINGUE_WIKIMEDIA := src sro nuorese sdc sdn algherese tabarchino
+
+forme-wikimedia: ## Carica le forme Wikimedia (CC BY-SA 4.0) delle sette lingue (dopo 'make parole'); ricaricabile
+	@for l in $(LINGUE_WIKIMEDIA); do \
+	  docker cp "data/archivio/wikimedia/$$l.tsv" "limbas-api:/tmp/wikimedia-$$l.tsv" || exit 1; \
+	  printf '%-11s ' "$$l"; $(COMPOSE) exec -T -e Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning api dotnet Limbas.Api.dll load-forms "/tmp/wikimedia-$$l.tsv" "$$l" || exit 1; \
+	done
 
 carica: ## Carica le frasi di prova:  TOKEN=lmb_... make carica  [FILE=...] [FORCE=1]
 	@test -n "$(TOKEN)" || { echo "Manca TOKEN: prima 'make token'."; exit 1; }

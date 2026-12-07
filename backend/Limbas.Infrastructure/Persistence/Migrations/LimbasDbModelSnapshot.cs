@@ -420,6 +420,10 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("License")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("Origin")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -436,8 +440,12 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Source")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("SourceUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -466,7 +474,10 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_proposals_one_approved")
                         .HasFilter("\"Status\" = 'Approved' AND NOT \"IsVariant\"");
 
-                    b.ToTable("proposals", "limbas");
+                    b.ToTable("proposals", "limbas", t =>
+                        {
+                            t.HasCheckConstraint("ck_proposals_attribution", "\"License\" IS DISTINCT FROM 'CC BY-SA 4.0' OR (\"Source\" IS NOT NULL AND \"SourceUrl\" IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Limbas.Domain.ProposalEvent", b =>

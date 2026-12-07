@@ -12,6 +12,8 @@ const COMUNI = readFileSync(join(__dirname, '../../data/seed/comuni-sardegna.tsv
   .map((r) => ({ name: r[2], province: r[3], language: r[4] || null, lat: Number(r[5]), lon: Number(r[6]) }));
 
 const f = (text: string, language: string, place: string | null, imported = false) => ({ text, language, place, imported });
+/** Una forma dello Standard ortografico, come la manda il server: di proprietà riservata. */
+const volume = (text: string) => ({ ...f(text, 'sdc', null, true), credit: { license: 'riservata', sources: [], reviewed: false } });
 
 const PIENO = {
   words: [
@@ -23,8 +25,8 @@ const PIENO = {
 };
 const SOLO_VOLUME = {
   words: [
-    { italian: 'e2e-albero', category: 'nome m', forms: [f('e2e-arburi', 'sdc', null, true)] },
-    { italian: 'e2e-barca', category: 'nome f', forms: [f('e2e-balca', 'sdc', null, true)] },
+    { italian: 'e2e-albero', category: 'nome m', forms: [volume('e2e-arburi')] },
+    { italian: 'e2e-barca', category: 'nome f', forms: [volume('e2e-balca')] },
   ],
 };
 

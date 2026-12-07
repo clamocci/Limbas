@@ -112,8 +112,32 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
   docker cp data/archivio/lemmi-3000.tsv limbas-api:/tmp/parole.tsv
   docker compose -f deploy/docker-compose.prod.yml exec -T api dotnet Limbas.Api.dll load-words /tmp/parole.tsv
   ```
-- **Mai in produzione**, senza il permesso scritto dell'Istituto Bellieni: `load-forms` / `make forme`
-  (`data/archivio/sassarese-standard.tsv`).
+- **Forme Wikimedia** (facoltative, dopo l'elenco delle parole; CC BY-SA 4.0; solo Incubator, liste Swadesh e Wikizionario
+  catalano, fonti in `data/archivio/ATTRIBUZIONE.md`):
+  una lingua alla volta, con il codice uguale al nome del file (`src sro nuorese sdc sdn algherese tabarchino`):
+  ```bash
+  for l in src sro nuorese sdc sdn algherese tabarchino; do
+    docker cp data/archivio/wikimedia/$l.tsv limbas-api:/tmp/wikimedia-$l.tsv
+    docker compose -f deploy/docker-compose.prod.yml exec -T api dotnet Limbas.Api.dll load-forms /tmp/wikimedia-$l.tsv $l
+  done
+  ```
+- **Mai il Wikizionario italiano** (anche via Kaikki): copia un dizionario protetto (verifica-licenze.md). `load-forms`
+  rifiuta ogni file che lo cita, e con righe sue nel database l'API non parte, anche con `ALLOW_RESERVED_FORMS=true`;
+  si tolgono con `exclude-reserved` (qui sotto).
+- **Forme di proprietà riservata** (`data/archivio/sassarese-standard.tsv`, Istituto Bellieni): senza permesso scritto non
+  vanno in rete, e **lo controlla l'API**. Nel database hanno `"License" = 'riservata'` (le Wikimedia `'CC BY-SA 4.0'`,
+  ciò che scrivono le persone nessuna). In produzione:
+  - `load-forms` sul volume risponde `reserved_not_allowed` e non carica niente;
+  - se nel database ce ne sono di approvate o in attesa (per esempio un database copiato da un computer di sviluppo),
+    **l'API non parte**. Si tolgono dalla pubblicazione con
+    ```bash
+    docker compose -f deploy/docker-compose.prod.yml run --rm api exclude-reserved
+    ```
+    Restano nel database come «tolte», con la loro storia (e quindi nelle copie di backup); rilanciando poi il ciclo qui
+    sopra, le grafie uguali attestate da Wikimedia rientrano con la loro fonte. La strada più pulita resta partire da un
+    database vuoto e non caricarle mai.
+  - Solo con il permesso scritto: `ALLOW_RESERVED_FORMS=true` in `deploy/.env`.
+  - Per contarle: `select count(*) from limbas.proposals where "License" = 'riservata' and "Status" in ('Approved','Pending');`
 - **Posta**: con `SMTP_USE_TLS=true` si usa STARTTLS (porta 587); la porta 465 non è gestita. `false` manda in chiaro,
   password compresa: solo in locale.
 - **Log**: i contenitori tengono al massimo 5 file da 10 MB ciascuno.

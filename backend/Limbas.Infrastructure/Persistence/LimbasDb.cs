@@ -167,7 +167,9 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
 
         b.Entity<Proposal>(e =>
         {
-            e.ToTable("proposals");
+            // Una forma CC BY-SA senza fonte e indirizzo non può esistere: l'attribuzione è parte della licenza.
+            e.ToTable("proposals", t => t.HasCheckConstraint("ck_proposals_attribution",
+                "\"License\" IS DISTINCT FROM 'CC BY-SA 4.0' OR (\"Source\" IS NOT NULL AND \"SourceUrl\" IS NOT NULL)"));
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Origin).HasConversion<string>().HasMaxLength(20);
             e.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
@@ -176,7 +178,9 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasOne<User>().WithMany().HasForeignKey(x => x.CuratorId);
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.OriginalProposalId);
             e.Property(x => x.Place).HasMaxLength(80);
-            e.Property(x => x.Source).HasMaxLength(200);
+            e.Property(x => x.Source).HasMaxLength(1000);
+            e.Property(x => x.SourceUrl).HasMaxLength(1000);
+            e.Property(x => x.License).HasMaxLength(20);
             // Al massimo una proposta approvata per unità e lingua, imposto dal database (le varianti, dove più forme valgono insieme, ne restano fuori).
             e.HasIndex(x => new { x.UnitId, x.LanguageCode })
                 .IsUnique()

@@ -9,6 +9,8 @@ prima lo rivede Claudio.
 | `lemmi-500.tsv` | I primi 500 fra le parole piene (nomi, verbi, aggettivi, avverbi), senza volgarità né parole grammaticali: il primo pacchetto da tradurre |
 | `costruisci-lemmi.py` | Come si ottengono (si può rifare) |
 | `scarica-fonti.sh` | Scarica le due fonti in `data/archivio/fonti/` (fuori da git) |
+| `wikimedia/<lingua>.tsv` | Forme da Wikimedia (CC BY-SA 4.0), con fonte e indirizzo per riga: `make forme-wikimedia` |
+| `sassarese-standard.tsv` | Forme da un volume di proprietà riservata: solo in locale (`make forme`) |
 | `ATTRIBUZIONE.md` | Fonti e licenze |
 
 Colonne: `posizione`, `lemma`, `categoria` (nome m, nome f, verbo, aggettivo, avverbio, pronome, determinante, preposizione, congiunzione, interiezione, altro), `frequenza` (conteggio, non una percentuale), `nota`, `forme_viste` (le forme del corpus che portano a quel lemma).

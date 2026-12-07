@@ -2,6 +2,7 @@
 // Atlante = dove si dice: mappa, paesi, una parola fra i paesi. Mockup: docs/Da fare/2026-12-07-atlante-dati-veri/.
 // La voce non c'è ancora: niente bottoni per ascoltare, niente «solo con la voce», niente conteggi delle voci.
 import {
+  notaFonti,
   $, GUASTO, LINGUE, a, alfabetico, apriFoglio, bloccoFoglio, bottone, bottoneFiltri, campoCerca, caricaDati, chiave, colore, etichette, forma, icona,
   intestazioneFoglio, linguaTag, mk, nomeLingua, numero, pal, pastiglia, perLingua, piega, quanti, segna, senzaRisultati, svg, tendina, tenendoIlFuoco,
   type Comune, type Dati, type Forma, type Parola,
@@ -618,7 +619,10 @@ function oggi() {
     const sp = $('senza-paese');
     sp.replaceChildren(`Intanto ci ${forme.length === 1 ? 'è' : 'sono'} ${quanti(forme.length, 'forma', 'forme')}`);
     if (lingue.length === 1) sp.append(' in ', linguaTag(lingue[0]));
-    if (forme.every((f) => f.imported)) sp.append(forme.length === 1 ? ' presa da un volume' : ' prese da un volume');
+    if (forme.every((f) => f.imported)) {
+      const da = forme.every((f) => f.credit?.license === 'riservata') ? 'da un volume' : 'da fonti scritte';
+      sp.append(forme.length === 1 ? ` presa ${da}` : ` prese ${da}`);
+    }
     sp.append(', senza paese: ', a('vai in', '/archivio/', `${forme.length === 1 ? 'è' : 'sono'} nell'Archivio `, icona('freccia')));
     sp.hidden = false;
   }
@@ -634,6 +638,7 @@ export async function avviaAtlante() {
   dati = d;
   voci = d.parole.flatMap((p) => p.forms.map((f) => ({ p, f, c: (f.place && d.comuni.get(f.place)) || null })));
   $('stato').hidden = true;
+  notaFonti($('nota-fonti'), voci.map((v) => v.f));
   const quantiPaesi = paesiDi(voci).length;
   if (!quantiPaesi) return oggi();
 

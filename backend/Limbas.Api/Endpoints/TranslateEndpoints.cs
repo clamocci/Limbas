@@ -109,7 +109,7 @@ public static class TranslateEndpoints
             // Le forme già approvate (solo nei progetti con varianti): chi traduce le vede e può aggiungerne un'altra.
             var approved = !variants ? [] : await db.Proposals.AsNoTracking()
                 .Where(p => p.UnitId == unit.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved)
-                .OrderBy(p => p.DecidedAt).ThenBy(p => p.Text).Select(p => new { text = p.Text, place = p.Place }).ToListAsync(ct);
+                .OrderBy(p => p.DecidedAt).ThenBy(p => p.Text).Select(p => new { text = p.Text, place = p.Place, wikimedia = p.License == FormLicenses.CcBySa }).ToListAsync(ct);
 
             return Results.Ok(new
             {

@@ -67,6 +67,8 @@ builder.Services.AddRateLimiter(o =>
 });
 
 var app = builder.Build();
+// Le forme di un volume di proprietà riservata, in produzione, solo con il permesso scritto (deploy/PRODUZIONE.md).
+var allowReserved = !app.Environment.IsProduction() || app.Configuration.GetValue("Publication:AllowReservedForms", false);
 _ = app.Services.GetRequiredService<SocialConfig>();    // configurazione dell'accesso con Google e Apple: se non è ammessa, l'avvio fallisce qui
 app.UseForwardedHeaders();
 app.UseRateLimiter();
@@ -112,7 +114,7 @@ if (args is ["load-forms", var formsFile, var formsLanguage])
     await scope.ServiceProvider.GetRequiredService<LimbasDb>().Database.MigrateAsync();
     try
     {
-        var r = await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Macondo.WordLoader>().LoadFormsAsync(formsFile, formsLanguage);
+        var r = await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Macondo.WordLoader>().LoadFormsAsync(formsFile, formsLanguage, allowReserved);
         Console.WriteLine($"Aggiunte {r.Added}, già presenti {r.AlreadyThere}, saltate {r.Skipped}.");
         return 0;
     }
@@ -123,11 +125,26 @@ if (args is ["load-forms", var formsFile, var formsLanguage])
     }
 }
 
+// `dotnet Limbas.Api.dll exclude-reserved`: toglie dalla pubblicazione le forme non autorizzate (riservate e Wikizionario italiano).
+if (args is ["exclude-reserved"])
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<LimbasDb>();
+    await db.Database.MigrateAsync();
+    Console.WriteLine($"Tolte dalla pubblicazione {await Limbas.Infrastructure.ReservedForms.ExcludeAsync(db)} forme non autorizzate.");
+    return 0;
+}
+
 // In sviluppo e nei contenitori locali lo schema si applica da solo all'avvio.
 if (builder.Configuration.GetValue("Database:MigrateOnStartup", false))
 {
     using var scope = app.Services.CreateScope();
     await MigrateWithRetryAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), app.Logger);
+    // Un database copiato da una macchina di sviluppo non va in rete con le forme riservate dentro: l'API non parte.
+    if (app.Environment.IsProduction()
+        && await Limbas.Infrastructure.ReservedForms.CountAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), allowReserved) is > 0 and var blocked)
+        throw new InvalidOperationException($"{blocked} forme non autorizzate nel database (proprietà riservata, o prese dal Wikizionario italiano): "
+            + "non si pubblicano. Vedi deploy/PRODUZIONE.md (exclude-reserved).");
 }
 
 // Il primo amministratore si crea da `Admin:Email` (poi assegna i curatori dalla pagina Amministrazione).

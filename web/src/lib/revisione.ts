@@ -8,6 +8,7 @@ import { pannelloSposta, type Significato } from './sposta';
 import { LINGUE, COLORE_LINGUA } from './lingue';
 import { descriviCategoria, pezziEsempio } from './categorie';
 import { tastoVoce, lettore, durata, ferma } from './ascolta';
+import { libera, nomiFonti, rigaFonte, type Credito } from './fonte';
 import { $, mk, bottone, nomeLingua, linguaTag, delParlato, giorni, daQuando, giorniDa, dataCorta, dataLunga, entra, delNome } from './staff';
 
 type Unit = { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean; example: string | null; meanings: Significato[] };
@@ -19,12 +20,12 @@ type Prop = {
   warnings: string[]; near: string[]; placeLanguage: string | null; placeUnknown: boolean;
   saying: DettoInCoda | null;
 };
-type Form = { text: string; place: string | null; fromSource: boolean; id: string; voices: Voce[]; source: string | null };
+type Form = { text: string; place: string | null; fromSource: boolean; id: string; voices: Voce[]; source: string | null; credit: Credito | null };
 type Queue = { unit: Unit | null; proposals: Prop[]; approved: Form[]; pending: number; before: number; finished: boolean };
 type Item = {
   id: string; text: string; place: string | null; createdAt: string; decidedAt: string | null; unitText: string; context: string; section: string | null;
   project: string; allowsVariants: boolean; fromImport: boolean; fromSource: boolean; author: string; own: boolean; blocked: boolean; suspended: boolean;
-  voiceSeconds: number | null;
+  voiceSeconds: number | null; wikimedia: boolean;
 };
 type Elenco = { counts: Record<string, number>; total: number; places: string[]; authors: { id: string; name: string }[]; items: Item[] };
 type Evento = {
@@ -32,12 +33,12 @@ type Evento = {
   voice: 'sent' | 'approved' | 'rejected' | null; voiceReason: string | null; report: string | null;
 };
 type Storia = {
-  language: string; text: string; unit: Unit; approved: Form[]; approvedId: string | null; fromSource: boolean; source: string | null;
+  language: string; text: string; unit: Unit; approved: Form[]; approvedId: string | null; fromSource: boolean; source: string | null; credit: Credito | null;
   canCorrect: boolean; movableId: string | null; events: Evento[];
 };
 type Segnalata = {
   proposalId: string; recordingId: string | null; text: string; unitText: string; context: string; example: string | null; place: string | null;
-  approvedAt: string; seconds: number | null; voices: Voce[]; author: string | null; supports: number;
+  approvedAt: string; seconds: number | null; voices: Voce[]; author: string | null; supports: number; credit: Credito | null;
   items: { reason: string; note: string | null; at: string }[];
 };
 type Motivo = { label: string; text: string };
@@ -82,9 +83,10 @@ const fonteCorta = (f: string) => f.replace(/ del sassarese/, '').replace('pagin
 /** Le forme di un significato, una riga per grafia: le voci da ascoltare e poi i paesi senza voce o la fonte. */
 function forme(ul: HTMLElement, approvate: Form[], dettaglio: 'scheda' | 'storia') {
   ul.textContent = '';
-  const righe = new Map<string, { paesi: string[]; voci: Voce[]; fonte: string | null; daFonte: boolean }>();
+  const righe = new Map<string, { paesi: string[]; voci: Voce[]; fonte: string | null; daFonte: boolean; credito: Credito | null }>();
   for (const f of approvate) {
-    const r = righe.get(f.text) ?? { paesi: [], voci: [], fonte: null, daFonte: false };
+    const r = righe.get(f.text) ?? { paesi: [], voci: [], fonte: null, daFonte: false, credito: null };
+    if (libera(f.credit)) r.credito = f.credit;
     if (f.place && !r.paesi.includes(f.place)) r.paesi.push(f.place);
     r.voci.push(...f.voices);
     r.fonte ??= f.source;
@@ -101,8 +103,9 @@ function forme(ul: HTMLElement, approvate: Form[], dettaglio: 'scheda' | 'storia
     const dove: string[] = [];
     if (muti.length) dove.push(muti.join(', ') + (r.voci.length ? ', senza voce' : ''));
     // Nella storia la fonte ha la sua riga sotto.
-    if (dettaglio === 'scheda' && r.daFonte) dove.push(r.fonte ? fonteCorta(r.fonte) : 'da una fonte scritta');
+    if (dettaglio === 'scheda' && r.daFonte && !r.credito) dove.push(r.fonte ? fonteCorta(r.fonte) : 'da una fonte scritta');
     if (dove.length) li.append(mk('span', '', dove.join(' · ')));
+    if (dettaglio === 'scheda' && r.credito) li.append(rigaFonte(r.credito));
     colore(li);
     ul.append(li);
   }
@@ -639,7 +642,7 @@ function rigaElenco(i: Item) {
   else if (i.allowsVariants) parolaIt.append(i.unitText, mk('small', '', i.context));
   else parolaIt.append(`«${i.unitText}»`, mk('small', '', `${i.project === 'macondo' ? 'Macondo' : i.project} · ${i.section ?? 'Altro'}`));
   const luogo = i.place ? mk('span', '', i.place) : mk('span', '', mk('span', 'nessuna', '—'));
-  const persona = mk('span', '', i.fromSource ? 'fonte scritta' : i.own ? `${i.author} (tu)` : i.author);
+  const persona = mk('span', '', i.fromSource ? (i.wikimedia ? 'Wikizionario, non rivista' : 'fonte scritta') : i.own ? `${i.author} (tu)` : i.author);
   if (i.suspended) persona.append(mk('span', 'segno', 'sospeso'));
   else if (i.blocked) persona.append(mk('span', 'segno grigio', 'la decide un altro curatore'));
   const vecchia = stato === 'pending' && giorniDa(i.createdAt) >= 14;
@@ -713,7 +716,7 @@ function fraseEvento(e: Evento): (Node | string)[] {
   const parola = (cls: string, t: string) => mk('span', cls, t);
   switch (e.what) {
     case 'moved': return [`Spostata qui ${forma}` + (e.from ? `: prima era in «${e.from}»` : '')];
-    case 'imported': return [`Importata ${storia.source ? dalla(storia.source) : 'da una fonte scritta'}: ${forma}. Senza autore.`];
+    case 'imported': return [`Importata ${libera(storia.credit) ? `da ${nomiFonti(storia.credit)}` : storia.source ? dalla(storia.source) : 'da una fonte scritta'}: ${forma}. Senza autore.`];
     case 'in_app': return [parola('s-att', 'Proposta'), `: ${forma} era già nell'app`];
     case 'proposed': return [parola('s-att', 'Proposta'), e.voice ? ` ${laForma} con la voce${da}` : ` ${forma}`];
     case 'voice_added': return [e.voice === 'rejected' ? parola('s-no', 'Rifiutata') : parola('s-ok', 'Approvata'), ` la voce${da}`];
@@ -753,8 +756,9 @@ async function caricaStoria() {
   $('st-t-archivio').textContent = u.allowsVariants ? 'Nell\'archivio' : 'Nel catalogo';
   forme($('st-gia'), qui, 'storia');
   if (!qui.length) $('st-gia').append(mk('li', '', u.allowsVariants ? 'Non è nell\'archivio.' : 'Non è nel catalogo.'));
-  $('st-fonte').textContent = storia.source ? `Fonte: ${storia.source}.` : 'Importata da una fonte scritta, senza autore.';
-  $('st-fonte').hidden = !storia.source && !storia.fromSource;
+  if (libera(storia.credit)) $('st-fonte').replaceChildren(rigaFonte(storia.credit, true));
+  else $('st-fonte').textContent = storia.source ? `Fonte: ${storia.source}.` : 'Importata da una fonte scritta, senza autore.';
+  $('st-fonte').hidden = !libera(storia.credit) && !storia.source && !storia.fromSource;
   $('st-p-togli').hidden = true;
   azioniStoria(true);
   $('st-pannello').hidden = true;
@@ -882,6 +886,7 @@ async function caricaSegnalazioni() {
   for (const v of sue) riga.append(tastoVoce(v.id, v.place));
   const chiHa = s.author ? `proposta da ${s.author}` : 'da una fonte scritta';
   riga.append(mk('span', '', [sue.length ? null : s.place, chiHa, s.supports ? `d'accordo in ${s.supports}` : null].filter(Boolean).join(' · ')));
+  if (libera(s.credit)) riga.append(rigaFonte(s.credit));
   colore(riga);
   $('sg-gia').replaceChildren(riga);
   const storiaLink = $<HTMLAnchorElement>('sg-storia');

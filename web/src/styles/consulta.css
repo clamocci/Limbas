@@ -8,6 +8,8 @@
 .atl .ey { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #9A9184; }
 .atl h1 { font-family: var(--serif); font-weight: 600; font-size: 44px; line-height: 1.08; margin: 10px 0 8px; }
 .atl .sotto { font-size: 15.5px; line-height: 1.55; color: #6B655C; margin: 0; max-width: 720px; }
+.atl .nota-fonti { font-size: 13px; line-height: 1.55; color: #6B655C; margin: 8px 0 0; max-width: 720px; }
+.atl .nota-fonti a { text-decoration: underline; text-underline-offset: 2px; }
 .atl .stato { font-size: 16px; color: #3A362F; margin: 24px 0 0; }
 .atl .pal { width: 10px; height: 10px; border-radius: 50%; background: var(--l); flex-shrink: 0; display: inline-block; }
 .atl .lng { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; color: #3A362F; white-space: nowrap; }

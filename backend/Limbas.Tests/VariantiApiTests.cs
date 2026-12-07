@@ -433,6 +433,32 @@ public partial class VariantiApiTests : IDisposable
         Assert.DoesNotContain(unita, u => string.IsNullOrEmpty(u.Section));
     }
 
+    [Fact]
+    public async Task Correggere_una_forma_importata_tiene_fonte_e_licenza()
+    {
+        await Load(_var, _tokenVar, ("pane", 1, "Nomi"));
+        var unit = await UnitId(_varId, "pane");
+        var id = Guid.NewGuid();
+        await using (var db = _pg.NewDb())
+        {
+            db.Proposals.Add(new Proposal
+            {
+                Id = id, UnitId = unit, LanguageCode = "sdc", Text = "[ESEMPIO] pani", Origin = ProposalOrigin.Import, Status = ProposalStatus.Approved,
+                CreatedAt = DateTimeOffset.UtcNow, DecidedAt = DateTimeOffset.UtcNow, IsVariant = true,
+                Source = "Wikizionario italiano, voce «pani»", SourceUrl = "https://it.wiktionary.org/wiki/pani", License = FormLicenses.CcBySa,
+            });
+            await db.SaveChangesAsync();
+        }
+        var (cur, _) = await SignIn("cur", ["sdc"]);
+        Assert.Equal(HttpStatusCode.OK, (await cur.PostAsJsonAsync($"/v1/proposals/{id}/correct", new { text = "[ESEMPIO] pà" })).StatusCode);
+
+        var storia = await J(await cur.GetAsync($"/v1/proposals/{id}/history"));
+        var credit = storia.GetProperty("approved")[0].GetProperty("credit");
+        Assert.Equal(FormLicenses.CcBySa, credit.GetProperty("license").GetString());
+        Assert.Equal("https://it.wiktionary.org/wiki/pani", credit.GetProperty("sources")[0].GetProperty("url").GetString());
+        Assert.True(credit.GetProperty("reviewed").GetBoolean());
+    }
+
     // ---- correzioni della review ------------------------------------------------------------
 
     private async Task<bool> Offered(HttpClient c, string unitText)

@@ -56,6 +56,9 @@ main { padding-bottom: 72px; }
 .gia { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); }
 .gia li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--linea-chiara); font-size: 13.5px; color: var(--grigio); }
 .gia b { font-family: var(--serif); font-weight: 600; font-size: 21px; color: var(--c, var(--sassarese)); }
+.gia .credito { flex-basis: 100%; }
+.credito { overflow-wrap: anywhere; line-height: 1.5; }
+.credito a { text-decoration: underline; text-underline-offset: 2px; }
 .p-rev .scelta { cursor: default; flex-direction: column; gap: 0; }
 .p-rev .scelta .scelta-testo { font-size: 26px; }
 .p-rev .decisioni { grid-template-columns: 1.8fr 1fr 1fr; }

@@ -20,6 +20,8 @@
 .voce section li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 14px 0; border-bottom: 1px solid #DFD8CD; min-height: 67px; }
 .voce section li > b { font-family: var(--serif); font-weight: 600; font-size: 26px; color: var(--c); overflow-wrap: anywhere; min-width: 0; }
 .voce .paesi { font-size: 14px; color: #3A362F; margin-left: 10px; }
+.voce .credito { flex-basis: 100%; font-size: 13px; line-height: 1.5; color: #6B655C; overflow-wrap: anywhere; }
+.voce .credito a { text-decoration: underline; text-underline-offset: 2px; }
 .voce .dx { margin-left: auto; display: flex; align-items: center; }
 .voce .lng { display: inline-flex; align-items: center; gap: 7px; font-size: 14.5px; color: #3A362F; white-space: nowrap; }
 .voce .pal { width: 9px; height: 9px; border-radius: 50%; background: var(--l); flex-shrink: 0; }

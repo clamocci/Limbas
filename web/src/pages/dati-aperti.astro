@@ -5,7 +5,7 @@
 import Base from '../layouts/Base.astro';
 
 const indirizzi = [
-  { via: '/api/v1/archive', href: '/api/v1/archive', desc: 'Le parole che hanno almeno una forma approvata, con lingua, paese e se la forma viene da una fonte scritta.' },
+  { via: '/api/v1/archive', href: '/api/v1/archive', desc: 'Le parole che hanno almeno una forma approvata, con lingua e paese; per le forme importate anche fonte, indirizzo della voce originale, licenza e se è stata rivista.' },
   { via: '/api/v1/phrases', href: '/api/v1/phrases', desc: 'Modi di dire, proverbi e frasi di tutti i giorni, con le loro fonti.' },
   { via: '/api/v1/languages', href: '/api/v1/languages', desc: 'Le lingue, con il codice ISO 639-3 dove esiste.' },
   { via: '/api/v1/comuni', href: '/api/v1/comuni', desc: 'I comuni della Sardegna con provincia e coordinate.' },
@@ -51,6 +51,24 @@ const indirizzi = [
 
         <h2>Fonti</h2>
         <p>
+          <b>Forme da Wikizionario</b>, licenza{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.it" rel="license noopener">CC BY-SA 4.0</a>, fornite senza garanzie:
+        </p>
+        <ul class="wiki">
+          <li><a href="https://incubator.wikimedia.org/wiki/Wt/sc" rel="noopener">Wikizionario sardo nell'Incubator</a>, i contributori del Wikizionario sardo.</li>
+          <li><a href="https://en.wiktionary.org/wiki/Appendix:Swadesh_lists_for_Italian_languages" rel="noopener">Wikizionario inglese, liste Swadesh</a>,
+            i contributori del Wikizionario inglese (moduli{' '}
+            <a href="https://en.wiktionary.org/w/index.php?title=Module:Swadesh/data/it&oldid=76374976" rel="noopener">italiano</a> e{' '}
+            <a href="https://en.wiktionary.org/w/index.php?title=Module:Swadesh/data/sc/Logudorese&oldid=62358260" rel="noopener">logudorese</a>).</li>
+          <li><a href="https://ca.wiktionary.org/wiki/Categoria:Alguer%C3%A8s" rel="noopener">Wikizionario catalano</a>, i contributori del Wikizionario catalano.</li>
+        </ul>
+        <p>
+          Modifiche: estratti solo gli abbinamenti fra le parole italiane dell'archivio e le forme di cui la fonte dichiara la lingua,
+          scartate quelle non pulite (dall'Incubator solo la prima forma del campo), unite le righe uguali. Nessuna grafia corretta e
+          nessuna ancora rivista da un parlante. La pagina di ogni parola rimanda alla voce originale, la cui cronologia elenca gli autori.
+          Una forma corretta qui da un curatore lo dice, e resta CC BY-SA 4.0.
+        </p>
+        <p>
           <b>Forme sassaresi da fonte scritta</b>: <cite>Standard ortografico della lingua turritana o sassarese</cite>,
           a cura di M. L. Marras, R. Mura e M. Virdis; © Istituto di Studi e Ricerche «Camillo Bellieni», EDES, 2022,
           ISBN 978-88-6025-588-4. Proprietà letteraria riservata: quelle forme non rientrano nella licenza CC BY-SA.
@@ -59,6 +77,7 @@ const indirizzi = [
         <p>
           <b>Comuni e confini</b>: confini amministrativi ISTAT (1° gennaio 2026) via{' '}
           <a href="https://github.com/openpolis/geojson-italy" rel="noopener">openpolis/geojson-italy</a>, CC BY 4.0.
+          Modificati: il contorno della Sardegna è semplificato.
         </p>
         <p>
           <b>Coordinate dei comuni</b>: ISTAT, «Località puntuali» delle{' '}
@@ -68,9 +87,12 @@ const indirizzi = [
         <p>
           <b>Elenco delle parole italiane</b>: frequenze da{' '}
           <a href="https://github.com/hermitdave/FrequencyWords" rel="noopener">FrequencyWords</a> di Hermit Dave
-          (OpenSubtitles, 2018; contenuti CC BY-SA 4.0); lemmi e categorie da{' '}
+          (2018; contenuti CC BY-SA 4.0), ricavate da <a href="http://www.opensubtitles.org/" rel="noopener">OpenSubtitles</a>{' '}
+          (P. Lison e J. Tiedemann, <cite>OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles</cite>, LREC 2016);
+          lemmi e categorie da{' '}
           <a href="https://docs.sslmit.unibo.it/doku.php?id=resources:morph-it" rel="noopener">Morph-it!</a> 0.4.8 di
-          Marco Baroni ed Eros Zanchetta (CC BY-SA 2.0 / LGPL).
+          Marco Baroni ed Eros Zanchetta, usato secondo la licenza{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/2.0/" rel="noopener">CC BY-SA 2.0</a>. Modificati: restano solo lemmi, categorie e conteggi.
         </p>
         <p>
           <b>Caratteri</b>: Archivo, Bodoni Moda e IBM Plex Mono, SIL Open Font License
@@ -99,4 +121,5 @@ const indirizzi = [
   .seconda h2:not(:first-child) { margin-top: 32px; }
   ul { margin: 0; padding-left: 18px; }
   li { margin-bottom: 8px; }
+  .wiki { margin-bottom: 16px; }
 </style>

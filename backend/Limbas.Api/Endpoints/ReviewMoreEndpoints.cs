@@ -27,7 +27,7 @@ public static partial class ReviewEndpoints
     public record ReasonItem(string? Label, string? Text);
     public record ReasonsRequest(string? Language, List<ReasonItem>? Items);
     public record VoiceRef(Guid id, string place, double seconds);
-    public record ApprovedForm(string text, string? place, bool fromSource, Guid id, IReadOnlyList<VoiceRef> voices, string? source);
+    public record ApprovedForm(string text, string? place, bool fromSource, Guid id, IReadOnlyList<VoiceRef> voices, string? source, Credit? credit);
 
     public static void MapReviewMore(this IEndpointRouteBuilder app)
     {
@@ -149,6 +149,7 @@ public static partial class ReviewEndpoints
                         fromImport = p.Origin == ProposalOrigin.Import,
                         // «Fonte scritta» solo ciò che è entrato già approvato: le frasi dell'app in attesa (o decise) sono dell'app.
                         fromSource = p.Origin == ProposalOrigin.Import && p.CuratorId == null && p.Status == ProposalStatus.Approved,
+                        wikimedia = p.License == FormLicenses.CcBySa,
                         author = own ? user.Nickname : p.AuthorNameHidden ? "una persona" : Display(a),
                         own,
                         blocked = own && shared && p.Status == ProposalStatus.Pending,
@@ -276,6 +277,9 @@ public static partial class ReviewEndpoints
                 approved,
                 approvedId = live?.Id,
                 source = approved.Where(f => byId.ContainsKey(f.id)).Select(f => f.source).FirstOrDefault(x => x != null),
+                // L'attribuzione resta nella storia anche quando la forma importata è stata tolta o corretta.
+                credit = byId.Values.Where(p => p.License != null).OrderByDescending(p => p.Status == ProposalStatus.Approved)
+                    .Select(p => Credit.Of(p.License, p.Source, p.SourceUrl, p.CuratorId)).FirstOrDefault(),
                 openReports = reports.Count(r => r.ClosedAt == null),
                 fromSource = events.Any(e => e.ActorId == null && e.ToStatus == ProposalStatus.Approved && byId.TryGetValue(e.ProposalId, out var i) && i.Origin == ProposalOrigin.Import),
                 canCorrect = live is not null && unit.Active && !(shared && rootAuthor == user.Id),
@@ -323,6 +327,8 @@ public static partial class ReviewEndpoints
                 Id = Guid.NewGuid(), UnitId = old.UnitId, LanguageCode = old.LanguageCode, Text = check.Normalized, AuthorId = user!.Id,
                 Origin = ProposalOrigin.User, Status = ProposalStatus.Approved, CreatedAt = now, DecidedAt = old.DecidedAt, CuratorId = user.Id,
                 OriginalProposalId = Root(old).Id, Place = old.Place, IsVariant = old.IsVariant,
+                // Una correzione è un'opera derivata: la fonte e la licenza dell'originale la seguono.
+                Source = Root(old).Source, SourceUrl = Root(old).SourceUrl, License = Root(old).License,
                 // Chi corregge una forma importata non ne diventa l'autore.
                 AuthorNameHidden = Root(old).Origin == ProposalOrigin.Import,
             }).ToList();
@@ -495,11 +501,13 @@ public static partial class ReviewEndpoints
                 FromSource = (p.Origin == ProposalOrigin.Import && p.CuratorId == null)
                     || db.Proposals.Any(o => o.Id == p.OriginalProposalId && o.Origin == ProposalOrigin.Import && o.CuratorId == null),
                 Source = p.Source ?? db.Proposals.Where(o => o.Id == p.OriginalProposalId).Select(o => o.Source).FirstOrDefault(),
+                p.License, p.SourceUrl, p.CuratorId,
             }).ToListAsync(ct);
         var ids = forms.Select(f => f.Id).ToList();
         var voices = (await db.Recordings.AsNoTracking().Where(r => ids.Contains(r.ProposalId) && r.Status == RecordingStatus.Approved)
             .OrderBy(r => r.DecidedAt).ToListAsync(ct)).ToLookup(r => r.ProposalId, r => new VoiceRef(r.Id, r.Place, r.DurationMs / 1000.0));
-        return forms.Select(f => new ApprovedForm(f.Text, f.Place, f.FromSource, f.Id, voices[f.Id].ToList(), f.Source)).ToList();
+        return forms.Select(f => new ApprovedForm(f.Text, f.Place, f.FromSource, f.Id, voices[f.Id].ToList(), f.Source,
+            Credit.Of(f.License, f.Source, f.SourceUrl, f.CuratorId))).ToList();
     }
 
     /// <summary>Una sola decisione alla volta per frase: chi arriva insieme va in fila, ritiri compresi.</summary>

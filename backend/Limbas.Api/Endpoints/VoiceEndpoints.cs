@@ -159,6 +159,7 @@ public static class VoiceEndpoints
                         .Select(v => new { id = v.Id, place = v.Place, seconds = v.DurationMs / 1000.0 }),
                     author = hidden ? "una persona" : author is { } a && people.TryGetValue(a, out var au) ? (au.ShowName && au.Nickname != null ? au.Nickname : "una persona") : null,
                     supports = supports.GetValueOrDefault(g.Key.ProposalId),
+                    credit = Limbas.Application.Credit.Of(x.p.License, x.p.Source, x.p.SourceUrl, x.p.CuratorId),
                     items = g.OrderBy(r => r.CreatedAt).Select(r => new { reason = r.Reason, note = r.Note, at = r.CreatedAt }),
                 };
             });

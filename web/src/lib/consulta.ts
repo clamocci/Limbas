@@ -4,12 +4,13 @@
 import { api } from './traduci';
 import { bottone, mk } from './staff';
 import { COLORE_LINGUA, LINGUE, NOME_LINGUA } from './lingue';
+import { notaFonti, type Credito } from './fonte';
 
-export { bottone, mk };
+export { bottone, mk, notaFonti };
 export { $, linguaTag } from './staff';
 export { COLORE_LINGUA, LINGUE, NOME_LINGUA };
 
-export type Forma = { text: string; language: string; place: string | null; imported: boolean };
+export type Forma = { text: string; language: string; place: string | null; imported: boolean; credit?: Credito | null };
 export type Parola = { italian: string; category: string; forms: Forma[] };
 export type Comune = { name: string; province: string; language: string | null; lat: number; lon: number };
 export type Dati = { parole: Parola[]; comuni: Map<string, Comune> };
