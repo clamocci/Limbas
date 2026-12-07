@@ -241,3 +241,11 @@ kbd { font-family: var(--mono); font-size: 11px; min-width: 20px; display: inlin
 .p-admin th, .p-admin td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--linea-chiara); overflow-wrap: anywhere; }
 .p-admin input[type=text], .p-admin input[type=email], .p-admin select { min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--linea); border-radius: 8px; background: var(--carta-chiara); font-size: 16px; font-family: var(--sans); }
 .p-admin .riga-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 12px 0 24px; }
+
+/* Accesso con Google e Apple */
+.p-entra .social { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+.p-entra .btn-social { background: #fff; color: #1C1A17; border: 1.5px solid var(--linea); gap: 12px; }
+.p-entra .btn-social:hover { border-color: var(--grigio-chiaro); color: #1C1A17; }
+.p-entra .btn-apple, .p-entra .btn-apple:hover { background: #000; border-color: #000; color: #fff; }
+.p-entra .oppure { display: flex; align-items: center; gap: 14px; margin-top: 14px; font-size: 13px; color: var(--grigio); }
+.p-entra .oppure::before, .p-entra .oppure::after { content: ''; flex: 1; border-top: 1px solid var(--linea); }

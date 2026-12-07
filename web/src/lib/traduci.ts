@@ -105,6 +105,8 @@ export function errorMessage(code: string, source: string, translation: string):
       return 'È uguale alla frase italiana: scrivi come la diresti tu.';
     case 'too_long':
       return 'È troppo lunga rispetto alla frase italiana. Accorciala.';
+    case 'place':
+      return 'Il nome del paese non va bene: massimo 80 caratteri, senza < e >.';
     case 'already_proposed':
       return 'Questa traduzione è già stata proposta: la trovi qui sopra, basta toccare «Va bene così».';
     default:
