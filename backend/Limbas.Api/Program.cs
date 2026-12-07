@@ -37,6 +37,7 @@ builder.Services.AddRateLimiter(o =>
 });
 
 var app = builder.Build();
+_ = app.Services.GetRequiredService<SocialConfig>();    // configurazione dell'accesso con Google e Apple: se non è ammessa, l'avvio fallisce qui
 app.UseForwardedHeaders();
 app.UseRateLimiter();
 app.UseMiddleware<OriginCheckMiddleware>();
@@ -83,6 +84,7 @@ app.MapGet("/health", async (LimbasDb db, CancellationToken ct) =>
 
 app.MapMacondo();
 app.MapAuth();
+app.MapSocial();
 app.MapTranslate();
 app.MapReview();
 app.MapAdmin();

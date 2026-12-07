@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.local.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-app down stop logs ps db shell reset seed migrate script urls backup ripristino-prova token carica e2e
+.PHONY: help up up-app up-socialdown stop logs ps db shell reset seed migrate script urls backup ripristino-prova token carica e2e
 
 help: ## Mostra i comandi disponibili
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -15,11 +15,20 @@ up-app: ## Avvia tutto, applicazioni comprese (serve il codice)
 	$(COMPOSE) --profile app up -d --build
 	@$(MAKE) --no-print-directory urls
 
+up-social: ## Come up-app, con il doppio locale di Google e Apple (solo prove; chiavi finte, mai in produzione)
+	AUTH_GOOGLE_CLIENT_ID=finto-google AUTH_GOOGLE_CLIENT_SECRET=finto-segreto AUTH_GOOGLE_AUTHORITY=http://accesso.limbas.localhost/google \
+	AUTH_APPLE_CLIENT_ID=finto.apple AUTH_APPLE_TEAM_ID=TEAM000001 AUTH_APPLE_KEY_ID=KEY0000001 AUTH_APPLE_AUTHORITY=http://accesso.limbas.localhost/apple \
+	AUTH_APPLE_PRIVATE_KEY="$$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt | awk '{printf "%s\\n", $$0}')" \
+	$(COMPOSE) --profile app --profile social-finto up -d --build
+	@$(MAKE) --no-print-directory urls
+	@echo "  Accesso finto      http://accesso.limbas.localhost  (doppio di Google e Apple)"
+	@echo ""
+
 down: ## Ferma e rimuove i contenitori (i dati restano)
-	$(COMPOSE) --profile app down
+	$(COMPOSE) --profile app --profile social-finto down
 
 stop: ## Ferma senza rimuovere
-	$(COMPOSE) --profile app stop
+	$(COMPOSE) --profile app --profile social-finto stop
 
 logs: ## Segue i log di tutti i servizi
 	$(COMPOSE) --profile app logs -f --tail=80

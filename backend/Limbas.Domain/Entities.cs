@@ -29,6 +29,29 @@ public class User
     public DateTimeOffset? EmailConfirmedAt { get; set; }
 }
 
+/// <summary>Un accesso esterno (Google, Apple) collegato a un utente: (Provider, Subject) è unico.</summary>
+public class ExternalLogin
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string Provider { get; set; } = "";      // google | apple
+    public string Subject { get; set; } = "";       // il `sub` dell'id_token
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>Un accesso esterno cominciato e non ancora concluso. Sul database restano solo gli hash di state e cookie; si usa una volta sola.</summary>
+public class ExternalLoginState
+{
+    public Guid Id { get; set; }
+    public string StateHash { get; set; } = "";
+    public string BindingHash { get; set; } = "";   // hash del cookie che lega il flusso a questo browser
+    public string Provider { get; set; } = "";
+    public string Nonce { get; set; } = "";
+    public string? Verifier { get; set; }           // PKCE (solo Google)
+    public string Next { get; set; } = "";
+    public DateTimeOffset ExpiresAt { get; set; }
+}
+
 public class Curator
 {
     public Guid UserId { get; set; }

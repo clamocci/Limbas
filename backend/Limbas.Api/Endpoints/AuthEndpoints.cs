@@ -74,6 +74,7 @@ public static class AuthEndpoints
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.ExternalLogins.Where(l => l.UserId == user.Id).ExecuteDeleteAsync(ct);
             await db.Sessions.Where(s => s.UserId == user.Id).ExecuteDeleteAsync(ct);
             await db.LoginTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(ct);
             await db.Supports.Where(s => s.UserId == user.Id).ExecuteDeleteAsync(ct);
