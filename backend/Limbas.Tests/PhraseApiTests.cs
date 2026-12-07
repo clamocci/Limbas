@@ -133,6 +133,47 @@ public class PhraseApiTests : IDisposable
         File.Delete(file);
     }
 
+    [Fact]
+    public async Task La_home_mette_in_vetrina_un_modo_di_dire_approvato_altrimenti_una_frase_altrimenti_niente()
+    {
+        var c = NewClient();
+        async Task<JsonElement> Showcase() => (await Get(c, "/v1/home")).GetProperty("phrase");
+        Assert.Equal(JsonValueKind.Null, (await Showcase()).ValueKind);
+
+        var phrase = new Unit { Id = Guid.NewGuid(), ProjectId = PhraseProjects.DailyId, Text = "[ESEMPIO] come va?", Section = "Salutare" };
+        var now = DateTimeOffset.UtcNow;
+        var form = new Proposal
+        {
+            Id = Guid.NewGuid(), UnitId = phrase.Id, LanguageCode = "sdc", Text = "[ESEMPIO] frase", Origin = ProposalOrigin.Import,
+            Status = ProposalStatus.Pending, CreatedAt = now, IsVariant = true,
+        };
+        await using (var db = _pg.NewDb())
+        {
+            db.Units.Add(phrase);
+            db.Proposals.Add(form);
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(JsonValueKind.Null, (await Showcase()).ValueKind);     // in attesa: non si mostra
+        await using (var db = _pg.NewDb())
+            await db.Proposals.Where(p => p.Id == form.Id).ExecuteUpdateAsync(u => u.SetProperty(p => p.Status, ProposalStatus.Approved).SetProperty(p => p.DecidedAt, now));
+        var daily = await Showcase();
+        Assert.Equal("daily", daily.GetProperty("kind").GetString());
+        Assert.Equal(phrase.Id, daily.GetProperty("id").GetGuid());
+        Assert.Equal("[ESEMPIO] come va?", daily.GetProperty("italian").GetString());
+
+        var file = Path.GetTempFileName();
+        await File.WriteAllTextAsync(file, "tipo\ttesto\titaliano\tpagina\nidiom\t[ESEMPIO] vetrina.\t[ESEMPIO] in italiano.\t72\n");
+        await using (var db = _pg.NewDb()) await new WordLoader(db, new SourceImporter(db, TimeProvider.System)).LoadSayingsAsync(file, "sdc");
+        File.Delete(file);
+        var saying = await Showcase();
+        Assert.Equal("idiom", saying.GetProperty("kind").GetString());
+        Assert.Equal("[ESEMPIO] vetrina.", saying.GetProperty("text").GetString());
+        Assert.Equal("[ESEMPIO] in italiano.", saying.GetProperty("italian").GetString());
+        Assert.Equal(FormLicenses.Reserved, saying.GetProperty("credit").GetProperty("license").GetString());
+        // L'id è quello della sua pagina.
+        Assert.Equal("approved", (await Get(c, $"/v1/phrases/saying/{saying.GetProperty("id").GetGuid()}")).GetProperty("status").GetString());
+    }
+
     // ---- aiuti ----------------------------------------------------------------------------
 
     private HttpClient NewClient(WebApplicationFactory<Program>? f = null) { var c = (f ?? _on).CreateClient(); c.DefaultRequestHeaders.Add("Origin", Origin); return c; }

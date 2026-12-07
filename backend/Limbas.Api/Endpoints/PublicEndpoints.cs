@@ -40,7 +40,12 @@ public static class PublicEndpoints
     public record Latest(string Italian, string Text, string Language, string LanguageName, string? Place, DateTimeOffset ApprovedAt, Credit? Credit = null);
     /// <summary>Una persona in classifica, con la lingua in cui ha più frasi approvate nel periodo.</summary>
     public record Leader(string Name, int Approved, string Language, string LanguageName);
-    public record HomeResponse(Entry? Featured, IReadOnlyList<Latest> Latest, object Leaderboard, object? Macondo);
+    /// <summary>
+    /// La voce di «Frasi e proverbi» in vetrina. `Kind`: proverb, idiom o daily. `Id` è quello della sua pagina:
+    /// la forma per modi di dire e proverbi, la frase per quelle di tutti i giorni.
+    /// </summary>
+    public record Showcase(string Kind, Guid Id, string Text, string Italian, string Language, string LanguageName, string? Place, Credit? Credit);
+    public record HomeResponse(Entry? Featured, Showcase? Phrase, IReadOnlyList<Latest> Latest, object Leaderboard, object? Macondo);
 
     /// <summary>Un'unità attiva dell'archivio per la ricerca: italiano e forme approvate già normalizzati con <see cref="Fold"/>.</summary>
     private sealed record IndexEntry(Guid Id, string Key, string[] Forms);
@@ -173,16 +178,9 @@ public static class PublicEndpoints
         var archiveApproved = db.Proposals.AsNoTracking().Where(p => p.Status == ProposalStatus.Approved
             && db.Units.Any(u => u.Id == p.UnitId && u.ProjectId == archiveId && u.Active));
 
-        // In evidenza: una parola con forme approvate, la stessa per tutto il giorno (UTC).
-        // L'ordine per md5(giorno || id) la sceglie nel database, senza scaricare gli id; cambia col giorno.
+        // In vetrina: una parola con forme approvate, la stessa per tutto il giorno (UTC).
         var day = now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var picked = await db.Database.SqlQuery<Guid>($"""
-            SELECT u."Id" AS "Value" FROM limbas.units u
-            WHERE u."ProjectId" = {archiveId} AND u."Active"
-              AND EXISTS (SELECT 1 FROM limbas.proposals p WHERE p."UnitId" = u."Id" AND p."Status" = 'Approved')
-            ORDER BY md5({day} || u."Id"::text)
-            LIMIT 1
-            """).ToListAsync(ct);
+        var picked = await PickOfTheDay(db, archiveId, day, ct);
         var featured = picked.Count > 0 ? (await Entries(db, picked, voices, ct)).Single() : null;
 
         var latest = (await (from p in archiveApproved
@@ -214,7 +212,42 @@ public static class PublicEndpoints
             };
         }
 
-        return new HomeResponse(featured, latest, leaderboard, macondo);
+        return new HomeResponse(featured, await PhraseOfTheDay(db, day, ct), latest, leaderboard, macondo);
+    }
+
+    /// <summary>
+    /// L'unità attiva del progetto con almeno una forma approvata scelta per oggi (nessuna: elenco vuoto).
+    /// L'ordine per md5(giorno || id) la sceglie nel database, senza scaricare gli id; cambia col giorno.
+    /// </summary>
+    private static Task<List<Guid>> PickOfTheDay(LimbasDb db, Guid projectId, string day, CancellationToken ct) =>
+        db.Database.SqlQuery<Guid>($"""
+            SELECT u."Id" AS "Value" FROM limbas.units u
+            WHERE u."ProjectId" = {projectId} AND u."Active"
+              AND EXISTS (SELECT 1 FROM limbas.proposals p WHERE p."UnitId" = u."Id" AND p."Status" = 'Approved')
+            ORDER BY md5({day} || u."Id"::text)
+            LIMIT 1
+            """).ToListAsync(ct);
+
+    /// <summary>Un proverbio o un modo di dire; se non ce ne sono, una frase di tutti i giorni tradotta.</summary>
+    private static async Task<Showcase?> PhraseOfTheDay(LimbasDb db, string day, CancellationToken ct)
+    {
+        var project = PhraseProjects.SayingsId;
+        var picked = await PickOfTheDay(db, project, day, ct);
+        if (picked.Count == 0) picked = await PickOfTheDay(db, project = PhraseProjects.DailyId, day, ct);
+        if (picked.Count == 0) return null;
+
+        var unit = picked[0];
+        var row = await (from p in db.Proposals.AsNoTracking()
+                         join u in db.Units on p.UnitId equals u.Id
+                         join l in db.Languages on p.LanguageCode equals l.Code
+                         where p.UnitId == unit && p.Status == ProposalStatus.Approved
+                         orderby p.DecidedAt, p.Id
+                         select new { p.Id, p.Text, Italian = u.Text, l.Code, l.Name, p.Place, p.License, p.Source, p.SourceUrl, p.CuratorId }).FirstAsync(ct);
+        var saying = project == PhraseProjects.SayingsId
+            ? await db.Sayings.AsNoTracking().SingleAsync(d => d.ProposalId == row.Id, ct)
+            : null;
+        return new Showcase(saying?.Kind ?? "daily", saying is null ? unit : row.Id, row.Text, saying?.Meaning ?? row.Italian,
+            row.Code, row.Name, row.Place, Credit.Of(row.License, row.Source, row.SourceUrl, row.CuratorId));
     }
 
     /// <summary>Le unità attive dell'archivio con l'italiano e le forme approvate normalizzati: si filtra in memoria, mai riga per riga nel database.</summary>

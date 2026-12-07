@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 
 const VUOTA = {
   featured: null,
+  phrase: null,
   latest: [],
   leaderboard: { month: [], all: [] },
   macondo: { language: 'sdc', languageName: 'Sassarese', approved: 0, total: 38 },
@@ -18,6 +19,11 @@ const PIENA = {
       { text: 'e2e-forma-uno', language: 'sdc', languageName: 'Sassarese', place: 'Sorso' },
       { text: 'e2e-forma-due', language: 'sro', languageName: 'Campidanese', place: null },
     ],
+  },
+  phrase: {
+    kind: 'idiom', id: 'e2e-detto', text: 'e2e-detto in vetrina, lungo abbastanza da andare a capo più volte senza rompere la pagina', italian: 'e2e-significato',
+    language: 'sdc', languageName: 'Sassarese', place: null,
+    credit: { license: 'riservata', sources: [{ name: 'standard ortografico del sassarese, pagina 72', url: null }], reviewed: false },
   },
   latest: [{ italian: 'e2e-ultima', text: 'e2e-forma-ultima', language: 'sdc', languageName: 'Sassarese', place: 'Sassari', approvedAt: '2026-12-07T10:00:00Z' }],
   leaderboard: {
@@ -65,6 +71,16 @@ test('home: la parola in vetrina e le ultime voci aprono la pagina della parola'
   await expect(page.getByRole('heading', { level: 1, name: 'e2e-ultima' })).toBeVisible();
 });
 
+test('home: il titolo segue il tipo, e una frase di tutti i giorni apre la sua pagina', async ({ page }) => {
+  for (const [kind, titolo, href] of [['proverb', 'Proverbio', '/frasi/modo/?id=e2e-detto'], ['daily', 'Frase', '/voce/?frase=e2e-detto']]) {
+    await page.route('**/api/v1/home', (r) => r.fulfill({ json: { ...PIENA, phrase: { ...PIENA.phrase, kind, credit: null } } }));
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: `${titolo} in vetrina` })).toBeVisible();
+    await expect(page.locator('#d-testo')).toHaveAttribute('href', href);
+    await expect(page.locator('#d-fonte')).toBeHidden();
+  }
+});
+
 test('parola che non c\'è: lo dice, e dal server vero', async ({ page }) => {
   await page.goto('/voce/?p=parola-che-non-esiste');
   await expect(page.getByText('Questa parola non è nell\'archivio.')).toBeVisible();
@@ -76,6 +92,10 @@ test('home vuota: inviti brevi al posto delle sezioni', async ({ page }) => {
   await expect(page.getByText(/Nessuna parola è ancora tradotta/)).toBeVisible();
   await expect(page.locator('#vetrina-vuota').getByRole('link', { name: /Traduci le parole/ })).toHaveAttribute('href', '/parole/');
   await expect(page.locator('#vetrina')).toBeHidden();
+  // senza voci di «Frasi e proverbi» il riquadro non c'è e la parola prende tutta la riga
+  await expect(page.locator('#detto-sez')).toBeHidden();
+  const [riga, parola] = await Promise.all(['.vetrine', '#vetrina-sez'].map(async (s) => (await page.locator(s).boundingBox())!.width));
+  expect(parola).toBeCloseTo(riga, 0);
   await expect(page.getByText(/Ancora nessuna frase approvata/)).toBeVisible();
   await expect(page.getByRole('tablist')).toBeHidden();
   await expect(page.getByText('Le voci approvate compariranno qui.')).toBeVisible();
@@ -89,6 +109,13 @@ test('home piena: vetrina, classifica a schede e ultime voci dai dati del server
   await expect(page.locator('#v-lemma')).toHaveText('e2e-vetrina');
   await expect(page.locator('#v-forme tr')).toHaveCount(2);
   await expect(page.locator('#v-forme')).toContainText('Sorso, sassarese');
+  await expect(page.getByRole('heading', { name: 'Modo di dire in vetrina' })).toBeVisible();
+  await expect(page.locator('#d-testo')).toHaveAttribute('href', '/frasi/modo/?id=e2e-detto');
+  await expect(page.locator('#d-italiano')).toHaveText('e2e-significato');
+  await expect(page.locator('#d-forme')).toContainText('Sassarese');
+  await expect(page.locator('#d-fonte')).toHaveText('Fonte: standard ortografico del sassarese, pagina 72 · proprietà riservata, non CC BY-SA');
+  await expect(page.getByText('Lo sapevi che')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await expect(page.getByRole('cell', { name: 'E2E Primo' })).toBeVisible();
   // la lingua: in colonna sul computer, sotto il soprannome sul telefono (una sola delle due si vede)
   const seconda = page.locator('#p-mese tbody tr').nth(1);
