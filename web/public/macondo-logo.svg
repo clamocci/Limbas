@@ -1,21 +1,14 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!--
-  Stesso marchio di macondo-logo.svg, palette per fondo scuro.
-
-  Non è un secondo logo: è la stessa geometria con i tratti schiariti, perché sul
-  rail teal (#0f3f3d) il verde di brand #0f5f5b è praticamente invisibile. I
-  colori sono quelli del mockup del concept A (concept-a-chat.html, A.rail).
--->
-<svg width="456" height="456" viewBox="80 74 304 304" version="1.1" xmlns="http://www.w3.org/2000/svg" role="img">
-    <path d="M 103.31 196.82 A 136.8 136.8 0 1 1 104.98 260.67" fill="none" stroke="#d69a35" stroke-width="12" stroke-linecap="round" />
+<svg width="456" height="456" viewBox="0 0 456 456" version="1.1" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 103.31 196.82 A 136.8 136.8 0 1 1 104.98 260.67" fill="none" stroke="#d69a35" stroke-width="10.03" stroke-linecap="round" />
     <circle cx="103.31" cy="196.82" r="17.1" fill="#d69a35" />
 
-    <path d="M 139.44 255.13 A 102.14 102.14 0 1 1 161.21 293.61" fill="none" stroke="#e08a5a" stroke-width="12" stroke-linecap="round" />
-    <circle cx="139.44" cy="255.13" r="12.77" fill="#e08a5a" />
+    <path d="M 139.44 255.13 A 102.14 102.14 0 1 1 161.21 293.61" fill="none" stroke="#b85c2e" stroke-width="10.03" stroke-linecap="round" />
+    <circle cx="139.44" cy="255.13" r="12.77" fill="#b85c2e" />
 
-    <path d="M 188.11 274.27 A 69.31 69.31 0 1 1 197.36 282.04" fill="none" stroke="#7fd0c8" stroke-width="12" stroke-linecap="round" />
-    <circle cx="188.11" cy="274.27" r="8.66" fill="#7fd0c8" />
+    <path d="M 188.11 274.27 A 69.31 69.31 0 1 1 197.36 282.04" fill="none" stroke="#0f5f5b" stroke-width="10.03" stroke-linecap="round" />
+    <circle cx="188.11" cy="274.27" r="8.66" fill="#0f5f5b" />
 
-    <circle cx="237.12" cy="225.26" r="23.26" fill="none" stroke="#7fd0c8" stroke-width="6.85" />
-    <path d="M 225.839 218.747 A 13.026 13.026 0 1 1 225.839 231.773" fill="none" stroke="#7fd0c8" stroke-width="6.85" stroke-linecap="round" />
+    <circle cx="237.12" cy="225.26" r="23.26" fill="none" stroke="#0f5f5b" stroke-width="6.85" />
+    <path d="M 225.839 218.747 A 13.026 13.026 0 1 1 225.839 231.773" fill="none" stroke="#0f5f5b" stroke-width="6.85" stroke-linecap="round" />
 </svg>
