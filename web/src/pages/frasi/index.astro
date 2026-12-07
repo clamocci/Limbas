@@ -47,6 +47,7 @@ import '../../styles/frasi.css';
     import { api, getMe } from '../../lib/traduci';
     import { $, mk, bottone, linguaTag, nomeLingua } from '../../lib/staff';
     import { LINGUE } from '../../lib/lingue';
+    import { riservato, testoRiservato } from '../../lib/fonte';
     import { tastoVoce } from '../../lib/ascolta';
     import {
       TIPO, SITUAZIONI, colore, indirizzoDetto, indirizzoFrase, piega, voci, paesi,
@@ -133,6 +134,8 @@ import '../../styles/frasi.css';
       li.style.setProperty('--c', colore(d.language));
       const a = mk('a', 'apri', mk('span', 'tipo', TIPO[d.kind]), mk('span', 'loc', d.text), mk('span', 'sig-f', `«${d.meaning}»`));
       a.href = indirizzoDetto(d.id);
+      const r = riservato(d.forms);
+      if (r) a.append(mk('span', 'fonte-r', testoRiservato(r)));
       const dx = mk('span', 'dx', linguaTag(d.language), doveSiAscolta(d.forms));
       // «anche a Sennori»: gli altri paesi dello stesso modo di dire, in qualunque forma.
       const mio = voci(d.forms)[0]?.place ?? paesi(d.forms)[0];

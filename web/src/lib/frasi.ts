@@ -3,8 +3,9 @@
 import { mk } from './staff';
 import { tastoVoce } from './ascolta';
 import { COLORE_LINGUA } from './lingue';
+import type { Credito } from './fonte';
 
-export type Forma = { text: string; language: string; languageName: string; place: string | null; id: string; voices: { id: string; place: string }[] };
+export type Forma = { text: string; language: string; languageName: string; place: string | null; id: string; voices: { id: string; place: string }[]; credit?: Credito | null };
 export type Fonte = { kind: 'heard' | 'book'; place: string | null; bookTitle: string | null; bookAuthor: string | null; bookPage: string | null };
 export type Detto = {
   id: string; unitId: string; kind: 'proverb' | 'idiom'; text: string; language: string; languageName: string;

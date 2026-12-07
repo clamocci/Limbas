@@ -25,6 +25,9 @@ Nessuna forma con asterisco (sconsigliate), niente frasi, niente varianti di Sti
 **Prima di pubblicare in rete: chiedere il permesso scritto all'Istituto Bellieni.** Fino ad allora restano solo in locale
 (nel database sono marcate `riservata` e in produzione l'API non le pubblica: `deploy/PRODUZIONE.md`).
 
+Anche i modi di dire del capitolo di fraseologia (pagine 72-76) si possono caricare in locale (`make frasario`), con la
+stessa marcatura `riservata`. I loro testi non stanno nel repository.
+
 # Forme da Wikimedia (`wikimedia/<lingua>.tsv`)
 
 Licenza di tutte: **[Creative Commons Attribuzione - Condividi allo stesso modo 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.it)**

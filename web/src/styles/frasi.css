@@ -43,6 +43,10 @@
 .frasi .sit a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 15px; border-radius: 999px; border: 1.5px solid var(--linea); font-size: 14px; color: var(--testo); white-space: nowrap; }
 .frasi .sit a[aria-current] { background: var(--inchiostro); border-color: var(--inchiostro); color: var(--carta); }
 
+/* materiale di un volume riservato: la fonte si legge sempre */
+.frasi .fonte-r { display: block; font-size: 13px; line-height: 1.5; color: var(--grigio); margin-top: 4px; overflow-wrap: anywhere; }
+.frasi .forme .fonte-r { flex-basis: 100%; grid-column: 1 / -1; }
+
 /* elenco */
 .frasi .el { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--linea); }
 .frasi .el > li { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 6px 40px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--linea); }

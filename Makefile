@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.local.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova token parole forme forme-wikimedia carica e2e
+.PHONY: help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova token parole forme forme-wikimedia frasario carica e2e
 
 help: ## Mostra i comandi disponibili
 	@grep -hE '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -70,6 +70,13 @@ parole: ## Carica i lemmi dell'archivio nel database locale (FILE=data/archivio/
 forme: ## Carica le forme in sassarese dallo standard ortografico (proprietà riservata: solo in locale); ricaricabile
 	@docker cp data/archivio/sassarese-standard.tsv limbas-api:/tmp/forme.tsv
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-forms /tmp/forme.tsv sdc
+
+FRASARIO ?= ../Limbas-riservato/frasario-sassarese.tsv
+
+frasario: ## Carica i modi di dire dello standard ortografico (proprietà riservata, file fuori dal repository: solo in locale); ricaricabile
+	@test -f "$(FRASARIO)" || { echo "File non trovato: $(FRASARIO) (sta fuori dal repository)."; exit 1; }
+	@docker cp "$(FRASARIO)" limbas-api:/tmp/frasario.tsv
+	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-sayings /tmp/frasario.tsv sdc
 
 LINGUE_WIKIMEDIA := src sro nuorese sdc sdn algherese tabarchino
 

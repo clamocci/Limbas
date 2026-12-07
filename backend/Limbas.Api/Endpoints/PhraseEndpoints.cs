@@ -27,7 +27,8 @@ public static class PhraseEndpoints
         DateTimeOffset ApprovedAt, IReadOnlyList<PublicEndpoints.Form> Forms, IReadOnlyList<Source> Sources);
     public record Phrase(Guid Id, string Italian, string Situation, IReadOnlyList<PublicEndpoints.Form> Forms);
     public record Everything(IReadOnlyList<Saying> Sayings, IReadOnlyList<Phrase> Daily);
-    public record Found(Guid Id, string Kind, string Text, string Meaning, string Language, string LanguageName, string? Place, bool Voice);
+    /// <summary>`Credit` c'è solo per i modi di dire importati: la pagina scrive fonte e licenza (o «proprietà riservata»).</summary>
+    public record Found(Guid Id, string Kind, string Text, string Meaning, string Language, string LanguageName, string? Place, bool Voice, Credit? Credit);
 
     public record PhraseRequest(string? Italian, string? Situation);
     public record PermissionRequest(string? Title, string? Author, string? Note);
@@ -298,14 +299,15 @@ public static class PhraseEndpoints
                           join l in db.Languages on p.LanguageCode equals l.Code
                           where ids.Contains(p.UnitId) && p.Status == ProposalStatus.Approved
                           orderby p.DecidedAt, p.Id
-                          select new { p.Id, p.UnitId, p.Text, p.Place, p.DecidedAt, l.Code, l.Name }).ToListAsync(ct);
+                          select new { p.Id, p.UnitId, p.Text, p.Place, p.DecidedAt, l.Code, l.Name, p.License, p.Source, p.SourceUrl, p.CuratorId }).ToListAsync(ct);
         var rowIds = rows.Select(r => r.Id).ToList();
         var details = await db.Sayings.AsNoTracking().Where(d => rowIds.Contains(d.ProposalId)).ToDictionaryAsync(d => d.ProposalId, ct);
         var voices = (!publishVoices ? [] : await db.Recordings.AsNoTracking()
                 .Where(r => rowIds.Contains(r.ProposalId) && r.Status == RecordingStatus.Approved)
                 .OrderBy(r => r.DecidedAt).ThenBy(r => r.Place).Select(r => new { r.ProposalId, r.Id, r.Place }).ToListAsync(ct))
             .ToLookup(r => r.ProposalId, r => new PublicEndpoints.Voice(r.Id, r.Place));
-        PublicEndpoints.Form Form(Guid id, string text, string code, string name, string? place) => new(text, code, name, place, id, voices[id].ToList());
+        var credits = rows.ToDictionary(r => r.Id, r => Credit.Of(r.License, r.Source, r.SourceUrl, r.CuratorId));
+        PublicEndpoints.Form Form(Guid id, string text, string code, string name, string? place) => new(text, code, name, place, id, voices[id].ToList(), credits[id]);
 
         var saying = units.Where(u => u.ProjectId == PhraseProjects.SayingsId).Select(u => u.Id).ToHashSet();
         var sayings = rows.Where(r => saying.Contains(r.UnitId) && details.ContainsKey(r.Id))
@@ -335,6 +337,6 @@ public static class PhraseEndpoints
         (await All(db, cache, config, ct)).Sayings
             .Where(s => PublicEndpoints.Fold(s.Text).Contains(folded, StringComparison.Ordinal) || PublicEndpoints.Fold(s.Meaning).Contains(folded, StringComparison.Ordinal))
             .Take(PublicEndpoints.SearchMax)
-            .Select(s => new Found(s.Id, s.Kind, s.Text, s.Meaning, s.Language, s.LanguageName, s.Forms[0].Place, s.Forms.Any(f => f.Voices.Count > 0)))
+            .Select(s => new Found(s.Id, s.Kind, s.Text, s.Meaning, s.Language, s.LanguageName, s.Forms[0].Place, s.Forms.Any(f => f.Voices.Count > 0), s.Forms.Select(f => f.Credit).FirstOrDefault(c => c != null)))
             .ToList();
 }

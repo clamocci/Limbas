@@ -136,6 +136,11 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
     Restano nel database come «tolte», con la loro storia (e quindi nelle copie di backup); rilanciando poi il ciclo qui
     sopra, le grafie uguali attestate da Wikimedia rientrano con la loro fonte. La strada più pulita resta partire da un
     database vuoto e non caricarle mai.
+  - Lo stesso vale per i **modi di dire** del capitolo di fraseologia del volume (`make frasario`, solo in locale; il file
+    dei testi sta fuori dal repository e non si copia sul server). Sono marcati `riservata`: `load-sayings` in produzione
+    risponde `reserved_not_allowed`, con righe loro l'API non parte e `exclude-reserved` le toglie insieme alle forme.
+    Finché ci sono, il sito e `/api/v1/phrases` ne dicono fonte e «proprietà riservata», mai CC BY-SA. Nel registro dei
+    permessi dei libri non va scritto niente finché il permesso non arriva.
   - Solo con il permesso scritto: `ALLOW_RESERVED_FORMS=true` in `deploy/.env`.
   - Per contarle: `select count(*) from limbas.proposals where "License" = 'riservata' and "Status" in ('Approved','Pending');`
 - **Posta**: con `SMTP_USE_TLS=true` si usa STARTTLS (porta 587); la porta 465 non è gestita. `false` manda in chiaro,

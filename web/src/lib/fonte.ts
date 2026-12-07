@@ -45,3 +45,7 @@ export function notaFonti(p: HTMLElement, forme: { credit?: Credito | null }[]) 
   p.replaceChildren(`Diverse forme vengono da Wikizionario (${LICENZA}) e non sono ancora riviste. La voce originale è nella pagina di ogni parola; fonti e licenze in `,
     collegamento('Dati aperti', '/dati-aperti/'), '.');
 }
+
+/** Materiale di un volume di proprietà riservata: si dice da dove viene e che non è sotto CC BY-SA. */
+export const riservato = (forme: { credit?: Credito | null }[]) => forme.map((f) => f.credit).find((c) => c?.license === 'riservata') ?? null;
+export const testoRiservato = (c: Credito) => `Fonte: ${c.sources.map((s) => s.name).join('; ')} · proprietà riservata, non CC BY-SA`;

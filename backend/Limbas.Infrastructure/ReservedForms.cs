@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Limbas.Infrastructure;
 
 /// <summary>
-/// Il cancello sul materiale non autorizzato. In produzione non si pubblicano: le forme di proprietà riservata (lo
-/// standard del sassarese) senza `Publication:AllowReservedForms=true`, cioè senza il permesso scritto; le forme prese
+/// Il cancello sul materiale non autorizzato. In produzione non si pubblicano: le forme e i modi di dire di proprietà
+/// riservata (lo standard del sassarese) senza `Publication:AllowReservedForms=true`, cioè senza il permesso scritto; le forme prese
 /// dal Wikizionario italiano mai, quel permesso non le riguarda.
 /// </summary>
 public static class ReservedForms

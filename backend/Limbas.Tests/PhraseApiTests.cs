@@ -9,6 +9,7 @@ using Limbas.Api.Endpoints;
 using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure;
+using Limbas.Infrastructure.Macondo;
 using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -73,6 +74,63 @@ public class PhraseApiTests : IDisposable
         _on.Dispose();
         _off.Dispose();
         Directory.Delete(_audio, recursive: true);
+    }
+
+    [Fact]
+    public async Task I_modi_di_dire_del_volume_riservato_entrano_marcati_si_fermano_in_produzione_e_si_escludono()
+    {
+        // Testi inventati: quelli del volume non stanno nel repository.
+        var file = Path.GetTempFileName();
+        await File.WriteAllTextAsync(file, "tipo\ttesto\titaliano\tpagina\n"
+            + "idiom\t[ESEMPIO] primo!\t[ESEMPIO] vuol dire uno (così).\t72\n"
+            + "idiom\t[ESEMPIO] secondo.\t[ESEMPIO] vuol dire due.\t73\n");
+        async Task<T> Load<T>(Func<WordLoader, Task<T>> run)
+        {
+            await using var db = _pg.NewDb();
+            return await run(new WordLoader(db, new SourceImporter(db, TimeProvider.System)));
+        }
+
+        var no = await Assert.ThrowsAsync<SourceException>(() => Load(l => l.LoadSayingsAsync(file, "sdc", allowReserved: false)));
+        Assert.Equal("reserved_not_allowed", no.Code);
+        Assert.Equal(2, (await Load(l => l.LoadSayingsAsync(file, "sdc"))).Added);
+        Assert.Equal(new WordLoader.FormsResult(0, 2, 0), await Load(l => l.LoadSayingsAsync(file, "sdc")));
+
+        var c = NewClient();
+        var sayings = (await Get(c, "/v1/phrases")).GetProperty("sayings").EnumerateArray().ToList();
+        // Nell'ordine del libro, con fonte e pagina, senza paese e senza permesso.
+        Assert.Equal(["[ESEMPIO] primo!", "[ESEMPIO] secondo."], sayings.Select(x => x.GetProperty("text").GetString()));
+        var form = sayings[0].GetProperty("forms")[0];
+        Assert.Equal(JsonValueKind.Null, form.GetProperty("place").ValueKind);
+        Assert.Equal(FormLicenses.Reserved, form.GetProperty("credit").GetProperty("license").GetString());
+        Assert.Equal("standard ortografico del sassarese, pagina 72", form.GetProperty("credit").GetProperty("sources")[0].GetProperty("name").GetString());
+        Assert.Equal("book", sayings[0].GetProperty("sources")[0].GetProperty("kind").GetString());
+        var found = (await Get(c, "/v1/search?q=vuol dire uno")).GetProperty("sayings")[0];
+        Assert.Equal(FormLicenses.Reserved, found.GetProperty("credit").GetProperty("license").GetString());
+        // La collezione condivide il database: qui contano solo i modi di dire.
+        await using (var db = _pg.NewDb()) await db.Proposals.Where(p => p.License != null && p.Status == ProposalStatus.Approved
+            && !db.Sayings.Any(d => d.ProposalId == p.Id)).ExecuteUpdateAsync(u => u.SetProperty(p => p.Status, ProposalStatus.Withdrawn));
+        await using (var db = _pg.NewDb())
+        {
+            Assert.All(await db.Sayings.ToListAsync(), d => Assert.Null(d.Copy));
+            Assert.Empty(await db.BookPermissions.ToListAsync());
+            Assert.Equal(2, await ReservedForms.CountAsync(db));
+        }
+
+        WebApplicationFactory<Program> Production() => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment("Production");
+            b.UseSetting("ConnectionStrings:LimbasDb", _pg.ConnectionString);
+            b.UseSetting("Database:MigrateOnStartup", "true");
+            b.UseSetting("Web:BaseUrl", "https://limbas.example");
+        });
+        using (var blocked = Production())
+            Assert.Contains("riservata", Assert.Throws<InvalidOperationException>(() => blocked.CreateClient()).Message);
+        await using (var db = _pg.NewDb()) Assert.Equal(2, await ReservedForms.ExcludeAsync(db));
+        using (var ok = Production()) ok.CreateClient();
+
+        Assert.Empty((await Get(c, "/v1/phrases")).GetProperty("sayings").EnumerateArray());
+        Assert.Equal(0, (await Load(l => l.LoadSayingsAsync(file, "sdc"))).Added);      // ciò che è tolto non torna
+        File.Delete(file);
     }
 
     // ---- aiuti ----------------------------------------------------------------------------

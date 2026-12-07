@@ -125,13 +125,31 @@ if (args is ["load-forms", var formsFile, var formsLanguage])
     }
 }
 
+// `dotnet Limbas.Api.dll load-sayings /file.tsv sdc`: modi di dire dal volume riservato (si può rilanciare).
+if (args is ["load-sayings", var sayingsFile, var sayingsLanguage])
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<LimbasDb>().Database.MigrateAsync();
+    try
+    {
+        var r = await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Macondo.WordLoader>().LoadSayingsAsync(sayingsFile, sayingsLanguage, allowReserved);
+        Console.WriteLine($"Aggiunti {r.Added}, già presenti {r.AlreadyThere}.");
+        return 0;
+    }
+    catch (Limbas.Infrastructure.Macondo.SourceException e)
+    {
+        Console.Error.WriteLine($"{e.Code}: {System.Text.Json.JsonSerializer.Serialize(e.Details)}");
+        return 1;
+    }
+}
+
 // `dotnet Limbas.Api.dll exclude-reserved`: toglie dalla pubblicazione le forme non autorizzate (riservate e Wikizionario italiano).
 if (args is ["exclude-reserved"])
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<LimbasDb>();
     await db.Database.MigrateAsync();
-    Console.WriteLine($"Tolte dalla pubblicazione {await Limbas.Infrastructure.ReservedForms.ExcludeAsync(db)} forme non autorizzate.");
+    Console.WriteLine($"Tolte dalla pubblicazione {await Limbas.Infrastructure.ReservedForms.ExcludeAsync(db)} forme non autorizzate (parole e modi di dire).");
     return 0;
 }
 

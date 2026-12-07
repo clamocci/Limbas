@@ -171,3 +171,21 @@ test('frasi e proverbi: si aggiunge, il curatore decide, si legge e si ascolta',
       await post(adm.context(), `/admin/curators/${c.userId}/${c.language}/remove`, { reason: '[ESEMPIO] fine della prova' });
   }
 });
+
+// Il materiale di un volume riservato dice la fonte e che non è CC BY-SA. Risposta del server finta, testi inventati.
+test('un modo di dire da un volume riservato lo dice in elenco e nella sua pagina', async ({ page }) => {
+  const fonte = 'standard ortografico del sassarese, pagina 72';
+  const credit = { license: 'riservata', sources: [{ name: fonte, url: null }], reviewed: false };
+  const forma = { text: '[ESEMPIO] riservato', language: 'sdc', languageName: 'Sassarese', place: null, id: '1', voices: [], credit };
+  const saying = {
+    id: '1', unitId: 'u', kind: 'idiom', text: forma.text, language: 'sdc', languageName: 'Sassarese', meaning: '[ESEMPIO] significato', literal: null, usage: null,
+    approvedAt: '2026-01-01T00:00:00Z', forms: [forma], sources: [{ kind: 'book', place: null, bookTitle: '[ESEMPIO] libro', bookAuthor: null, bookPage: '72' }],
+  };
+  await page.route('**/api/v1/phrases', (r) => r.fulfill({ json: { sayings: [saying], daily: [] } }));
+  await page.route('**/api/v1/phrases/saying/1', (r) => r.fulfill({ json: { status: 'approved', saying, elsewhere: [] } }));
+  for (const indirizzo of ['/frasi/', '/frasi/modo/?id=1']) {
+    await page.goto(indirizzo);
+    await expect(page.getByText(`Fonte: ${fonte} · proprietà riservata, non CC BY-SA`)).toBeVisible();
+    await senzaScorrimento(page);
+  }
+});

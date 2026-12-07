@@ -108,6 +108,73 @@ public class WordLoader(LimbasDb db, SourceImporter importer)
         return (free ? FormLicenses.CcBySa : FormLicenses.Reserved, rows);
     }
 
+    private const string SayingsHeader = "tipo\ttesto\titaliano\tpagina";
+
+    /// <summary>
+    /// Modi di dire e proverbi trascritti dallo standard ortografico del sassarese: proprietà riservata, come le sue forme.
+    /// Il file sta fuori dal repository. Entrano approvati, senza autore né paese, «da un libro» e senza permesso.
+    /// Testo e italiano restano come stampati (solo normalizzazione Unicode); una riga che non va rifiuta il file intero.
+    /// Un modo di dire già caricato, in qualunque stato (anche tolto), non si ripete.
+    /// </summary>
+    public async Task<FormsResult> LoadSayingsAsync(string path, string language, bool allowReserved = true, CancellationToken ct = default)
+    {
+        if (!File.Exists(path)) throw new SourceException("file_not_found", path);
+        if (!allowReserved) throw new SourceException("reserved_not_allowed", new[] { "testi di proprietà riservata: vedi deploy/PRODUZIONE.md" });
+        SourceException Invalid(string why) => new("invalid_payload", new[] { why });
+        if (language != "sdc") throw Invalid("il volume è solo sassarese");
+        var lines = await File.ReadAllLinesAsync(path, Encoding.UTF8, ct);
+        if (lines.Length == 0 || lines[0] != SayingsHeader) throw Invalid("intestazione attesa: tipo, testo, italiano, pagina");
+
+        var rows = new List<(string Kind, string Text, string Italian, int Page)>();
+        foreach (var (line, n) in lines.Select((l, i) => (l, i + 1)).Skip(1).Where(x => !string.IsNullOrWhiteSpace(x.l)))
+        {
+            var c = line.Split('\t');
+            if (c.Length != 4 || c[0] is not (SayingDetail.Proverb or SayingDetail.Idiom)) throw Invalid($"riga {n}: colonne o tipo sbagliati");
+            var text = TextRules.CheckPhrase("", c[1]);
+            var italian = TextRules.Normalize(c[2]);
+            if (!text.Ok || italian.Length is 0 or > 500 || italian != italian.Trim()) throw Invalid($"riga {n}: testo o italiano mancante o troppo lungo");
+            if (!int.TryParse(c[3], out var page)) throw Invalid($"riga {n}: manca la pagina del volume");
+            rows.Add((c[0], text.Normalized, italian, page));
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var known = (await (from p in db.Proposals
+                            join d in db.Sayings on p.Id equals d.ProposalId
+                            where p.LanguageCode == language && p.License == FormLicenses.Reserved
+                            select new { p.Text, d.Meaning }).ToListAsync(ct))
+            .Select(x => (x.Text, x.Meaning)).ToHashSet();
+
+        int added = 0, there = 0;
+        var now = DateTimeOffset.UtcNow;
+        foreach (var row in rows)
+        {
+            if (!known.Add((row.Text, row.Italian))) { there++; continue; }
+            // «I più recenti prima»: un millisecondo di scarto tiene l'ordine del libro.
+            var at = now.AddMilliseconds(-added);
+            var unitId = Guid.NewGuid();
+            var id = Guid.NewGuid();
+            db.Units.Add(new Unit { Id = unitId, ProjectId = PhraseProjects.SayingsId, Text = row.Italian, Context = unitId.ToString("N"), Section = row.Kind });
+            db.Proposals.Add(new Proposal
+            {
+                Id = id, UnitId = unitId, LanguageCode = language, Text = row.Text, Origin = ProposalOrigin.Import,
+                Status = ProposalStatus.Approved, CreatedAt = at, DecidedAt = at, IsVariant = true,
+                Source = $"standard ortografico del sassarese, pagina {row.Page}", License = FormLicenses.Reserved,
+            });
+            // `Copy` resta vuoto: non è materiale libero e nessun permesso è stato ottenuto.
+            db.Sayings.Add(new SayingDetail
+            {
+                ProposalId = id, Kind = row.Kind, Meaning = row.Italian, Source = SayingDetail.Book,
+                BookTitle = "Standard ortografico della lingua turritana o sassarese",
+                BookAuthor = "M. L. Marras, R. Mura, M. Virdis (© Istituto Bellieni)", BookYear = "2022", BookPage = row.Page.ToString(),
+            });
+            db.ProposalEvents.Add(new ProposalEvent { Id = Guid.NewGuid(), ProposalId = id, ToStatus = ProposalStatus.Approved, At = at });
+            added++;
+        }
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new FormsResult(added, there, 0);
+    }
+
     /// <summary>
     /// Carica forme già note da una fonte scritta: entrano approvate, senza autore, sulle parole già presenti
     /// nell'archivio, ciascuna con fonte e licenza. Non crea parole nuove (il caricamento dei lemmi le spegnerebbe).

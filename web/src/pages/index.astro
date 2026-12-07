@@ -201,6 +201,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .detti-testa { margin-top: 18px; }
     .trovate .detto b { font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-weight: 400; font-size: 17px; color: var(--c); }
     .trovate .sig { font-family: var(--serif); font-style: italic; font-size: 16px; color: var(--testo); margin-top: 3px; }
+    .trovate .fonte-r { font-size: 13px; color: var(--grigio); margin-top: 3px; }
     .trovate > li { padding: 14px 0; border-bottom: 1px solid var(--linea); }
     .trovate .ti { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
     .trovate .ti b { font-family: var(--serif); font-weight: 600; font-size: 22px; color: var(--inchiostro); }
@@ -296,11 +297,11 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   <script>
     import { api } from '../lib/traduci';
     import { COLORE_LINGUA } from '../lib/lingue';
-    import { notaFonti, type Credito } from '../lib/fonte';
+    import { notaFonti, testoRiservato, type Credito } from '../lib/fonte';
 
     type Form = { text: string; language: string; languageName: string; place: string | null; credit?: Credito | null };
     type Entry = { italian: string; category: string; forms: Form[] };
-    type Detto = { id: string; kind: string; text: string; meaning: string; language: string; languageName: string; place: string | null };
+    type Detto = { id: string; kind: string; text: string; meaning: string; language: string; languageName: string; place: string | null; credit?: Credito | null };
     type Latest = { italian: string; text: string; language: string; languageName: string; place: string | null; approvedAt: string; credit?: Credito | null };
     type Leader = { name: string; approved: number; language: string; languageName: string };
     type Home = {
@@ -363,7 +364,8 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         nome.href = '/frasi/modo/?id=' + encodeURIComponent(d.id);
         return el('li', { c: colore(d.language) },
           el('div', { class: 'ti detto' }, nome, el('i', { text: `${d.kind === 'idiom' ? 'modo di dire' : 'proverbio'} · ${dove(d)}` })),
-          el('div', { class: 'sig', text: `«${d.meaning}»` }));
+          el('div', { class: 'sig', text: `«${d.meaning}»` }),
+          ...(d.credit?.license === 'riservata' ? [el('div', { class: 'fonte-r', text: testoRiservato(d.credit) })] : []));
       }));
       $('trovati-detti').hidden = !trovati.length;
     }
