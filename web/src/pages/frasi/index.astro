@@ -310,7 +310,7 @@ import '../../styles/frasi.css';
       if (!italian || !situation) return errore('Scrivi la frase e la situazione.');
       const r = await api<{ id: string }>('/v1/phrases/daily', { body: { italian, situation } });
       if (!r.ok) {
-        return errore(r.data?.error === 'duplicate_phrase' ? 'Questa frase c\'è già.'
+        return errore((r.data as { error?: string } | undefined)?.error === 'duplicate_phrase' ? 'Questa frase c\'è già.'
           : r.status === 422 ? 'Nella frase non vanno i segni < >.' : 'Non sono riuscito ad aggiungerla. Riprova fra poco.');
       }
       errore('');

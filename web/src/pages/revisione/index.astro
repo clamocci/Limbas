@@ -29,6 +29,7 @@ import '../../styles/revisione.css';
       <section class="colonna-it" aria-labelledby="frase">
         <div class="occhiello" id="sezione"></div>
         <h1 class="frase-it" id="frase" style="margin-bottom:12px"></h1>
+        <dl class="righe-it" id="detto-righe" hidden></dl>
         <p class="es-it" id="esempio"></p>
         <button type="button" class="link-btn link-piccolo" id="b-sposta" hidden>Sposta su un altro significato</button>
         <div class="pannello p-sposta" id="p-sposta" hidden></div>
@@ -46,8 +47,8 @@ import '../../styles/revisione.css';
             <dt id="dt-numeri"><kbd>1</kbd> … <kbd>9</kbd></dt><dd id="dd-numeri">scegli la proposta</dd>
             <dt data-voce><kbd>Spazio</kbd></dt><dd data-voce>ascolta la voce</dd>
             <dt><kbd>A</kbd></dt><dd id="dd-approva">approva</dd>
-            <dt data-voce><kbd>V</kbd></dt><dd data-voce>approva la forma, rifiuta la voce</dd>
-            <dt><kbd>C</kbd></dt><dd>correggi la grafia e approva</dd>
+            <dt data-voce><kbd>V</kbd></dt><dd data-voce id="dd-senza-voce">approva la forma, rifiuta la voce</dd>
+            <dt><kbd>C</kbd></dt><dd id="dd-correggi">correggi la grafia e approva</dd>
             <dt><kbd>R</kbd></dt><dd>rifiuta, con un motivo</dd>
             <dt><kbd>S</kbd></dt><dd>salta, decidi dopo</dd>
           </dl>
@@ -74,6 +75,14 @@ import '../../styles/revisione.css';
           <textarea id="correzione" class="area" rows="2" spellcheck="false"></textarea>
           <div id="err-corr" class="errore" role="alert" style="margin-top:12px;" hidden></div>
           <p class="piccolo" style="margin:10px 0 0;" id="nota-correggi"></p>
+          <div id="corr-detto" class="corr-detto" hidden>
+            <label class="etichetta" for="c-significato">Cosa vuol dire</label>
+            <textarea id="c-significato" class="campo-motivo" rows="3" maxlength="500"></textarea>
+            <label class="etichetta" for="c-lettera">Parola per parola</label>
+            <input id="c-lettera" class="campo-motivo" maxlength="300" />
+            <label class="etichetta" for="c-uso">Quando si usa</label>
+            <textarea id="c-uso" class="campo-motivo" rows="2" maxlength="500"></textarea>
+          </div>
           <div id="corr-voce" hidden>
             <label class="spunta"><input type="checkbox" id="voce-dice" /> <span id="t-voce-dice"></span></label>
             <p class="piccolo" style="margin:6px 0 0 32px;">Senza la spunta la voce non resta: si rifiuta con «dice un'altra parola».</p>
@@ -85,13 +94,13 @@ import '../../styles/revisione.css';
         </div>
 
         <div class="pannello" id="p-voce" hidden>
-          <label class="etichetta" for="motivo-voce">Approva la forma, rifiuta la voce</label>
+          <label class="etichetta" for="motivo-voce" id="t-senza-voce">Approva la forma, rifiuta la voce</label>
           <p class="chi-legge" id="chi-legge-voce"></p>
           <div class="motivi" id="motivi-voce"></div>
           <textarea id="motivo-voce" class="campo-motivo" maxlength="500" placeholder="Scrivi il motivo con parole gentili…"></textarea>
           <div class="pannello-azioni">
             <button class="btn btn-vuoto" type="button" data-annulla>Annulla <span class="tasto">Esc</span></button>
-            <button class="btn btn-pieno" type="button" id="ok-voce" disabled>Approva la forma, rifiuta la voce <span class="tasto">Ctrl+Invio</span></button>
+            <button class="btn btn-pieno" type="button" id="ok-voce" disabled><span id="t-ok-voce">Approva la forma, rifiuta la voce</span> <span class="tasto">Ctrl+Invio</span></button>
           </div>
         </div>
 

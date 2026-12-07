@@ -30,8 +30,14 @@ public static partial class ReviewEndpoints
                               join u in db.Units on p.UnitId equals u.Id
                               where p.Status == ProposalStatus.Approved && u.Active
                               orderby p.DecidedAt
-                              select new { p.Id, p.UnitId, p.Text, p.Place, language = p.LanguageCode, d.Meaning }).ToListAsync(ct);
-        var here = approved.Where(a => a.UnitId == unitId).Select(a => new { id = a.Id, unitId = a.UnitId, text = a.Text, place = a.Place, a.language, meaning = a.Meaning }).ToList();
+                              select new { p.Id, p.UnitId, p.Text, p.Place, language = p.LanguageCode, d.Meaning, d.Source }).ToListAsync(ct);
+        var approvedIds = approved.Select(a => a.Id).ToList();
+        var voices = (await db.Recordings.AsNoTracking().Where(r => approvedIds.Contains(r.ProposalId) && r.Status == RecordingStatus.Approved)
+            .OrderBy(r => r.DecidedAt).Select(r => new { r.ProposalId, r.Id, r.Place, r.DurationMs }).ToListAsync(ct))
+            .ToLookup(r => r.ProposalId, r => new VoiceRef(r.Id, r.Place, r.DurationMs / 1000.0));
+        object Row(Guid id, Guid unit, string text, string? place, string code, string meaning, string source) =>
+            new { id, unitId = unit, text, place, language = code, meaning, source, voices = voices[id].ToList() };
+        var here = approved.Where(a => a.UnitId == unitId).Select(a => Row(a.Id, a.UnitId, a.Text, a.Place, a.language, a.Meaning, a.Source)).ToList();
 
         return pending.Where(p => details.ContainsKey(p.Id)).ToDictionary(p => p.Id, p =>
         {
@@ -45,7 +51,7 @@ public static partial class ReviewEndpoints
                 // Suggerito da chi l'ha mandato (dalla pagina di un altro): lo conferma il curatore.
                 suggested = here,
                 similar = approved.Where(a => a.language == language && a.UnitId != unitId && TextRules.NearKey(a.Text) == key)
-                    .Select(a => new { id = a.Id, unitId = a.UnitId, text = a.Text, place = a.Place, meaning = a.Meaning }).Take(5),
+                    .Take(5).Select(a => Row(a.Id, a.UnitId, a.Text, a.Place, a.language, a.Meaning, a.Source)),
             };
         });
     }

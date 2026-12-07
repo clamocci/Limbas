@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // La revisione: la prossima proposta, l'elenco e la storia di una forma. Lo stato della vista sta nell'indirizzo.
 // Solo createElement e textContent: niente di ciò che arriva dal server passa da innerHTML.
-import { api, initChrome, renderRich, checkFor, errorMessage, type Me } from './traduci';
+import { api, initChrome, renderRich, checkFor, checkPhrase, errorMessage, MAX_FRASE, type Me } from './traduci';
+import { diFrasi, occhiello, righeDetto, simili, loStesso, riempiCorrezione, italianiCorretti, MOTIVO_FONTE, type DettoInCoda } from './revisione-frasi';
+import { TIPO } from './frasi';
 import { pannelloSposta, type Significato } from './sposta';
 import { LINGUE, COLORE_LINGUA } from './lingue';
 import { descriviCategoria, pezziEsempio } from './categorie';
@@ -15,6 +17,7 @@ type Prop = {
   id: string; place: string | null; text: string; fromApp: boolean; createdAt: string; author: string; suspended: boolean; own: boolean; blocked: boolean;
   supports: number; supporters: string[]; muchLonger: boolean; check: string[];
   warnings: string[]; near: string[]; placeLanguage: string | null; placeUnknown: boolean;
+  saying: DettoInCoda | null;
 };
 type Form = { text: string; place: string | null; fromSource: boolean; id: string; voices: Voce[]; source: string | null };
 type Queue = { unit: Unit | null; proposals: Prop[]; approved: Form[]; pending: number; before: number; finished: boolean };
@@ -108,7 +111,7 @@ function forme(ul: HTMLElement, approvate: Form[], dettaglio: 'scheda' | 'storia
 // ---- testa: lingue e schede -------------------------------------------------------------------------
 
 async function testa(me: Me) {
-  const r = await api<{ decidedToday: number; languages: { code: string; pending: number; oldest: string | null; reports: number }[] }>('/v1/review/summary');
+  const r = await api<{ decidedToday: number; languages: { code: string; pending: number; oldest: string | null; reports: number; phrases?: number }[] }>('/v1/review/summary');
   if (!r.ok) return;
   const ordine = (c: string) => LINGUE.findIndex((l) => l.code === c);
   const mie = r.data.languages.sort((a, b) => ordine(a.code) - ordine(b.code));
@@ -126,6 +129,7 @@ async function testa(me: Me) {
   }
   const qui = mie.find((l) => l.code === lingua);
   const pezzi = qui ? [`${qui.pending} in attesa`] : [];
+  if (qui?.phrases) pezzi.push(`${qui.phrases} frasi e proverbi`);
   if (qui?.oldest) pezzi.push(`la più vecchia ${daQuando(giorniDa(qui.oldest))}`);
   pezzi.push(`ne hai decise ${r.data.decidedToday} oggi`);
   $('conteggi').textContent = pezzi.join(' · ');
@@ -159,6 +163,14 @@ let motiviPropri = false;
 
 const prop = () => q!.proposals[sel];
 const chi = () => (prop().own ? 'te' : prop().fromApp ? 'l\'app' : prop().author);
+// Per proverbi e frasi si dice «testo», per le parole «forma».
+const frasi = () => diFrasi(q?.unit?.project ?? '');
+const laForma = () => (frasi() ? 'il testo' : 'la forma');
+/** La spunta «È lo stesso proverbio», se c'è: che cosa aggiunge all'approvazione. */
+let stesso: () => Record<string, unknown> = () => ({});
+const controllo = (testo: string) => (frasi() ? checkPhrase(testo) : checkFor(q!.unit!.allowsVariants, q!.unit!.text, testo));
+const spiegazione = (codice: string, testo: string) => (frasi() && codice === 'too_long'
+  ? `Troppo lunga: al massimo ${MAX_FRASE} caratteri.` : errorMessage(codice, q!.unit!.text, testo, q!.unit!.allowsVariants));
 
 function setMode(m: typeof modo) {
   modo = m;
@@ -185,6 +197,8 @@ function setMode(m: typeof modo) {
     $('t-correggi').textContent = p.own ? 'Correggi e approva la tua proposta' : `Correggi e approva la proposta di ${chi()}`;
     $('nota-correggi').textContent = (p.own || p.fromApp ? '' : `Nei ringraziamenti compariranno sia ${p.author} sia tu.`)
       + (q!.unit!.allowsVariants ? ' Se la grafia diversa è una variante vera e non un errore, usa «Approva».' : '');
+    $('corr-detto').hidden = !p.saying;
+    if (p.saying) riempiCorrezione(p.saying);
     $<HTMLTextAreaElement>('correzione').value = p.text;
     $('corr-voce').hidden = !p.voice;
     $<HTMLInputElement>('voce-dice').checked = false;
@@ -192,9 +206,9 @@ function setMode(m: typeof modo) {
     if (wide()) $('correzione').focus(); else $('p-correggi').scrollIntoView({ block: 'nearest' });
   }
   if (m === 'rifiuta') {
-    const cosa = p.voice ? 'Perché rifiuti forma e voce?' : 'Perché la rifiuti?';
+    const cosa = p.voice ? `Perché rifiuti ${frasi() ? 'testo' : 'forma'} e voce?` : frasi() ? 'Perché lo rifiuti?' : 'Perché la rifiuti?';
     $('t-rifiuta').textContent = p.own || p.fromApp ? cosa : `${cosa} ${p.author} lo leggerà`;
-    $('t-ok-rif').textContent = p.voice ? 'Rifiuta forma e voce' : 'Rifiuta';
+    $('t-ok-rif').textContent = p.voice ? `Rifiuta ${frasi() ? 'testo' : 'forma'} e voce` : 'Rifiuta';
     $<HTMLTextAreaElement>('motivo').value = '';
     $<HTMLButtonElement>('ok-rif').disabled = true;
     $('scegli-motivo').hidden = false;
@@ -235,12 +249,15 @@ const correzione = () => { const v = $<HTMLTextAreaElement>('correzione').value;
 
 function controllaCorrezione() {
   const v = correzione();
-  const errs = checkFor(q!.unit!.allowsVariants, q!.unit!.text, v);
+  const errs = controllo(v);
   $('err-corr').hidden = errs.length === 0;
-  $('err-corr').textContent = errs.length ? errorMessage(errs[0], q!.unit!.text, v, q!.unit!.allowsVariants) : '';
+  $('err-corr').textContent = errs.length ? spiegazione(errs[0], v) : '';
   $<HTMLButtonElement>('ok-corr').disabled = errs.length > 0;
   $('t-voce-dice').textContent = `La voce dice proprio «${v.trim()}».`;
-  $('t-ok-corr').textContent = prop().voice && !$<HTMLInputElement>('voce-dice').checked ? 'Approva corretta, senza voce' : 'Approva corretta';
+  // Se il testo sardo non cambia (si correggono solo gli italiani) sulla voce non c'è niente da chiedere.
+  const cambiato = !prop().saying || v !== prop().text;
+  $('corr-voce').hidden = !prop().voice || !cambiato;
+  $('t-ok-corr').textContent = prop().voice && cambiato && !$<HTMLInputElement>('voce-dice').checked ? 'Approva corretta, senza voce' : 'Approva corretta';
 }
 
 // ---- motivi di rifiuto ----------------------------------------------------------------------------------
@@ -255,6 +272,7 @@ function disegnaMotivi() {
   const box = $('motivi');
   box.textContent = '';
   const tutti = [...motivi];
+  if (q!.unit!.project === 'proverbi' && !tutti.some((m) => m.label === MOTIVO_FONTE.label)) tutti.push(MOTIVO_FONTE);
   if (!q!.unit!.allowsVariants && !tutti.some((m) => m.label === 'Troppo lunga'))
     tutti.push({ label: 'Troppo lunga', text: 'Troppo lunga per lo spazio che c\'è nell\'app.' });
   for (const m of tutti) {
@@ -335,7 +353,13 @@ function avvisi() {
   if (p.placeUnknown) avviso(`«${p.place}» non è nell'elenco dei comuni: è un nome scritto a mano.`);
   for (const w of p.warnings) if (AVVISI_PAROLA[w]) avviso(AVVISI_PAROLA[w]);
   if (p.muchLonger && !u.allowsVariants) avviso('Molto più lunga dell\'italiano: controlla che stia nello spazio.');
-  if (p.check.length) avviso('Attenzione: ' + errorMessage(p.check[0], u.text, p.text, u.allowsVariants));
+  if (p.check.length) avviso('Attenzione: ' + spiegazione(p.check[0], p.text));
+  stesso = () => ({});
+  if (p.saying) {
+    if (p.saying.permission === false)
+      avviso(`Si approva solo dopo che l'amministratore ha registrato il permesso scritto per «${p.saying.bookTitle}».`);
+    stesso = loStesso(box, p.saying, p.text, p.place, !!p.voice);
+  }
 }
 
 function pick(i: number, fuoco = true) {
@@ -345,8 +369,14 @@ function pick(i: number, fuoco = true) {
   ferma();
   [...$('scelte').children].forEach((b, j) => { b.setAttribute('aria-checked', String(i === j)); b.setAttribute('tabindex', i === j ? '0' : '-1'); });
   document.querySelectorAll<HTMLElement>('#v-prossima [data-voce]').forEach((e) => { e.hidden = !p.voice; });
-  $('dd-approva').textContent = p.voice ? 'approva forma e voce' : 'approva';
-  $('t-approva').textContent = p.voice ? 'Approva forma e voce' : 'Approva';
+  const t = frasi() ? 'testo' : 'forma';
+  $('dd-approva').textContent = p.voice ? `approva ${t} e voce` : 'approva';
+  $('t-approva').textContent = p.voice ? `Approva ${t} e voce` : 'Approva';
+  $('b-senza-voce').firstChild!.textContent = `Approva ${laForma()}, rifiuta la voce `;
+  $('dd-senza-voce').textContent = `approva ${laForma()}, rifiuta la voce`;
+  $('dd-correggi').textContent = frasi() ? 'correggi e approva' : 'correggi la grafia e approva';
+  $('t-senza-voce').textContent = `Approva ${laForma()}, rifiuta la voce`;
+  $('t-ok-voce').textContent = `Approva ${laForma()}, rifiuta la voce`;
   $('b-senza-voce').hidden = !p.voice || p.blocked;
   if (fuoco) ($('scelte').children[i] as HTMLElement).focus();
   $('t-proposte').textContent = `Proposta ${q.before + i + 1} di ${q.pending} · aspetta da ${giorni(giorniDa(p.createdAt))}`;
@@ -355,7 +385,17 @@ function pick(i: number, fuoco = true) {
     : `È una tua proposta. Sei l'unico curatore ${delParlato(lingua)}: puoi deciderla tu, e resta segnato.`;
   const storia = $<HTMLAnchorElement>('link-storia');
   storia.href = indirizzo('storia', { proposta: p.id });
-  storia.textContent = `Storia di «${p.text}» →`;
+  storia.textContent = p.saying ? `Storia del ${p.saying.kind === 'idiom' ? 'modo di dire' : 'proverbio'} →` : `Storia di «${p.text}» →`;
+  if (p.saying) {
+    // Il significato e la fonte sono di ogni proposta, non dell'unità.
+    $('sezione').textContent = occhiello('proverbi', '', p.saying);
+    $('frase').textContent = p.saying.meaning;
+    righeDetto($('detto-righe'), p.saying, p.place);
+    const ci = simili($('gia'), p.saying);
+    $('t-gia').textContent = 'Simili già nell\'archivio';
+    $('t-gia').hidden = !ci;
+    $('gia').hidden = !ci;
+  }
   avvisi();
   setMode('decidi');
 }
@@ -377,15 +417,19 @@ function render() {
   }
   const u = q!.unit!;
   const archivio = u.allowsVariants;
-  $('sezione').textContent = archivio ? 'Archivio · parola italiana' : `Macondo · ${u.section}`;
+  const diQui = diFrasi(u.project);
+  $('v-prossima').classList.toggle('di-frasi', diQui);
+  $('frase').classList.toggle('sig-it', u.project === 'proverbi');
+  $('detto-righe').hidden = u.project !== 'proverbi';
+  $('sezione').textContent = diQui ? occhiello(u.project, u.section, null) : archivio ? 'Archivio · parola italiana' : `Macondo · ${u.section}`;
   renderRich($('frase'), u.text);
   if (archivio) paragrafoEsempio($('esempio'), u, [descriviCategoria(u.context)]);
-  $('esempio').hidden = !archivio || !(u.example || u.context);
+  $('esempio').hidden = !archivio || diQui || !(u.example || u.context);
   $('di-macondo').hidden = archivio;
   $('nota').textContent = u.note || u.context || '—';
   $('nota-box').hidden = !(u.note || u.context);
   $('usi').textContent = `Usata in ${u.uses} ${u.uses === 1 ? 'punto' : 'punti'} dell'app.`;
-  $('t-gia').textContent = archivio ? 'Già nell\'archivio per questo significato' : 'Oggi nel catalogo';
+  $('t-gia').textContent = diQui ? 'Già nell\'archivio per questa frase' : archivio ? 'Già nell\'archivio per questo significato' : 'Oggi nel catalogo';
   $('t-gia').hidden = q!.approved.length === 0;
   $('gia').hidden = q!.approved.length === 0;
   forme($('gia'), q!.approved, 'scheda');
@@ -471,6 +515,7 @@ async function decidi(path: string, body: unknown, msg: string) {
     } else if (r.data?.error === 'voice_limit') fail(`Questa forma ha già tre voci da ${paeseVoce}: approva la forma e rifiuta la voce.`);
     else if (r.data?.error === 'duplicate_variant') fail('Questa forma è già nell\'archivio per lo stesso paese: puoi rifiutare il doppione.');
     else if (r.data?.error === 'own_proposal') fail('È una tua proposta: la decide un altro curatore.');
+    else if (r.data?.error === 'permission_missing') fail('Manca la registrazione del permesso scritto per questo libro: la fa l\'amministratore.');
     else if (r.status === 409) { lasciaFocus(); await carica(); fail('Qualcun altro ha già deciso su questa frase. Ecco la prossima.'); }
     else if (r.status === 403) fail('Prima completa il tuo profilo (soprannome e consenso).');
     else if (r.status === 422) fail('Il testo corretto non va bene: controllalo.');
@@ -478,21 +523,22 @@ async function decidi(path: string, body: unknown, msg: string) {
   } finally { busy = false; }
 }
 
-const nome = () => q?.unit?.text ?? '';
+const nome = () => (prop()?.saying ? prop().text : q?.unit?.text ?? '');
 const approva = () => {
   if (!q?.unit || !prop()) return;
   const voce = !!prop().voice;
-  return decidi('approve', voce ? { voice: 'approve' } : {}, `Approvata la proposta di ${chi()} per «${nome()}»${voce ? ', con la voce' : ''}. Ecco la prossima.`);
+  return decidi('approve', { ...(voce ? { voice: 'approve' } : {}), ...stesso() }, `Approvata la proposta di ${chi()} per «${nome()}»${voce ? ', con la voce' : ''}. Ecco la prossima.`);
 };
 const conferma = () => {
   if (modo === 'correggi' && !$<HTMLButtonElement>('ok-corr').disabled) {
     const dice = $<HTMLInputElement>('voce-dice').checked;
     // «voice» serve se la grafia alla fine è rimasta la stessa, «voiceSays» se è cambiata.
-    const voce = prop().voice ? { voiceSays: dice, voice: dice ? 'approve' : 'reject', voiceReason: dice ? null : 'Dice un\'altra parola.' } : {};
-    return decidi('approve', { text: correzione(), ...voce }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
+    const resta = dice || (!!prop().saying && correzione() === prop().text);
+    const voce = prop().voice ? { voiceSays: dice, voice: resta ? 'approve' : 'reject', voiceReason: resta ? null : 'Dice un\'altra parola.' } : {};
+    return decidi('approve', { text: correzione(), ...voce, ...(prop().saying ? italianiCorretti() : {}), ...stesso() }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
   }
   if (modo === 'voce' && !$<HTMLButtonElement>('ok-voce').disabled)
-    return decidi('approve', { voice: 'reject', voiceReason: $<HTMLTextAreaElement>('motivo-voce').value.trim() }, `Approvata la forma di ${chi()} per «${nome()}», senza voce. Ecco la prossima.`);
+    return decidi('approve', { voice: 'reject', voiceReason: $<HTMLTextAreaElement>('motivo-voce').value.trim(), ...stesso() }, `Approvata ${laForma()} di ${chi()} per «${nome()}», senza voce. Ecco la prossima.`);
   if (modo === 'rifiuta' && !$<HTMLButtonElement>('ok-rif').disabled && !$('scegli-motivo').hidden)
     return decidi('reject', { reason: $<HTMLTextAreaElement>('motivo').value.trim() }, `Non accettata la proposta di ${chi()} per «${nome()}». Ecco la prossima.`);
 };
@@ -589,7 +635,8 @@ function rigaElenco(i: Item) {
   const forma = mk('span', 'forma');
   renderRich(forma, i.text);
   const parolaIt = mk('span', 'it');
-  if (i.allowsVariants) parolaIt.append(i.unitText, mk('small', '', i.context));
+  if (diFrasi(i.project)) parolaIt.append(i.unitText, mk('small', '', i.project === 'frasi' ? `Frase · ${i.section}` : TIPO[i.section ?? ''] ?? ''));
+  else if (i.allowsVariants) parolaIt.append(i.unitText, mk('small', '', i.context));
   else parolaIt.append(`«${i.unitText}»`, mk('small', '', `${i.project === 'macondo' ? 'Macondo' : i.project} · ${i.section ?? 'Altro'}`));
   const luogo = i.place ? mk('span', '', i.place) : mk('span', '', mk('span', 'nessuna', '—'));
   const persona = mk('span', '', i.fromSource ? 'fonte scritta' : i.own ? `${i.author} (tu)` : i.author);
@@ -631,7 +678,7 @@ async function caricaElenco(daCapo: boolean) {
     stati.append(b);
   }
   $('filtri2').replaceChildren(
-    filtro('Progetto', progetto, [['', 'Tutti'], ['archivio', 'Archivio'], ['macondo', 'Macondo']], (v) => { progetto = v; cambiaFiltro(); }),
+    filtro('Progetto', progetto, [['', 'Tutti'], ['archivio', 'Archivio'], ['macondo', 'Macondo'], ['proverbi', 'Proverbi e modi di dire'], ['frasi', 'Frasi di tutti i giorni']], (v) => { progetto = v; cambiaFiltro(); }),
     filtro('Voce', voce, [['', 'Con e senza'], ['with', 'Con la voce'], ['without', 'Senza voce']], (v) => { voce = v; cambiaFiltro(); }),
     filtro('Paese', paese, [['', 'Tutti'], ...d.places.map((x): [string, string] => [x, x])], (v) => { paese = v; cambiaFiltro(); }),
     filtro('Chi', autore, [['', 'Tutti'], ['me', 'Io'], ...d.authors.map((x): [string, string] => [x.id, x.name])], (v) => { autore = v; cambiaFiltro(); }),
@@ -683,6 +730,7 @@ function fraseEvento(e: Evento): (Node | string)[] {
     case 'voice_removed': return [parola('s-no', 'Tolta'), ` la voce${da}`];
     case 'reported': return [parola('s-att', 'Segnalata'), `: ${(MOTIVI_SEGNALAZIONE[e.report ?? ''] ?? 'Altro').toLowerCase()}`];
     case 'reports_closed': return ['Segnalazione chiusa, lasciata com\'è'];
+    case 'joined': return ['Spostata su un altro proverbio dal curatore che ha approvato'];
     case 'withdrawn': return [`Ritirata ${forma}`];
     case 'undone': return [`Decisione annullata su ${forma}`];
     case 'correction_undone': return [`Correzione annullata: ${forma}`];
@@ -699,7 +747,7 @@ async function caricaStoria() {
   $('v-storia').hidden = false;
   renderRich($('st-forma'), storia.text);
   $('st-forma').style.color = COLORE_LINGUA[storia.language] ?? '';
-  const coda: (Node | string)[] = u.allowsVariants ? [u.context ? `${u.context} · ` : '', linguaTag(storia.language)] : ['Macondo · «', u.text, '» · ', linguaTag(storia.language)];
+  const coda: (Node | string)[] = diFrasi(u.project) ? ['«', u.text, '» · ', linguaTag(storia.language)] : u.allowsVariants ? [u.context ? `${u.context} · ` : '', linguaTag(storia.language)] : ['Macondo · «', u.text, '» · ', linguaTag(storia.language)];
   paragrafoEsempio($('st-esempio'), u, coda);
   const qui = storia.approved.filter((a) => a.text.toLowerCase() === storia.text.toLowerCase());
   $('st-t-archivio').textContent = u.allowsVariants ? 'Nell\'archivio' : 'Nel catalogo';
@@ -828,7 +876,7 @@ async function caricaSegnalazioni() {
   renderRich($('sg-forma'), s.text);
   $('sg-forma').style.color = COLORE_LINGUA[lingua] ?? '';
   const u = { example: s.example, context: s.context } as Unit;
-  paragrafoEsempio($('sg-esempio'), u, [s.example ? descriviCategoria(s.context) : `«${s.unitText}» · ${descriviCategoria(s.context)}`]);
+  paragrafoEsempio($('sg-esempio'), u, [s.example ? descriviCategoria(s.context) : [`«${s.unitText}»`, descriviCategoria(s.context)].filter(Boolean).join(' · ')]);
   const riga = mk('li');
   const sue = s.recordingId ? s.voices.filter((x) => x.id === s.recordingId) : s.voices;
   for (const v of sue) riga.append(tastoVoce(v.id, v.place));
@@ -910,9 +958,10 @@ const scriviSpuntaStoria = () => { $('st-t-voce-dice').textContent = `Le voci di
 async function salvaGrafia() {
   const text = $<HTMLTextAreaElement>('st-testo').value.trim();
   const parola = storia.unit.allowsVariants;
-  const errs = checkFor(parola, storia.unit.text, text);
+  const lunga = diFrasi(storia.unit.project);
+  const errs = lunga ? checkPhrase(text) : checkFor(parola, storia.unit.text, text);
   const errore = (m: string) => { $('st-err').textContent = m; $('st-err').hidden = false; };
-  if (errs.length) return errore(errorMessage(errs[0], storia.unit.text, text, parola));
+  if (errs.length) return errore(lunga && errs[0] === 'too_long' ? `Troppo lunga: al massimo ${MAX_FRASE} caratteri.` : errorMessage(errs[0], storia.unit.text, text, parola));
   const voiceSays = haVoci() ? $<HTMLInputElement>('st-voce-dice').checked : null;
   const r = await api<{ approvedId: string }>(`/v1/proposals/${storia.approvedId}/correct`, { body: { text, voiceSays } });
   if (r.ok) { location.href = indirizzo('storia', { proposta: r.data.approvedId, ...filtriElenco() }); return; }

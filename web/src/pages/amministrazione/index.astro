@@ -15,6 +15,7 @@ import '../../styles/revisione.css';
         <a href="/amministrazione/" data-scheda="curatori">Lingue e curatori</a>
         <a href="/amministrazione/?scheda=persone" data-scheda="persone">Persone</a>
         <a href="/amministrazione/?scheda=voci" data-scheda="voci">Voci</a>
+        <a href="/amministrazione/?scheda=permessi" data-scheda="permessi">Libri e permessi</a>
         <a href="/amministrazione/?scheda=registro" data-scheda="registro">Registro dello staff</a>
       </nav>
     </div>
@@ -67,6 +68,28 @@ import '../../styles/revisione.css';
       </section>
     </div>
 
+    <div id="v-permessi" hidden>
+      <section class="sez" style="margin-top:24px" aria-labelledby="t-attesa">
+        <span class="etichetta" id="t-attesa">Aspettano il permesso</span>
+        <p class="piccolo" style="margin:6px 0 14px">Chi manda un proverbio letto in un libro può dire di avere il permesso scritto. Finché non lo registri qui, il curatore non può approvarlo.</p>
+        <div class="righe" id="attesa"></div>
+      </section>
+      <section class="sez" aria-labelledby="t-registra">
+        <span class="etichetta" id="t-registra">Registra un permesso</span>
+        <form class="invito-form" id="f-permesso">
+          <input id="p-titolo" placeholder="titolo del libro" aria-label="Titolo del libro" maxlength="200" required />
+          <input id="p-autore" placeholder="autore" aria-label="Autore" maxlength="200" />
+          <input id="p-nota" placeholder="chi lo dà, quando, dove sta la copia" aria-label="Chi lo dà, quando, dove sta la copia" maxlength="500" required />
+          <button class="btn btn-pieno" type="submit">Registra</button>
+        </form>
+        <p class="piccolo" style="margin:0 0 14px">Registra solo un permesso scritto che hai in mano: vale per tutto il libro.</p>
+      </section>
+      <section class="sez" aria-labelledby="t-permessi">
+        <span class="etichetta" id="t-permessi">Permessi registrati</span>
+        <div class="righe" id="permessi"></div>
+      </section>
+    </div>
+
     <div id="v-registro" hidden>
       <section class="sez" style="margin-top:24px" aria-label="Registro dello staff">
         <div class="filtri" id="filtri" role="group" aria-label="Mostra"></div>
@@ -91,7 +114,7 @@ import '../../styles/revisione.css';
     type Voce = { at: string; kind: string; actor: string; target: string | null; languageName: string | null; detail: string | null; reason: string | null };
 
     const params = new URLSearchParams(location.search);
-    const scheda = ['persone', 'registro', 'voci'].includes(params.get('scheda') ?? '') ? params.get('scheda')! : 'curatori';
+    const scheda = ['persone', 'registro', 'voci', 'permessi'].includes(params.get('scheda') ?? '') ? params.get('scheda')! : 'curatori';
     const fail = (m: string) => { $('errore').textContent = m; $('errore').hidden = !m; };
     /** La riga di cui si sta chiedendo conferma. */
     let conferma: string | null = null;
@@ -332,6 +355,69 @@ import '../../styles/revisione.css';
 
     $('f-voci').addEventListener('submit', (e) => { e.preventDefault(); conferma = null; void caricaVoci(); });
 
+    // ---- libri e permessi ----------------------------------------------------------------------------
+    type Permesso = { id: string; title: string; author: string | null; note: string; at: string; by: string };
+    type InAttesa = { title: string; author: string | null; count: number };
+    let permessi: Permesso[] = [];
+    let attesa: InAttesa[] = [];
+
+    async function caricaPermessi() {
+      const r = await api<{ items: Permesso[]; waiting: InAttesa[] }>('/v1/admin/book-permissions');
+      if (!r.ok) { fail('Non riesco a leggere i permessi.'); return; }
+      permessi = r.data.items;
+      attesa = r.data.waiting;
+      disegnaPermessi();
+    }
+
+    const libro = (x: { title: string; author: string | null }) => `«${x.title}»${x.author ? ` · ${x.author}` : ''}`;
+
+    function disegnaPermessi() {
+      const aspettano = $('attesa');
+      aspettano.textContent = '';
+      if (!attesa.length) aspettano.append(mk('p', 'piccolo', 'Nessun libro in attesa.'));
+      for (const a of attesa) {
+        const riga = mk('div', 'ad-riga per-g', mk('span', 'forte', libro(a)),
+          azione('Compila', () => {
+            $<HTMLInputElement>('p-titolo').value = a.title;
+            $<HTMLInputElement>('p-autore').value = a.author ?? '';
+            $('p-nota').focus();
+          }, `Compila il permesso per ${a.title}`),
+          mk('span', 'tel-piena', a.count === 1 ? '1 proposta in attesa' : `${a.count} proposte in attesa`), mk('span', 'tel-piena'));
+        aspettano.append(riga);
+      }
+      const box = $('permessi');
+      box.textContent = '';
+      if (!permessi.length) box.append(mk('p', 'piccolo', 'Nessun permesso registrato.'));
+      for (const p of permessi) {
+        const aperta = conferma === p.id;
+        const riga = mk('div', 'ad-riga per-g', mk('span', 'forte', libro(p)),
+          azione(aperta ? '' : 'Togli', () => { conferma = p.id; fail(''); disegnaPermessi(); }, `Togli il permesso per ${p.title}`),
+          mk('span', 'tel-piena', p.note), mk('span', 'tel-piena grigio', `${p.by} · ${dataCorta(p.at)}`));
+        if (aperta) riga.append(rigaConferma(`Togliere il permesso per «${p.title}»? Le proposte in attesa non si potranno più approvare.`, 'Togli', async () => {
+          const r = await api(`/v1/admin/book-permissions/${p.id}/remove`, { method: 'POST' });
+          if (!r.ok) fail('Non sono riuscito a toglierlo.');
+          conferma = null;
+          await caricaPermessi();
+        }, () => { conferma = null; disegnaPermessi(); }, false));
+        box.append(riga);
+      }
+    }
+
+    $('f-permesso').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const campi = ['p-titolo', 'p-autore', 'p-nota'].map((id) => $<HTMLInputElement>(id));
+      const [title, author, note] = campi.map((c) => c.value.trim());
+      const r = await api('/v1/admin/book-permissions', { body: { title, author, note } });
+      if (!r.ok) {
+        fail((r.data as { error?: string } | undefined)?.error === 'already_registered'
+          ? 'Per questo libro il permesso c\'è già.' : 'Controlla il titolo e la nota, senza i segni < >.');
+        return;
+      }
+      fail('');
+      for (const c of campi) c.value = '';
+      await caricaPermessi();
+    });
+
     // ---- registro ------------------------------------------------------------------------------------
     const FILTRI: [string, string][] = [['', 'Tutto'], ['curators', 'Curatori'], ['suspensions', 'Sospensioni'], ['removals', 'Rimozioni'], ['reports', 'Segnalazioni'], ['listens', 'Ascolti']];
     let filtro = '';
@@ -355,6 +441,10 @@ import '../../styles/revisione.css';
         case 'voice_listened': return `Ha ascoltato per la prima volta una voce in attesa: ${v.detail}`;
         case 'voice_removed': return `Ha tolto la voce ${v.detail}`;
         case 'form_removed': return `Ha tolto la forma ${v.detail}`;
+        case 'phrase_added': return `Ha aggiunto una frase di tutti i giorni, ${v.detail}`;
+        case 'phrase_removed': return `Ha tolto dall'elenco la frase ${v.detail}`;
+        case 'permission_added': return `Ha registrato il permesso scritto per ${v.detail}`;
+        case 'permission_removed': return `Ha tolto il permesso per ${v.detail}`;
         case 'reports_closed': {
           const [quante, su] = (v.detail ?? '').split('|');
           return `Ha chiuso ${quante === '1' ? '1 segnalazione' : `${quante} segnalazioni`} su ${su}`;
@@ -408,6 +498,7 @@ import '../../styles/revisione.css';
       if (scheda === 'curatori') await caricaCuratori();
       else if (scheda === 'persone') await caricaPersone();
       else if (scheda === 'voci') await caricaVoci();
+      else if (scheda === 'permessi') await caricaPermessi();
       else { disegnaFiltri(); await caricaRegistro(true); }
     })();
   </script>
