@@ -1,0 +1,501 @@
+posizione	lemma	categoria	frequenza	nota	forme_viste
+1	essere	verbo	9639632		è sono sei era
+2	avere	verbo	7014073		ho ha hai abbiamo
+3	non	avverbio	6257923		non nn
+4	fare	verbo	3200092		fatto fare fa fai
+5	stare	verbo	1912580		sta stai sto stare
+6	andare	verbo	1861669		va andare andiamo vai
+7	potere	verbo	1724452		posso puoi possiamo può
+8	cosa	nome f	1710946		cosa cose
+9	dire	verbo	1700756		detto dire dice dici
+10	sapere	verbo	1665278		so sai sa sapere
+11	volere	verbo	1621836		voglio vuoi vuole volevo
+12	dovere	verbo	1482073		devo devi dobbiamo deve
+13	no	avverbio	1433407	categoria incerta	no
+14	ci	avverbio	1131196	categoria incerta	ci
+15	bene	avverbio	970631	categoria incerta	bene
+16	qui	avverbio	927883		qui
+17	più	avverbio	819733		più piu piú
+18	pensare	verbo	744160		penso pensi pensavo pensato
+19	così	avverbio	721327		cosi così
+20	solo	avverbio	710900	categoria incerta	solo
+21	vedere	verbo	628785		vedere vediamo vedo vedi
+22	dare	verbo	609713		dai dato dare dammi
+23	venire	verbo	600899		vieni venire viene venuto
+24	sì	avverbio	561011		sì
+25	tutto	aggettivo	551582	categoria incerta	tutto tutti tutta tutte
+26	parlare	verbo	549000		parlare parlato parlando parla
+27	sentire	verbo	529104		senti sentito sento sentire
+28	ok	nome m	513655		ok
+29	credere	verbo	513315		credo credi credere credevo
+30	prendere	verbo	509488		preso prendere prendi prendo
+31	mai	avverbio	477108		mai
+32	anche	avverbio	467913		anche
+33	trovare	verbo	434605		trovato trovare trova trovo
+34	ora	avverbio	421954	categoria incerta	ora
+35	allora	avverbio	394873		allora
+36	lavorare	verbo	390464		lavoro lavorare lavora lavorando
+37	vero	aggettivo	383394		vero vera veri vere
+38	signore	nome m	381855		signor signore signori
+39	lasciare	verbo	379754		lasciato lascia lasciare lasci
+40	niente	avverbio	376093	categoria incerta	niente
+41	chiamare	verbo	375114		chiama chiamato chiamo chiamare
+42	portare	verbo	372351		porta portato portare porto
+43	morire	verbo	369174		morto morte morire morta
+44	davvero	avverbio	362026		davvero
+45	ancora	avverbio	360322	categoria incerta	ancora ancor
+46	casa	nome f	359824		casa case
+47	aspettare	verbo	350938		aspetta aspettare aspetto aspetti
+48	prima	avverbio	349206	categoria incerta	prima
+49	piacere	verbo	336758		piace piacere piacerebbe piacciono
+50	capire	verbo	336129		capisco capito capire capisci
+51	partire	verbo	331706	categoria incerta	parte parti partita partire
+52	quindi	avverbio	327478		quindi
+53	succedere	verbo	323047		successo succede succedendo succedere
+54	mettere	verbo	320765		messo mettere metti messa
+55	anno	nome m	320602		anni anno
+56	guardare	verbo	316596		guarda guardare guardate guardi
+57	dio	nome m	303045		dio dei dèi
+58	uomo	nome m	301323		uomo uomini
+59	molto	avverbio	301062	categoria incerta	molto
+60	cercare	verbo	300573		cercando cercare cerca cercato
+61	sembrare	verbo	293693		sembra sembrava sembri sembrare
+62	vistare	verbo	293524	categoria incerta	visto vista visti
+63	sempre	avverbio	293460		sempre
+64	tornare	verbo	291344		tornare torna tornato torno
+65	aiutare	verbo	291210		aiuto aiutare aiutarti aiuti
+66	tempo	nome m	282754		tempo tempi
+67	bello	aggettivo	272306		bella bello bellissima belle
+68	forse	avverbio	270956		forse
+69	chiedere	verbo	267855		chiesto chiedo chiedere chiedendo
+70	vita	nome f	263769		vita vite
+71	giorno	nome m	263756		giorno giorni
+72	ragazzo	nome m	256464		ragazzi ragazzo
+73	poi	avverbio	254985		poi
+74	arrivare	verbo	253840		arrivato arrivare arrivo arriva
+75	vi	avverbio	253712	categoria incerta	vi
+76	tuo	aggettivo	250578	categoria incerta	tuo tua tue
+77	proprio	avverbio	250305	categoria incerta	proprio
+78	altro	aggettivo	249157	categoria incerta	altro altra altri altre
+79	passare	verbo	247829		passato passare passo passi
+80	conoscere	verbo	243573		conosco conosci conosce conosciuto
+81	nuovo	aggettivo	239883		nuovo nuova nuovi nuove
+82	uccidere	verbo	236823		ucciso uccidere uccisa uccidermi
+83	bisognare	verbo	236068		bisogno bisogna bisogni bisognerebbe
+84	persona	nome f	235818		persone persona
+85	volgere	verbo	230084	categoria incerta	volta volte volto volti
+86	molto	aggettivo	228501	categoria incerta	molto molti molte molta
+87	scusare	verbo	225935		scusa scusi scusami scusate
+88	riuscire	verbo	225792		riesco riesci riuscito riesce
+89	grazie	avverbio	217505	categoria incerta	grazie
+90	adesso	avverbio	217200		adesso
+91	padre	nome m	215103		padre padri
+92	finire	verbo	211730		finito finita finire finisce
+93	tenere	verbo	208495		tieni tenere tenente tengo
+94	grande	aggettivo	203462	categoria incerta	grande grandi maggiore maggior
+95	porre	verbo	201282	categoria incerta	posto posti posta porti
+96	amico	aggettivo	200834	categoria incerta	amico amici amica amiche
+97	ora	nome f	200452		ora ore
+98	certo	avverbio	200337	categoria incerta	certo
+99	uscire	verbo	194656		uscire uscita uscito esci
+100	dispiacere	verbo	192261		dispiace dispiacerebbe dispiaciuto dispiaciuta
+101	vivere	verbo	192023		vivere vivo vive vivi
+102	ricordare	verbo	191485		ricordi ricordo ricorda ricordare
+103	meglio	avverbio	190782	categoria incerta	meglio
+104	modo	nome m	189386		modo modi
+105	servire	verbo	188823		serve servono serviva servire
+106	giusto	aggettivo	188423		giusto giusta giuste giusti
+107	buono	aggettivo	187314		buona buono buone ottima
+108	stesso	aggettivo	186753		stesso stessa stessi stesse
+109	entrare	verbo	184794		entrare entra entro entrato
+110	problema	nome m	177099		problema problemi
+111	provare	verbo	175076		provato provare prova provi
+112	ecco	avverbio	173039		ecco
+113	donna	nome f	171501		donna donne
+114	ragazza	nome f	168537		ragazza ragazze
+115	mamma	nome f	166612		mamma mamme
+116	leggere	verbo	165297		letto legge leggere leggi
+117	già	avverbio	164090		già
+118	perdere	verbo	162081		perdere perso perdendo perdono
+119	madre	nome f	161877	categoria incerta	madre madri
+120	favore	nome m	159355		favore favori
+121	momento	nome m	158180		momento momenti
+122	ascoltare	verbo	157011		ascolta ascoltami ascolti ascoltare
+123	pronto	aggettivo	156935		pronto pronta pronti pronte
+124	amare	verbo	154916		amo ama ami amato
+125	usare	verbo	153840		usare usato usa uso
+126	fermare	verbo	153678		fermo fermati ferma fermi
+127	figlio	nome m	152944	categoria incerta	figlio figli
+128	restare	verbo	148937		resto restare resta resti
+129	importare	verbo	147121		importa importante importanti importava
+130	mano	nome f	146529		mano mani
+131	nessuno	aggettivo	144724	categoria incerta	nessuno nessuna
+132	bambino	nome m	144680		bambino bambini
+133	piccolo	aggettivo	142906		piccolo piccola piccoli piccole
+134	idea	nome f	142584	categoria incerta	idea idee
+135	tanto	aggettivo	142363	categoria incerta	tanto tante tanti tanta
+136	iniziare	verbo	142243		inizio iniziato iniziare inizia
+137	signora	nome f	141871		signora signore
+138	soldo	nome m	138129		soldi soldo
+139	caso	nome m	136444		caso casi
+140	appena	avverbio	135684		appena
+141	male	avverbio	135203	categoria incerta	male
+142	troppo	avverbio	134930	categoria incerta	troppo
+143	nome	nome m	134417		nome nomi
+144	primo	aggettivo	133527	categoria incerta	primo prima primi prime
+145	oggi	avverbio	132719	categoria incerta	oggi
+146	forza	nome f	132205	categoria incerta	forza forze
+147	parere	verbo	131541		pare paio pari parenti
+148	accordare	verbo	130659	categoria incerta	accordo accordi accordato accordati
+149	bastare	verbo	130045		basta bastare bastano bastava
+150	gente	nome f	129261		gente genti
+151	solo	aggettivo	127828	categoria incerta	solo sola sole soli
+152	amico	nome m	125249	categoria incerta	amico amici
+153	giocare	verbo	123458		gioco giocare giochi giocando
+154	diventare	verbo	123174		diventare diventato diventa diventata
+155	controllare	verbo	123037		controllo controllare controllato controlla
+156	cambiare	verbo	122487		cambiare cambiato cambio cambia
+157	famiglia	nome f	122465		famiglia famiglie
+158	girare	verbo	122313		giro girare gira giri
+159	fuori	avverbio	122296	categoria incerta	fuori
+160	sicuro	aggettivo	121650		sicuro sicura sicuri sicure
+161	mondo	aggettivo	119636	categoria incerta	mondo mondi monde
+162	rimanere	verbo	117656		rimanere rimasto rimasta rimane
+163	ragione	nome f	115772		ragione ragioni ragion
+164	preoccupare	verbo	114802		preoccuparti preoccupare preoccupato preoccupata
+165	voltare	verbo	114105	categoria incerta	volta volto voltare voltato
+166	voi	nome m	113851	categoria incerta	voi
+167	mangiare	verbo	113688		mangiare mangiato mangia mangi
+168	continuare	verbo	113404		continua continuare continui continuo
+169	notte	nome f	112810		notte notti
+170	subito	avverbio	112510	categoria incerta	subito
+171	mandare	verbo	112080		mandato mandare manda mando
+172	okay	avverbio	111028		okay
+173	nullo	aggettivo	110631	categoria incerta	nulla nullo nulle
+174	storia	nome f	110381		storia storie
+175	quanto	aggettivo	108147	categoria incerta	quanto quanti quante quanta
+176	tesoro	nome m	107377		tesoro tesori
+177	testare	verbo	106986	categoria incerta	testa testo testi testare
+178	aprire	verbo	106271		aperto apri aprire aperta
+179	smettere	verbo	105298		smettila smettere smesso smetterla
+180	dottore	nome m	104352		dottore dottor dottori
+181	bravo	aggettivo	103597		bravo brava bravi bravissimo
+182	settimana	nome f	103047		settimana settimane
+183	moglie	nome f	101678		moglie mogli
+184	scoprire	verbo	101644		scoperto scoprire scoprirlo scoperta
+185	rispondere	verbo	101100		risposta rispondere risposto rispondi
+186	fratello	nome m	100839		fratello fratelli
+187	vecchio	aggettivo	100334	categoria incerta	vecchio vecchia vecchi vecchie
+188	scrivere	verbo	100042		scritto scrivere scritta scrive
+189	sperare	verbo	98835		spero speravo speriamo sperare
+190	certo	aggettivo	98211		certo certa certe certi
+191	contare	verbo	98191		conto conta conti contare
+192	mentire	verbo	96792		mente mentito mentendo mentire
+193	pagare	verbo	96290		pagare pagato paga pago
+194	occhio	nome m	95971		occhi occhio
+195	ultimare	verbo	95718	categoria incerta	ultima ultimo ultimi ultimate
+196	chiudere	verbo	94238		chiuso chiudi chiudere chiusa
+197	amore	nome m	93784		amore amor amori
+198	scegliere	verbo	93217		scelta scelto scegliere scelte
+199	meno	avverbio	93078	categoria incerta	meno
+200	migliore	aggettivo	92600		migliore migliori
+201	avanti	avverbio	91450	categoria incerta	avanti
+202	macchina	nome f	91384	categoria incerta	macchina macchine
+203	correre	verbo	90774		corso correre corsa corri
+204	incontrare	verbo	90585		incontrato incontro incontrare incontri
+205	ogni	aggettivo	90302	categoria incerta	ogni
+206	polizia	nome f	90196		polizia
+207	lì	avverbio	89911		lì
+208	divertire	verbo	89858		divertente diverte divertiti divertendo
+209	bere	verbo	89713		bere bevuto bevi bevo
+210	fa	avverbio	89492	categoria incerta	fa
+211	felice	aggettivo	89104		felice felici felicissima felicissimo
+212	sbagliare	verbo	88957		sbagliato sbaglio sbagliata sbagli
+213	qualche	aggettivo	88463	categoria incerta	qualche
+214	sposare	verbo	88385		sposato sposata sposa sposare
+215	tanto	avverbio	88072	categoria incerta	tanto
+216	paura	nome f	87904		paura paure
+217	serio	aggettivo	87525	categoria incerta	serio serie seria seri
+218	agire	verbo	87069		agente agenti agire agito
+219	muovere	verbo	86391		mossa muoviti muoversi muovetevi
+220	domani	avverbio	84999	categoria incerta	domani
+221	parola	nome f	84862		parola parole
+222	significare	verbo	84123		significa significato significhi significare
+223	abbastanza	avverbio	84028		abbastanza
+224	domanda	nome f	83452		domanda domande
+225	interessare	verbo	83166		interessa interessante interessato interessi
+226	seguire	verbo	83037		seguito seguire seguendo segui
+227	vicino	aggettivo	82767		vicino vicini vicina vicine
+228	capere	verbo	82387	categoria incerta	capo capi cape capiamo
+229	rendere	verbo	82075		rende reso rendere rendi
+230	strano	aggettivo	81699		strano strana strane strani
+231	telefonare	verbo	81253	categoria incerta	telefono telefonata telefonate telefoni
+232	mese	nome m	81208		mesi mese
+233	tipo	aggettivo	81059	categoria incerta	tipo tipi tipa tipe
+234	nemmeno	avverbio	81033		nemmeno
+235	sera	nome f	80847		sera sere
+236	salvare	verbo	80825		salvare salvato salvo salva
+237	fantastico	aggettivo	80348	categoria incerta	fantastico fantastica fantastici fantastiche
+238	dormire	verbo	80017		dormire dormito dormi dorme
+239	immaginare	verbo	79701		immagino immaginare immagini immaginavo
+240	sparare	verbo	79545		sparato sparare sparo spara
+241	permettere	verbo	78867		permesso permettere permette permetti
+242	neanche	avverbio	78191		neanche
+243	strada	nome f	77933		strada strade
+244	qua	avverbio	77592		qua
+245	buon	aggettivo	77308		buon
+246	funzionare	verbo	77062		funziona funzionato funzionare funzioni
+247	diavolo	nome m	76719		diavolo diavoli
+248	trattare	verbo	76681		tratta trattato tratti tratto
+249	quasi	avverbio	75598		quasi
+250	bel	aggettivo	75097		bel
+251	presto	avverbio	74992	categoria incerta	presto
+252	capitare	verbo	74801		capitano capito capitato capitan
+253	colpa	nome f	74699		colpa colpe
+254	prossimo	aggettivo	74592		prossima prossimo prossimi prossime
+255	intendere	verbo	74115		intendo intendi intendevo intende
+256	dopo	avverbio	73209	categoria incerta	dopo
+257	papa	nome m	73169		papa papi
+258	tipo	nome m	71910	categoria incerta	tipo tipi
+259	invece	avverbio	71686		invece
+260	terra	nome f	71590		terra terre
+261	dimenticare	verbo	70974		dimenticato dimenticare dimentica dimenticata
+262	dollaro	nome m	70930		dollari dollaro
+263	almeno	avverbio	70410		almeno
+264	mancare	verbo	70355		manca mancato mancano manchi
+265	mostrare	verbo	70283		mostro mostra mostri mostrato
+266	decidere	verbo	70220		deciso decidere decidi decide
+267	scuola	nome f	70068		scuola scuole
+268	possibile	aggettivo	69964		possibile possibili
+269	magari	avverbio	68849		magari
+270	ricevere	verbo	68283		ricevuto ricevere riceve ricevuta
+271	forte	aggettivo	68274	categoria incerta	forte forti fortissimo fortissima
+272	cuore	nome m	68142		cuore cuori cuor
+273	difficile	aggettivo	67950		difficile difficili difficilissimo
+274	armare	verbo	67696	categoria incerta	armi arma armato armata
+275	sicuro	avverbio	67611	categoria incerta	sicuro
+276	vincere	verbo	67576		vinto vincere vince vinci
+277	comprare	verbo	67451		comprare comprato compra compro
+278	tirare	verbo	67253		tiro tira tirato tirare
+279	cominciare	verbo	67110		cominciare cominciato comincia cominciamo
+280	papà	nome m	66780		papà
+281	stasera	avverbio	66698		stasera
+282	stupido	aggettivo	66411		stupido stupida stupidi stupide
+283	numero	nome m	65770	categoria incerta	numero numeri
+284	caro	aggettivo	65668		cara caro cari care
+285	occupare	verbo	65585		occupato occupo occupata occupa
+286	diverso	aggettivo	65337		diverso diversi diverse diversa
+287	via	avverbio	65180	categoria incerta	via
+288	corpo	nome m	65140		corpo corpi
+289	liberare	verbo	65025		libero libera liberi liberare
+290	indietro	avverbio	64558		indietro
+291	sistemare	verbo	64178		sistema sistemare sistemato sistemi
+292	mezzo	aggettivo	63919		mezzo mezza mezzi mezze
+293	stanza	nome f	63577		stanza stanze
+294	traduzione	nome f	63359		traduzione traduzioni
+295	nascondere	verbo	63082		nascosto nascondere nascosta nascondendo
+296	acqua	nome f	62992		acqua acque
+297	calmare	verbo	62509		calma calmati calmo calmi
+298	dentro	avverbio	62362	categoria incerta	dentro
+299	tardi	avverbio	62209	categoria incerta	tardi
+300	ieri	avverbio	62079		ieri
+301	figlia	nome f	62040	categoria incerta	figlia figlie
+302	vestire	verbo	61783		vestiti vestito vestita veste
+303	marito	nome m	61597	categoria incerta	marito mariti
+304	promettere	verbo	61224		promesso prometto promessa promesse
+305	toccare	verbo	61207		tocca toccare toccato tocco
+306	festa	nome f	61136		festa feste
+307	piede	nome m	60236		piedi piede
+308	riguardare	verbo	60231		riguardo riguarda riguardano riguardi
+309	sorella	nome f	60100		sorella sorelle
+310	veramente	avverbio	60007		veramente
+311	offrire	verbo	59515		offerta offerto offro offre
+312	affare	nome m	59146		affari affare
+313	sedere	verbo	58664		seduto seduta sedere seduti
+314	scappare	verbo	58582		scappare scappato scappa scappata
+315	punto	avverbio	58519	categoria incerta	punto
+316	preferire	verbo	58360		preferito preferisco preferirei preferita
+317	senso	nome m	58327		senso sensi
+318	roba	nome f	58228		roba robe
+319	alto	aggettivo	58043		alto alta alti alte
+320	fidare	verbo	57826		fidati fido fidi fidarti
+321	preparare	verbo	57787		preparato preparare preparando preparati
+322	sacco	nome m	57589		sacco sacchi
+323	insieme	avverbio	57554	categoria incerta	insieme
+324	entrambi	aggettivo	57418		entrambi entrambe
+325	prova	nome f	57341		prove prova
+326	odiare	verbo	57245		odio odia odi odiano
+327	foto	nome f	56644		foto
+328	sognare	verbo	56522		sogno sogni sognato sognare
+329	svegliare	verbo	56420		sveglia sveglio svegliati svegliato
+330	brutto	aggettivo	56352		brutto brutta brutte brutti
+331	poco	aggettivo	55754	categoria incerta	poco pochi poche poca
+332	scherzare	verbo	55087		scherzando scherzo scherzi scherzare
+333	togliere	verbo	54593		tolto togliere togliti togli
+334	genere	nome m	54359		genere generi
+335	guerra	nome f	54039		guerra guerre
+336	signorina	nome f	53850		signorina signorine
+337	attimo	nome m	53692		attimo attimi
+338	rubare	verbo	53413		rubato rubare rubata ruba
+339	film	nome m	53051		film films
+340	sotto	avverbio	53006	categoria incerta	sotto
+341	ufficio	nome m	52973	categoria incerta	ufficio uffici
+342	probabilmente	avverbio	52894		probabilmente
+343	esigere	verbo	52605	categoria incerta	esatto esatta esatte esigo
+344	puntare	verbo	52533	categoria incerta	punto punti puntate punta
+345	presentare	verbo	52198		presento presenta presentato presenti
+346	ben	avverbio	51786		ben
+347	carino	aggettivo	51701	categoria incerta	carino carina carini carine
+348	unico	aggettivo	51570	categoria incerta	unico unica unici uniche
+349	minuto	aggettivo	51530	categoria incerta	minuti minuto minuta minute
+350	squadra	nome f	51288	categoria incerta	squadra squadre
+351	qual	aggettivo	51235		qual
+352	segreto	aggettivo	51157		segreto segreti segreta segrete
+353	minuto	nome m	50614	categoria incerta	minuti minuto
+354	segnare	verbo	50149	categoria incerta	segno segnale segni segnali
+355	cavolo	nome m	50077		cavolo cavoli
+356	attaccare	verbo	49769		attacco attaccato attacchi attaccare
+357	omicidio	nome m	49684		omicidio omicidi
+358	accettare	verbo	49663		accettare accettato accetto accetta
+359	vendere	verbo	49485		vendere venduto vende venduta
+360	unire	verbo	49454		uniti unita unito unite
+361	rompere	verbo	49356		rotto rotta rompere rotte
+362	motivare	verbo	49091	categoria incerta	motivo motivi motivato motivata
+363	durare	verbo	48964		dura durante duro durata
+364	dimmi	verbo	48943		dimmi
+365	pure	avverbio	48931	categoria incerta	pure
+366	pezzo	nome m	48906		pezzo pezzi
+367	cadere	verbo	48701		cadere caduto caduta cade
+368	spiegare	verbo	48313		spiegare spiega spieghi spiegato
+369	tizio	nome m	48180		tizio tizi
+370	faro	nome m	48038		faro fari
+371	spiacere	verbo	47925		spiace spiacente spiacerebbe spiacenti
+372	lontano	aggettivo	47744		lontano lontana lontani lontane
+373	saltare	verbo	47736		saltare salto salta saltato
+374	esattamente	avverbio	47713		esattamente
+375	suonare	verbo	47040		suona suono suonare suoni
+376	cane	nome m	46901		cane cani
+377	sorprendere	verbo	46653		sorpresa sorpreso sorprende sorprese
+378	pistola	nome f	46533		pistola pistole
+379	notizia	nome f	46440		notizie notizia
+380	lucere	verbo	46437	categoria incerta	luce luci luca lucente
+381	viaggiare	verbo	46407		viaggio viaggiare viaggi viaggiato
+382	tagliare	verbo	46236		taglio tagliato taglia tagliare
+383	guidare	verbo	46114		guida guidare guidato guido
+384	proteggere	verbo	46058		proteggere proteggerti protetto proteggendo
+385	libro	nome m	46013	categoria incerta	libro libri
+386	facile	aggettivo	45823		facile facili facilissimo
+387	lungo	aggettivo	45778		lungo lunga lunghi lunghe
+388	imparare	verbo	45130		imparato imparare impara impari
+389	insegnare	verbo	44995		insegnato insegnante insegnare insegna
+390	fortuna	nome f	44910		fortuna fortune
+391	colpire	verbo	44906		colpito colpire colpita colpisce
+392	alzare	verbo	44703		alzati alza alzare alzato
+393	umano	aggettivo	44601		umano umani umana umane
+394	attento	aggettivo	44523	categoria incerta	attento attenta attenti attente
+395	ballare	verbo	44518		ballo ballare balla balli
+396	matrimonio	nome m	44349		matrimonio matrimoni
+397	volare	verbo	44325		volo volare volante vola
+398	messaggio	nome m	44325		messaggio messaggi
+399	scusa	nome f	44081		scusa scuse
+400	raccontare	verbo	44013		raccontato raccontare racconti racconto
+401	genitore	nome m	43838		genitori genitore
+402	fuoco	nome m	43795		fuoco fuochi
+403	là	avverbio	43774		là
+404	bagnare	verbo	43287	categoria incerta	bagno bagni bagnato bagnata
+405	studiare	verbo	42789		studio studiare studi studiato
+406	ferire	verbo	42704		ferita ferito ferite feriti
+407	arrestare	verbo	42591		arresto arrestato arrestare arresti
+408	avvocato	nome m	42286		avvocato avvocati
+409	vittima	nome f	42190		vittima vittime
+410	cattivo	aggettivo	42132	categoria incerta	cattivo peggiore cattiva cattivi
+411	nero	aggettivo	41957		nero nera neri nere
+412	situazione	nome f	41868		situazione situazioni
+413	sicurezza	nome f	41672		sicurezza
+414	ospedale	nome m	41650		ospedale ospedali
+415	grosso	aggettivo	41581		grosso grossa grossi grosse
+416	zitto	aggettivo	41394		zitto zitta zitti zitte
+417	contattare	verbo	41217		contatto contatti contattare contattato
+418	distruggere	verbo	41216		distrutto distruggere distrutta distruggendo
+419	esistere	verbo	41154		esiste esistono esista esistere
+420	paese	nome m	41108		paese paesi
+421	salire	verbo	41079		salire sali sale salito
+422	attenzione	nome f	41069		attenzione attenzioni
+423	re	nome m	40945		re
+424	adorare	verbo	40542		adoro adora adorano adorato
+425	piangere	verbo	40453		piangere piange piangendo pianto
+426	ridere	verbo	40452		ridere ride riso ridendo
+427	ordine	nome m	40378		ordine ordini
+428	creare	verbo	40272		creato creare crea creando
+429	sesso	nome m	40238		sesso sessi
+430	però	avverbio	40149		però
+431	comandare	verbo	40051		comandante comando comanda comandi
+432	solare	verbo	39947	categoria incerta	sola solo soli solare
+433	postare	verbo	39877	categoria incerta	posto posti posta postino
+434	idiota	aggettivo	39733	categoria incerta	idiota idioti idiote
+435	milione	nome m	39640		milioni milione
+436	giurare	verbo	39500		giuro giurato giurare giura
+437	città	nome f	39454		città
+438	citta	nome f	39401		citta
+439	unica	nome f	39365	categoria incerta	unica uniche
+440	battere	verbo	39286		battuta battere battute battuto
+441	crescere	verbo	39212		crescere cresciuto cresciuta crescendo
+442	medico	aggettivo	39105	categoria incerta	medico medici medica mediche
+443	tranquillo	aggettivo	39053	categoria incerta	tranquillo tranquilla tranquilli tranquille
+444	ringraziare	verbo	38862		ringrazio ringraziare ringraziarti ringrazia
+445	accadere	verbo	38820		accaduto accada accadere accade
+446	scorrere	verbo	38652		scorsa scorso scorre scorrere
+447	valere	verbo	38596		vale valga valere valgono
+448	revisione	nome f	38578		revisione revisioni
+449	assassinare	verbo	38551		assassino assassini assassinato assassina
+450	figliare	verbo	38537	categoria incerta	figlia figlio figli
+451	speciale	aggettivo	38515		speciale speciali
+452	nascere	verbo	38415		nato nate nata nascere
+453	campare	verbo	38293	categoria incerta	campo campi campare campa
+454	piare	verbo	38200	categoria incerta	piano piante pi pino
+455	perfetto	aggettivo	38195	categoria incerta	perfetto perfetta perfetti perfette
+456	arrabbiare	verbo	38154		arrabbiato arrabbiata arrabbiare arrabbiati
+457	chiave	nome f	38149		chiave chiavi
+458	ottenere	verbo	38026		ottenere ottenuto ottiene ottieni
+459	convincere	verbo	37992		convinto convincere convinta convincente
+460	meritare	verbo	37982		merito merita meriti meritano
+461	new	aggettivo	37800		new
+462	cielo	nome m	37748		cielo cieli ciel
+463	cantare	verbo	37620		cantare canta canto cantante
+464	bambina	nome f	37485		bambina bambine
+465	giornata	nome f	37478		giornata giornate
+466	combattere	verbo	37430		combattere combattuto combattendo combatti
+467	buttare	verbo	37384		buttato butta buttare butto
+468	pace	nome f	37262		pace
+469	contro	avverbio	37032	categoria incerta	contro
+470	gruppo	nome m	36920		gruppo gruppi
+471	prigione	nome f	36781		prigione prigioni
+472	rischiare	verbo	36780		rischio rischi rischiare rischiato
+473	colpo	nome m	36459		colpo colpi
+474	assolutamente	avverbio	36177		assolutamente
+475	temere	verbo	36156		temo tema temere temevo
+476	futuro	aggettivo	36034	categoria incerta	futuro futura futuri future
+477	consigliare	verbo	35985		consiglio consigli consigliato consiglia
+478	cura	nome f	35974		cura cure
+479	semplice	aggettivo	35836	categoria incerta	semplice semplici semplicissimo semplicissima
+480	intenzione	nome f	35740		intenzione intenzioni
+481	piuttosto	avverbio	35583		piuttosto
+482	fingere	verbo	35479		finta fingere finto fingendo
+483	incidere	verbo	35451	categoria incerta	incidente incidenti inciso incidere
+484	intero	aggettivo	35448		intero intera interi intere
+485	aria	nome f	35336		aria arie
+486	carta	nome f	35190		carta carte
+487	invitare	verbo	35107		invitato invito invitati invitata
+488	baciare	verbo	35090		bacio baci baciato baciare
+489	servizio	nome m	35089		servizio servizi
+490	contento	aggettivo	35042	categoria incerta	contento contenta contenti contente
+491	regalare	verbo	34869		regalo regali regalato regalino
+492	veloce	aggettivo	34769		veloce veloci velocissimo velocissima
+493	spaventare	verbo	34656		spaventato spaventata spaventa spaventare
+494	ritornare	verbo	34537		ritorno ritornare ritorna ritorni
+495	scendere	verbo	34437		scendere scendi sceso scende
+496	giù	avverbio	34239		giù
+497	camera	nome f	34224		camera camere
+498	errore	nome m	34159		errore errori
+499	capello	nome m	34144		capelli capello
+500	benissimo	avverbio	34101		benissimo

@@ -47,3 +47,6 @@ web/public/demo-data/*
 
 # Copie del database (contengono dati personali)
 backups/
+
+# Fonti scaricate da data/archivio/scarica-fonti.sh (si rigenerano)
+data/archivio/fonti/
