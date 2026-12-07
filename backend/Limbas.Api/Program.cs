@@ -60,7 +60,7 @@ if (args is ["project-token", var projectSlug])
 if (builder.Configuration.GetValue("Database:MigrateOnStartup", false))
 {
     using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<LimbasDb>().Database.MigrateAsync();
+    await MigrateWithRetryAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), app.Logger);
 }
 
 // Il primo amministratore si crea da `Admin:Email` (poi assegna i curatori dalla pagina Amministrazione).
@@ -68,7 +68,7 @@ if (AuthService.NormalizeEmail(builder.Configuration["Admin:Email"]) is { } admi
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<LimbasDb>();
-    if (builder.Configuration.GetValue("Database:MigrateOnStartup", false)) await db.Database.MigrateAsync();
+    if (builder.Configuration.GetValue("Database:MigrateOnStartup", false)) await MigrateWithRetryAsync(db, app.Logger);
     var admin = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == adminEmail);
     if (admin is null)
         db.Users.Add(new Limbas.Domain.User { Id = Guid.NewGuid(), Email = adminEmail, IsAdmin = true, CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow });
@@ -90,4 +90,23 @@ app.MapAdmin();
 app.Run();
 return 0;
 
-public partial class Program;
+public partial class Program
+{
+    /// <summary>
+    /// Dopo il riavvio di un server o di Docker l'API può partire prima che il database accetti connessioni:
+    /// si riprova per circa un minuto invece di uscire (o peggio, restare mezza viva).
+    /// </summary>
+    internal static async Task MigrateWithRetryAsync(LimbasDb db, ILogger log)
+    {
+        const int attempts = 12;
+        for (var attempt = 1; ; attempt++)
+        {
+            try { await db.Database.MigrateAsync(); return; }
+            catch (Npgsql.NpgsqlException e) when (attempt < attempts)
+            {
+                log.LogWarning("Database non ancora pronto ({Tipo}), tentativo {N} di {Max}", e.GetType().Name, attempt, attempts);
+                await Task.Delay(TimeSpan.FromSeconds(5));
+            }
+        }
+    }
+}

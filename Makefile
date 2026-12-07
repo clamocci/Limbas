@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.local.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-app down stop logs ps db shell reset seed migrate script urls token carica e2e
+.PHONY: help up up-app down stop logs ps db shell reset seed migrate script urls backup ripristino-prova token carica e2e
 
 help: ## Mostra i comandi disponibili
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -64,6 +64,13 @@ carica: ## Carica le frasi di prova:  TOKEN=lmb_... make carica  [FILE=...] [FOR
 
 e2e: ## Prove nel browser (Playwright) sul cluster acceso: prima 'make up-app'
 	cd e2e && npm ci && npx playwright install chromium && npx playwright test
+
+backup: ## Copia del database locale (BACKUP_DIR, predefinito ./backups); produzione: deploy/PRODUZIONE.md
+	deploy/backup/backup.sh
+
+ripristino-prova: ## Prova di ripristino di una copia:  FILE=backups/limbas-....dump
+	@test -n "$(FILE)" || { echo "Manca FILE: la copia da provare."; exit 1; }
+	deploy/backup/restore-test.sh "$(FILE)"
 
 urls:
 	@echo ""

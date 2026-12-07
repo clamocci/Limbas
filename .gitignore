@@ -41,3 +41,9 @@ web/public/demo-data/*
 .env
 .env.*
 !.env.example
+
+# Esempi di configurazione: questi sì entrano in git.
+!.env.*.example
+
+# Copie del database (contengono dati personali)
+backups/

@@ -1,0 +1,31 @@
+# Produzione: HTTPS automatico (Let's Encrypt) sul dominio di LIMBAS_DOMAIN.
+# I nomi del dominio devono già puntare al server, e le porte 80 e 443 essere raggiungibili.
+{
+	admin off
+}
+
+(sicurezza) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+}
+
+www.{$LIMBAS_DOMAIN} {
+	redir https://{$LIMBAS_DOMAIN}{uri} permanent
+}
+
+{$LIMBAS_DOMAIN} {
+	import sicurezza
+	encode gzip
+	# D8: l'API si chiama su /api dello stesso host; Caddy toglie /api e inoltra.
+	handle_path /api/* {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy web:4321
+	}
+}

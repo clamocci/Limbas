@@ -1,0 +1,93 @@
+# Messa in rete
+
+Cosa serve prima di cominciare (sono le decisioni **A4** e **A5** del piano):
+un server Linux con Docker e almeno 2 GB di memoria, un dominio con il record DNS verso il server,
+e un servizio che invia la posta (SMTP) per quel dominio.
+
+> **L'immagine del database è solo amd64.** Un server ARM la esegue emulata: funziona, ma è lento.
+> Usare un server x86.
+
+## Prima volta
+
+1. **DNS**: `limbas.example` e `www.limbas.example` puntano all'indirizzo del server. Le porte 80 e 443 sono aperte.
+2. **Posta**: SPF e DKIM del dominio mittente configurati presso chi invia, altrimenti i link di accesso finiscono nello spam.
+3. Sul server: `git clone` del repository, poi
+   ```bash
+   cp deploy/.env.production.example deploy/.env
+   chmod 600 deploy/.env
+   # compilare tutte le righe; la password del database: openssl rand -base64 32
+   ```
+4. Avvio (la prima volta costruisce le immagini, qualche minuto):
+   ```bash
+   docker compose -f deploy/docker-compose.prod.yml up -d --build
+   ```
+   Lo schema del database si crea da solo. Caddy ottiene il certificato al primo accesso: se `docker logs limbas-proxy`
+   dice che non ci riesce, quasi sempre è il DNS o una porta chiusa.
+5. Controlli: `https://limbas.example/api/health` risponde `{"status":"ok"}`; `http://` rimanda a `https://`.
+6. **Primo accesso**: aprire `https://limbas.example/entra/`, scrivere `ADMIN_EMAIL`, aprire il link ricevuto.
+   Poi, dalla pagina Amministrazione, nominare i curatori.
+7. **Collegare Macondo**: creare il token di caricamento (si vede una volta sola, conservarlo):
+   ```bash
+   docker compose -f deploy/docker-compose.prod.yml exec api dotnet Limbas.Api.dll project-token macondo | grep '^lmb_'
+   ```
+   Rifarlo invalida il token precedente.
+
+Verifiche da fare una volta, a mano, dal telefono: ricevere il link, entrare, proporre una frase, vederla in revisione.
+
+## Backup
+
+Copia giornaliera e prova di ripristino. Dal server, nella cartella del repository:
+
+```bash
+export COMPOSE_FILE=deploy/docker-compose.prod.yml BACKUP_DIR=/var/backups/limbas
+deploy/backup/backup.sh                      # scrive limbas-AAAAMMGG-hhmmss.dump, tiene 14 giorni
+deploy/backup/restore-test.sh "$BACKUP_DIR"/limbas-….dump
+```
+
+`restore-test.sh` carica la copia in un database di prova, confronta le righe di ogni tabella con quello in uso e poi
+toglie il database di prova: **non tocca mai quello vero**. Esce con errore se la copia è rotta.
+
+Per averla ogni notte alle 03:15 (`crontab -e`):
+
+```
+15 3 * * * cd /percorso/Limbas && COMPOSE_FILE=deploy/docker-compose.prod.yml BACKUP_DIR=/var/backups/limbas deploy/backup/backup.sh >> /var/log/limbas-backup.log 2>&1
+```
+
+- **Copiare le copie fuori dal server**: con `BACKUP_RSYNC=utente@altro-host:/percorso/` lo script le manda anche lì.
+  Una copia solo sullo stesso disco non salva da un disco rotto.
+- **Provare il ripristino ogni tanto** (una volta al mese, e subito dopo aver cambiato server): una copia mai ripristinata è un'ipotesi.
+- Le copie contengono email e frasi degli utenti: cartella accessibile solo a chi amministra (`chmod 700`), mai in un posto pubblico.
+
+### Ripristino vero (database perso)
+
+```bash
+docker compose -f deploy/docker-compose.prod.yml stop api
+docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" -T template0 "$POSTGRES_DB"'
+docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner' < backups/limbas-….dump
+docker compose -f deploy/docker-compose.prod.yml start api
+```
+
+Si cancella il database in uso: farlo solo dopo aver provato la copia con `restore-test.sh`.
+
+## Aggiornare
+
+```bash
+git pull
+docker compose -f deploy/docker-compose.prod.yml up -d --build
+```
+
+Le migration si applicano da sole all'avvio. **Prima di un aggiornamento che cambia lo schema fare una copia** (`backup.sh`).
+Dopo il riavvio del server tutto riparte da solo; se l'API parte prima del database riprova per circa un minuto.
+
+## Cose da sapere
+
+- **Sicurezza dell'IP dei visitatori**: l'API si fida dell'IP dichiarato solo da Caddy (`Proxy__TrustedNetworks` è la rete
+  fissa del compose, `172.28.0.0/24`). Se quella rete si scontra con un'altra del server, cambiarla in entrambi i punti
+  del compose.
+- **Cookie**: in produzione hanno `Secure` (l'ambiente è `Production`). Provare l'accesso solo via `https://`.
+- **Limite di accessi**: 20 richieste l'ora per indirizzo IP (link e conferma insieme). Si cambia con `RateLimits__AuthPerHour`
+  nel compose, se un'associazione o una scuola accede da un'unica connessione.
+- **Dati di prova**: il database di produzione parte vuoto. Le frasi di Macondo si caricano con `make carica` adattato
+  all'indirizzo vero (`https://…/api/v1/projects/macondo/source`) e il token del punto 7.
+- **Manca ancora** (L5, lo decidi tu): i testi veri di informativa (`/privacy/`) e regole di grafia (`/regole-sassarese/`),
+  ora bozze con i punti `[DA COMPLETARE]`; il parere sulla licenza CC0 (A2).
