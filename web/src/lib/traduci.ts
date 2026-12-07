@@ -129,10 +129,9 @@ export function initChrome(): Promise<Me | null> {
       btn.setAttribute('aria-expanded', String(open));
     });
     const me = await getMe();
-    // D10: «Revisione» per i curatori, «Amministrazione» per chi amministra (nel menu da computer e da telefono).
+    // D10: «Revisione» per i curatori (nel menu da computer e da telefono). L'amministrazione sta in «I miei contributi».
     const extra: [string, string][] = [];
     if (me?.curatorLanguages?.length) extra.push(['Revisione', `/revisione/?lingua=${encodeURIComponent(me.curatorLanguages[0])}`]);
-    if (me?.isAdmin) extra.push(['Amministrazione', '/amministrazione/']);
     for (const [label, href] of extra) {
       const where = [document.querySelector('.nav-voci'), document.querySelector('#menu-pannello .wrap')];
       where.forEach((box, i) => {

@@ -32,6 +32,7 @@ import '../../../styles/traduci.css';
           </label>
         </div>
         <div style="display:flex; flex-direction:column; align-items:flex-start;">
+          <a class="azione" id="amministrazione" href="/amministrazione/" style="color:var(--testo);" hidden>Amministrazione</a>
           <button class="azione" id="esci" type="button" style="color:var(--testo);">Esci</button>
           <button class="azione" id="cancella" type="button">Cancella il mio account</button>
           <span class="piccolo">Le frasi approvate restano, senza il tuo nome.</span>
@@ -176,6 +177,7 @@ import '../../../styles/traduci.css';
       if (!me) { location.href = '/entra/?next=' + encodeURIComponent('/traduci/contributi/'); return; }
       if (!me.profileComplete) { location.href = '/entra/?next=' + encodeURIComponent('/traduci/contributi/'); return; }
       $('p-nick').textContent = me.nickname;
+      $('amministrazione').hidden = !me.isAdmin;
       ($('p-mostra') as HTMLInputElement).checked = me.showName;
       const r = await api<P[]>('/v1/me/proposals');
       if (r.ok) items = r.data; else fail('Non riesco a leggere i tuoi contributi. Riprova fra poco.');
