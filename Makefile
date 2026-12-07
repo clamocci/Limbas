@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.local.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-app up-social down stop logs ps db shell reset seed migrate script urls backup ripristino-prova token parole carica e2e
+.PHONY: help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova token parole forme carica e2e
 
 help: ## Mostra i comandi disponibili
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -59,9 +59,6 @@ script: ## Genera lo script SQL delle migrazioni per gli altri ambienti
 	  --startup-project backend/Limbas.Api \
 	  --output deploy/migration.sql
 
-seed: ## Carica lingue, varietà e comuni da data/seed
-	$(COMPOSE) exec -T db psql -U $${POSTGRES_USER:-limbas_api_user} -d $${POSTGRES_DB:-limbas_dev} < data/seed/seed.sql
-
 token: ## Crea il token di caricamento di Macondo (si vede una volta sola)
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll project-token macondo | grep '^lmb_'
 
@@ -95,7 +92,6 @@ urls:
 	@echo ""
 	@echo "  Sito pubblico      http://limbas.localhost"
 	@echo "  API                http://api.limbas.localhost"
-	@echo "  Console curatori   http://console.limbas.localhost"
 	@echo "  Database           http://db.limbas.localhost   (adminer)"
 	@echo "  Posta in uscita    http://mail.limbas.localhost (mailpit)"
 	@echo "  Postgres diretto   localhost:$${DB_PORT:-15433}"

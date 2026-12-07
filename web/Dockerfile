@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Contesto di build: la radice del repository (il sito legge data/demo).
+# Contesto di build: la radice del repository.
 FROM node:24-alpine AS build
 WORKDIR /repo
-COPY data/demo data/demo
 COPY web web
 WORKDIR /repo/web
 RUN npm ci && npm run build

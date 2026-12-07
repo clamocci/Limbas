@@ -5,3 +5,6 @@
 **/dist
 .git
 deploy/.env
+# vecchie copie dei file dimostrativi rimaste in qualche cartella di lavoro: non entrano nelle immagini
+web/public/audio
+web/public/demo-data

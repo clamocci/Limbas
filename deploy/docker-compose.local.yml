@@ -61,8 +61,8 @@ services:
         # Il doppio dei provider di accesso risponde allo stesso indirizzo dal browser (porta 80 dell'host) e dal contenitore dell'API.
         aliases: [accesso.limbas.localhost]
 
-  # --- applicazioni: esistono solo quando il codice c'è ---------------------
-  # Fino ad allora il proxy risponde con una pagina che lo spiega.
+  # --- applicazioni (profilo `app`) ------------------------------------------
+  # Con la sola infrastruttura il proxy risponde con una pagina che lo spiega.
 
   api:
     profiles: [app]

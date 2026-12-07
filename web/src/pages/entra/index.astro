@@ -3,7 +3,7 @@
 import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
 ---
-<Base title="Entra" active="traduci" demo={false}>
+<Base title="Entra" active="traduci">
   <div class="wrap p-entra">
     <div class="griglia">
 
@@ -69,7 +69,7 @@ import '../../styles/traduci.css';
       <form class="passo" id="s-primo" hidden>
         <div class="occhiello">Prima volta</div>
         <h1 class="titolo">Come vuoi farti chiamare?</h1>
-        <p class="intro">Bastano un nome o un soprannome. L'email non la vede nessuno.</p>
+        <p class="intro">Bastano un nome o un soprannome. L'email non la vedono gli altri volontari né i curatori.</p>
         <div class="campo-gruppo">
           <label class="etichetta" for="sopr">Soprannome</label>
           <input id="sopr" class="campo" type="text" autocomplete="nickname" minlength="2" maxlength="40" placeholder="es. Maria S." required />
@@ -91,7 +91,7 @@ import '../../styles/traduci.css';
       <aside class="perche">
         <span class="etichetta">Cosa facciamo con la tua email</span>
         <ul>
-          <li>Ti serve solo per entrare. Non la mostriamo a nessuno.</li>
+          <li>Ti serve per entrare. Non la vedono gli altri volontari né i curatori: solo chi amministra il sito.</li>
           <li>Non ti mandiamo pubblicità né newsletter.</li>
           <li>In pubblico compare solo il soprannome, e solo se lo vuoi tu.</li>
           <li>Puoi cancellare l'account quando vuoi: le frasi già approvate restano, ma senza il tuo nome.</li>

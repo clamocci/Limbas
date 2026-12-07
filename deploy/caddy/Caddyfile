@@ -22,8 +22,7 @@
 			<div>
 			 <h1>Questo pezzo non è ancora avviato</h1>
 			 <p>L'infrastruttura è in piedi, ma il servizio dietro questo indirizzo non risponde.</p>
-			 <p>Se il codice esiste: <code>make up-app</code></p>
-			 <p>Altrimenti è normale — non è ancora stato scritto.</p>
+			 <p>Per avviarlo: <code>make up-app</code></p>
 			</div>
 			HTML 200
 	}
@@ -46,13 +45,8 @@ http://limbas.localhost, http://www.limbas.localhost {
 	}
 }
 
-# API pubbliche + console dei curatori (stesso host applicativo)
+# L'API anche su un nome suo (il sito la chiama su /api dello stesso host)
 http://api.limbas.localhost {
-	import nonancora
-	reverse_proxy api:8080
-}
-
-http://console.limbas.localhost {
 	import nonancora
 	reverse_proxy api:8080
 }

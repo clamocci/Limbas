@@ -1,83 +1,102 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Solo cose vere: fonti, licenze e ciò che oggi si può o non si può scaricare. Un indirizzo nuovo si aggiunge qui
+// quando esiste nell'API. Le attribuzioni sono quelle di data/seed/ATTRIBUZIONE.md e data/archivio/ATTRIBUZIONE.md.
 import Base from '../layouts/Base.astro';
+
+const indirizzi = [
+  { via: '/api/v1/archive', href: '/api/v1/archive', desc: 'Le parole che hanno almeno una forma approvata, con lingua, paese e se la forma viene da una fonte scritta.' },
+  { via: '/api/v1/phrases', href: '/api/v1/phrases', desc: 'Modi di dire, proverbi e frasi di tutti i giorni, con le loro fonti.' },
+  { via: '/api/v1/languages', href: '/api/v1/languages', desc: 'Le lingue, con il codice ISO 639-3 dove esiste.' },
+  { via: '/api/v1/comuni', href: '/api/v1/comuni', desc: 'I comuni della Sardegna con provincia e coordinate.' },
+  { via: '/api/v1/catalogs/macondo/{lingua}/latest', href: '/api/v1/catalogs/macondo/sdc/latest', desc: 'Le frasi di Macondo approvate in una lingua (il collegamento apre il sassarese, sdc).' },
+];
 ---
 <Base title="Dati aperti" active="dati-aperti">
-  <div class="wrap" style="padding-top:56px; padding-bottom:100px;">
-    <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:clamp(30px,4.5vw,50px); margin:0 0 12px; max-width:16ch;">
-      Chiunque potrà interrogarlo.
-    </h1>
-    <p style="font-size:14.5px; color:#6B655C; max-width:640px; line-height:1.6; margin:0 0 48px;">
-      Questi endpoint non esistono ancora — arrivano con l'API di lettura (fase F2 del piano di
-      sviluppo). Qui sotto trovi il progetto, non un servizio in funzione. Quello che puoi
-      scaricare davvero, oggi, sono i due file JSON scritti a mano che alimentano questa
-      dimostrazione.
+  <div class="wrap dati">
+    <h1>Cosa si può prendere, e da dove viene.</h1>
+    <p class="intro">
+      Oggi non c'è un file da scaricare con tutto l'archivio, e non c'è un'API pubblica con garanzie di stabilità.
+      L'archivio si consulta dal sito: <a href="/archivio/">Archivio</a>, <a href="/atlante/">Atlante</a> e{' '}
+      <a href="/frasi/">Frasi e proverbi</a>.
     </p>
 
-    <div style="display:flex; gap:56px; flex-wrap:wrap;">
-      <div style="flex:1; min-width:280px;">
-        <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:16px;">
-          Endpoint previsti (non ancora attivi)
-        </div>
-        <div style="display:flex; flex-direction:column;">
-          {[
-            { via: 'GET /v1/translate?q=…', desc: 'Traduce una parola italiana in tutte le lingue disponibili.' },
-            { via: 'GET /v1/entries/{lemma}', desc: 'Scheda completa di una voce, con le forme raccolte e le registrazioni.' },
-            { via: 'GET /v1/varieties', desc: 'Elenco di lingue e varietà con i rispettivi codici.' },
-            { via: 'GET /v1/catalogs/{app}/{variety}/latest', desc: 'Catalogo per le app native, versionato e con cache.' },
-            { via: 'GET /v1/audio/{id}.opus', desc: 'File audio della registrazione, risposta con cache lunga.' },
-          ].map((e) => (
-            <div style="padding:14px 0; border-top:1px solid #E4DED4;">
-              <div style="font-family:'IBM Plex Mono',monospace; font-size:13px; color:#1C1A17;">{e.via}</div>
-              <div style="font-size:12.5px; color:#6B655C; margin-top:4px;">{e.desc}</div>
-            </div>
-          ))}
-        </div>
+    <div class="colonne">
+      <div class="prima">
+        <h2>Leggere i dati in JSON</h2>
+        <p>
+          Sono gli indirizzi che il sito usa per sé. Rispondono senza chiave e senza registrazione, hanno un limite di
+          richieste e possono cambiare senza preavviso. Una pagina di un altro sito non può leggerli direttamente dal browser.
+        </p>
+        {indirizzi.map((i) => (
+          <div class="riga">
+            <a class="via" href={i.href}>{i.via}</a>
+            <div>{i.desc}</div>
+          </div>
+        ))}
+
+        <h2>Cosa non si può scaricare</h2>
+        <ul>
+          <li>Le registrazioni tutte insieme. Una voce si ascolta nella pagina della sua parola, e solo quando la pubblicazione delle voci è accesa.</li>
+          <li>Le proposte ancora in attesa, rifiutate o tolte.</li>
+          <li>Email e altri dati degli account: non sono dati aperti.</li>
+        </ul>
       </div>
 
-      <div style="width:340px; flex-shrink:0; display:flex; flex-direction:column; gap:20px;">
-        <div>
-          <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:14px;">
-            Licenze
-          </div>
-          <div style="border-left:2px solid #A9522C; background:#FCFAF5; padding:14px 18px; margin-bottom:12px;">
-            <div style="font-size:13.5px; font-weight:600;">Software</div>
-            <div style="font-size:12.5px; color:#6B655C; margin-top:3px;">AGPL-3.0-or-later</div>
-          </div>
-          <div style="border-left:2px solid #2E6B66; background:#FCFAF5; padding:14px 18px;">
-            <div style="font-size:13.5px; font-weight:600;">Corpus e registrazioni</div>
-            <div style="font-size:12.5px; color:#6B655C; margin-top:3px;">CC BY-SA 4.0</div>
-          </div>
-        </div>
+      <div class="seconda">
+        <h2>Licenze</h2>
+        <p><b>Software</b>: AGPL-3.0-or-later.</p>
+        <p><b>Corpus e registrazioni</b>: la licenza dichiarata è CC BY-SA 4.0. Non copre le forme prese da un volume di proprietà riservata, indicate qui sotto.</p>
+        <p><b>Frasi tradotte per Macondo</b>: per queste è proposto il dominio pubblico (CC0), da confermare.</p>
 
-        <div>
-          <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:14px;">
-            Fonti
-          </div>
-          <p style="font-size:12.5px; color:#6B655C; line-height:1.6; margin:0;">
-            Alcune parole in sassarese vengono dallo <em>Standard ortografico della lingua turritana o sassarese</em>,
-            a cura di M. L. Marras, R. Mura e M. Virdis (Istituto di Studi e Ricerche «Camillo Bellieni», EDES, 2022;
-            Delib. G.R. 11/11 del 30.4.2024). Il volume è di proprietà riservata: quelle forme non rientrano nella licenza qui sopra.
-          </p>
-        </div>
-
-        <div>
-          <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#9A9184; margin-bottom:14px;">
-            Scarica i dati di questa demo
-          </div>
-          <div style="display:flex; flex-direction:column;">
-            <a href="/demo-data/comuni.json" style="display:flex; justify-content:space-between; padding:11px 0; border-bottom:1px solid #E4DED4; font-size:13px; color:#1C1A17;">
-              <span>comuni.json</span><span style="color:#9A9184; font-family:'IBM Plex Mono',monospace; font-size:11px;">JSON</span>
-            </a>
-            <a href="/demo-data/voci.json" style="display:flex; justify-content:space-between; padding:11px 0; border-bottom:1px solid #E4DED4; font-size:13px; color:#1C1A17;">
-              <span>voci.json</span><span style="color:#9A9184; font-family:'IBM Plex Mono',monospace; font-size:11px;">JSON</span>
-            </a>
-          </div>
-          <p style="font-size:12px; color:#9A9184; line-height:1.5; margin:12px 0 0;">
-            Gli stessi file da cui è generato tutto il resto del sito — vedi <code style="font-family:'IBM Plex Mono',monospace; background:#EFEAE1; padding:1px 5px; border-radius:2px; font-size:0.9em;">data/demo/</code> nel repository.
-          </p>
-        </div>
+        <h2>Fonti</h2>
+        <p>
+          <b>Forme sassaresi da fonte scritta</b>: <cite>Standard ortografico della lingua turritana o sassarese</cite>,
+          a cura di M. L. Marras, R. Mura e M. Virdis; © Istituto di Studi e Ricerche «Camillo Bellieni», EDES, 2022,
+          ISBN 978-88-6025-588-4. Proprietà letteraria riservata: quelle forme non rientrano nella licenza CC BY-SA.
+          Per pubblicarle serve il permesso scritto dell'Istituto, che è stato richiesto.
+        </p>
+        <p>
+          <b>Comuni e confini</b>: confini amministrativi ISTAT (1° gennaio 2026) via{' '}
+          <a href="https://github.com/openpolis/geojson-italy" rel="noopener">openpolis/geojson-italy</a>, CC BY 4.0.
+        </p>
+        <p>
+          <b>Coordinate dei comuni</b>: ISTAT, «Località puntuali» delle{' '}
+          <a href="https://www.istat.it/notizia/basi-territoriali-e-variabili-censuarie/" rel="noopener">basi territoriali 2021</a>,
+          CC BY 4.0. Modificate: convertite in gradi, arrotondate a cinque decimali e abbinate al comune attuale.
+        </p>
+        <p>
+          <b>Elenco delle parole italiane</b>: frequenze da{' '}
+          <a href="https://github.com/hermitdave/FrequencyWords" rel="noopener">FrequencyWords</a> di Hermit Dave
+          (OpenSubtitles, 2018; contenuti CC BY-SA 4.0); lemmi e categorie da{' '}
+          <a href="https://docs.sslmit.unibo.it/doku.php?id=resources:morph-it" rel="noopener">Morph-it!</a> 0.4.8 di
+          Marco Baroni ed Eros Zanchetta (CC BY-SA 2.0 / LGPL).
+        </p>
+        <p>
+          <b>Caratteri</b>: Archivo, Bodoni Moda e IBM Plex Mono, SIL Open Font License
+          (<a href="/fonts/OFL-Archivo.txt">Archivo</a>, <a href="/fonts/OFL-BodoniModa.txt">Bodoni Moda</a>,{' '}
+          <a href="/fonts/OFL-IBMPlexMono.txt">IBM Plex Mono</a>).
+        </p>
       </div>
     </div>
   </div>
 </Base>
+
+<style>
+  .dati { padding-top: 56px; padding-bottom: 36px; }
+  h1 { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: clamp(30px, 4.5vw, 50px); margin: 0 0 12px; max-width: 20ch; text-wrap: balance; }
+  h2 { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: 24px; margin: 0 0 14px; }
+  p, li, .riga { font-size: 14px; line-height: 1.6; color: #6B655C; }
+  b { color: #1C1A17; font-weight: 600; }
+  .intro { font-size: 15px; max-width: 640px; margin: 0 0 48px; }
+  .colonne { display: flex; flex-wrap: wrap; gap: 48px 56px; align-items: flex-start; }
+  .prima { flex: 1 1 360px; min-width: 0; }
+  .seconda { flex: 0 1 420px; min-width: 0; }
+  p { margin: 0 0 16px; }
+  .riga { padding: 14px 0; border-top: 1px solid #E4DED4; }
+  .via { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 13px; overflow-wrap: anywhere; }
+  .prima h2:not(:first-child) { margin-top: 36px; }
+  .seconda h2:not(:first-child) { margin-top: 32px; }
+  ul { margin: 0; padding-left: 18px; }
+  li { margin-bottom: 8px; }
+</style>
