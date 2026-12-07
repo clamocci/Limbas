@@ -17,7 +17,7 @@ Note nella colonna `nota`: `volgare`; `grammaticale` (parole che le lingue di Sa
 `categoria incerta` (più del 90 % della frequenza viene da forme che potrebbero essere anche di un'altra parola: il lemma va bene, la categoria è da controllare).
 
 ## Limiti da conoscere
-- Il corpus è fatto di **sottotitoli**: pende verso il parlato (molti verbi, pochi oggetti concreti: «pane» è al 1564° posto, «pistola» più su).
+- Il corpus è fatto di **sottotitoli**: pende verso il parlato (molti verbi, pochi oggetti concreti: «pane» è al 1589° posto, «pistola» al 473°).
 - Un lemma in più categorie compare una volta per categoria («solo» avverbio e aggettivo), se la seconda pesa almeno il 10 %.
 - **Non c'è il significato**: «porta» (nome) e «porta» (verbo) sono righe diverse, ma «tipo» o «carta» hanno più sensi dentro la stessa categoria. Il significato lo aggiunge chi cura l'archivio.
 - La ripartizione delle forme ambigue è una stima, non un'analisi grammaticale. Le righe `categoria incerta` vanno guardate a mano.
