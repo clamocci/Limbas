@@ -18,13 +18,27 @@ public sealed class OidcClient(IHttpClientFactory http, TimeProvider clock)
         new ConfigurationManager<OpenIdConnectConfiguration>(
             $"{p.Authority}/.well-known/openid-configuration",
             new OpenIdConnectConfigurationRetriever(),
-            new HttpDocumentRetriever(http.CreateClient(HttpClientName)) { RequireHttps = !p.AuthorityOverridden }));
+            new BackchannelRetriever(new HttpDocumentRetriever(http.CreateClient(HttpClientName)) { RequireHttps = !p.AuthorityOverridden }, p.BackchannelBase)));
+
+    /// <summary>Con `BackchannelBase` (solo Development e Test) discovery e JWKS si leggono a quell'indirizzo: stesso percorso, altro scheme+host+porta.</summary>
+    public static string Rewrite(string url, string? backchannelBase)
+    {
+        if (backchannelBase is null) return url;
+        var u = new Uri(url);
+        return backchannelBase.TrimEnd('/') + u.PathAndQuery;
+    }
+
+    private sealed class BackchannelRetriever(IDocumentRetriever inner, string? backchannelBase) : IDocumentRetriever
+    {
+        public Task<string> GetDocumentAsync(string address, CancellationToken cancel) => inner.GetDocumentAsync(Rewrite(address, backchannelBase), cancel);
+    }
 
     private async Task<OpenIdConnectConfiguration> DiscoverAsync(SocialProvider p, CancellationToken ct)
     {
         var cfg = await Manager(p).GetConfigurationAsync(ct);
         // L'issuer dichiarato deve essere quello atteso: un documento di discovery di altri non vale.
-        if (!string.Equals(cfg.Issuer?.TrimEnd('/'), p.Authority, StringComparison.Ordinal))
+        // (Macondo è nostro: vale l'issuer che dichiara, e in locale può avere un indirizzo diverso da quello di lettura.)
+        if (p.StrictIssuer && !string.Equals(cfg.Issuer?.TrimEnd('/'), p.Authority, StringComparison.Ordinal))
             throw new InvalidOperationException("issuer_mismatch");
         return cfg;
     }
@@ -45,7 +59,7 @@ public sealed class OidcClient(IHttpClientFactory http, TimeProvider clock)
             ["client_secret"] = p.ClientSecret(clock.GetUtcNow()),
         };
         if (verifier is not null) form["code_verifier"] = verifier;
-        using var res = await http.CreateClient(HttpClientName).PostAsync(cfg.TokenEndpoint, new FormUrlEncodedContent(form), ct);
+        using var res = await http.CreateClient(HttpClientName).PostAsync(Rewrite(cfg.TokenEndpoint, p.BackchannelBase), new FormUrlEncodedContent(form), ct);
         if (!res.IsSuccessStatusCode) return null;
         using var doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         return doc.RootElement.TryGetProperty("id_token", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;

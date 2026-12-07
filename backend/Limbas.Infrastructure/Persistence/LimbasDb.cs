@@ -74,7 +74,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
 
         b.Entity<ExternalLogin>(e =>
         {
-            e.ToTable("external_logins", t => t.HasCheckConstraint("ck_external_logins_provider", "\"Provider\" IN ('google','apple')"));
+            e.ToTable("external_logins", t => t.HasCheckConstraint("ck_external_logins_provider", "\"Provider\" IN ('google','apple','macondo')"));
             e.Property(x => x.Provider).HasMaxLength(20);
             e.Property(x => x.Subject).HasMaxLength(255);
             e.HasIndex(x => new { x.Provider, x.Subject }).IsUnique();

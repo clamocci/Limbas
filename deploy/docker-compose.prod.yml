@@ -55,6 +55,9 @@ services:
       Auth__Apple__TeamId: "${AUTH_APPLE_TEAM_ID:-}"
       Auth__Apple__KeyId: "${AUTH_APPLE_KEY_ID:-}"
       Auth__Apple__PrivateKey: "${AUTH_APPLE_PRIVATE_KEY:-}"
+      Auth__Macondo__ClientId: "${AUTH_MACONDO_CLIENT_ID:-}"
+      Auth__Macondo__ClientSecret: "${AUTH_MACONDO_CLIENT_SECRET:-}"
+      Auth__Macondo__Authority: "${AUTH_MACONDO_AUTHORITY:-}"     # https obbligatorio; mai BackchannelBase
     depends_on:
       db: { condition: service_healthy }
     networks: [limbas]

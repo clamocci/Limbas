@@ -69,7 +69,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.ToTable("external_logins", "limbas", t =>
                         {
-                            t.HasCheckConstraint("ck_external_logins_provider", "\"Provider\" IN ('google','apple')");
+                            t.HasCheckConstraint("ck_external_logins_provider", "\"Provider\" IN ('google','apple','macondo')");
                         });
                 });
 

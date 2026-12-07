@@ -32,7 +32,7 @@ public static class SocialEndpoints
 
         app.MapGet("/v1/auth/{provider}/callback", async (string provider, HttpContext ctx, SocialConfig social, SocialLoginService svc, IConfiguration config, CancellationToken ct) =>
         {
-            if (provider != "google" || !social.Providers.TryGetValue(provider, out var p)) return Results.NotFound();
+            if (!social.Providers.TryGetValue(provider, out var p) || p.FormPost) return Results.NotFound();
             var q = ctx.Request.Query;
             return await Finish(ctx, svc, config, p, q["state"], q["code"], q["error"], ct);
         });
@@ -40,7 +40,7 @@ public static class SocialEndpoints
         // Il form_post di Apple è un POST fra siti: l'Origin non c'è (esente nel middleware), la difesa è lo state legato al cookie.
         app.MapPost("/v1/auth/{provider}/callback", async (string provider, HttpContext ctx, SocialConfig social, SocialLoginService svc, IConfiguration config, CancellationToken ct) =>
         {
-            if (provider != "apple" || !social.Providers.TryGetValue(provider, out var p)) return Results.NotFound();
+            if (!social.Providers.TryGetValue(provider, out var p) || !p.FormPost) return Results.NotFound();
             if (!ctx.Request.HasFormContentType) return Redirect(config, "/entra/?errore=non_riuscito");
             var f = await ctx.Request.ReadFormAsync(ct);
             return await Finish(ctx, svc, config, p, f["state"], f["code"], f["error"], ct);

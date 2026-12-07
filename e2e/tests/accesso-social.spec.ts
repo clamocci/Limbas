@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Accesso con Google e Apple, col doppio locale (`make up-social`): nessun account vero.
+// Accesso con Google, Apple e Macondo, col doppio locale (`make up-social`): nessun account vero.
 import { expect, test, type Page } from '@playwright/test';
 import { uniqueEmail } from '../helpers';
 
 const nickname = () => `Social ${Date.now().toString(36).slice(-4)}`;
 
 /** Dalla pagina /entra/ al provider finto, e di nuovo al sito. */
-async function viaProvider(page: Page, provider: 'google' | 'apple', email: string, opts: { senzaEmail?: boolean; annulla?: boolean } = {}) {
+async function viaProvider(page: Page, provider: 'google' | 'apple' | 'macondo', email: string, opts: { senzaEmail?: boolean; annulla?: boolean } = {}) {
   await page.goto('/entra/');
   await page.locator(`[data-testid="accedi-${provider}"]`).click();
   await expect(page).toHaveURL(new RegExp(`accesso\\.limbas\\.localhost/${provider}/authorize`));
@@ -23,7 +23,7 @@ async function completaProfilo(page: Page) {
   await expect(page).toHaveURL(/\/traduci\//);
 }
 
-for (const provider of ['google', 'apple'] as const) {
+for (const provider of ['google', 'apple', 'macondo'] as const) {
   test(`accesso con ${provider}: primo accesso, profilo, poi di nuovo dentro senza altro`, async ({ page, context }) => {
     const email = uniqueEmail(provider);
     await viaProvider(page, provider, email);
@@ -58,5 +58,5 @@ test('un indirizzo già registrato col link via email si collega all\'utente esi
 
 test('l\'elenco dei provider mostra Google e Apple col doppio acceso', async ({ request }) => {
   const res = await (await request.get('/api/v1/auth/providers')).json();
-  expect(res.providers).toEqual(['google', 'apple']);
+  expect(res.providers).toEqual(['google', 'apple', 'macondo']);
 });

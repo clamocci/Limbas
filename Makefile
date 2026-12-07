@@ -15,13 +15,14 @@ up-app: ## Avvia tutto, applicazioni comprese (serve il codice)
 	$(COMPOSE) --profile app up -d --build
 	@$(MAKE) --no-print-directory urls
 
-up-social: ## Come up-app, con il doppio locale di Google e Apple (solo prove; chiavi finte, mai in produzione)
+up-social: ## Come up-app, con il doppio locale di Google, Apple e Macondo (solo prove; chiavi finte, mai in produzione)
 	AUTH_GOOGLE_CLIENT_ID=finto-google AUTH_GOOGLE_CLIENT_SECRET=finto-segreto AUTH_GOOGLE_AUTHORITY=http://accesso.limbas.localhost/google \
 	AUTH_APPLE_CLIENT_ID=finto.apple AUTH_APPLE_TEAM_ID=TEAM000001 AUTH_APPLE_KEY_ID=KEY0000001 AUTH_APPLE_AUTHORITY=http://accesso.limbas.localhost/apple \
+	AUTH_MACONDO_CLIENT_ID=finto.macondo AUTH_MACONDO_CLIENT_SECRET=finto-segreto AUTH_MACONDO_AUTHORITY=http://accesso.limbas.localhost/macondo \
 	AUTH_APPLE_PRIVATE_KEY="$$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt | awk '{printf "%s\\n", $$0}')" \
 	$(COMPOSE) --profile app --profile social-finto up -d --build
 	@$(MAKE) --no-print-directory urls
-	@echo "  Accesso finto      http://accesso.limbas.localhost  (doppio di Google e Apple)"
+	@echo "  Accesso finto      http://accesso.limbas.localhost  (doppio di Google, Apple e Macondo)"
 	@echo ""
 
 down: ## Ferma e rimuove i contenitori (i dati restano)

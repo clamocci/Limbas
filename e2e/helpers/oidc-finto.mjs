@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Doppio locale di Google e Apple per provare l'accesso senza account veri. Solo in locale, mai in produzione.
-// Solo node:http e node:crypto. Su ogni provider (`/google`, `/apple`): discovery, JWKS, authorize (una paginetta con
+// Solo node:http e node:crypto. Su ogni provider (`/google`, `/apple`, `/macondo`): discovery, JWKS, authorize (una paginetta con
 // un modulo «email»), decide, token (id_token RS256). Variabili: PORT (8080), PUBLIC_BASE (http://accesso.limbas.localhost).
 import { createServer } from 'node:http';
 import { createHash, createSign, generateKeyPairSync, randomBytes } from 'node:crypto';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const BASE = (process.env.PUBLIC_BASE ?? 'http://accesso.limbas.localhost').replace(/\/$/, '');
-const PROVIDERS = new Set(['google', 'apple']);
+const PROVIDERS = new Set(['google', 'apple', 'macondo']);
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const KID = 'finto-1';
 const b64u = (b) => Buffer.from(b).toString('base64url');
@@ -38,7 +38,7 @@ function page(p, q) {
     .map((k) => `<input type="hidden" name="${k}" value="${esc(q.get(k))}">`).join('');
   return `<!doctype html><meta charset="utf-8"><title>Accesso finto — ${esc(p)}</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem}input[type=email]{width:100%;padding:.5rem;margin:.25rem 0 1rem}button{padding:.5rem 1rem;margin-right:.5rem}</style>
-<h1>Accesso finto: ${esc(p)}</h1><p>Doppio locale: non è ${p === 'google' ? 'Google' : 'Apple'}. Scrivi l'email con cui vuoi entrare.</p>
+<h1>Accesso finto: ${esc(p)}</h1><p>Doppio locale: non è ${p === 'google' ? 'Google' : p === 'apple' ? 'Apple' : 'Macondo'}. Scrivi l'email con cui vuoi entrare.</p>
 <form method="post" action="${esc(issuer(p))}/decide">${hidden}
 <label>Email<input type="email" name="email" data-testid="finto-email" value="persona@esempio.it" required></label>
 <label><input type="checkbox" name="verificata" value="1" checked data-testid="finto-verificata"> email verificata</label><br>
@@ -107,4 +107,4 @@ createServer(async (req, res) => {
   } catch (e) {
     send(res, 500, { error: 'errore', tipo: e?.name });
   }
-}).listen(PORT, () => console.log(`oidc-finto in ascolto su :${PORT}, issuer ${BASE}/{google,apple}`));
+}).listen(PORT, () => console.log(`oidc-finto in ascolto su :${PORT}, issuer ${BASE}/{google,apple,macondo}`));

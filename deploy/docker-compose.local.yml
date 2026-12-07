@@ -93,6 +93,11 @@ services:
       Auth__Apple__KeyId: "${AUTH_APPLE_KEY_ID:-}"
       Auth__Apple__PrivateKey: "${AUTH_APPLE_PRIVATE_KEY:-}"
       Auth__Apple__Authority: "${AUTH_APPLE_AUTHORITY:-}"
+      # Macondo come provider: l'Authority è l'indirizzo che vede il browser; con Macondo sull'host (http://localhost:PORTA) il server lo raggiunge da BackchannelBase (es. http://host.docker.internal:PORTA).
+      Auth__Macondo__ClientId: "${AUTH_MACONDO_CLIENT_ID:-}"
+      Auth__Macondo__ClientSecret: "${AUTH_MACONDO_CLIENT_SECRET:-}"
+      Auth__Macondo__Authority: "${AUTH_MACONDO_AUTHORITY:-}"
+      Auth__Macondo__BackchannelBase: "${AUTH_MACONDO_BACKCHANNEL_BASE:-}"
     volumes:
       - audio:/var/limbas/audio
     depends_on:

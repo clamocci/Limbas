@@ -21,6 +21,7 @@ public class SocialLoginTests : IAsyncLifetime
     private const string Web = "http://limbas.localhost";
     private const string GoogleId = "google-client-id";
     private const string AppleId = "it.limbas.web";
+    private const string MacondoId = "limbas-macondo";
     private readonly PostgresFixture _pg;
     private readonly FakeOidcProvider _fake;
     private readonly WebApplicationFactory<Program> _factory;
@@ -38,7 +39,7 @@ public class SocialLoginTests : IAsyncLifetime
     public Task InitializeAsync() => Task.CompletedTask;
     public async Task DisposeAsync() { _factory.Dispose(); await _fake.DisposeAsync(); }
 
-    private Dictionary<string, string?> Config(bool google = true, bool apple = true)
+    private Dictionary<string, string?> Config(bool google = true, bool apple = true, bool macondo = true)
     {
         var c = new Dictionary<string, string?>
         {
@@ -48,6 +49,11 @@ public class SocialLoginTests : IAsyncLifetime
         {
             c["Auth:Google:ClientId"] = GoogleId; c["Auth:Google:ClientSecret"] = "segreto-google";
             c["Auth:Google:Authority"] = _fake.Issuer("google");
+        }
+        if (macondo)
+        {
+            c["Auth:Macondo:ClientId"] = MacondoId; c["Auth:Macondo:ClientSecret"] = "segreto-macondo";
+            c["Auth:Macondo:Authority"] = _fake.Issuer("macondo");
         }
         if (apple)
         {
@@ -84,7 +90,7 @@ public class SocialLoginTests : IAsyncLifetime
 
     private static string CookieValue(Flow f) => f.Cookie.Split(';')[0];
 
-    private string ClientId(string provider) => provider == "google" ? GoogleId : AppleId;
+    private string ClientId(string provider) => provider switch { "google" => GoogleId, "apple" => AppleId, _ => MacondoId };
 
     /// <summary>Esegue il callback come farebbe il browser; restituisce la risposta (senza seguire il redirect).</summary>
     private async Task<HttpResponseMessage> Callback(Flow f, string? code, string? state = null, bool sendCookie = true, string? error = null)
@@ -95,8 +101,8 @@ public class SocialLoginTests : IAsyncLifetime
         if (code is not null) fields["code"] = code;
         fields["state"] = state ?? f.State;
         if (error is not null) fields["error"] = error;
-        if (f.Provider == "google")
-            req = new(HttpMethod.Get, "/v1/auth/google/callback?" + string.Join('&', fields.Select(x => $"{x.Key}={Uri.EscapeDataString(x.Value)}")));
+        if (f.Provider != "apple")
+            req = new(HttpMethod.Get, $"/v1/auth/{f.Provider}/callback?" + string.Join('&', fields.Select(x => $"{x.Key}={Uri.EscapeDataString(x.Value)}")));
         else
             req = new(HttpMethod.Post, "/v1/auth/apple/callback") { Content = new FormUrlEncodedContent(fields) };   // niente Origin: è un POST fra siti
         if (sendCookie) req.Headers.Add("Cookie", CookieValue(f));
@@ -124,15 +130,15 @@ public class SocialLoginTests : IAsyncLifetime
     public async Task Providers_elenca_solo_quelli_configurati_per_intero()
     {
         var res = await NewClient().GetFromJsonAsync<JsonElement>("/v1/auth/providers");
-        Assert.Equal(["google", "apple"], res.GetProperty("providers").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(["google", "apple", "macondo"], res.GetProperty("providers").EnumerateArray().Select(x => x.GetString()));
 
         var config = Config(apple: false);
         config["Auth:Apple:ClientId"] = AppleId;       // incompleto: mancano team, chiave e .p8
         using var parziale = Factory(config);
         res = await NewClient(parziale).GetFromJsonAsync<JsonElement>("/v1/auth/providers");
-        Assert.Equal(["google"], res.GetProperty("providers").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(["google", "macondo"], res.GetProperty("providers").EnumerateArray().Select(x => x.GetString()));
 
-        using var nessuno = Factory(Config(false, false));
+        using var nessuno = Factory(Config(false, false, false));
         res = await NewClient(nessuno).GetFromJsonAsync<JsonElement>("/v1/auth/providers");
         Assert.Empty(res.GetProperty("providers").EnumerateArray());
     }
@@ -140,7 +146,7 @@ public class SocialLoginTests : IAsyncLifetime
     [Fact]
     public async Task Provider_non_configurato_o_sconosciuto_risponde_404()
     {
-        using var nessuno = Factory(Config(false, false));
+        using var nessuno = Factory(Config(false, false, false));
         var c = NewClient(nessuno);
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/v1/auth/google/start")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/v1/auth/google/callback?code=x&state=y")).StatusCode);
@@ -486,10 +492,90 @@ public class SocialLoginTests : IAsyncLifetime
     [Fact]
     public void Authority_vuota_vale_come_assente_anche_in_produzione()
     {
-        var config = Config();
+        var config = Config(macondo: false);
         config["Auth:Google:Authority"] = ""; config["Auth:Apple:Authority"] = "  ";
         using var prod = Factory(config, "Production");
         Assert.Equal(HttpStatusCode.OK, prod.CreateClient().GetAsync("/v1/auth/providers").Result.StatusCode);
+    }
+
+    // ---- Macondo ---------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Macondo_primo_accesso_crea_l_utente_con_code_pkce_e_client_secret_nel_corpo()
+    {
+        var f = await Start("macondo", "/revisione/");
+        var q = HttpUtility.ParseQueryString(f.Location.Query);
+        Assert.StartsWith(_fake.Issuer("macondo") + "/authorize?", f.Location.ToString());
+        Assert.Equal("S256", q["code_challenge_method"]);
+        Assert.Equal("openid email", q["scope"]);
+        Assert.Equal(Web + "/api/v1/auth/macondo/callback", q["redirect_uri"]);
+        Assert.Contains("samesite=lax", f.Cookie.ToLowerInvariant());
+
+        var email = Email();
+        var res = await Callback(f, Code(f, Sub(), email));
+        Assert.StartsWith($"{Web}/entra/?next=", Where(res));
+        Assert.NotNull(SessionCookie(res));
+        var tr = _fake.TokenRequests.Single(t => t["_provider"] == "macondo" && t["client_id"] == MacondoId && t.ContainsKey("code_verifier"));
+        Assert.Equal("segreto-macondo", tr["client_secret"]);
+        await using var db = _pg.NewDb();
+        var u = await db.Users.SingleAsync(x => x.NormalizedEmail == email);
+        Assert.Single(await db.ExternalLogins.Where(l => l.UserId == u.Id && l.Provider == "macondo").ToListAsync());
+    }
+
+    [Fact]
+    public async Task Macondo_collega_un_utente_esistente_per_email_di_qualunque_dominio_ma_non_se_non_verificata()
+    {
+        var email = Email(); var id = Guid.NewGuid();
+        await using (var db = _pg.NewDb())
+        {
+            db.Users.Add(new User { Id = id, Email = email, CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        var n = await Start("macondo");
+        await AssertErrore(await Callback(n, Code(n, Sub(), email, verified: false)), "email_mancante");
+        var f = await Start("macondo");
+        Assert.NotNull(SessionCookie(await Callback(f, Code(f, Sub(), email))));
+        await using var db2 = _pg.NewDb();
+        Assert.Single(await db2.ExternalLogins.Where(l => l.UserId == id && l.Provider == "macondo").ToListAsync());
+        Assert.Equal(1, await db2.Users.CountAsync(u => u.NormalizedEmail == email));
+    }
+
+    [Fact]
+    public async Task Macondo_non_ha_il_callback_post_e_apple_non_ha_il_get()
+    {
+        var c = NewClient();
+        var post = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/macondo/callback") { Content = new FormUrlEncodedContent([]), Headers = { { "Origin", Web } } };
+        Assert.Equal(HttpStatusCode.NotFound, (await c.SendAsync(post)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/v1/auth/apple/callback?code=x&state=y")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Macondo_con_BackchannelBase_legge_discovery_jwks_e_token_all_indirizzo_di_servizio_e_si_fida_dell_issuer_dichiarato()
+    {
+        // L'indirizzo pubblico non risponde; il server parla con il doppio a BackchannelBase, e l'authorize resta quello dichiarato.
+        var config = Config(false, false);
+        config["Auth:Macondo:Authority"] = "http://macondo.invalid:9/macondo";
+        config["Auth:Macondo:BackchannelBase"] = _fake.BaseUrl;
+        using var f2 = Factory(config);
+        var f = await Start("macondo", f: f2);
+        Assert.StartsWith(_fake.Issuer("macondo") + "/authorize?", f.Location.ToString());
+        var res = await NewClient(f2).SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/v1/auth/macondo/callback?code={Code(f, Sub(), Email())}&state={f.State}") { Headers = { { "Cookie", CookieValue(f) } } });
+        Assert.NotNull(SessionCookie(res));
+    }
+
+    [Fact]
+    public void Macondo_senza_authority_non_c_e_e_le_regole_di_produzione_valgono()
+    {
+        var senza = Config(false, false); senza["Auth:Macondo:Authority"] = "";
+        using (var f = Factory(senza, "Production"))
+            Assert.Equal("{\"providers\":[]}", f.CreateClient().GetStringAsync("/v1/auth/providers").Result);
+
+        var http = Config(false, false); http["Auth:Macondo:Authority"] = "http://macondo.example";
+        Assert.Throws<InvalidOperationException>(() => Factory(http, "Production").CreateClient());
+        var https = Config(false, false); https["Auth:Macondo:Authority"] = "https://macondo.example";
+        using (var f = Factory(https, "Production")) f.CreateClient();                                        // non lancia
+        https["Auth:Macondo:BackchannelBase"] = "http://host.docker.internal:15131";
+        Assert.Throws<InvalidOperationException>(() => Factory(https, "Production").CreateClient());
     }
 
     // ---- next, origin, cancellazione -------------------------------------------------------------
