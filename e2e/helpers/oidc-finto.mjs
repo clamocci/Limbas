@@ -49,7 +49,7 @@ ${p === 'apple' ? '<label><input type="checkbox" name="senza_email" value="1" da
 
 // Come risponde il provider al sito: Google con un redirect GET, Apple con un modulo POST automatico (response_mode=form_post).
 function reply(res, p, redirectUri, fields) {
-  if (p === 'google') {
+  if (p !== 'apple') {
     const u = new URL(redirectUri);
     for (const [k, v] of Object.entries(fields)) u.searchParams.set(k, v);
     res.writeHead(302, { location: u.toString(), 'cache-control': 'no-store' });
