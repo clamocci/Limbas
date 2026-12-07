@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Rigenera il contorno della Sardegna usato in src/lib/sardegna-path.ts (SardegnaMap.astro e la home)
+# Rigenera il contorno della Sardegna usato in src/lib/sardegna-path.ts (Atlante e home)
 # e le costanti di proiezione in src/lib/sardegna-projection.ts.
 #
 # Fonte: confini amministrativi ISTAT via openpolis/geojson-italy (licenza

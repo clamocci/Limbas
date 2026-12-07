@@ -1,0 +1,344 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Archivio = tutte le parole: ricerca, lettere, filtri con i conteggi. Mockup: docs/Da fare/2026-12-07-atlante-dati-veri/.
+// La voce non c'è ancora: niente colonna «Voci», niente filtro «Voce», niente bottoni per ascoltare.
+import {
+  $, GUASTO, LINGUE, a, alfabetico, apriFoglio, bloccoFoglio, bottone, bottoneFiltri, campoCerca, caricaDati, etichette, forma, icona,
+  intestazioneFoglio, mk, nomeLingua, numero, pal, pastiglia, perLingua, piega, quanti, segna, senzaRisultati, tendina, tenendoIlFuoco,
+  type Dati, type Etichetta, type Forma, type Parola, type Suggerimento,
+} from './consulta';
+
+const PAGINA = 30;
+const LETTERE = 'ABCDEFGHIJKLMNOPQRSTUVZ'.split('');
+const CATEGORIE = ['nome', 'verbo', 'aggettivo', 'avverbio', 'altro'];
+/** «nome m» e «nome f» stanno insieme; tutto ciò che non è fra i quattro è «altro». */
+const gruppo = (c: string) => (c.startsWith('nome') ? 'nome' : CATEGORIE.includes(c) ? c : 'altro');
+
+type Filtri = { q: string; lettera: string; lingue: string[]; province: string[]; paesi: string[]; categorie: string[] };
+const nessuno = (): Filtri => ({ q: '', lettera: '', lingue: [], province: [], paesi: [], categorie: [] });
+
+let dati: Dati;
+let filtri = nessuno();
+let ordine = 'az';
+let mostrate = PAGINA;
+let cercaPaese = '';
+let tutteLeProvince = false;
+
+// Che cosa c'è nei dati: decide quali filtri servono.
+let lingue: string[] = [], province: string[] = [], paesi: string[] = [];
+
+// ---- calcoli ---------------------------------------------------------------------------------
+
+const provinciaDi = (f: Forma) => (f.place ? dati.comuni.get(f.place)?.province : undefined);
+const paeseDi = (f: Forma) => (f.place && dati.comuni.has(f.place) ? f.place : undefined);
+
+/** La forma passa i filtri di lingua e di luogo (paese o provincia: basta uno dei scelti). */
+function passa(f: Forma, x: Filtri) {
+  if (x.lingue.length && !x.lingue.includes(f.language)) return false;
+  if (!x.paesi.length && !x.province.length) return true;
+  return x.paesi.includes(paeseDi(f) ?? '') || x.province.includes(provinciaDi(f) ?? '');
+}
+
+/** Le forme che restano di una parola, o niente se la parola non passa. */
+function forme(p: Parola, x: Filtri): Forma[] {
+  if (x.categorie.length && !x.categorie.includes(gruppo(p.category))) return [];
+  if (x.lettera && !piega(p.italian).startsWith(x.lettera.toLowerCase())) return [];
+  const f = p.forms.filter((v) => passa(v, x));
+  const q = piega(x.q);
+  if (q && !piega(p.italian).includes(q) && !f.some((v) => piega(v.text).includes(q))) return [];
+  return f;
+}
+
+const conta = (x: Filtri) => dati.parole.reduce((n, p) => n + Number(forme(p, x).length > 0), 0);
+
+/** Quante parole per ogni valore di un gruppo di filtri, con tutti gli altri filtri applicati. */
+function conteggi(senza: Partial<Filtri>, valori: (p: Parola, f: Forma) => string | undefined) {
+  const x = { ...filtri, ...senza };
+  const n = new Map<string, number>();
+  for (const p of dati.parole)
+    for (const v of new Set(forme(p, x).map((f) => valori(p, f))))
+      if (v) n.set(v, (n.get(v) ?? 0) + 1);
+  return n;
+}
+
+function risultati() {
+  const q = piega(filtri.q);
+  const inizia = (r: { p: Parola; f: Forma[] }) => Number(piega(r.p.italian).startsWith(q) || r.f.some((v) => piega(v.text).startsWith(q)));
+  return dati.parole.map((p) => ({ p, f: forme(p, filtri) })).filter((r) => r.f.length).sort((x, y) => {
+    const az = alfabetico(x.p.italian, y.p.italian) || alfabetico(x.p.category, y.p.category);
+    if (ordine === 'za') return -az;
+    if (ordine === 'forme') return uniche(y.f).length - uniche(x.f).length || az;
+    return (q ? inizia(y) - inizia(x) : 0) || az;
+  });
+}
+
+/** La stessa grafia nella stessa lingua è una forma sola, con i suoi paesi. */
+function uniche(f: Forma[]) {
+  const per = new Map<string, { language: string; text: string; paesi: string[] }>();
+  for (const v of f) {
+    const k = v.language + '\n' + v.text;
+    const u = per.get(k) ?? per.set(k, { language: v.language, text: v.text, paesi: [] }).get(k)!;
+    if (v.place && !u.paesi.includes(v.place)) u.paesi.push(v.place);
+  }
+  // Prima una forma per lingua, poi le altre.
+  const viste = new Map<string, number>();
+  return [...per.values()].sort((x, y) => perLingua(x.language, y.language))
+    .map((u) => { const giro = viste.get(u.language) ?? 0; viste.set(u.language, giro + 1); return { u, giro }; })
+    .sort((x, y) => x.giro - y.giro || perLingua(x.u.language, y.u.language)).map((x) => x.u);
+}
+
+// ---- indirizzo -------------------------------------------------------------------------------
+
+const ELENCHI = [['lingua', 'lingue'], ['provincia', 'province'], ['paese', 'paesi'], ['categoria', 'categorie']] as const;
+
+function leggiIndirizzo() {
+  const u = new URLSearchParams(location.search);
+  filtri = nessuno();
+  filtri.q = (u.get('q') ?? '').slice(0, 60);
+  const lettera = (u.get('lettera') ?? '').toUpperCase();
+  filtri.lettera = LETTERE.includes(lettera) ? lettera : '';
+  const ammessi = { lingue: LINGUE.map((l) => l.code as string), province: [...new Set([...dati.comuni.values()].map((c) => c.province))], paesi: [...dati.comuni.keys()], categorie: CATEGORIE };
+  for (const [nome, campo] of ELENCHI) filtri[campo] = (u.get(nome) ?? '').split(',').filter((v) => ammessi[campo].includes(v));
+  ordine = ['za', 'forme'].includes(u.get('ordine') ?? '') ? u.get('ordine')! : 'az';
+}
+
+function scriviIndirizzo() {
+  const u = new URLSearchParams();
+  if (filtri.q.trim()) u.set('q', filtri.q.trim());
+  if (filtri.lettera) u.set('lettera', filtri.lettera);
+  for (const [nome, campo] of ELENCHI) if (filtri[campo].length) u.set(nome, filtri[campo].join(','));
+  if (ordine !== 'az') u.set('ordine', ordine);
+  history.replaceState(null, '', location.pathname + (u.size ? '?' + u : ''));
+}
+
+function cambia(x: Partial<Filtri>) {
+  Object.assign(filtri, x);
+  mostrate = PAGINA;
+  scriviIndirizzo();
+  tenendoIlFuoco(disegna);
+}
+
+const inverti = (lista: string[], v: string) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
+let campo: ReturnType<typeof campoCerca>;
+const azzera = () => { campo.imposta(''); cercaPaese = ''; cambia(nessuno()); };
+
+// ---- filtri a sinistra -----------------------------------------------------------------------
+
+function casella(testo: string, n: number, on: boolean, fai: () => void, lingua?: string) {
+  const input = segna(mk('input'), 'casella:' + testo);
+  input.type = 'checkbox';
+  input.checked = on;
+  input.addEventListener('change', fai);
+  const l = mk('label', on ? 'cb on' : 'cb', input);
+  if (lingua) l.append(pal(lingua));
+  l.append(mk('span', 'cbt', testo), mk('span', 'n', numero(n)));
+  return l;
+}
+
+const blocco = (titolo: string, ...corpo: Node[]) => mk('div', 'fb', mk('h3', '', titolo), ...corpo);
+
+let campoPaese: ReturnType<typeof campoCerca> | null = null;
+
+function disegnaColonna() {
+  const box = $('colonna');
+  const blocchi: Node[] = [];
+  if (lingue.length > 1) {
+    const n = conteggi({ lingue: [] }, (_, f) => f.language);
+    blocchi.push(blocco('Lingua', ...lingue.map((l) => casella(nomeLingua(l), n.get(l) ?? 0, filtri.lingue.includes(l), () => cambia({ lingue: inverti(filtri.lingue, l) }), l))));
+  }
+  if (paesi.length) {
+    const corpo = mk('div');
+    const riempi = () => {
+      corpo.textContent = '';
+      const senzaLuogo = { paesi: [], province: [] };
+      const q = piega(cercaPaese);
+      const nPaesi = conteggi(senzaLuogo, (_, f) => paeseDi(f));
+      const nProvince = conteggi(senzaLuogo, (_, f) => provinciaDi(f));
+      const trovati = q ? paesi.filter((p) => piega(p).includes(q)).slice(0, 8) : [];
+      for (const p of [...new Set([...filtri.paesi, ...trovati])])
+        corpo.append(casella(p, nPaesi.get(p) ?? 0, filtri.paesi.includes(p), () => cambia({ paesi: inverti(filtri.paesi, p) })));
+      if (q) { if (!trovati.length) corpo.append(mk('p', 'nota', 'Nessun paese con parole ha questo nome.')); return; }
+      const tutte = tutteLeProvince || filtri.province.length > 0 || province.length <= 4;
+      for (const p of tutte ? province : province.slice(0, 4))
+        corpo.append(casella(p, nProvince.get(p) ?? 0, filtri.province.includes(p), () => cambia({ province: inverti(filtri.province, p) })));
+      if (!tutte) corpo.append(segna(bottone('mostra', `Tutte le ${province.length} province`, () => { tutteLeProvince = true; tenendoIlFuoco(riempi); }), 'tutte-province'));
+    };
+    // Il campo resta lo stesso fra un ridisegno e l'altro: il testo e il cursore non si perdono.
+    campoPaese ??= campoCerca({ etichetta: 'Cerca un paese', segnaposto: `Un paese (${numero(paesi.length)})`, piccolo: true, scritto: (t) => { cercaPaese = t; disegnaColonna(); } });
+    segna(campoPaese.input, 'cerca-paese');
+    campoPaese.imposta(cercaPaese);
+    riempi();
+    blocchi.push(blocco('Paese o provincia', campoPaese.box, corpo));
+  }
+  const n = conteggi({ categorie: [] }, (p) => gruppo(p.category));
+  const presenti = CATEGORIE.filter((c) => dati.parole.some((p) => gruppo(p.category) === c));
+  blocchi.push(blocco('Categoria', ...presenti.map((c) => casella(c, n.get(c) ?? 0, filtri.categorie.includes(c), () => cambia({ categorie: inverti(filtri.categorie, c) })))));
+  if (lingue.length <= 1 && !paesi.length)
+    blocchi.push(mk('p', 'nota', 'Lingua e paese compaiono fra i filtri appena servono: quando c\'è più di una lingua, una forma con il paese.'));
+  // Il campo del paese si sposta insieme al suo blocco: il fuoco si rimette a mano.
+  const scrivevo = campoPaese && document.activeElement === campoPaese.input;
+  box.replaceChildren(...blocchi);
+  if (scrivevo) campoPaese!.input.focus({ preventScroll: true });
+}
+
+// ---- foglio dei filtri (telefono) ------------------------------------------------------------
+
+function disegnaFoglio() {
+  const foglio = $<HTMLDialogElement>('foglio');
+  const poi = (x: Partial<Filtri>) => { cambia(x); tenendoIlFuoco(disegnaFoglio); };
+  const blocchi: Node[] = [];
+  if (lingue.length > 1)
+    blocchi.push(bloccoFoglio('Lingua', mk('div', 'chips', ...lingue.map((l) => pastiglia(nomeLingua(l), filtri.lingue.includes(l), () => poi({ lingue: inverti(filtri.lingue, l) }), l)))));
+  if (paesi.length) {
+    const scelti = filtri.paesi.length + filtri.province.length;
+    const valore = scelti > 1 ? 'piu' : filtri.province.length ? 'v:' + filtri.province[0] : filtri.paesi.length ? 'p:' + filtri.paesi[0] : '';
+    const voci: [string, string][] = [['', 'Tutta la Sardegna'], ...(scelti > 1 ? [['piu', `${scelti} luoghi scelti`] as [string, string]] : []),
+      ...province.map((p) => ['v:' + p, `Provincia di ${p}`] as [string, string]), ...paesi.map((p) => ['p:' + p, p] as [string, string])];
+    blocchi.push(bloccoFoglio('Paese o provincia', tendina('Paese o provincia', voci, valore, (v) => {
+      if (v !== 'piu') poi({ province: v.startsWith('v:') ? [v.slice(2)] : [], paesi: v.startsWith('p:') ? [v.slice(2)] : [] });
+    }, scelti > 0)));
+  }
+  const presenti = CATEGORIE.filter((c) => dati.parole.some((p) => gruppo(p.category) === c));
+  blocchi.push(bloccoFoglio('Categoria', mk('div', 'chips', ...presenti.map((c) => pastiglia(c, filtri.categorie.includes(c), () => poi({ categorie: inverti(filtri.categorie, c) }))))));
+  foglio.replaceChildren(
+    intestazioneFoglio(() => poi({ lingue: [], province: [], paesi: [], categorie: [] })),
+    ...blocchi,
+    segna(bottone('primario', `Mostra ${quanti(conta(filtri), 'parola', 'parole')}`, () => foglio.close()), 'foglio-mostra'));
+}
+
+// ---- risultati ---------------------------------------------------------------------------------
+
+function attivi(): (Etichetta & { senza: Partial<Filtri> })[] {
+  const chip = (testo: string, senza: Partial<Filtri>, lingua?: string) =>
+    ({ testo, lingua, senza, togli: () => { if ('q' in senza) campo.imposta(''); cambia(senza); } });
+  return [
+    ...(filtri.q.trim() ? [chip(`«${filtri.q.trim()}»`, { q: '' })] : []),
+    ...(filtri.lettera ? [chip(`Lettera ${filtri.lettera}`, { lettera: '' })] : []),
+    ...filtri.lingue.map((l) => chip(nomeLingua(l), { lingue: filtri.lingue.filter((x) => x !== l) }, l)),
+    ...filtri.province.map((p) => chip(`Provincia: ${p}`, { province: filtri.province.filter((x) => x !== p) })),
+    ...filtri.paesi.map((p) => chip(`Paese: ${p}`, { paesi: filtri.paesi.filter((x) => x !== p) })),
+    ...filtri.categorie.map((c) => chip(c, { categorie: filtri.categorie.filter((x) => x !== c) })),
+  ];
+}
+
+function riga(p: Parola, f: Forma[], dove: boolean, quasiVuoto: boolean) {
+  const u = uniche(f);
+  const celle = mk('span', 'forme');
+  for (const v of u.slice(0, 3)) {
+    if (!dove) celle.append(forma(v.language, v.text));
+    else celle.append(mk('span', 'fd', forma(v.language, v.text),
+      mk('span', 'dove', v.paesi.slice(0, 4).join(', ') + (v.paesi.length > 4 ? ` e altri ${v.paesi.length - 4}` : ''))));
+  }
+  if (u.length > 3) celle.append(mk('span', 'piu', `+${u.length - 3}`));
+  const nPaesi = new Set(u.flatMap((v) => v.paesi)).size;
+  const quantiTesto = quasiVuoto ? '' : dove ? (nPaesi ? quanti(nPaesi, 'paese', 'paesi') : '')
+    : `${quanti(u.length, 'forma', 'forme')} · ${quanti(new Set(u.map((v) => v.language)).size, 'lingua', 'lingue')}`;
+  const li = mk('li', '', a('lem', '/voce/?p=' + encodeURIComponent(p.italian), p.italian), mk('span', 'cat', p.category), celle, mk('span', 'num', quantiTesto));
+  // La mappa solo se c'è qualcosa da vederci.
+  if (p.forms.some((v) => paeseDi(v))) {
+    const m = a('map', '/atlante/?parola=' + encodeURIComponent(p.italian), icona('mappa'));
+    m.setAttribute('aria-label', `«${p.italian}» sulla mappa`);
+    m.title = 'Sulla mappa';
+    li.append(m);
+  }
+  return li;
+}
+
+function senza(): Node {
+  const lista = attivi();
+  const lingua = filtri.lingue.map((l) => nomeLingua(l).toLowerCase()).join(' o ');
+  const luoghi = [...filtri.province.map((p) => `in provincia di ${p}`), ...filtri.paesi.map((p) => `a ${p}`)].join(' o ');
+  const pezzi = ['Nessuna forma', lingua && `in ${lingua}`, luoghi, filtri.categorie.length && `fra le parole di categoria ${filtri.categorie.join(' o ')}`,
+    filtri.lettera && `con la ${filtri.lettera}`].filter(Boolean).join(' ');
+  const perche = filtri.q.trim() ? `${pezzi} somiglia a «${filtri.q.trim()}».` : `${pezzi} è ancora nell'archivio.`;
+  const sugg: Suggerimento[] = [];
+  for (const e of lista) {
+    const n = conta({ ...filtri, ...e.senza });
+    if (n) sugg.push({ testo: e.testo.replace(/^«(.*)»$/, '$1'), quanto: quanti(n, 'parola', 'parole'), fai: e.togli });
+  }
+  const sez = senzaRisultati('Nessuna parola trovata', perche, sugg, azzera);
+  sez.append(mk('p', 'invito-p', 'Manca una parola? ', a('agg', '/parole/', '+ Aggiungila in Traduci le parole')));
+  return sez;
+}
+
+function disegna() {
+  const lista = risultati();
+  const chips = attivi();
+  etichette($('attivi'), chips, azzera);
+  const vuota = !lista.length;
+  $('lettere').hidden = vuota && chips.length > 0;
+  for (const b of $('lettere').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.lettera === filtri.lettera));
+  disegnaColonna();
+  bottoneFiltri($('b-filtri'), filtri.lingue.length + filtri.province.length + filtri.paesi.length + filtri.categorie.length,
+    () => { disegnaFoglio(); apriFoglio($<HTMLDialogElement>('foglio')); });
+
+  const ordina = () => tendina('Ordina', [['az', 'A–Z'], ['za', 'Z–A'], ...(lingue.length > 1 || paesi.length ? [['forme', 'Più forme'] as [string, string]] : [])], ordine,
+    (v) => { ordine = v; cambia({}); });
+  $('ordina-tel').replaceChildren(ordina());
+  const conto = mk('span', 'nris', mk('b', '', numero(lista.length)), lista.length === 1 ? ' parola' : ' parole');
+  conto.setAttribute('role', 'status');
+  $('ris-t').replaceChildren(conto, ...(vuota ? [] : [ordina()]));
+
+  const box = $('risultati');
+  if (vuota) return box.replaceChildren(senza());
+  // Con una lingua o un luogo scelto la riga mostra solo quelle forme, con i paesi.
+  const dove = filtri.lingue.length > 0 || filtri.province.length > 0 || filtri.paesi.length > 0;
+  const quasiVuoto = lingue.length === 1 && !paesi.length;
+  const th = mk('div', 'th-a', ...['Italiano', '', quasiVuoto ? nomeLingua(lingue[0]) : 'Come si dice', quasiVuoto ? '' : dove ? 'Paesi' : 'Forme', ''].map((t) => mk('span', '', t)));
+  th.setAttribute('aria-hidden', 'true');
+  const ul = mk('ul', 'arc', ...lista.slice(0, mostrate).map((r) => riga(r.p, r.f, dove, quasiVuoto)));
+  const pezzi: Node[] = [th, ul];
+  const resto = lista.length - mostrate;
+  if (resto > 0) pezzi.push(segna(bottone('altri', `Mostra altre ${Math.min(PAGINA, resto)} · ${numero(mostrate)} di ${numero(lista.length)}`, () => { mostrate += PAGINA; tenendoIlFuoco(disegna); }), 'altre'));
+  box.replaceChildren(...pezzi);
+}
+
+// ---- avvio ---------------------------------------------------------------------------------------
+
+const SETTE = ['', 'una lingua', 'due lingue', 'tre lingue', 'quattro lingue', 'cinque lingue', 'sei lingue', 'sette lingue'];
+
+function sottotitolo() {
+  const tutte = dati.parole.flatMap((p) => p.forms);
+  const sotto = $('sotto');
+  if (lingue.length === 1 && !paesi.length) {
+    // La fonte si nomina solo se tutto viene da lì: forme importate, in sassarese.
+    const volume = lingue[0] === 'sdc' && tutte.every((f) => f.imported);
+    if (volume) sotto.replaceChildren(`Per ora ci sono le ${numero(tutte.length)} forme sassaresi dello `, mk('i', '', 'Standard ortografico'), ' (Istituto «Camillo Bellieni», 2022): nessuna ha ancora un paese.');
+    else sotto.textContent = `Per ora ci ${tutte.length === 1 ? 'è' : 'sono'} ${quanti(tutte.length, 'forma', 'forme')} in ${nomeLingua(lingue[0]).toLowerCase()}, senza paese.`;
+    return;
+  }
+  const nForme = dati.parole.reduce((n, p) => n + uniche(p.forms).length, 0);
+  sotto.replaceChildren(`${quanti(dati.parole.length, 'parola italiana', 'parole italiane')}, ${quanti(nForme, 'forma', 'forme')} ${lingue.length === 7 ? 'nelle' : 'in'} ${SETTE[lingue.length]}.`);
+  if (paesi.length) sotto.append(' Per vedere ', mk('i', '', 'dove'), ' si dice una parola, aprila sulla ', a('', '/atlante/', 'mappa dell\'Atlante'), '.');
+}
+
+export async function avviaArchivio() {
+  const d = await caricaDati();
+  if (!d) { $('stato').textContent = GUASTO; return; }
+  dati = d;
+  $('stato').hidden = true;
+  if (!d.parole.length) {
+    $('niente').hidden = false;
+    return;
+  }
+  const tutte = d.parole.flatMap((p) => p.forms);
+  lingue = [...new Set(tutte.map((f) => f.language))].sort(perLingua);
+  paesi = [...new Set(tutte.map(paeseDi).filter((x): x is string => !!x))].sort(alfabetico);
+  province = [...new Set(tutte.map(provinciaDi).filter((x): x is string => !!x))].sort(alfabetico);
+  leggiIndirizzo();
+  sottotitolo();
+
+  const telefono = matchMedia('(max-width: 760px)');
+  campo = campoCerca({
+    etichetta: 'Cerca una parola, in italiano o in sardo', segnaposto: telefono.matches ? 'In italiano o in sardo' : 'Cerca una parola, in italiano o in sardo',
+    valore: filtri.q, scritto: (t) => cambia({ q: t }),
+  });
+  $('cerca').replaceChildren(campo.box);
+  $('lettere').replaceChildren(...LETTERE.map((c) => {
+    const b = segna(bottone('', c, () => cambia({ lettera: filtri.lettera === c ? '' : c })), 'lettera:' + c);
+    b.dataset.lettera = c;
+    return b;
+  }));
+  telefono.addEventListener('change', () => { if (!telefono.matches) $<HTMLDialogElement>('foglio').close(); });
+  $('pieno').hidden = false;
+  disegna();
+}
