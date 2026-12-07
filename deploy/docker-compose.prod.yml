@@ -7,12 +7,18 @@
 # Istruzioni complete, backup e ripristino: deploy/PRODUZIONE.md
 name: limbas
 
+# I log dei contenitori non crescono senza fine (e non si tengono più del necessario).
+x-log: &log
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
 services:
 
   db:
     image: postgis/postgis:16-3.4
     container_name: limbas-db
     restart: unless-stopped
+    logging: *log
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-limbas}
       POSTGRES_USER: ${POSTGRES_USER:-limbas_api_user}
@@ -33,6 +39,7 @@ services:
       dockerfile: backend/Limbas.Api/Dockerfile
     container_name: limbas-api
     restart: unless-stopped
+    logging: *log
     mem_limit: ${API_MEM_LIMIT:-768m}      # API e conversioni audio (ffmpeg, al massimo due insieme)
     environment:
       ASPNETCORE_ENVIRONMENT: Production      # rende `Secure` il cookie di sessione
@@ -74,6 +81,7 @@ services:
       dockerfile: web/Dockerfile
     container_name: limbas-web
     restart: unless-stopped
+    logging: *log
     depends_on: [api]
     networks: [limbas]
 
@@ -81,6 +89,7 @@ services:
     image: caddy:2-alpine
     container_name: limbas-proxy
     restart: unless-stopped
+    logging: *log
     ports:
       - "80:80"
       - "443:443"

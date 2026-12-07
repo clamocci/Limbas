@@ -104,7 +104,19 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
 - **Cookie**: in produzione hanno `Secure` (l'ambiente è `Production`). Provare l'accesso solo via `https://`.
 - **Limite di accessi**: 20 richieste l'ora per indirizzo IP (link e conferma insieme). Si cambia aggiungendo `RateLimits__AuthPerHour: "100"`
   fra le variabili dell'API nel compose, se un'associazione o una scuola accede da un'unica connessione.
-- **Dati di prova**: il database di produzione parte vuoto. Le frasi di Macondo si caricano con `make carica` adattato
-  all'indirizzo vero (`https://…/api/v1/projects/macondo/source`) e il token del punto 7.
+- **Dati di prova**: il database di produzione parte vuoto (solo lingue e progetti). Le frasi di Macondo si caricano con
+  `make carica` indicando il file vero, `FILE=…`, adattato all'indirizzo `https://…/api/v1/projects/macondo/source` e con il
+  token del punto 7. **Mai senza `FILE`**: il predefinito è `data/demo/macondo-source.json`, che sono frasi di prova.
+- **Elenco delle parole** (facoltativo, quando è chiarita la licenza di Morph-it!):
+  ```bash
+  docker cp data/archivio/lemmi-3000.tsv limbas-api:/tmp/parole.tsv
+  docker compose -f deploy/docker-compose.prod.yml exec -T api dotnet Limbas.Api.dll load-words /tmp/parole.tsv
+  ```
+- **Mai in produzione**, senza il permesso scritto dell'Istituto Bellieni: `load-forms` / `make forme`
+  (`data/archivio/sassarese-standard.tsv`).
+- **Posta**: con `SMTP_USE_TLS=true` si usa STARTTLS (porta 587); la porta 465 non è gestita. `false` manda in chiaro,
+  password compresa: solo in locale.
+- **Log**: i contenitori tengono al massimo 5 file da 10 MB ciascuno.
+- **Mai** `make up-social` né il profilo `social-finto`, e mai `AUTH_*_AUTHORITY` per Google e Apple: l'API non parte.
 - **Manca ancora** (L5, lo decidi tu): i testi veri di informativa (`/privacy/`) e regole di grafia (`/regole-sassarese/`),
   ora bozze con i punti `[DA COMPLETARE]`; il parere sulla licenza CC0 (A2).
