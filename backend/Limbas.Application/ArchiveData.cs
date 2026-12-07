@@ -4,14 +4,18 @@ using System.Text;
 
 namespace Limbas.Application;
 
-/// <summary>Un comune della Sardegna. `Language` c'è solo per i paesi scritti accanto alla mappa nella home: per gli altri non si propone niente.</summary>
-public record Comune(string Name, string Province, string? Language);
+/// <summary>
+/// Un comune della Sardegna. `Language` c'è solo per i paesi scritti accanto alla mappa nella home: per gli altri non si propone niente.
+/// `Lat` e `Lon` sono il punto del centro abitato capoluogo (ISTAT, località puntuali 2021): serve alla mappa dell'Atlante.
+/// </summary>
+public record Comune(string Name, string Province, string? Language, double Lat, double Lon);
 
-/// <summary>I comuni della Sardegna (data/seed/comuni-sardegna.tsv: ISTAT via openpolis/geojson-italy, CC BY 4.0).</summary>
+/// <summary>I comuni della Sardegna (data/seed/comuni-sardegna.tsv: ISTAT, anche via openpolis/geojson-italy, CC BY 4.0).</summary>
 public static class Comuni
 {
     public static readonly IReadOnlyList<Comune> All = EmbeddedTsv.Rows("comuni-sardegna.tsv")
-        .Select(r => new Comune(r[2], r[3], r[4].Length == 0 ? null : r[4])).ToList();
+        .Select(r => new Comune(r[2], r[3], r[4].Length == 0 ? null : r[4],
+            double.Parse(r[5], CultureInfo.InvariantCulture), double.Parse(r[6], CultureInfo.InvariantCulture))).ToList();
 
     private static readonly Dictionary<string, Comune> ByKey = All.ToDictionary(c => Key(c.Name));
 

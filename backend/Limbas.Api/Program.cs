@@ -152,6 +152,7 @@ app.MapReviewMore();
 app.MapInvitations();
 app.MapAdmin();
 app.MapPublic();
+app.MapArchive();
 
 app.Run();
 return 0;

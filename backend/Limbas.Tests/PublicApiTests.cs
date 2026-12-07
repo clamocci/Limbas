@@ -147,6 +147,50 @@ public class PublicApiTests : IDisposable
     }
 
     [Fact]
+    public async Task I_comuni_hanno_il_punto_del_centro_abitato()
+    {
+        var comuni = (await Get("/v1/comuni")).Json.EnumerateArray().ToList();
+        // Tutti dentro il riquadro della Sardegna, nessuno a zero.
+        Assert.All(comuni, c =>
+        {
+            Assert.InRange(c.GetProperty("lat").GetDouble(), 38.8, 41.3);
+            Assert.InRange(c.GetProperty("lon").GetDouble(), 8.1, 9.9);
+        });
+        // La città di Sassari, non il centro del suo territorio (che finirebbe nella Nurra).
+        var sassari = comuni.Single(c => c.GetProperty("name").GetString() == "Sassari");
+        Assert.Equal(40.73, sassari.GetProperty("lat").GetDouble(), 0.02);
+        Assert.Equal(8.56, sassari.GetProperty("lon").GetDouble(), 0.04);
+    }
+
+    [Fact]
+    public async Task Archivio_solo_parole_attive_con_forme_approvate_senza_nomi_ne_id()
+    {
+        var a = User("Anna");
+        var cavallo = Unit("e2e-cavallo", "nome m");
+        Form(cavallo, "[ESEMPIO] uno", author: a, place: "sorso");
+        Form(cavallo, "[ESEMPIO] due", language: "sro", place: "un posto che non c'è");
+        Form(cavallo, "[ESEMPIO] attesa", ProposalStatus.Pending, a);
+        Form(cavallo, "[ESEMPIO] rifiutata", ProposalStatus.Rejected, a);
+        Unit("senza-forme");
+        Form(Unit("spenta", active: false), "[ESEMPIO] spenta");
+        Form(Unit("di-macondo", project: Macondo), "[ESEMPIO] macondo");
+
+        var (res, json, raw) = await Get("/v1/archive");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal("public, max-age=60", res.Headers.CacheControl!.ToString());
+        var parola = Assert.Single(json.GetProperty("words").EnumerateArray().ToList());
+        Assert.Equal("e2e-cavallo", parola.GetProperty("italian").GetString());
+        Assert.Equal("nome m", parola.GetProperty("category").GetString());
+        var forme = parola.GetProperty("forms").EnumerateArray().ToList();
+        Assert.Equal(["[ESEMPIO] uno", "[ESEMPIO] due"], forme.Select(f => f.GetProperty("text").GetString()));
+        Assert.Equal(["sdc", "sro"], forme.Select(f => f.GetProperty("language").GetString()));
+        Assert.Equal(["Sorso", "un posto che non c'è"], forme.Select(f => f.GetProperty("place").GetString()));
+        Assert.Equal([false, true], forme.Select(f => f.GetProperty("imported").GetBoolean()));
+        Assert.DoesNotContain("Anna", raw);
+        Assert.DoesNotContain(cavallo.ToString(), raw);
+    }
+
+    [Fact]
     public async Task La_home_di_macondo_resta_in_sassarese_anche_con_le_lingue_dell_archivio()
     {
         Unit("Ciao", "", Macondo);
