@@ -1,0 +1,32 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Base from '../../layouts/Base.astro';
+import '../../styles/traduci.css';
+---
+<Base title="Privacy" active="traduci" demo={false}>
+  <div class="wrap stretta" style="padding-top:52px;">
+    <p class="errore" role="note">BOZZA da far rivedere (A5): non è ancora l'informativa definitiva e non va pubblicata così.</p>
+    <div class="occhiello" style="margin-top:24px;">Privacy</div>
+    <h1 class="titolo">Quali dati teniamo di te</h1>
+    <p class="intro">Per tradurre le frasi di Macondo ci servono pochi dati. Qui sotto c'è tutto quello che conserviamo.</p>
+
+    <h2 class="titolo-2">Cosa conserviamo</h2>
+    <ul>
+      <li><b>La tua email.</b> Serve solo a mandarti il link per entrare. Non è mai mostrata ad altri volontari né ai curatori.</li>
+      <li><b>Il soprannome</b> che scegli. Compare fra chi ha aiutato solo se lasci spuntata la casella «Mostra il mio soprannome».</li>
+      <li><b>Le frasi che proponi o sostieni</b> e cosa ne decide il curatore (con l'eventuale motivo del rifiuto).</li>
+      <li><b>Che hai dichiarato di avere almeno 14 anni</b> e quando hai accettato queste regole.</li>
+      <li><b>Un cookie di accesso</b> (<code>limbas_session</code>), che dura 30 giorni, serve a tenerti dentro e non traccia nulla.</li>
+    </ul>
+    <p class="piccolo">Non usiamo cookie di pubblicità né di statistica.</p>
+
+    <h2 class="titolo-2" style="margin-top:32px;">Cosa succede alle tue frasi</h2>
+    <p class="intro" style="margin-bottom:12px;">Le frasi approvate diventano parte di Macondo e sono rilasciate come dominio pubblico (CC0): chiunque può usarle. Per questo restano anche se cancelli l'account: tolgono solo il tuo nome.</p>
+
+    <h2 class="titolo-2" style="margin-top:32px;">Cancellare tutto</h2>
+    <p class="intro" style="margin-bottom:12px;">In «I miei contributi» puoi cancellare il tuo account. L'email e il soprannome vengono tolti, le proposte in attesa ritirate e gli accessi chiusi. I link di accesso non usati si cancellano da soli dopo 30 minuti.</p>
+
+    <h2 class="titolo-2" style="margin-top:32px;">Chi è il titolare</h2>
+    <p class="intro">[DA COMPLETARE: nome del titolare, contatto per le richieste, base giuridica, dove stanno i server, per quanto si conservano i dati.]</p>
+  </div>
+</Base>

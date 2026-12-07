@@ -64,7 +64,7 @@ import '../../styles/traduci.css';
           </label>
           <label class="spunta">
             <input type="checkbox" id="eta" required />
-            <span>Ho almeno 14 anni e ho letto <a href="#" id="informativa">come trattiamo i miei dati</a>.</span>
+            <span>Ho almeno 14 anni e ho letto <a href="/privacy/" target="_blank" rel="noopener" id="informativa">come trattiamo i miei dati</a>.</span>
           </label>
         </div>
         <p class="errore" id="err-primo" role="alert" hidden></p>
@@ -163,8 +163,6 @@ import '../../styles/traduci.css';
       else err('err-primo', 'Non sono riuscito a salvare. Riprova.');
     });
 
-    // L'informativa è ancora da scrivere (A5).
-    $('informativa').addEventListener('click', (e) => { e.preventDefault(); alert('L\'informativa sulla privacy è in preparazione.'); });
 
     (async () => {
       await initChrome();

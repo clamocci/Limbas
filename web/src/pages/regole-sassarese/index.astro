@@ -1,0 +1,24 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Base from '../../layouts/Base.astro';
+import '../../styles/traduci.css';
+---
+<Base title="Regole di scrittura del sassarese" active="traduci" demo={false}>
+  <div class="wrap stretta" style="padding-top:52px;">
+    <p class="errore" role="note">BOZZA (A3): le regole di grafia le scrive il curatore. Qui c'è solo la struttura.</p>
+    <div class="occhiello" style="margin-top:24px;">Sassarese</div>
+    <h1 class="titolo">Come scriviamo il sassarese</h1>
+    <p class="intro">Per tradurre Macondo ci serve una scrittura uguale per tutti. Se hai dubbi, scrivi come ti viene più naturale: il curatore ti aiuterà.</p>
+
+    <h2 class="titolo-2">Le regole</h2>
+    <p class="intro">[DA SCRIVERE dal curatore: quale grafia si segue, come si scrivono i suoni difficili, apostrofi e accenti, esempi. Nessuna regola è stata inventata da chi ha costruito il sito.]</p>
+
+    <h2 class="titolo-2" style="margin-top:32px;">Cose da non toccare, in ogni lingua</h2>
+    <ul>
+      <li>Le parti colorate come <span class="sp">{'{{name}}'}</span> vanno ricopiate uguali: sono numeri o nomi che l'app inserisce da sola.</li>
+      <li>Se l'italiano ha uno spazio all'inizio o alla fine, anche la traduzione lo ha.</li>
+      <li>Se la frase contiene parti di formattazione come <span class="sp">&lt;b&gt;</span>, restano dove sono.</li>
+    </ul>
+    <p class="piccolo"><a href="/traduci/">Torna a tradurre</a></p>
+  </div>
+</Base>
