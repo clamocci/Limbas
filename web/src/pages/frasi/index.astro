@@ -75,6 +75,7 @@ import '../../styles/frasi.css';
     const campo = $<HTMLInputElement>('q');
     const selLingua = $<HTMLSelectElement>('f-lingua');
     const selPaese = $<HTMLSelectElement>('f-paese');
+    const misura = document.createElement('canvas').getContext('2d')!;
 
     function indirizzo(cambia: Partial<typeof stato> = {}) {
       const s = { ...stato, ...cambia };
@@ -221,6 +222,9 @@ import '../../styles/frasi.css';
       for (const [sel, x] of [[selLingua, 'x-lingua'], [selPaese, 'x-paese']] as const) {
         sel.parentElement!.classList.toggle('piena', !!sel.value);
         $(x).hidden = !sel.value;
+        // Larga quanto la scelta, non quanto la voce più lunga dell'elenco (field-sizing non c'è ovunque).
+        misura.font = getComputedStyle(sel).font;
+        sel.style.width = `${Math.ceil(misura.measureText(sel.selectedOptions[0]?.text ?? '').width) + (sel.value ? 4 : 20)}px`;
       }
       $('pal-lingua').hidden = !stato.lingua;
       $('pal-lingua').style.setProperty('--l', colore(stato.lingua));
@@ -325,7 +329,8 @@ import '../../styles/frasi.css';
       const r = await api<{ sayings: Detto[]; daily: FraseGiorno[] }>('/v1/phrases');
       if (!r.ok || !r.data) { $('stato').textContent = 'Non riesco a caricare frasi e proverbi, riprova fra poco.'; return; }
       detti = r.data.sayings;
-      frasi = r.data.daily;
+      // In ordine italiano: «È fresco?» sta fra le E, non in fondo.
+      frasi = r.data.daily.sort((a, b) => a.italian.localeCompare(b.italian, 'it'));
       disegna();
       const me = await getMe();
       staff = !!me?.profileComplete && (me.isAdmin || me.curatorLanguages.length > 0);

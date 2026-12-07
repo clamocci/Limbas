@@ -65,7 +65,9 @@ const navItems = [
     #menu-pannello a.nuova::after { content:'nuova'; margin-left:10px; font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:#A9522C; }
     /* Sotto i 1200 px il nome lascia il posto al solo tondo: le voci restano su una riga. */
     @media (max-width: 1200px) { .utente-nome { display:none; } .nav-voci, nav[aria-label="Sezioni"] { gap:20px !important; } }
-    @media (max-width: 1000px) { .testata-sotto { display:none; } .nav-voci, nav[aria-label="Sezioni"] { gap:14px !important; } .utente { padding-left:14px; } }
+    @media (max-width: 1100px) { .testata-sotto { display:none; } .nav-voci, nav[aria-label="Sezioni"] { gap:14px !important; } .utente { padding-left:14px; } }
+    /* Da curatore le voci sono otto: appena sopra il menu da telefono si stringe ancora. */
+    @media (max-width: 920px) { .nav-voci, nav[aria-label="Sezioni"] { gap:10px !important; } .utente { padding-left:10px; } }
     @media (max-width: 860px) {
       .nav-voci { display:none !important; }
       #menu-tel { display:flex; }

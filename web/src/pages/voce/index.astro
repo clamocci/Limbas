@@ -467,6 +467,11 @@ import '../../styles/voce.css';
     /** Le parole in più e in meno di una frase: ritorno alla situazione, occhiello, testi del modulo. */
     function comeFrase(situazione: string) {
       document.querySelector('.voce')!.classList.add('frase');
+      // La pagina è quella della parola, ma nel menu si è in «Frasi e proverbi».
+      const [cercaVoce, frasiVoce] = ['/', '/frasi/'].map((h) => document.querySelector<HTMLElement>(`.nav-voci a[href="${h}"]`)!);
+      const [acceso, spento] = [cercaVoce.getAttribute('style')!, frasiVoce.getAttribute('style')!];
+      cercaVoce.setAttribute('style', spento);
+      frasiVoce.setAttribute('style', acceso);
       const torna = $<HTMLAnchorElement>('torna');
       torna.textContent = `← Frasi di tutti i giorni · ${situazione}`;
       torna.href = '/frasi/?tipo=frasi&situazione=' + encodeURIComponent(situazione);
