@@ -134,7 +134,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
       await adm.getByLabel('Email della persona').fill(curEmail);
       await adm.getByLabel('Lingua').selectOption(lingua);
       await adm.getByRole('button', { name: 'Nomina curatore' }).click();
-      await expect(adm.locator('#curatori tr', { hasText: curEmail }).filter({ hasText: lingua === 'algherese' ? 'Algherese' : 'Tabarchino' })).toBeVisible();
+      await expect(adm.locator(`#curatori [data-email="${curEmail}"]`)).toContainText(lingua === 'algherese' ? 'Algherese' : 'Tabarchino');
     }
     const cur = await (await browser.newContext(opt)).newPage();
     try {
@@ -158,7 +158,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
       // i curatori di prova non restano
       const list = (await (await adm.context().request.get(`${BASE}/api/v1/admin/curators`)).json()) as { curators: { userId: string; email: string; language: string }[] };
       for (const c of list.curators.filter((c) => c.email === curEmail))
-        await adm.context().request.delete(`${BASE}/api/v1/admin/curators/${c.userId}/${c.language}`, { headers: { Origin: BASE } });
+        await adm.context().request.post(`${BASE}/api/v1/admin/curators/${c.userId}/${c.language}/remove`, { headers: { Origin: BASE }, data: { reason: '[ESEMPIO] fine della prova' } });
       await cur.context().close();
       await adm.context().close();
     }

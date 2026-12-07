@@ -31,6 +31,12 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.Property<string>("LanguageCode")
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("InvitedById")
+                        .HasColumnType("uuid");
+
                     b.HasKey("UserId", "LanguageCode");
 
                     b.HasIndex("LanguageCode");
@@ -452,6 +458,48 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.ToTable("skips", "limbas");
                 });
 
+            modelBuilder.Entity("Limbas.Domain.StaffAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("LanguageCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("ProposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("TargetUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.ToTable("staff_actions", "limbas");
+                });
+
             modelBuilder.Entity("Limbas.Domain.Support", b =>
                 {
                     b.Property<Guid>("ProposalId")
@@ -581,6 +629,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("ShowName")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("SuspendedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 

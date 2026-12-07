@@ -1,84 +1,176 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Limbas.Domain;
+using Limbas.Infrastructure;
 using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Limbas.Api.Endpoints;
 
-/// <summary>Amministratore: assegna i curatori e sospende gli account (piano §4). Il primo si crea da `Admin:Email`.</summary>
+/// <summary>Amministratore: curatori, persone, registro dello staff. Il primo si crea da `Admin:Email`.</summary>
 public static class AdminEndpoints
 {
+    public const int RegisterPage = 30;
+    public const int ReasonMax = 500;
+
     public record CuratorRequest(string? Email, string? Language);
-    public record SuspendRequest(bool Suspended);
+    public record ReasonRequest(string? Reason);
+    public record SuspendRequest(bool Suspended, string? Reason = null);
 
     public static void MapAdmin(this IEndpointRouteBuilder app)
     {
+        // Le lingue (curatori, attese, la proposta più vecchia) e i curatori, una riga per persona e lingua.
         app.MapGet("/v1/admin/curators", async (HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
         {
             var (_, error) = await Admin(ctx, auth);
             if (error is not null) return error;
-            var list = await (from c in db.Curators.AsNoTracking() join u in db.Users on c.UserId equals u.Id
-                              orderby c.LanguageCode, u.Email
-                              select new { userId = u.Id, email = u.Email, nickname = u.Nickname, language = c.LanguageCode }).ToListAsync(ct);
-            var languages = await db.Languages.AsNoTracking().OrderBy(l => l.Name).Select(l => new { code = l.Code, name = l.Name, open = l.OpenForProposals }).ToListAsync(ct);
-            return Results.Ok(new { curators = list, languages });
+            var rows = await (from c in db.Curators.AsNoTracking() join u in db.Users on c.UserId equals u.Id
+                              orderby c.CreatedAt, u.Email, c.LanguageCode
+                              select new { u.Id, u.Email, u.Nickname, u.IsSuspended, c.LanguageCode, c.CreatedAt, c.InvitedById }).ToListAsync(ct);
+            var names = await Names(db, rows.Where(r => r.InvitedById != null).Select(r => r.InvitedById!.Value), ct);
+            var pending = await db.Proposals.AsNoTracking()
+                .Where(p => p.Status == ProposalStatus.Pending && db.Units.Any(u => u.Id == p.UnitId && u.Active))
+                .GroupBy(p => p.LanguageCode)
+                .Select(g => new { Code = g.Key, Count = g.Count(), Oldest = g.Min(p => p.CreatedAt) }).ToDictionaryAsync(g => g.Code, ct);
+            var languages = await db.Languages.AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct);
+            return Results.Ok(new
+            {
+                curators = rows.Select(r => new
+                {
+                    userId = r.Id, email = r.Email, nickname = r.Nickname, suspended = r.IsSuspended, language = r.LanguageCode,
+                    since = r.CreatedAt, invitedBy = r.InvitedById is { } by ? names.GetValueOrDefault(by) : null,
+                }),
+                languages = languages.Select(l => new
+                {
+                    code = l.Code, name = l.Name, open = l.OpenForProposals,
+                    curators = rows.Count(r => r.LanguageCode == l.Code && !r.IsSuspended),
+                    pending = pending.GetValueOrDefault(l.Code)?.Count ?? 0,
+                    oldest = pending.GetValueOrDefault(l.Code)?.Oldest,
+                }),
+            });
         });
 
         app.MapPost("/v1/admin/curators", async (CuratorRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
-            var (_, error) = await Admin(ctx, auth);
+            var (me, error) = await Admin(ctx, auth);
             if (error is not null) return error;
             var email = AuthService.NormalizeEmail(req.Email);
             if (email is null) return Results.Json(new { error = "invalid_email" }, statusCode: 400);
             if (!await db.Languages.AnyAsync(l => l.Code == (req.Language ?? ""), ct)) return Results.NotFound(new { error = "language_not_found" });
 
             // Se la persona non è ancora iscritta si prepara l'account: entrerà con il suo link.
+            var now = clock.GetUtcNow();
             var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == email, ct);
             if (user is null)
             {
-                user = new User { Id = Guid.NewGuid(), Email = email, CreatedAt = clock.GetUtcNow(), EmailConfirmedAt = clock.GetUtcNow() };
+                user = new User { Id = Guid.NewGuid(), Email = email, CreatedAt = now, EmailConfirmedAt = now };
                 db.Users.Add(user);
             }
             if (!await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == req.Language, ct))
-                db.Curators.Add(new Curator { UserId = user.Id, LanguageCode = req.Language! });
+            {
+                db.Curators.Add(new Curator { UserId = user.Id, LanguageCode = req.Language!, CreatedAt = now, InvitedById = me!.Id });
+                db.Record(now, me.Id, StaffActionKinds.CuratorAdded, user.Id, req.Language);
+            }
             try { await db.SaveChangesAsync(ct); } catch (DbUpdateException) { /* due richieste insieme */ }
             return Results.NoContent();
         });
 
-        app.MapDelete("/v1/admin/curators/{userId:guid}/{language}", async (Guid userId, string language, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        // La revoca chiede un motivo, che resta nel registro.
+        app.MapPost("/v1/admin/curators/{userId:guid}/{language}/remove", async (Guid userId, string language, ReasonRequest req,
+            HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
-            var (_, error) = await Admin(ctx, auth);
+            var (me, error) = await Admin(ctx, auth);
             if (error is not null) return error;
-            await db.Curators.Where(c => c.UserId == userId && c.LanguageCode == language).ExecuteDeleteAsync(ct);
+            if (Reason(req.Reason) is not { } reason) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            if (await db.Curators.Where(c => c.UserId == userId && c.LanguageCode == language).ExecuteDeleteAsync(ct) == 0)
+                return Results.NotFound(new { error = "not_found" });
+            db.Record(clock.GetUtcNow(), me!.Id, StaffActionKinds.CuratorRemoved, userId, language, reason: reason);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Results.NoContent();
         });
 
         app.MapGet("/v1/admin/users", async (string? q, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
         {
-            var (_, error) = await Admin(ctx, auth);
+            var (me, error) = await Admin(ctx, auth);
             if (error is not null) return error;
             var search = (q ?? "").Trim().ToLowerInvariant();
             var users = await db.Users.AsNoTracking()
                 .Where(u => search == "" || u.NormalizedEmail!.Contains(search) || (u.Nickname != null && u.Nickname.ToLower().Contains(search)))
                 .OrderByDescending(u => u.CreatedAt).Take(50)
-                .Select(u => new { id = u.Id, email = u.Email, nickname = u.Nickname, suspended = u.IsSuspended, admin = u.IsAdmin, createdAt = u.CreatedAt }).ToListAsync(ct);
+                .Select(u => new { id = u.Id, email = u.Email, nickname = u.Nickname, suspended = u.IsSuspended, suspendedAt = u.SuspendedAt, admin = u.IsAdmin, createdAt = u.CreatedAt })
+                .ToListAsync(ct);
             return Results.Ok(users);
         });
 
-        app.MapPost("/v1/admin/users/{id:guid}/suspend", async (Guid id, SuspendRequest req, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        app.MapPost("/v1/admin/users/{id:guid}/suspend", async (Guid id, SuspendRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
             var (me, error) = await Admin(ctx, auth);
             if (error is not null) return error;
             if (me!.Id == id) return Results.Json(new { error = "not_yourself" }, statusCode: 409);
-            var changed = await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsSuspended, req.Suspended), ct);
-            if (changed == 0) return Results.NotFound(new { error = "not_found" });
+            var reason = Reason(req.Reason);
+            if (req.Suspended && reason is null) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+
+            var now = clock.GetUtcNow();
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            DateTimeOffset? since = req.Suspended ? now : null;
+            // Solo un cambio vero finisce nel registro: ripetere non riscrive la data.
+            var changed = await db.Users.Where(u => u.Id == id && u.IsSuspended != req.Suspended)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.IsSuspended, req.Suspended).SetProperty(u => u.SuspendedAt, since), ct);
+            if (changed == 0)
+                return await db.Users.AnyAsync(u => u.Id == id, ct) ? Results.NoContent() : Results.NotFound(new { error = "not_found" });
             if (req.Suspended) await db.Sessions.Where(s => s.UserId == id).ExecuteDeleteAsync(ct);      // esce subito
+            db.Record(now, me.Id, req.Suspended ? StaffActionKinds.UserSuspended : StaffActionKinds.UserReinstated, id, reason: reason);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Results.NoContent();
+        });
+
+        // Il registro dello staff, dal più recente: solo per chi amministra.
+        app.MapGet("/v1/admin/register", async (string? filter, int? skip, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var (_, error) = await Admin(ctx, auth);
+            if (error is not null) return error;
+            var query = db.StaffActions.AsNoTracking();
+            string[]? kinds = filter switch
+            {
+                "curators" => [StaffActionKinds.CuratorAdded, StaffActionKinds.CuratorRemoved],
+                "suspensions" => [StaffActionKinds.UserSuspended, StaffActionKinds.UserReinstated],
+                _ => null,
+            };
+            if (kinds is not null) query = query.Where(a => kinds.Contains(a.Kind));
+            var rows = await query.OrderByDescending(a => a.At).ThenByDescending(a => a.Id)
+                .Skip(Math.Max(0, skip ?? 0)).Take(RegisterPage + 1).ToListAsync(ct);
+            var names = await Names(db, rows.Select(r => r.ActorId).Concat(rows.Where(r => r.TargetUserId != null).Select(r => r.TargetUserId!.Value)), ct);
+            var languages = await db.Languages.AsNoTracking().ToDictionaryAsync(l => l.Code, l => l.Name, ct);
+            return Results.Ok(new
+            {
+                items = rows.Take(RegisterPage).Select(a => new
+                {
+                    at = a.At, kind = a.Kind, actor = names.GetValueOrDefault(a.ActorId) ?? Gone,
+                    target = a.TargetUserId is { } t ? names.GetValueOrDefault(t) ?? Gone : null,
+                    language = a.LanguageCode, languageName = a.LanguageCode is { } l ? languages.GetValueOrDefault(l, l) : null,
+                    detail = a.Detail, reason = a.Reason,
+                }),
+                more = rows.Count > RegisterPage,
+            });
         });
     }
 
-    private static async Task<(User?, IResult?)> Admin(HttpContext ctx, AuthService auth)
+    private const string Gone = "una persona cancellata";
+
+    /// <summary>Come lo staff chiama le persone: il soprannome, o l'email se non l'hanno ancora; chi ha cancellato l'account resta anonimo.</summary>
+    internal static async Task<Dictionary<Guid, string>> Names(LimbasDb db, IEnumerable<Guid> ids, CancellationToken ct)
+    {
+        var list = ids.Distinct().ToList();
+        var users = await db.Users.AsNoTracking().Where(u => list.Contains(u.Id)).Select(u => new { u.Id, u.Nickname, u.Email }).ToListAsync(ct);
+        return users.ToDictionary(u => u.Id, u => u.Nickname ?? (u.Email.EndsWith("@anonimo.invalid", StringComparison.Ordinal) ? Gone : u.Email));
+    }
+
+    private static string? Reason(string? raw) => raw?.Trim() is { Length: > 0 and <= ReasonMax } r ? r : null;
+
+    internal static async Task<(User?, IResult?)> Admin(HttpContext ctx, AuthService auth)
     {
         var user = await SessionCookie.UserAsync(ctx, auth);
         if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401));

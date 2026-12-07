@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Limbas.Domain;
+using Limbas.Infrastructure;
 using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -79,6 +80,9 @@ public static class AuthEndpoints
             await db.LoginTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(ct);
             await db.Supports.Where(s => s.UserId == user.Id).ExecuteDeleteAsync(ct);
             await db.Skips.Where(s => s.UserId == user.Id).ExecuteDeleteAsync(ct);
+            var curated = await db.Curators.Where(c => c.UserId == user.Id).Select(c => c.LanguageCode).ToListAsync(ct);
+            foreach (var language in curated)
+                db.Record(clock.GetUtcNow(), user.Id, StaffActionKinds.CuratorRemoved, user.Id, language, reason: "Ha cancellato il suo account.");
             await db.Curators.Where(c => c.UserId == user.Id).ExecuteDeleteAsync(ct);
             var pending = await db.Proposals.Where(p => p.AuthorId == user.Id && p.Status == ProposalStatus.Pending).Select(p => p.Id).ToListAsync(ct);
             await db.Proposals.Where(p => pending.Contains(p.Id) && p.Status == ProposalStatus.Pending)

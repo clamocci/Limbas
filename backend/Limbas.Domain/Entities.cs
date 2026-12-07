@@ -34,6 +34,8 @@ public class User
     public bool ShowName { get; set; }
     public bool IsAdmin { get; set; }
     public bool IsSuspended { get; set; }
+    /// <summary>Da quando è sospeso; null se non lo è, o se lo era prima del registro dello staff.</summary>
+    public DateTimeOffset? SuspendedAt { get; set; }
     public string? ConsentVersion { get; set; }
     public DateTimeOffset? ConsentAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
@@ -68,6 +70,37 @@ public class Curator
 {
     public Guid UserId { get; set; }
     public string LanguageCode { get; set; } = "";
+    /// <summary>Da quando è curatore e chi l'ha invitato; null per le nomine fatte prima del registro dello staff.</summary>
+    public DateTimeOffset? CreatedAt { get; set; }
+    public Guid? InvitedById { get; set; }
+}
+
+/// <summary>Le azioni dello staff che finiscono nel registro.</summary>
+public static class StaffActionKinds
+{
+    public const string UserSuspended = "user_suspended";
+    public const string UserReinstated = "user_reinstated";
+    public const string CuratorAdded = "curator_added";
+    public const string CuratorRemoved = "curator_removed";
+    public const string SelfDecision = "self_decision";
+}
+
+/// <summary>
+/// Registro delle azioni dello staff: solo aggiunte (il database rifiuta modifiche e cancellazioni).
+/// Delle persone si tiene l'id, mai il nome o l'email: chi cancella l'account resta anonimo anche qui.
+/// </summary>
+public class StaffAction
+{
+    public Guid Id { get; set; }
+    public Guid ActorId { get; set; }
+    public string Kind { get; set; } = "";
+    public Guid? TargetUserId { get; set; }
+    public string? LanguageCode { get; set; }
+    public Guid? ProposalId { get; set; }
+    /// <summary>Un dettaglio senza dati personali (la forma, la parola).</summary>
+    public string? Detail { get; set; }
+    public string? Reason { get; set; }
+    public DateTimeOffset At { get; set; }
 }
 
 public class LoginToken

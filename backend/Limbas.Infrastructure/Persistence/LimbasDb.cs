@@ -23,6 +23,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<ProposalEvent> ProposalEvents => Set<ProposalEvent>();
     public DbSet<Support> Supports => Set<Support>();
     public DbSet<Skip> Skips => Set<Skip>();
+    public DbSet<StaffAction> StaffActions => Set<StaffAction>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -61,6 +62,17 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasKey(x => new { x.UserId, x.LanguageCode });
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
             e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode);
+        });
+
+        // Nessuna chiave esterna: il registro resta anche se ciò che nomina cambia. Il divieto di modifica è un trigger (migration).
+        b.Entity<StaffAction>(e =>
+        {
+            e.ToTable("staff_actions");
+            e.Property(x => x.Kind).HasMaxLength(40);
+            e.Property(x => x.LanguageCode).HasMaxLength(LanguageCodeLength);
+            e.Property(x => x.Detail).HasMaxLength(300);
+            e.Property(x => x.Reason).HasMaxLength(500);
+            e.HasIndex(x => x.At);
         });
 
         b.Entity<LoginToken>(e =>

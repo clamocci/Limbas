@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Limbas.Application;
 using Limbas.Domain;
+using Limbas.Infrastructure;
 using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -70,6 +71,8 @@ public static class ReviewEndpoints
                 {
                     id = p.Id, text = p.Text, place = p.Place, fromApp = p.Origin == ProposalOrigin.Import, createdAt = p.CreatedAt,
                     author = Display(p.AuthorId is { } a && people.TryGetValue(a, out var au) ? au : null),
+                    suspended = p.AuthorId is { } s && people.TryGetValue(s, out var su) && su.IsSuspended,
+                    own = p.AuthorId == user!.Id,
                     supports = supporters.Count(s => s.ProposalId == p.Id),
                     supporters = supporters.Where(s => s.ProposalId == p.Id).Take(5).Select(s => s.ShowName && s.Nickname != null ? s.Nickname : "una persona"),
                     muchLonger = p.Text.Length > next.Text.Length * 2 + 20,
@@ -144,6 +147,8 @@ public static class ReviewEndpoints
             approved.Status = ProposalStatus.Approved;
             approved.CuratorId = user.Id;
             approved.DecidedAt = now;
+            if (fresh.AuthorId == user.Id)       // unico curatore della lingua: permesso, ma segnato
+                db.Record(now, user.Id, StaffActionKinds.SelfDecision, language: fresh.LanguageCode, proposal: approved.Id, detail: approved.Text);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return Results.Ok(new { approvedId = approved.Id, corrected = corrected is not null });
@@ -169,6 +174,8 @@ public static class ReviewEndpoints
             fresh.CuratorId = user!.Id;
             fresh.DecidedAt = now;
             db.ProposalEvents.Add(Event(fresh.Id, ProposalStatus.Pending, ProposalStatus.Rejected, user.Id, reason, now));
+            if (fresh.AuthorId == user.Id)
+                db.Record(now, user.Id, StaffActionKinds.SelfDecision, language: fresh.LanguageCode, proposal: fresh.Id, detail: fresh.Text, reason: reason);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return Results.NoContent();
@@ -178,7 +185,7 @@ public static class ReviewEndpoints
         app.MapPost("/v1/proposals/{id:guid}/undo", async (Guid id, HttpContext ctx, AuthService auth,
             LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
-            var (user, error, proposal) = await Decide(id, ctx, auth, db, ct, requirePending: false);
+            var (user, error, proposal) = await Decide(id, ctx, auth, db, ct, requirePending: false, notOwn: false);
             if (error is not null) return error;
             var now = clock.GetUtcNow();
 
@@ -247,7 +254,7 @@ public static class ReviewEndpoints
     }
 
     private static async Task<(User?, IResult?, Proposal?)> Decide(Guid id, HttpContext ctx, AuthService auth, LimbasDb db,
-        CancellationToken ct, bool requirePending = true)
+        CancellationToken ct, bool requirePending = true, bool notOwn = true)
     {
         var user = await SessionCookie.UserAsync(ctx, auth);
         if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401), null);
@@ -259,6 +266,9 @@ public static class ReviewEndpoints
             return (null, Results.Json(new { error = "not_a_curator" }, statusCode: 403), null);
         if (requirePending && p.Status != ProposalStatus.Pending)
             return (null, Results.Json(new { error = "already_decided" }, statusCode: 409), null);
+        // Niente auto-approvazione: la propria proposta la decide un altro curatore, se la lingua ne ha uno.
+        if (notOwn && p.AuthorId == user.Id && await db.AnotherCuratorAsync(user.Id, p.LanguageCode, ct))
+            return (null, Results.Json(new { error = "own_proposal" }, statusCode: 403), null);
         return (user, null, p);
     }
 }

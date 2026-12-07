@@ -277,9 +277,12 @@ public class ReviewApiTests : IDisposable
         Assert.Equal(ProposalStatus.Approved, await Status(orig));
     }
 
+    private async Task NoCurators() { await using var db = _pg.NewDb(); await db.Curators.ExecuteDeleteAsync(); }
+
     [Fact]
-    public async Task Un_curatore_puo_approvare_una_propria_proposta_e_resta_scritto()
+    public async Task L_unico_curatore_della_lingua_decide_la_propria_proposta_e_resta_scritto()
     {
+        await NoCurators();
         await Load(U("Uno", 1, "A"));
         var (cur, curId, _) = await SignIn("cur", curator: ["sdc"]);
         var mia = await Propose(cur, "A", "[ESEMPIO] uno");
@@ -288,6 +291,52 @@ public class ReviewApiTests : IDisposable
         var ev = await db.ProposalEvents.SingleAsync(e => e.ProposalId == mia && e.ToStatus == ProposalStatus.Approved);
         Assert.Equal(curId, ev.ActorId);
         Assert.Equal("autoapprovazione", ev.Reason);
+        var riga = await db.StaffActions.SingleAsync(a => a.ProposalId == mia);
+        Assert.Equal((StaffActionKinds.SelfDecision, curId, "sdc"), (riga.Kind, riga.ActorId, riga.LanguageCode));
+    }
+
+    [Fact]
+    public async Task Con_un_altro_curatore_la_propria_proposta_non_si_approva_ne_si_rifiuta_ne_si_corregge()
+    {
+        await NoCurators();
+        await Load(U("Uno", 1, "A"));
+        var (cur, _, _) = await SignIn("cur", curator: ["sdc"]);
+        var mia = await Propose(cur, "A", "[ESEMPIO] uno");
+        var (altro, altroId, _) = await SignIn("cur2", curator: ["sdc"]);
+        foreach (var r in new[] { await Approve(cur, mia), await Approve(cur, mia, "[ESEMPIO] due"), await Reject(cur, mia, "no") })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+            Assert.Equal("own_proposal", (await J(r)).GetProperty("error").GetString());
+        }
+        Assert.Equal(ProposalStatus.Pending, await Status(mia));
+        // un altro curatore sospeso non conta: si torna all'unico curatore
+        await using (var db = _pg.NewDb()) await db.Users.Where(u => u.Id == altroId).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsSuspended, true));
+        Assert.Equal(HttpStatusCode.OK, (await Approve(cur, mia)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Il_registro_dice_chi_cosa_e_perche_e_non_si_riscrive()
+    {
+        var (admin, adminId, _) = await SignIn("adm", nickname: "Capo registro", admin: true);
+        var (_, volId, _) = await SignIn("vol", nickname: "Da registrare");
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/v1/admin/users/{volId}/suspend", new { suspended = true, reason = "  " })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/v1/admin/users/{volId}/suspend", new { suspended = true, reason = "[ESEMPIO] motivo" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/v1/admin/users/{volId}/suspend", new { suspended = true, reason = "di nuovo" })).StatusCode);
+        var users = await J(await admin.GetAsync("/v1/admin/users?q=Da%20registrare"));
+        Assert.NotEqual(JsonValueKind.Null, users[0].GetProperty("suspendedAt").ValueKind);
+        await admin.PostAsJsonAsync($"/v1/admin/users/{volId}/suspend", new { suspended = false });
+
+        var reg = await J(await admin.GetAsync("/v1/admin/register?filter=suspensions"));
+        var mie = reg.GetProperty("items").EnumerateArray().Where(i => i.GetProperty("actor").GetString() == "Capo registro").ToList();
+        Assert.Equal([StaffActionKinds.UserReinstated, StaffActionKinds.UserSuspended], mie.Select(i => i.GetProperty("kind").GetString()));
+        Assert.Equal("[ESEMPIO] motivo", mie[1].GetProperty("reason").GetString());
+        Assert.Equal("Da registrare", mie[1].GetProperty("target").GetString());
+
+        var (vol, _, _) = await SignIn("x");
+        Assert.Equal(HttpStatusCode.Forbidden, (await vol.GetAsync("/v1/admin/register")).StatusCode);
+        await using var db = _pg.NewDb();
+        await Assert.ThrowsAnyAsync<Exception>(() => db.StaffActions.Where(a => a.ActorId == adminId).ExecuteDeleteAsync());
+        await Assert.ThrowsAnyAsync<Exception>(() => db.StaffActions.Where(a => a.ActorId == adminId).ExecuteUpdateAsync(s => s.SetProperty(a => a.Reason, "altro")));
     }
 
     [Fact]
@@ -466,6 +515,7 @@ public class ReviewApiTests : IDisposable
             Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync("/v1/admin/curators", new { email = "x@esempio.it", language = "sdc" })).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/v1/admin/users")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync($"/v1/admin/users/{Guid.NewGuid()}/suspend", new { suspended = true })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync($"/v1/admin/curators/{Guid.NewGuid()}/sdc/remove", new { reason = "x" })).StatusCode);
         }
     }
 
@@ -493,7 +543,8 @@ public class ReviewApiTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/v1/review?language=sdc")).StatusCode);
 
         var userId = suoi[0].GetProperty("userId").GetString();
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/v1/admin/curators/{userId}/sdc")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/v1/admin/curators/{userId}/sdc/remove", new { reason = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/v1/admin/curators/{userId}/sdc/remove", new { reason = "[ESEMPIO] lo ha chiesto" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/v1/review?language=sdc")).StatusCode);
     }
 
@@ -505,9 +556,9 @@ public class ReviewApiTests : IDisposable
         var cerca = await J(await admin.GetAsync("/v1/admin/users?q=Da%20Sospendere"));
         Assert.Contains(cerca.EnumerateArray(), u => u.GetProperty("email").GetString() == email);
 
-        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/v1/admin/users/{adminId}/suspend", new { suspended = true })).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync($"/v1/admin/users/{Guid.NewGuid()}/suspend", new { suspended = true })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/v1/admin/users/{volId}/suspend", new { suspended = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/v1/admin/users/{adminId}/suspend", new { suspended = true, reason = "r" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync($"/v1/admin/users/{Guid.NewGuid()}/suspend", new { suspended = true, reason = "r" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/v1/admin/users/{volId}/suspend", new { suspended = true, reason = "r" })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await vol.GetAsync("/v1/me")).StatusCode);          // sessione chiusa subito
 
         var prima = _mail.Sent.Count;

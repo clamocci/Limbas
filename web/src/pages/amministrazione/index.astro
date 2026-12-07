@@ -1,85 +1,294 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Mockup approvato: docs/Da fare/2026-12-07-backoffice-revisione/mockup/ (schermate 8, 9, 10).
 import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
+import '../../styles/revisione.css';
 ---
 <Base title="Amministrazione" active="traduci" demo={false}>
-  <div class="wrap p-admin" style="padding-top:52px;">
-    <div class="occhiello">Solo per chi amministra</div>
-    <h1 class="titolo">Amministrazione</h1>
-    <p class="errore" id="errore" role="alert" hidden></p>
+  <div class="wrap p-admin" id="pagina">
+    <div style="padding-top:52px">
+      <div class="occhiello">Solo per chi amministra</div>
+      <h1 class="titolo">Amministrazione</h1>
+      <nav class="schede" id="schede" aria-label="Viste" hidden>
+        <a href="/amministrazione/" data-scheda="curatori">Lingue e curatori</a>
+        <a href="/amministrazione/?scheda=persone" data-scheda="persone">Persone</a>
+        <a href="/amministrazione/?scheda=registro" data-scheda="registro">Registro dello staff</a>
+      </nav>
+    </div>
+    <p class="errore" id="errore" role="alert" style="margin-top:16px;" hidden></p>
 
-    <section aria-labelledby="t-cur" style="margin-top:32px;">
-      <span class="etichetta" id="t-cur">Curatori</span>
-      <table><thead><tr><th>Persona</th><th>Lingua</th><th></th></tr></thead><tbody id="curatori"></tbody></table>
-      <form class="riga-form" id="f-cur">
-        <input type="email" id="c-email" placeholder="email della persona" aria-label="Email della persona" required />
-        <select id="c-lingua" aria-label="Lingua"></select>
-        <button class="btn btn-pieno" type="submit">Nomina curatore</button>
-      </form>
-    </section>
+    <div id="v-curatori" hidden>
+      <section class="sez" aria-labelledby="t-lingue">
+        <div class="sez-t"><span class="etichetta" id="t-lingue">Lingue</span><p class="piccolo">Le proposte arrivano in tutte e sette. Dove non c'è un curatore aspettano.</p></div>
+        <div class="righe">
+          <div class="ad-testa lingue-g" style="padding-top:10px"><span>Lingua</span><span>Curatori</span><span>In attesa</span><span>La più vecchia</span></div>
+          <div id="lingue"></div>
+        </div>
+      </section>
+      <section class="sez" aria-labelledby="t-nomina">
+        <span class="etichetta" id="t-nomina">Nomina un curatore</span>
+        <form class="invito-form" id="f-cur">
+          <input type="email" id="c-email" placeholder="email della persona" aria-label="Email della persona" required />
+          <select id="c-lingua" aria-label="Lingua"></select>
+          <button class="btn btn-pieno" type="submit">Nomina curatore</button>
+        </form>
+      </section>
+      <section class="sez" aria-labelledby="t-cur">
+        <span class="etichetta" id="t-cur">Curatori</span>
+        <div class="righe" id="curatori"></div>
+      </section>
+    </div>
 
-    <section aria-labelledby="t-utenti" style="margin-top:48px;">
-      <span class="etichetta" id="t-utenti">Persone iscritte</span>
-      <form class="riga-form" id="f-cerca">
-        <input type="text" id="u-q" placeholder="cerca per email o soprannome" aria-label="Cerca" />
-        <button class="btn btn-vuoto" type="submit">Cerca</button>
-      </form>
-      <table><thead><tr><th>Soprannome</th><th>Email</th><th></th></tr></thead><tbody id="utenti"></tbody></table>
-    </section>
+    <div id="v-persone" hidden>
+      <section class="sez" style="margin-top:24px" aria-label="Persone iscritte">
+        <form class="invito-form" id="f-cerca">
+          <input id="u-q" placeholder="cerca per email o soprannome" aria-label="Cerca" />
+          <button class="btn btn-vuoto" type="submit">Cerca</button>
+        </form>
+        <div class="righe" id="utenti"></div>
+        <p class="piccolo" style="margin-top:12px">Le proposte in attesa di chi è sospeso restano in coda, segnate «sospeso». Nessuno sospende se stesso.</p>
+      </section>
+    </div>
+
+    <div id="v-registro" hidden>
+      <section class="sez" style="margin-top:24px" aria-label="Registro dello staff">
+        <div class="filtri" id="filtri" role="group" aria-label="Mostra"></div>
+        <p class="piccolo" style="margin:6px 0 14px">Solo aggiunte: una riga non si modifica e non si cancella. Lo legge solo chi amministra.</p>
+        <div class="righe" id="registro"></div>
+        <button type="button" class="altre" id="precedenti" hidden>Mostra le precedenti</button>
+      </section>
+    </div>
   </div>
 
   <script>
     import { api, initChrome } from '../../lib/traduci';
-    const $ = (id: string) => document.getElementById(id)!;
-    const fail = (m: string) => { $('errore').textContent = m; $('errore').hidden = !m; };
-    const cell = (text: string) => { const td = document.createElement('td'); td.textContent = text; return td; };
-    const btn = (label: string, fn: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'azione'; b.textContent = label; b.addEventListener('click', fn); return b; };
+    import { LINGUE } from '../../lib/lingue';
+    import { $, mk, bottone, nomeLingua, linguaTag, delNome, delParlato, giorni, giorniDa, dataCorta, dataLunga, dataOra, entra } from '../../lib/staff';
 
-    async function loadCur() {
-      const r = await api('/v1/admin/curators');
+    type Cur = { userId: string; email: string; nickname: string | null; suspended: boolean; language: string; since: string | null; invitedBy: string | null };
+    type Lang = { code: string; name: string; curators: number; pending: number; oldest: string | null };
+    type Persona = { id: string; email: string; nickname: string | null; suspended: boolean; suspendedAt: string | null; admin: boolean };
+    type Voce = { at: string; kind: string; actor: string; target: string | null; languageName: string | null; detail: string | null; reason: string | null };
+
+    const params = new URLSearchParams(location.search);
+    const scheda = ['persone', 'registro'].includes(params.get('scheda') ?? '') ? params.get('scheda')! : 'curatori';
+    const fail = (m: string) => { $('errore').textContent = m; $('errore').hidden = !m; };
+    /** La riga di cui si sta chiedendo conferma. */
+    let conferma: string | null = null;
+
+    /** La riga di conferma sotto una riga: domanda, motivo (facoltativo), sì e no. */
+    function rigaConferma(domanda: string, si: string, fn: (motivo: string) => void, annulla: () => void, conMotivo = true, extra?: Node) {
+      const box = mk('div', 'conf-riga', mk('span', '', domanda));
+      if (extra) box.append(extra);
+      let input: HTMLInputElement | null = null;
+      if (conMotivo) {
+        input = mk('input');
+        input.placeholder = 'Motivo (resta nel registro)';
+        input.setAttribute('aria-label', 'Motivo (resta nel registro)');
+        input.maxLength = 500;
+        box.append(input);
+      }
+      const manda = () => {
+        const motivo = input?.value.trim() ?? '';
+        if (input && !motivo) { input.focus(); fail('Scrivi il motivo: resta nel registro.'); return; }
+        fail('');
+        fn(motivo);
+      };
+      input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); manda(); } });
+      box.append(bottone('rosso', si, manda), bottone('no', 'No', () => { fail(''); annulla(); }));
+      return box;
+    }
+
+    function azione(testo: string, fn: () => void, etichetta: string) {
+      const b = bottone('azione dx', testo, fn);
+      if (testo) b.setAttribute('aria-label', etichetta);
+      else { b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); }
+      return b;
+    }
+
+    // ---- lingue e curatori -------------------------------------------------------------------------
+    let curatori: Cur[] = [];
+    let lingue: Lang[] = [];
+
+    async function caricaCuratori() {
+      const r = await api<{ curators: Cur[]; languages: Lang[] }>('/v1/admin/curators');
       if (!r.ok) { fail('Non riesco a leggere i curatori.'); return; }
-      const sel = $('c-lingua') as HTMLSelectElement;
-      if (!sel.options.length) for (const l of r.data.languages) sel.add(new Option(l.name, l.code));
-      const body = $('curatori'); body.textContent = '';
-      for (const c of r.data.curators) {
-        const tr = document.createElement('tr');
-        const act = document.createElement('td');
-        act.append(btn('Togli', async () => { await api(`/v1/admin/curators/${c.userId}/${c.language}`, { method: 'DELETE' }); loadCur(); }));
-        const nome = r.data.languages.find((l: { code: string }) => l.code === c.language)?.name ?? c.language;
-        tr.append(cell(c.nickname ? `${c.nickname} (${c.email})` : c.email), cell(nome), act);
-        body.append(tr);
+      curatori = r.data.curators;
+      lingue = LINGUE.map((l) => r.data.languages.find((x) => x.code === l.code)).filter((x): x is Lang => !!x);
+      const sel = $<HTMLSelectElement>('c-lingua');
+      if (!sel.options.length) for (const l of lingue) sel.add(new Option(l.name, l.code));
+      disegnaLingue();
+      disegnaCuratori();
+    }
+
+    function disegnaLingue() {
+      const box = $('lingue');
+      box.textContent = '';
+      for (const l of lingue) {
+        const senza = l.curators === 0;
+        const cur = mk('span', 'dx-tel');
+        if (senza) cur.append(mk('span', 'ocra', 'nessun curatore'));
+        else cur.append(mk('span', 'n', String(l.curators)), ' ', mk('span', 'lbl-g', l.curators === 1 ? 'curatore' : 'curatori'));
+        const vecchia = l.oldest ? giorni(giorniDa(l.oldest)) : '—';
+        const riga = mk('div', 'ad-riga lingue-g', mk('span', 'forte', linguaTag(l.code)), cur,
+          mk('span', 'tel-piena', mk('span', 'n', String(l.pending)), ' ', mk('span', 'lbl-g', 'in attesa')),
+          mk('span', senza && l.pending ? 'ocra' : '', mk('span', 'lbl-g', 'la più vecchia '), vecchia),
+          mk('span', 'vuoto-tel'));
+        riga.dataset.lingua = l.code;
+        box.append(riga);
       }
     }
 
-    async function loadUsers() {
-      const r = await api('/v1/admin/users?q=' + encodeURIComponent(($('u-q') as HTMLInputElement).value));
-      if (!r.ok) { fail('Non riesco a leggere le persone.'); return; }
-      const body = $('utenti'); body.textContent = '';
-      for (const u of r.data) {
-        const tr = document.createElement('tr');
-        const act = document.createElement('td');
-        if (!u.admin) act.append(btn(u.suspended ? 'Riammetti' : 'Sospendi', async () => {
-          const s = await api(`/v1/admin/users/${u.id}/suspend`, { method: 'POST', body: { suspended: !u.suspended } });
-          if (s.ok) loadUsers(); else fail('Non sono riuscito a cambiare lo stato.');
-        }));
-        tr.append(cell(u.nickname ?? '—'), cell(u.email), act);
-        body.append(tr);
+    function disegnaCuratori() {
+      const box = $('curatori');
+      box.textContent = '';
+      const persone = new Map<string, Cur[]>();
+      for (const c of curatori) persone.set(c.userId, [...(persone.get(c.userId) ?? []), c]);
+      if (!persone.size) box.append(mk('p', 'piccolo', 'Nessun curatore per ora.'));
+      const ordine = (code: string) => LINGUE.findIndex((l) => l.code === code);
+      for (const [id, righe] of persone) {
+        righe.sort((a, b) => ordine(a.language) - ordine(b.language));
+        const p = righe[0];
+        const nome = p.nickname ?? p.email;
+        const date = righe.filter((r) => r.since).map((r) => r.since!).sort();
+        const chi = righe.find((r) => r.since === date[0])?.invitedBy;
+        const da = date.length ? `dal ${dataLunga(date[0])}` + (chi ? ` · nomina di ${chi}` : '') : 'da prima del registro';
+        const aperta = conferma === id;
+        const forte = mk('span', 'forte', nome);
+        forte.title = p.email;
+        const riga = mk('div', 'ad-riga cur-g', forte,
+          azione(aperta ? '' : 'Togli', () => { conferma = id; fail(''); disegnaCuratori(); }, `Togli ${nome}`),
+          mk('span', 'tel-piena', righe.map((r) => nomeLingua(r.language)).join(', ')),
+          mk('span', 'tel-piena grigio', da + (p.suspended ? ' · sospeso' : '')));
+        riga.dataset.email = p.email;
+        if (aperta) {
+          let scelta: HTMLSelectElement | undefined;
+          if (righe.length > 1) {
+            scelta = mk('select');
+            scelta.setAttribute('aria-label', 'Lingua da togliere');
+            for (const r of righe) scelta.add(new Option(nomeLingua(r.language), r.language));
+          }
+          const domanda = scelta ? `Togliere ${nome} dai curatori di:` : `Togliere ${nome} dai curatori ${delParlato(p.language)}?`;
+          riga.append(rigaConferma(domanda, 'Togli', async (reason) => {
+            const lingua = scelta?.value ?? p.language;
+            const r = await api(`/v1/admin/curators/${id}/${lingua}/remove`, { body: { reason } });
+            if (!r.ok) { fail('Non sono riuscito a togliere il curatore.'); return; }
+            conferma = null;
+            await caricaCuratori();
+          }, () => { conferma = null; disegnaCuratori(); }, true, scelta));
+        }
+        box.append(riga);
       }
     }
 
     $('f-cur').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const r = await api('/v1/admin/curators', { method: 'POST', body: { email: ($('c-email') as HTMLInputElement).value, language: ($('c-lingua') as HTMLSelectElement).value } });
-      if (r.ok) { fail(''); ($('c-email') as HTMLInputElement).value = ''; loadCur(); } else fail('Non sono riuscito a nominare il curatore. Controlla l\'email.');
+      const r = await api('/v1/admin/curators', { body: { email: $<HTMLInputElement>('c-email').value, language: $<HTMLSelectElement>('c-lingua').value } });
+      if (r.ok) { fail(''); $<HTMLInputElement>('c-email').value = ''; await caricaCuratori(); } else fail('Non sono riuscito a nominare il curatore. Controlla l\'email.');
     });
-    $('f-cerca').addEventListener('submit', (e) => { e.preventDefault(); loadUsers(); });
 
+    // ---- persone -------------------------------------------------------------------------------------
+    let persone: Persona[] = [];
+
+    async function caricaPersone() {
+      const r = await api<Persona[]>('/v1/admin/users?q=' + encodeURIComponent($<HTMLInputElement>('u-q').value));
+      if (!r.ok) { fail('Non riesco a leggere le persone.'); return; }
+      persone = r.data;
+      disegnaPersone();
+    }
+
+    async function sospendi(u: Persona, suspended: boolean, reason?: string) {
+      const r = await api(`/v1/admin/users/${u.id}/suspend`, { body: { suspended, reason } });
+      if (!r.ok) { fail('Non sono riuscito a cambiare lo stato.'); return; }
+      conferma = null;
+      await caricaPersone();
+    }
+
+    function disegnaPersone() {
+      const box = $('utenti');
+      box.textContent = '';
+      if (!persone.length) box.append(mk('p', 'piccolo', 'Nessuno con questo nome o questa email.'));
+      for (const u of persone) {
+        const nome = u.nickname ?? '—';
+        const chi = u.nickname ?? u.email;
+        const aperta = conferma === u.id;
+        const stato = mk('span', 'tel-piena');
+        if (u.suspended) stato.append(mk('span', 'ocra', u.suspendedAt ? `sospeso dal ${dataCorta(u.suspendedAt)}` : 'sospeso'));
+        const act = u.admin ? azione('', () => {}, '')
+          : u.suspended ? azione('Riammetti', () => sospendi(u, false), `Riammetti ${chi}`)
+          : azione(aperta ? '' : 'Sospendi', () => { conferma = u.id; fail(''); disegnaPersone(); }, `Sospendi ${chi}`);
+        const riga = mk('div', 'ad-riga per-g', mk('span', 'forte', nome), act, mk('span', 'tel-piena', u.email), stato);
+        riga.dataset.email = u.email;
+        if (aperta) riga.append(rigaConferma(`Sospendere ${chi}? Esce subito.`, 'Sospendi', (m) => sospendi(u, true, m), () => { conferma = null; disegnaPersone(); }));
+        box.append(riga);
+      }
+    }
+
+    $('f-cerca').addEventListener('submit', (e) => { e.preventDefault(); conferma = null; void caricaPersone(); });
+
+    // ---- registro ------------------------------------------------------------------------------------
+    const FILTRI: [string, string][] = [['', 'Tutto'], ['curators', 'Curatori'], ['suspensions', 'Sospensioni']];
+    let filtro = '';
+    let viste = 0;
+
+    function frase(v: Voce) {
+      const lingua = v.languageName ? delNome(v.languageName) : '';
+      switch (v.kind) {
+        case 'user_suspended': return `Ha sospeso ${v.target}`;
+        case 'user_reinstated': return `Ha riammesso ${v.target}`;
+        case 'curator_added': return `Ha nominato ${v.target} curatore ${lingua}`;
+        case 'curator_removed': return v.target === v.actor ? `Ha lasciato il ruolo di curatore ${lingua}` : `Ha tolto ${v.target} dai curatori ${lingua}`;
+        case 'self_decision': return `Ha deciso una sua proposta, da unico curatore ${lingua}: «${v.detail}»`;
+        default: return v.kind;
+      }
+    }
+
+    async function caricaRegistro(daCapo: boolean) {
+      if (daCapo) viste = 0;
+      const chiesto = filtro;
+      const r = await api<{ items: Voce[]; more: boolean }>(`/v1/admin/register?skip=${viste}` + (chiesto ? `&filter=${chiesto}` : ''));
+      if (chiesto !== filtro) return;
+      if (!r.ok) { fail('Non riesco a leggere il registro.'); return; }
+      const box = $('registro');
+      if (daCapo) box.textContent = '';
+      for (const v of r.data.items) {
+        const testo = mk('span', 'tel-piena', frase(v));
+        if (v.reason) testo.append(mk('span', 'mot', `«${v.reason}»`));
+        box.append(mk('div', 'ad-riga reg-g', mk('span', 'n grigio', dataOra(v.at)), mk('span', 'forte dx-tel', v.actor), testo));
+      }
+      viste += r.data.items.length;
+      if (!viste) box.append(mk('p', 'piccolo', 'Ancora niente da mostrare.'));
+      $('precedenti').hidden = !r.data.more;
+    }
+
+    function disegnaFiltri() {
+      const box = $('filtri');
+      box.textContent = '';
+      for (const [k, nome] of FILTRI) {
+        const b = bottone('filtro', nome, () => { filtro = k; disegnaFiltri(); void caricaRegistro(true); });
+        b.setAttribute('aria-pressed', String(filtro === k));
+        box.append(b);
+      }
+    }
+    $('precedenti').addEventListener('click', () => caricaRegistro(false));
+
+    // ---- avvio ---------------------------------------------------------------------------------------
     (async () => {
       const me = await initChrome();
-      if (!me) { location.href = '/entra/?next=/amministrazione/'; return; }
+      if (!me) { entra(); return; }
       if (!me.isAdmin) { fail('Questa pagina è solo per chi amministra.'); return; }
-      await loadCur(); await loadUsers();
+      $('schede').hidden = false;
+      document.querySelectorAll<HTMLAnchorElement>('#schede a').forEach((a) => {
+        const on = a.dataset.scheda === scheda;
+        a.classList.toggle('on', on);
+        if (on) a.setAttribute('aria-current', 'page');
+      });
+      if (scheda === 'registro') $('pagina').classList.add('p-contrib');
+      $('v-' + scheda).hidden = false;
+      if (scheda === 'curatori') await caricaCuratori();
+      else if (scheda === 'persone') await caricaPersone();
+      else { disegnaFiltri(); await caricaRegistro(true); }
     })();
   </script>
 </Base>
