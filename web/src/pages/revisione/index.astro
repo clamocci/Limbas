@@ -301,7 +301,7 @@ import '../../styles/traduci.css';
       const s = $('lingua') as HTMLSelectElement;
       for (const c of mie) s.add(new Option(NOME_LINGUA[c] ?? c, c, false, c === lingua));
       if (!mie.includes(lingua)) s.selectedIndex = -1;
-      s.addEventListener('change', () => { location.href = '/revisione/?lingua=' + encodeURIComponent(s.value); });
+      s.addEventListener('change', () => { location.href = '/revisione/?lingua=' + encodeURIComponent(s.value) + (cerca ? '&q=' + encodeURIComponent(cerca) : ''); });
       $('scegli-lingua').hidden = false;
     }
 

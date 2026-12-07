@@ -144,7 +144,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
       await expect(scegli).toHaveValue('algherese');
       await expect(scegli.locator('option')).toHaveText(['Algherese', 'Tabarchino']);
       await scegli.selectOption('tabarchino');
-      await expect(cur).toHaveURL(/\/revisione\/\?lingua=tabarchino$/);
+      await expect(cur).toHaveURL(/\/revisione\/\?lingua=tabarchino(&q=.*)?$/);
       await cur.goto(`/revisione/?lingua=tabarchino&q=${run}`);
       await expect(cur.locator('#titolo-lingua')).toHaveText('Revisione · Tabarchino');
       await cur.locator('.scelta', { hasText: run }).click();
