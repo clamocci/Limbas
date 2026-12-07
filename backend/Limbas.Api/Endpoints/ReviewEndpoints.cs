@@ -110,6 +110,10 @@ public static class ReviewEndpoints
             var fresh = await db.Proposals.SingleAsync(p => p.Id == id, ct);
             if (fresh.Status != ProposalStatus.Pending) return Results.Json(new { error = "already_decided" }, statusCode: 409);
 
+            // Con le varianti non si approvano due forme uguali (stesso testo e luogo, maiuscole a parte).
+            if (fresh.IsVariant && await DuplicateApproved(db, fresh.UnitId, fresh.LanguageCode, corrected ?? fresh.Text, fresh.Place, fresh.Id, ct))
+                return Results.Json(new { error = "duplicate_variant" }, statusCode: 409);
+
             var approved = fresh;
             if (corrected is not null)
             {
@@ -205,13 +209,25 @@ public static class ReviewEndpoints
             {
                 var o = await db.Proposals.SingleAsync(x => x.Id == e.ProposalId, ct);
                 if (o.Status != ProposalStatus.Superseded) continue;
-                o.Status = e.FromStatus ?? ProposalStatus.Pending;
+                var back = e.FromStatus ?? ProposalStatus.Pending;
+                if (back == ProposalStatus.Approved && o.IsVariant && await DuplicateApproved(db, o.UnitId, o.LanguageCode, o.Text, o.Place, o.Id, ct))
+                    return Results.Json(new { error = "duplicate_variant" }, statusCode: 409);      // la transazione non conferma nulla
+                o.Status = back;
                 db.ProposalEvents.Add(Event(o.Id, ProposalStatus.Superseded, o.Status, user.Id, "annullata", now));
             }
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return Results.NoContent();
         });
+    }
+
+    /// <summary>Esiste già un'altra forma approvata con lo stesso testo e luogo (senza distinzione di maiuscole)?</summary>
+    private static Task<bool> DuplicateApproved(LimbasDb db, Guid unitId, string language, string text, string? place, Guid except, CancellationToken ct)
+    {
+        var t = text.ToLower();
+        var pl = place?.ToLower();
+        return db.Proposals.AnyAsync(x => x.UnitId == unitId && x.LanguageCode == language && x.Status == ProposalStatus.Approved && x.Id != except
+            && x.Text.ToLower() == t && (x.Place == null ? pl == null : x.Place.ToLower() == pl), ct);
     }
 
     private static ProposalEvent Event(Guid proposal, ProposalStatus? from, ProposalStatus to, Guid actor, string? reason, DateTimeOffset at) =>

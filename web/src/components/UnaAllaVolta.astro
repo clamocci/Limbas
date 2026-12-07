@@ -42,7 +42,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
           </div>
 
           <label class="etichetta" for="testo" id="lbl-testo">Come lo diresti?</label>
-          <textarea id="testo" class="area" rows="3" placeholder="scrivi come ti viene…" autocapitalize="sentences" spellcheck="false" aria-describedby="err"></textarea>
+          <textarea id="testo" class="area" rows="3" placeholder="scrivi come ti viene…" autocapitalize={parole ? 'none' : 'sentences'} spellcheck="false" aria-describedby="err"></textarea>
           <div class="inserisci" id="inserisci" hidden>
             <span>Inserisci:</span>
           </div>
@@ -190,6 +190,8 @@ const inizio = parole ? '/parole/' : '/traduci/';
       if (r.data.finished) { view('v-fine'); return; }
 
       unit = r.data.unit;
+      area.value = '';          // subito: dopo, cancellerebbe ciò che si sta già scrivendo. Il paese invece resta.
+      validate();
       view('v-lavoro');
       renderRich($('frase'), unit!.text);
       $('sezione').textContent = 'Sezione · ' + (unit!.section ?? 'Altro');
@@ -219,8 +221,6 @@ const inizio = parole ? '/parole/' : '/traduci/';
       await refreshProgress();
       $('giro-testo').textContent = `${langName} · ${approved} di ${total}`;
       $('giro-barra').style.width = (total ? (100 * approved) / total : 0) + '%';
-      area.value = '';
-      validate();
       window.scrollTo(0, 0);
     }
 

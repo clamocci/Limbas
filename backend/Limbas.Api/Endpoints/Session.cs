@@ -43,7 +43,9 @@ public class OriginCheckMiddleware(RequestDelegate next, IConfiguration config)
         // Il caricamento di Macondo usa un token nell'intestazione, non il cookie.
         // Quella rotta non usa i cookie: risponde 401 senza token.
         var tokenRoute = ctx.Request.Path.StartsWithSegments("/v1/projects") && ctx.Request.Path.Value!.EndsWith("/source");
-        if (!safe && !tokenRoute)
+        // Il callback di Apple è un POST fra siti (form_post): non ha il nostro Origin ed è protetto dallo state legato al cookie.
+        var appleCallback = HttpMethods.IsPost(m) && ctx.Request.Path.Value == "/v1/auth/apple/callback";
+        if (!safe && !tokenRoute && !appleCallback)
         {
             var origin = ctx.Request.Headers.Origin.ToString().TrimEnd('/');
             if (origin.Length == 0 || !_allowed.Contains(origin))

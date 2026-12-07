@@ -12,6 +12,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<User> Users => Set<User>();
     public DbSet<Curator> Curators => Set<Curator>();
     public DbSet<LoginToken> LoginTokens => Set<LoginToken>();
+    public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
+    public DbSet<ExternalLoginState> ExternalLoginStates => Set<ExternalLoginState>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Unit> Units => Set<Unit>();
@@ -68,6 +70,25 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.ToTable("sessions");
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ExternalLogin>(e =>
+        {
+            e.ToTable("external_logins", t => t.HasCheckConstraint("ck_external_logins_provider", "\"Provider\" IN ('google','apple','macondo')"));
+            e.Property(x => x.Provider).HasMaxLength(20);
+            e.Property(x => x.Subject).HasMaxLength(255);
+            e.HasIndex(x => new { x.Provider, x.Subject }).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ExternalLoginState>(e =>
+        {
+            e.ToTable("external_login_states");
+            e.Property(x => x.Provider).HasMaxLength(20);
+            e.Property(x => x.Next).HasMaxLength(512);
+            e.HasIndex(x => x.StateHash).IsUnique();
+            e.HasIndex(x => x.ExpiresAt);
         });
 
         b.Entity<Project>(e =>

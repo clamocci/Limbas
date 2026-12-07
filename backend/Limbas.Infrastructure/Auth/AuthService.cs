@@ -77,13 +77,20 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
             await db.SaveChangesAsync(ct);
         }
 
+        var session = await OpenSessionAsync(user.Id, now, ct);
+        return (session, user);
+    }
+
+    /// <summary>Apre una sessione per l'utente e restituisce il token (sul database resta l'hash).</summary>
+    public async Task<string> OpenSessionAsync(Guid userId, DateTimeOffset now, CancellationToken ct)
+    {
         var session = "ses_" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
         db.Sessions.Add(new Session
         {
-            Id = Guid.NewGuid(), UserId = user.Id, TokenHash = ProjectTokens.Hash(session), CreatedAt = now, ExpiresAt = now.Add(SessionLifetime),
+            Id = Guid.NewGuid(), UserId = userId, TokenHash = ProjectTokens.Hash(session), CreatedAt = now, ExpiresAt = now.Add(SessionLifetime),
         });
         await db.SaveChangesAsync(ct);
-        return (session, user);
+        return session;
     }
 
     public async Task<User?> UserForSessionAsync(string? sessionToken, CancellationToken ct)

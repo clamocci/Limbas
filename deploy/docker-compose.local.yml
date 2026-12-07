@@ -56,7 +56,10 @@ services:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    networks: [limbas]
+    networks:
+      limbas:
+        # Il doppio dei provider di accesso risponde allo stesso indirizzo dal browser (porta 80 dell'host) e dal contenitore dell'API.
+        aliases: [accesso.limbas.localhost]
 
   # --- applicazioni: esistono solo quando il codice c'è ---------------------
   # Fino ad allora il proxy risponde con una pagina che lo spiega.
@@ -81,10 +84,38 @@ services:
       RateLimits__AuthPerHour: "1000"     # solo in locale: i test E2E fanno molti accessi dallo stesso IP
       Admin__Email: "admin@limbas.localhost"   # solo in locale: chi amministra, creato all'avvio
       Web__AllowedOrigins: "http://limbas.localhost,http://localhost:4321"
+      # Accesso con Google e Apple: vuoti = il bottone non c'è. `make up-social` li riempie col doppio locale (Authority solo qui, mai in produzione).
+      Auth__Google__ClientId: "${AUTH_GOOGLE_CLIENT_ID:-}"
+      Auth__Google__ClientSecret: "${AUTH_GOOGLE_CLIENT_SECRET:-}"
+      Auth__Google__Authority: "${AUTH_GOOGLE_AUTHORITY:-}"
+      Auth__Apple__ClientId: "${AUTH_APPLE_CLIENT_ID:-}"
+      Auth__Apple__TeamId: "${AUTH_APPLE_TEAM_ID:-}"
+      Auth__Apple__KeyId: "${AUTH_APPLE_KEY_ID:-}"
+      Auth__Apple__PrivateKey: "${AUTH_APPLE_PRIVATE_KEY:-}"
+      Auth__Apple__Authority: "${AUTH_APPLE_AUTHORITY:-}"
+      # Macondo come provider: l'Authority è l'indirizzo che vede il browser; con Macondo sull'host (http://localhost:PORTA) il server lo raggiunge da BackchannelBase (es. http://host.docker.internal:PORTA).
+      Auth__Macondo__ClientId: "${AUTH_MACONDO_CLIENT_ID:-}"
+      Auth__Macondo__ClientSecret: "${AUTH_MACONDO_CLIENT_SECRET:-}"
+      Auth__Macondo__Authority: "${AUTH_MACONDO_AUTHORITY:-}"
+      Auth__Macondo__BackchannelBase: "${AUTH_MACONDO_BACKCHANNEL_BASE:-}"
     volumes:
       - audio:/var/limbas/audio
     depends_on:
       db: { condition: service_healthy }
+    networks: [limbas]
+
+  # Doppio locale di Google e Apple (solo prove in locale): `make up-social`.
+  oidc-finto:
+    profiles: [social-finto]
+    image: node:22-alpine
+    container_name: limbas-oidc-finto
+    restart: unless-stopped
+    command: ["node", "/app/oidc-finto.mjs"]
+    environment:
+      PORT: 8080
+      PUBLIC_BASE: http://accesso.limbas.localhost
+    volumes:
+      - ../e2e/helpers/oidc-finto.mjs:/app/oidc-finto.mjs:ro
     networks: [limbas]
 
   web:
