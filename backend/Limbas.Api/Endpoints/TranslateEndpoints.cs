@@ -11,8 +11,9 @@ namespace Limbas.Api.Endpoints;
 public static class TranslateEndpoints
 {
     public const int MaxProposalsPerHour = 120;
+    public const int MaxPlaceLength = 80;
 
-    public record ProposalRequest(string? Language, string? Text);
+    public record ProposalRequest(string? Language, string? Text, string? Place = null);
     public record SkipRequest(string? Language);
 
     public static void MapTranslate(this IEndpointRouteBuilder app)
@@ -62,10 +63,13 @@ public static class TranslateEndpoints
             if (project is null || lang is null) return Results.NotFound(new { error = "not_found" });
             if (!lang.OpenForProposals) return Results.Json(new { error = "language_closed" }, statusCode: 403);
 
+            // Con le varianti una parola resta proponibile anche se ha già una forma approvata; non lo è più per chi ha già una sua proposta (in attesa o approvata).
+            var variants = project.AllowsVariants;
             var candidates = db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active
                 && (section == null || (u.Section ?? "Altro") == section)
-                && !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved)
-                && !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.AuthorId == user.Id && p.Status == ProposalStatus.Pending)
+                && (variants || !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved))
+                && !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.AuthorId == user.Id
+                    && (p.Status == ProposalStatus.Pending || (variants && p.Status == ProposalStatus.Approved)))
                 // D12: se ha già detto «Va bene così» a una proposta di questa frase, non la rivede
                 && !db.Supports.Any(sp => sp.UserId == user.Id && db.Proposals.Any(p => p.Id == sp.ProposalId
                     && p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending)));
@@ -84,20 +88,26 @@ public static class TranslateEndpoints
                               select u).FirstOrDefaultAsync(ct);
                 skippedOnly = unit is not null;
             }
-            if (unit is null) return Results.Ok(new { unit = (object?)null, proposals = Array.Empty<object>(), remaining = 0, finished = true });
+            if (unit is null) return Results.Ok(new { unit = (object?)null, approved = Array.Empty<object>(), proposals = Array.Empty<object>(), remaining = 0, finished = true });
 
             var props = await db.Proposals.AsNoTracking()
                 .Where(p => p.UnitId == unit.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending && p.AuthorId != user.Id)
                 .Select(p => new
                 {
-                    id = p.Id, text = p.Text, fromApp = p.Origin == ProposalOrigin.Import,
+                    id = p.Id, text = p.Text, place = p.Place, fromApp = p.Origin == ProposalOrigin.Import,
                     supports = db.Supports.Count(s => s.ProposalId == p.Id),
                     supportedByMe = db.Supports.Any(s => s.ProposalId == p.Id && s.UserId == user.Id),
                 }).OrderByDescending(p => p.supports).ThenBy(p => p.text).ToListAsync(ct);
 
+            // Le forme già approvate (solo nei progetti con varianti): chi traduce le vede e può aggiungerne un'altra.
+            var approved = !variants ? [] : await db.Proposals.AsNoTracking()
+                .Where(p => p.UnitId == unit.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved)
+                .OrderBy(p => p.DecidedAt).ThenBy(p => p.Text).Select(p => new { text = p.Text, place = p.Place }).ToListAsync(ct);
+
             return Results.Ok(new
             {
                 unit = new { id = unit.Id, text = unit.Text, context = unit.Context, section = unit.Section, note = unit.Note },
+                approved,
                 proposals = props, remaining, finished = false, repeatedSkipped = skippedOnly,
             });
         });
@@ -116,13 +126,24 @@ public static class TranslateEndpoints
             if (await db.Proposals.CountAsync(p => p.AuthorId == user!.Id && p.CreatedAt > now.AddHours(-1), ct) >= MaxProposalsPerHour)
                 return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
 
+            var variants = await db.Projects.AsNoTracking().Where(p => p.Id == unit.ProjectId).Select(p => p.AllowsVariants).SingleAsync(ct);
             var check = TextRules.Check(unit.Text, req.Text ?? "");
             if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
-            if (check.Normalized == TextRules.Normalize(unit.Text))
+            if (!variants && check.Normalized == TextRules.Normalize(unit.Text))
                 return Results.Json(new { error = "invalid_text", errors = new[] { "same_as_source" } }, statusCode: 422);
 
+            // «Dove si dice così»: facoltativo, breve, senza < >; negli altri progetti si ignora.
+            string? place = null;
+            if (variants)
+            {
+                place = (req.Place ?? "").Trim();
+                if (place.Length > MaxPlaceLength || place.Contains('<') || place.Contains('>'))
+                    return Results.Json(new { error = "invalid_text", errors = new[] { "place" } }, statusCode: 422);
+                if (place.Length == 0) place = null;
+            }
+
             var duplicate = await db.Proposals.AsNoTracking().Where(p => p.UnitId == id && p.LanguageCode == lang.Code
-                && p.Text == check.Normalized && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved))
+                && p.Text == check.Normalized && p.Place == place && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved))
                 .Select(p => (Guid?)p.Id).FirstOrDefaultAsync(ct);
             if (duplicate is not null) return Results.Json(new { error = "already_proposed", proposalId = duplicate }, statusCode: 409);
 
@@ -130,6 +151,7 @@ public static class TranslateEndpoints
             {
                 Id = Guid.NewGuid(), UnitId = id, LanguageCode = lang.Code, Text = check.Normalized, AuthorId = user!.Id,
                 Origin = ProposalOrigin.User, Status = ProposalStatus.Pending, CreatedAt = now,
+                Place = place, IsVariant = variants,
             };
             db.Proposals.Add(proposal);
             db.ProposalEvents.Add(new ProposalEvent { Id = Guid.NewGuid(), ProposalId = proposal.Id, ToStatus = ProposalStatus.Pending, ActorId = user.Id, At = now });
@@ -214,19 +236,20 @@ public static class TranslateEndpoints
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
             var mine = await (from p in db.Proposals.AsNoTracking()
                               join u in db.Units on p.UnitId equals u.Id
+                              join pr in db.Projects on u.ProjectId equals pr.Id
                               where p.AuthorId == user.Id
                               orderby p.CreatedAt descending
                               select new
                               {
                                   p.Id, p.UnitId, UnitText = u.Text, u.Context, p.LanguageCode, p.Text, p.Status, p.RejectionReason,
-                                  p.CreatedAt, p.AuthorNameHidden,
+                                  p.CreatedAt, p.AuthorNameHidden, p.Place, Project = pr.Slug,
                                   Supports = db.Supports.Count(s => s.ProposalId == p.Id),
                                   Corrected = db.Proposals.Where(c => c.OriginalProposalId == p.Id && c.Status == ProposalStatus.Approved)
                                       .Select(c => c.Text).FirstOrDefault(),
                               }).ToListAsync(ct);
             return Results.Ok(mine.Select(p => new
             {
-                id = p.Id, unitText = p.UnitText, context = p.Context, language = p.LanguageCode, text = p.Text,
+                id = p.Id, project = p.Project, place = p.Place, unitText = p.UnitText, context = p.Context, language = p.LanguageCode, text = p.Text,
                 status = p.Corrected != null ? "approved_corrected" : p.Status.ToString().ToLowerInvariant(),
                 correctedText = p.Corrected, rejectionReason = p.RejectionReason, createdAt = p.CreatedAt,
                 supports = p.Supports, nameHidden = p.AuthorNameHidden,

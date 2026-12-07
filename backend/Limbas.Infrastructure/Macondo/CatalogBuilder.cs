@@ -20,7 +20,7 @@ public class CatalogBuilder(LimbasDb db)
         var approved = await (
             from p in db.Proposals
             join u in db.Units on p.UnitId equals u.Id
-            where u.ProjectId == project.Id && u.Active && p.LanguageCode == language && p.Status == ProposalStatus.Approved
+            where u.ProjectId == project.Id && u.Active && p.LanguageCode == language && p.Status == ProposalStatus.Approved && !p.IsVariant
             select new { p.Id, p.UnitId, p.Text, p.AuthorId, p.OriginalProposalId, p.AuthorNameHidden, p.CuratorId }
         ).AsNoTracking().ToListAsync(ct);
 

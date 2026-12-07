@@ -200,6 +200,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AllowsVariants")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -225,8 +228,16 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         new
                         {
                             Id = new Guid("00000000-0000-0000-0000-00000000a001"),
+                            AllowsVariants = false,
                             Name = "Macondo",
                             Slug = "macondo"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000a002"),
+                            AllowsVariants = true,
+                            Name = "Archivio delle parole",
+                            Slug = "archivio"
                         });
                 });
 
@@ -251,6 +262,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DecidedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsVariant")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("LanguageCode")
                         .IsRequired()
                         .HasColumnType("character varying(3)");
@@ -262,6 +276,10 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("OriginalProposalId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.Property<string>("RejectionReason")
                         .HasColumnType("text");
@@ -291,7 +309,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.HasIndex("UnitId", "LanguageCode")
                         .IsUnique()
                         .HasDatabaseName("ux_proposals_one_approved")
-                        .HasFilter("\"Status\" = 'Approved'");
+                        .HasFilter("\"Status\" = 'Approved' AND NOT \"IsVariant\"");
 
                     b.ToTable("proposals", "limbas");
                 });

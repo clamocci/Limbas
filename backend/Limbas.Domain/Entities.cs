@@ -74,6 +74,8 @@ public class Project
     public string Name { get; set; } = "";
     public string? UploadTokenHash { get; set; }
     public string? SourceRevision { get; set; }
+    /// <summary>Più forme valide per la stessa frase (parole con le loro varianti): più approvate insieme, forma uguale all'italiano ammessa, «dove si dice».</summary>
+    public bool AllowsVariants { get; set; }
 }
 
 public class Unit
@@ -116,6 +118,10 @@ public class Proposal
     public Guid? OriginalProposalId { get; set; }
     /// <summary>Dopo l'approvazione l'autore può togliere il proprio nome, non la frase.</summary>
     public bool AuthorNameHidden { get; set; }
+    /// <summary>Dove si dice così (paese, zona), facoltativo; solo nei progetti con varianti.</summary>
+    public string? Place { get; set; }
+    /// <summary>Decisa alla creazione dal progetto: una proposta di variante può convivere con altre approvate.</summary>
+    public bool IsVariant { get; set; }
 }
 
 /// <summary>Storia delle decisioni: ogni cambio di stato resta, con chi e quando.</summary>

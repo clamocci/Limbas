@@ -88,8 +88,8 @@ import '../../styles/traduci.css';
   <script>
     import { api, initChrome, renderRich, checkText, errorMessage } from '../../lib/traduci';
 
-    type Prop = { id: string; text: string; fromApp: boolean; author: string; supports: number; supporters: string[]; muchLonger: boolean; check: string[] };
-    type Queue = { unit: { id: string; text: string; context: string; section: string; note: string; uses: number } | null; proposals: Prop[];
+    type Prop = { id: string; place: string | null; text: string; fromApp: boolean; author: string; supports: number; supporters: string[]; muchLonger: boolean; check: string[] };
+    type Queue = { unit: { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean } | null; proposals: Prop[];
       currentApproved: string | null; remaining: number; decidedToday: number; finished: boolean };
 
     const $ = (id: string) => document.getElementById(id)!;
@@ -159,11 +159,12 @@ import '../../styles/traduci.css';
       renderRich($('frase'), u.text);
       $('nota').textContent = u.note || u.context || '—';
       $('nota-box').hidden = !(u.note || u.context);
+      $('usi').hidden = u.allowsVariants;
       $('usi').textContent = `Usata in ${u.uses} ${u.uses === 1 ? 'punto' : 'punti'} dell'app.`;
       $('t-proposte').textContent = `${q!.proposals.length} ${q!.proposals.length === 1 ? 'proposta' : 'proposte'} · scegline una`;
       const at = $('attuale');
       at.hidden = !q!.currentApproved;
-      at.textContent = q!.currentApproved ? `Oggi nel catalogo: «${q!.currentApproved}». Approvando, sarà sostituita.` : '';
+      at.textContent = q!.currentApproved ? `${u.allowsVariants ? 'Già nell\'archivio' : 'Oggi nel catalogo'}: «${q!.currentApproved}». ` + (u.allowsVariants ? 'Approvando, restano tutte e due.' : 'Approvando, sarà sostituita.') : '';
       const box = $('scelte');
       box.textContent = '';
       q!.proposals.forEach((p, i) => {
@@ -179,9 +180,9 @@ import '../../styles/traduci.css';
         const c = mk('div', 'scelta-chi');
         if (p.fromApp) { c.append(mk('span', 'bollino', 'Era già nell\'app, mai controllata')); }
         else {
-          c.append(document.createTextNode(p.author + ' · ' + (p.supports ? `${p.supports} d'accordo (${p.supporters.join(', ')})` : 'nessuno d\'accordo')));
+          c.append(document.createTextNode(p.author + (p.place ? ` · ${p.place}` : '') + ' · ' + (p.supports ? `${p.supports} d'accordo (${p.supporters.join(', ')})` : 'nessuno d\'accordo')));
         }
-        if (p.muchLonger) { c.append(document.createElement('br'), mk('span', 'lunga', 'Molto più lunga dell\'italiano: controlla che stia nello spazio.')); }
+        if (p.muchLonger && !u.allowsVariants) { c.append(document.createElement('br'), mk('span', 'lunga', 'Molto più lunga dell\'italiano: controlla che stia nello spazio.')); }
         if (p.check.length) { c.append(document.createElement('br'), mk('span', 'lunga', 'Attenzione: ' + errorMessage(p.check[0], u.text, p.text))); }
         d.append(t, c);
         b.append(d);

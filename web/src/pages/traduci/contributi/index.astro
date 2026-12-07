@@ -7,13 +7,13 @@ import '../../../styles/traduci.css';
   <div class="wrap p-contrib" style="padding-top:52px;">
     <div class="occhiello">Il tuo spazio</div>
     <h1 class="titolo">I miei contributi</h1>
-    <p class="intro" style="max-width:640px;">Qui vedi cosa è successo a ogni frase che hai proposto. Quando il curatore decide, lo trovi scritto qui.</p>
+    <p class="intro" style="max-width:640px;">Qui vedi cosa è successo a ogni frase o parola che hai proposto. Quando il curatore decide, lo trovi scritto qui.</p>
 
     <div class="filtri" id="filtri" role="group" aria-label="Mostra"></div>
     <div class="testa" aria-hidden="true"><div>Italiano</div><div>La tua proposta</div><div>Com'è andata</div><div></div></div>
     <div id="righe"></div>
     <p class="piccolo" id="vuoto" style="margin:24px 0 0;" hidden>Non hai ancora proposto nessuna frase. <a href="/traduci/">Comincia da qui</a>.</p>
-    <p class="piccolo" style="margin:16px 0 0;">Le frasi approvate restano in Macondo. Puoi togliere il tuo nome, ma non la frase.</p>
+    <p class="piccolo" style="margin:16px 0 0;">Quello che è approvato resta, in Macondo o nell'archivio. Puoi togliere il tuo nome, ma non il testo.</p>
     <p class="errore" id="errore" style="margin-top:16px;" hidden></p>
 
     <section style="margin-top:64px;" aria-labelledby="t-profilo">
@@ -43,7 +43,7 @@ import '../../../styles/traduci.css';
   <script>
     import { api, initChrome, renderRich } from '../../../lib/traduci';
 
-    type P = { id: string; unitText: string; context: string; language: string; text: string; status: string;
+    type P = { id: string; project: string; place: string | null; unitText: string; context: string; language: string; text: string; status: string;
       correctedText: string | null; rejectionReason: string | null; createdAt: string; supports: number; nameHidden: boolean };
     const $ = (id: string) => document.getElementById(id)!;
     const FILTRI: [string, string][] = [['tutte', 'Tutte'], ['pending', 'In attesa'], ['approved', 'Approvate'], ['rejected', 'Non accettate'], ['withdrawn', 'Ritirate']];
@@ -112,8 +112,8 @@ import '../../../styles/traduci.css';
       } else if (p.status === 'approved' || p.status === 'approved_corrected') {
         c.append(mk('span', 'piccolo', 'Il tuo nome non compare'));
       } else if (p.status === 'rejected') {
-        const a = mk('a', 'azione', 'Riprova questa frase');
-        a.setAttribute('href', `/traduci/frase/?lingua=${encodeURIComponent(p.language)}`);
+        const a = mk('a', 'azione', p.project === 'archivio' ? 'Riprova' : 'Riprova questa frase');
+        a.setAttribute('href', (p.project === 'archivio' ? '/parole/parola/' : '/traduci/frase/') + `?lingua=${encodeURIComponent(p.language)}`);
         c.append(a);
       }
       return c;
@@ -134,6 +134,7 @@ import '../../../styles/traduci.css';
         mia.append(mk('span', 'lbl-tel', 'La tua proposta'));
         const t = mk('div', 'mia');
         renderRich(t, p.text);
+        if (p.place) t.append(mk('small', undefined, ` · ${p.place}`));
         mia.append(t);
         if (p.status === 'rejected' && p.rejectionReason) {
           const m = mk('div', 'motivo');
