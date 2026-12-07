@@ -77,7 +77,7 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
         if (string.IsNullOrEmpty(code)) return Fail("non_riuscito", row.Next);
 
         string subject, email = "";
-        bool verified;
+        bool verified, hosted;
         try
         {
             var idToken = await oidc.ExchangeCodeAsync(p, code, RedirectUri(config, p.Name), row.Verifier, ct);
@@ -90,24 +90,36 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
             if (subject.Length is 0 or > 255) return Fail("non_riuscito", row.Next);
             if (jwt.TryGetClaim("email", out var e)) email = e.Value;
             // Apple manda `email_verified` anche come stringa "true".
+            // Claim `hd` di Google: l'indirizzo è di un dominio gestito (Workspace), quindi il dominio garantisce chi lo possiede.
+            hosted = jwt.TryGetClaim("hd", out var hd) && !string.IsNullOrWhiteSpace(hd.Value);
             verified = jwt.TryGetClaim("email_verified", out var v) && string.Equals(v.Value, "true", StringComparison.OrdinalIgnoreCase);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (!ct.IsCancellationRequested)      // anche il timeout di HttpClient (TaskCanceledException) è «non riuscito»
         {
             log.LogWarning("Accesso {Provider} non riuscito: {Tipo}", p.Name, e.GetType().Name);
             return Fail("non_riuscito", row.Next);
         }
 
-        var (user, error) = await ResolveUserAsync(p.Name, subject, verified ? AuthService.NormalizeEmail(email) : null, ct);
+        var verifiedEmail = verified ? AuthService.NormalizeEmail(email) : null;
+        var (user, error) = await ResolveUserAsync(p.Name, subject, verifiedEmail, CanLinkExisting(p.Name, verifiedEmail, hosted), ct);
         if (user is null) return Fail(error!, row.Next);
         var session = await auth.OpenSessionAsync(user.Id, clock.GetUtcNow(), ct);
         return new(session, null, row.Next, user.ConsentAt != null && !string.IsNullOrEmpty(user.Nickname));
     }
 
+    /// <summary>
+    /// Collegare un accesso a un utente Limbas già esistente per email vale solo se il provider garantisce chi possiede l'indirizzo.
+    /// Google no per un indirizzo qualunque (un account Google può portare l'email di un altro dominio): solo @gmail.com / @googlemail.com
+    /// (esattamente, senza equivalenze fra i due) o un dominio gestito (`hd`). Gli altri provider verificano il possesso.
+    /// </summary>
+    public static bool CanLinkExisting(string provider, string? verifiedEmail, bool hosted) =>
+        provider != "google" || hosted
+        || (verifiedEmail is not null && verifiedEmail[(verifiedEmail.LastIndexOf('@') + 1)..] is "gmail.com" or "googlemail.com");
+
     private static SocialOutcome Fail(string code, string? next) => new(null, code, next, false);
 
     /// <summary>(Provider, Subject) noto → quell'utente; altrimenti per email verificata si collega o si crea.</summary>
-    private async Task<(User? User, string? Error)> ResolveUserAsync(string provider, string subject, string? verifiedEmail, CancellationToken ct)
+    private async Task<(User? User, string? Error)> ResolveUserAsync(string provider, string subject, string? verifiedEmail, bool canLinkExisting, CancellationToken ct)
     {
         for (var attempt = 0; attempt < 3; attempt++)
         {
@@ -124,6 +136,7 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
                 user = new User { Id = Guid.NewGuid(), Email = verifiedEmail, CreatedAt = now, EmailConfirmedAt = now };
                 db.Users.Add(user);
             }
+            else if (!canLinkExisting) return (null, "usa_email");
             else if (user.EmailConfirmedAt is null)
             {
                 // Pre-hijacking: chi aveva chiesto un link per questo indirizzo non deve restare in gioco.

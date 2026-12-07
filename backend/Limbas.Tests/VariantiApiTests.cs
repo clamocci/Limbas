@@ -392,12 +392,107 @@ public class VariantiApiTests : IDisposable
         Assert.Equal("essere", prime.Text);
         Assert.Equal("verbo", prime.Context);
         Assert.Equal("Verbi", prime.Section);
-        Assert.Equal(1, unita.Min(u => u.Priority));
+        var volgari = File.ReadAllLines(file).Skip(1).Select(l => l.Split('\t')).Where(r => r.Length > 4 && r[4] == "volgare").Select(r => r[1]).ToHashSet();
+        Assert.NotEmpty(volgari);
+        Assert.True(unita.Where(u => volgari.Contains(u.Text)).Max(u => u.Priority) < unita.Where(u => !volgari.Contains(u.Text)).Min(u => u.Priority));   // le volgari in fondo
         Assert.Equal(righe, unita.Max(u => u.Priority));
         Assert.Null(prime.Note);
         Assert.Equal(0, await check.UnitKeys.CountAsync(k => k.ProjectId == prime.ProjectId));
         Assert.All(unita.Where(u => u.Context.StartsWith("nome")), u => Assert.Equal("Nomi", u.Section));
         Assert.Contains(unita, u => u.Section == "Aggettivi");
         Assert.DoesNotContain(unita, u => string.IsNullOrEmpty(u.Section));
+    }
+
+    // ---- correzioni della review ------------------------------------------------------------
+
+    private async Task<bool> Offered(HttpClient c, string unitText)
+    {
+        var r = await J(await c.GetAsync($"/v1/projects/{_var}/next?language=sdc"));
+        return !r.GetProperty("finished").GetBoolean() && r.GetProperty("unit").GetProperty("text").GetString() == unitText;
+    }
+
+    [Fact]
+    public async Task Next_con_varianti_non_riconsiglia_la_parola_a_chi_ha_sostenuto_una_proposta_poi_approvata_o_messa_da_parte_o_corretta()
+    {
+        await Load(_var, _tokenVar, ("pane", 1, "Nomi"));
+        var unit = await UnitId(_varId, "pane");
+        var (autore, _) = await SignIn("a");
+        var (sost1, _) = await SignIn("s1");
+        var (sost2, _) = await SignIn("s2");
+        var (cur, _) = await SignIn("c", curator: ["sdc"]);
+        var daApprovare = await Proposed(autore, unit, "[ESEMPIO] pane", "Bitti");
+        var daCorreggere = await Proposed(await Task.FromResult(sost2), unit, "[ESEMPIO] pane bianco", "Orune");
+        Assert.True(await Offered(sost1, "pane"));
+        Assert.Equal(HttpStatusCode.OK, (await sost1.PostAsync($"/v1/proposals/{daApprovare}/support", null)).StatusCode);
+        Assert.False(await Offered(sost1, "pane"));            // sostenuta e ancora in attesa
+
+        Assert.Equal(HttpStatusCode.OK, (await Approve(cur, daApprovare)).StatusCode);
+        Assert.False(await Offered(sost1, "pane"));            // sostenuta e ora approvata
+
+        // una proposta corretta e approvata: chi l'ha scritta (e la originale ora Superseded) non rivede la parola
+        var corretta = Guid.Parse((await J(await Approve(cur, daCorreggere, "[ESEMPIO] pane bianco nuovo"))).GetProperty("approvedId").GetString()!);
+        Assert.Equal(ProposalStatus.Superseded, await Status(daCorreggere));
+        Assert.False(await Offered(sost2, "pane"));
+        _ = corretta;
+
+        var (altro, _) = await SignIn("z");
+        Assert.True(await Offered(altro, "pane"));             // chi non c'entra continua a vederla
+    }
+
+    [Fact]
+    public async Task Approvare_una_variante_gia_approvata_con_lo_stesso_testo_e_luogo_e_409_anche_con_maiuscole_diverse()
+    {
+        await Load(_var, _tokenVar, ("pane", 1, "Nomi"));
+        var unit = await UnitId(_varId, "pane");
+        var (a, _) = await SignIn("a");
+        var (b, _) = await SignIn("b");
+        var (e, _) = await SignIn("e");
+        var (cur, _) = await SignIn("c", curator: ["sdc"]);
+        var p1 = await Proposed(a, unit, "[ESEMPIO] Pane", "Bitti");
+        var p2 = await Proposed(b, unit, "[ESEMPIO] pane", "Bitti 2");
+        await using (var db = _pg.NewDb())      // un doppione già in attesa (la proposta, ora, lo rifiuterebbe)
+            await db.Proposals.Where(x => x.Id == p2).ExecuteUpdateAsync(u => u.SetProperty(x => x.Place, "bitti"));
+        var p3 = await Proposed(e, unit, "[ESEMPIO] pane", "Orune");
+        Assert.Equal(HttpStatusCode.OK, (await Approve(cur, p1)).StatusCode);
+        var res = await Approve(cur, p2);
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal("duplicate_variant", (await J(res)).GetProperty("error").GetString());
+        Assert.Equal(ProposalStatus.Pending, await Status(p2));
+        Assert.Equal(HttpStatusCode.OK, (await Approve(cur, p3)).StatusCode);        // luogo diverso: ammessa
+        // una correzione che porta al doppione è rifiutata allo stesso modo
+        var p4 = await Proposed(a, unit, "[ESEMPIO] altro", "Bitti");
+        Assert.Equal(HttpStatusCode.Conflict, (await Approve(cur, p4, "[ESEMPIO] PANE")).StatusCode);
+        Assert.Equal(ProposalStatus.Pending, await Status(p4));
+    }
+
+    [Fact]
+    public async Task Proporre_un_doppione_con_varianti_e_409_anche_con_maiuscole_diverse()
+    {
+        await Load(_var, _tokenVar, ("pane", 1, "Nomi"));
+        var unit = await UnitId(_varId, "pane");
+        var (a, _) = await SignIn("a");
+        var (b, _) = await SignIn("b");
+        await Proposed(a, unit, "[ESEMPIO] Pane", "Bitti");
+        var res = await Propose(b, unit, "[ESEMPIO] pane", "BITTI");
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal("already_proposed", (await J(res)).GetProperty("error").GetString());
+        Assert.Equal(HttpStatusCode.Created, (await Propose(b, unit, "[ESEMPIO] pane")).StatusCode);      // senza luogo: è un'altra forma
+    }
+
+    [Fact]
+    public void Le_parole_volgari_si_caricano_tutte_ma_in_fondo()
+    {
+        var up = WordLoader.Parse([
+            "posizione\tlemma\tcategoria\tfrequenza\tnota\tforme_viste",
+            "1\tessere\tverbo\t10\t\tè",
+            "2\tcazzo\tnome m\t9\tvolgare\tcazzo",
+            "3\tavere\tverbo\t8\t\tha",
+            "4\tmerda\tnome f\t7\tVolgare\tmerda",
+        ]);
+        Assert.Equal(4, up.Units!.Count);
+        var normali = up.Units.Where(u => u.Text is "essere" or "avere").Select(u => u.Priority);
+        var volgari = up.Units.Where(u => u.Text is "cazzo" or "merda").Select(u => u.Priority);
+        Assert.True(normali.Min() > volgari.Max());
+        Assert.True(up.Units.Single(u => u.Text == "cazzo").Priority > up.Units.Single(u => u.Text == "merda").Priority);   // l'ordine fra loro resta
     }
 }

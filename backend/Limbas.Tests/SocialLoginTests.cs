@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using System.Web;
 
 namespace Limbas.Tests;
@@ -320,14 +321,14 @@ public class SocialLoginTests : IAsyncLifetime
     [Fact]
     public async Task Con_email_verificata_si_collega_all_utente_esistente_senza_crearne_un_altro()
     {
-        var email = Email(); var id = Guid.NewGuid();
+        var email = $"social.{Guid.NewGuid():N}@gmail.com"; var id = Guid.NewGuid();
         await using (var db = _pg.NewDb())
         {
             db.Users.Add(new User { Id = id, Email = email, CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow, Nickname = "Gavina", ConsentAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
         }
         var f = await Start("google", "/revisione/");
-        var res = await Callback(f, Code(f, Sub(), email.ToUpperInvariant().Replace("@ESEMPIO.IT", "@esempio.it")));
+        var res = await Callback(f, Code(f, Sub(), email.ToUpperInvariant().Replace("@GMAIL.COM", "@gmail.com")));
         Assert.Equal($"{Web}/revisione/", Where(res));
         await using var db2 = _pg.NewDb();
         Assert.Equal(1, await db2.Users.CountAsync(u => u.NormalizedEmail == email));
@@ -337,7 +338,7 @@ public class SocialLoginTests : IAsyncLifetime
     [Fact]
     public async Task Utente_mai_confermato_si_collega_ma_sessioni_e_link_pendenti_vengono_invalidati()
     {
-        var email = Email(); var id = Guid.NewGuid();
+        var email = $"social.{Guid.NewGuid():N}@gmail.com"; var id = Guid.NewGuid();
         await using (var db = _pg.NewDb())
         {
             db.Users.Add(new User { Id = id, Email = email, CreatedAt = DateTimeOffset.UtcNow });
@@ -391,16 +392,104 @@ public class SocialLoginTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Il_primo_amministratore_da_Admin_Email_entra_con_google_come_utente_gia_creato()
+    public async Task Il_primo_amministratore_da_Admin_Email_entra_con_apple_come_utente_gia_creato()
     {
         var email = Email();
         var config = Config(); config["Admin:Email"] = email;
         using var f2 = Factory(config);
-        var f = await Start("google", f: f2);
-        var res = await Callback(f, Code(f, Sub(), email));
+        var f = await Start("apple", f: f2);       // Apple verifica il possesso: può collegarsi all'utente creato dall'avvio
+        var res = await Callback(f, Code(f, Sub(), email, "true"));
         Assert.NotNull(SessionCookie(res));
         await using var db = _pg.NewDb();
         Assert.True((await db.Users.SingleAsync(u => u.NormalizedEmail == email)).IsAdmin);
+    }
+
+    [Fact]
+    public async Task Google_non_collega_un_utente_esistente_se_l_email_non_e_gmail_ne_di_un_dominio_gestito()
+    {
+        var email = Email(); var id = Guid.NewGuid();
+        await using (var db = _pg.NewDb())
+        {
+            db.Users.Add(new User { Id = id, Email = email, CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        var f = await Start("google");
+        await AssertErrore(await Callback(f, Code(f, Sub(), email)), "usa_email");
+        await using (var db = _pg.NewDb()) Assert.False(await db.ExternalLogins.AnyAsync(l => l.UserId == id));
+
+        // con il claim `hd` (dominio gestito) invece sì
+        var g = await Start("google");
+        Assert.NotNull(SessionCookie(await Callback(g, Code(g, Sub(), email, tweak: c => c with { Hd = "esempio.it" }))));
+        await using var db2 = _pg.NewDb();
+        Assert.Single(await db2.ExternalLogins.Where(l => l.UserId == id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task Google_crea_comunque_un_utente_nuovo_con_email_di_qualunque_dominio_e_gmail_non_equivale_a_googlemail()
+    {
+        var f = await Start("google"); var altro = Email();
+        Assert.NotNull(SessionCookie(await Callback(f, Code(f, Sub(), altro))));
+
+        var nome = $"social.{Guid.NewGuid():N}"; var id = Guid.NewGuid();
+        await using (var db = _pg.NewDb())
+        {
+            db.Users.Add(new User { Id = id, Email = nome + "@gmail.com", CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        var g = await Start("google");
+        Assert.NotNull(SessionCookie(await Callback(g, Code(g, Sub(), nome + "@googlemail.com"))));     // utente diverso, nessuna equivalenza
+        await using var db2 = _pg.NewDb();
+        Assert.False(await db2.ExternalLogins.AnyAsync(l => l.UserId == id));
+        Assert.True(await db2.Users.AnyAsync(u => u.NormalizedEmail == nome + "@googlemail.com"));
+    }
+
+    [Fact]
+    public async Task Il_timeout_del_provider_e_non_riuscito_e_non_un_500()
+    {
+        using var lenta = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment("Development");
+            b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(Config()));
+            b.ConfigureServices(s => s.AddHttpClient(OidcClient.HttpClientName, c => c.Timeout = TimeSpan.FromMilliseconds(300)));
+        });
+        _fake.TokenDelay = TimeSpan.FromSeconds(3);
+        try
+        {
+            var f = await Start("google", f: lenta);
+            var req = new HttpRequestMessage(HttpMethod.Get, $"/v1/auth/google/callback?code={Code(f, Sub(), Email())}&state={f.State}") { Headers = { { "Cookie", CookieValue(f) } } };
+            await AssertErrore(await NewClient(lenta).SendAsync(req), "non_riuscito");
+        }
+        finally { _fake.TokenDelay = TimeSpan.Zero; }
+    }
+
+    [Fact]
+    public async Task Start_ha_un_limite_suo_e_i_callback_e_il_link_via_email_non_lo_consumano()
+    {
+        var config = Config(); config["RateLimits:SocialStartPerHour"] = "2"; config["RateLimits:AuthPerHour"] = "2";
+        using var f = Factory(config);
+        var c = NewClient(f);
+        for (var i = 0; i < 2; i++) Assert.Equal(HttpStatusCode.Redirect, (await c.GetAsync("/v1/auth/google/start")).StatusCode);
+        var oltre = await c.GetAsync("/v1/auth/google/start");
+        Assert.Equal(HttpStatusCode.Redirect, oltre.StatusCode);
+        Assert.Equal($"{Web}/entra/?errore=troppi_tentativi", oltre.Headers.Location!.ToString());
+
+        // nessun limite sui callback (5 > 2) e il secchio del link via email è intatto
+        for (var i = 0; i < 5; i++)
+        {
+            var r = await c.GetAsync("/v1/auth/google/callback?code=x&state=y");
+            Assert.StartsWith($"{Web}/entra/?errore=non_riuscito", r.Headers.Location!.ToString());
+        }
+        var link = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/link") { Content = JsonContent.Create(new { email = Email() }), Headers = { { "Origin", Web } } };
+        Assert.Equal(HttpStatusCode.Accepted, (await c.SendAsync(link)).StatusCode);
+    }
+
+    [Fact]
+    public void Authority_vuota_vale_come_assente_anche_in_produzione()
+    {
+        var config = Config();
+        config["Auth:Google:Authority"] = ""; config["Auth:Apple:Authority"] = "  ";
+        using var prod = Factory(config, "Production");
+        Assert.Equal(HttpStatusCode.OK, prod.CreateClient().GetAsync("/v1/auth/providers").Result.StatusCode);
     }
 
     // ---- next, origin, cancellazione -------------------------------------------------------------

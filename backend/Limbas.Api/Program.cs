@@ -27,6 +27,22 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy(SocialEndpoints.StartPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = int.TryParse(builder.Configuration["RateLimits:SocialStartPerHour"], out var n) ? n : 200,
+            Window = TimeSpan.FromHours(1),
+        }));
+    // L'avvio dell'accesso social è una navigazione del browser: oltre il limite si torna alla pagina di accesso, non a un 429 nudo.
+    o.OnRejected = (ctx, _) =>
+    {
+        if (ctx.HttpContext.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName == SocialEndpoints.StartPolicy)
+        {
+            ctx.HttpContext.Response.Redirect((ctx.HttpContext.RequestServices.GetRequiredService<IConfiguration>()["Web:BaseUrl"] ?? "http://limbas.localhost").TrimEnd('/') + "/entra/?errore=troppi_tentativi");
+        }
+        return ValueTask.CompletedTask;
+    };
     o.AddPolicy("auth-link", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions

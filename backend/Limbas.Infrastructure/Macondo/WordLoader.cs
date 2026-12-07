@@ -42,7 +42,9 @@ public class WordLoader(LimbasDb db, SourceImporter importer)
             var r = rows[i];
             if (r.Length < 3 || string.IsNullOrWhiteSpace(r[1]) || string.IsNullOrWhiteSpace(r[2]))
                 throw new SourceException("invalid_payload", new[] { $"riga {i + 2}: lemma o categoria mancante" });
-            units.Add(new SourceUnit(r[1].Trim(), r[2].Trim(), SectionOf(r[2]), null, rows.Count - i, []));
+            // Le parole con nota «volgare» si caricano come le altre ma in fondo: priorità sotto lo zero, sotto ogni altra (che parte da 1).
+            var volgare = r.Length > 4 && r[4].Trim().Equals("volgare", StringComparison.OrdinalIgnoreCase);
+            units.Add(new SourceUnit(r[1].Trim(), r[2].Trim(), SectionOf(r[2]), null, volgare ? -i : rows.Count - i, []));
         }
         // La revisione cambia solo se cambia l'elenco.
         var revision = "lemmi-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines)))).ToLowerInvariant()[..12];

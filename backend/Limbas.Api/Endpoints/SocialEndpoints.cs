@@ -6,6 +6,9 @@ namespace Limbas.Api.Endpoints;
 /// <summary>Accesso con Google e Apple (authorization code lato server). Dal browser l'API sta sotto /api: Caddy lo toglie.</summary>
 public static class SocialEndpoints
 {
+    /// <summary>Solo l'avvio ha un limite (per IP, a parte da quello del link via email): i callback li chiama il provider, e lo state li protegge già.</summary>
+    public const string StartPolicy = "social-start";
+
     private static string CookieName(string provider) => "limbas_oidc_" + provider;
 
     public static void MapSocial(this IEndpointRouteBuilder app)
@@ -18,21 +21,21 @@ public static class SocialEndpoints
             if (!social.Providers.TryGetValue(provider, out var p)) return Results.NotFound();
             SocialStart start;
             try { start = await svc.StartAsync(p, next, ct); }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (!ct.IsCancellationRequested)       // compreso il timeout di HttpClient
             {
                 ctx.RequestServices.GetRequiredService<ILogger<SocialLoginService>>().LogWarning("Avvio accesso {Provider} non riuscito: {Tipo}", provider, e.GetType().Name);
                 return Redirect(config, "/entra/?errore=non_riuscito");
             }
             ctx.Response.Cookies.Append(CookieName(provider), start.Binding, CookieFor(ctx, p, SocialLoginService.FlowLifetime));
             return Results.Redirect(start.Url);
-        }).RequireRateLimiting("auth-link");
+        }).RequireRateLimiting(StartPolicy);
 
         app.MapGet("/v1/auth/{provider}/callback", async (string provider, HttpContext ctx, SocialConfig social, SocialLoginService svc, IConfiguration config, CancellationToken ct) =>
         {
             if (provider != "google" || !social.Providers.TryGetValue(provider, out var p)) return Results.NotFound();
             var q = ctx.Request.Query;
             return await Finish(ctx, svc, config, p, q["state"], q["code"], q["error"], ct);
-        }).RequireRateLimiting("auth-link");
+        });
 
         // Il form_post di Apple è un POST fra siti: l'Origin non c'è (esente nel middleware), la difesa è lo state legato al cookie.
         app.MapPost("/v1/auth/{provider}/callback", async (string provider, HttpContext ctx, SocialConfig social, SocialLoginService svc, IConfiguration config, CancellationToken ct) =>
@@ -41,7 +44,7 @@ public static class SocialEndpoints
             if (!ctx.Request.HasFormContentType) return Redirect(config, "/entra/?errore=non_riuscito");
             var f = await ctx.Request.ReadFormAsync(ct);
             return await Finish(ctx, svc, config, p, f["state"], f["code"], f["error"], ct);
-        }).RequireRateLimiting("auth-link");
+        });
     }
 
     private static async Task<IResult> Finish(HttpContext ctx, SocialLoginService svc, IConfiguration config, SocialProvider p,

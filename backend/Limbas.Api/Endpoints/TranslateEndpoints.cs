@@ -71,8 +71,13 @@ public static class TranslateEndpoints
                 && !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.AuthorId == user.Id
                     && (p.Status == ProposalStatus.Pending || (variants && p.Status == ProposalStatus.Approved)))
                 // D12: se ha già detto «Va bene così» a una proposta di questa frase, non la rivede
+                // (con le varianti anche se la proposta sostenuta è poi stata approvata o messa da parte)
                 && !db.Supports.Any(sp => sp.UserId == user.Id && db.Proposals.Any(p => p.Id == sp.ProposalId
-                    && p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending)));
+                    && p.UnitId == u.Id && p.LanguageCode == language
+                    && (p.Status == ProposalStatus.Pending || (variants && (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Superseded)))))
+                // con le varianti, chi ha scritto una proposta che un curatore ha corretto e approvato non la rivede
+                && !(variants && db.Proposals.Any(c => c.UnitId == u.Id && c.LanguageCode == language && c.Status == ProposalStatus.Approved
+                    && db.Proposals.Any(o => o.Id == c.OriginalProposalId && o.AuthorId == user.Id))));
             var notSkipped = candidates.Where(u => !db.Skips.Any(s => s.UnitId == u.Id && s.LanguageCode == language && s.UserId == user.Id));
 
             var remaining = await notSkipped.CountAsync(ct);
@@ -142,8 +147,13 @@ public static class TranslateEndpoints
                 if (place.Length == 0) place = null;
             }
 
+            // Con le varianti il confronto non distingue le maiuscole (testo e luogo).
+            var lowerText = check.Normalized.ToLower();
+            var lowerPlace = place?.ToLower();
             var duplicate = await db.Proposals.AsNoTracking().Where(p => p.UnitId == id && p.LanguageCode == lang.Code
-                && p.Text == check.Normalized && p.Place == place && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved))
+                && (variants ? p.Text.ToLower() == lowerText && (p.Place == null ? lowerPlace == null : p.Place.ToLower() == lowerPlace)
+                             : p.Text == check.Normalized && p.Place == place)
+                && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved))
                 .Select(p => (Guid?)p.Id).FirstOrDefaultAsync(ct);
             if (duplicate is not null) return Results.Json(new { error = "already_proposed", proposalId = duplicate }, statusCode: 409);
 
