@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Ciò che la revisione mostra in più per «Frasi e proverbi» (mockup 9). Solo createElement e textContent.
-import { $, mk, nomeLingua } from './staff';
+import { $, mk } from './staff';
 import { tastoVoce } from './ascolta';
 import { COLORE_LINGUA } from './lingue';
 import { TIPO } from './frasi';
@@ -43,7 +43,7 @@ export function simili(ul: HTMLElement, d: DettoInCoda) {
   const tutti = [...new Map([...d.suggested, ...d.similar].map((v) => [v.id, v])).values()];
   ul.replaceChildren(...tutti.map((v) => {
     const li = mk('li', '', mk('b', '', v.text), ...v.voices.map((s) => tastoVoce(s.id, s.place)));
-    li.append(mk('span', '', [v.voices.length ? '' : v.place, nomeLingua(v.language), v.source === 'book' ? 'letto' : 'sentito in famiglia o in paese'].filter(Boolean).join(' · ')));
+    li.append(mk('span', '', [v.voices.length ? '' : v.place, v.source === 'book' ? 'letto' : 'sentito in famiglia o in paese'].filter(Boolean).join(' · ')));
     li.style.setProperty('--c', COLORE_LINGUA[v.language] ?? '#6B655C');
     return li;
   }));

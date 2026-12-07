@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* «Frasi e proverbi»: misure del mockup approvato (docs/Da fare/2026-12-07-frasari/mockup). */
-.frasi { padding-top: 36px; padding-bottom: 40px; --carta: #F7F4EE; --carta-chiara: #FCFAF5; --inchiostro: #1C1A17; --testo: #3A362F; --grigio: #6B655C; --grigio-chiaro: #9A9184;
+.wrap.frasi { padding-top: 36px; padding-bottom: 40px; }
+.frasi { --carta: #F7F4EE; --carta-chiara: #FCFAF5; --inchiostro: #1C1A17; --testo: #3A362F; --grigio: #6B655C; --grigio-chiaro: #9A9184;
   --linea: #DFD8CD; --linea-chiara: #E4DED4; --terra: #A9522C; --rosso: #A2331E; --serif: 'Bodoni Moda', Didot, Georgia, serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace; }
 .frasi button, .frasi select, .frasi input { font-family: inherit; }
 .frasi button { cursor: pointer; }
@@ -87,7 +88,7 @@
 .frasi .forme { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); }
 .frasi .forme > li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; padding: 12px 0; border-bottom: 1px solid var(--linea); min-height: 67px; }
 .frasi .forme .f { font-family: var(--mono); font-weight: 400; font-size: 17px; color: var(--c); overflow-wrap: anywhere; min-width: 0; }
-.frasi .forme .voci { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.frasi .forme .voci { display: flex; flex-wrap: wrap; gap: 0 18px; margin-left: 0; }
 .frasi .forme .dx { margin-left: auto; display: flex; align-items: center; gap: 14px; }
 .frasi .forme .senza { font-size: 14px; color: var(--grigio-chiaro); }
 .frasi .piccoli { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 6px; }
@@ -101,7 +102,7 @@
 .frasi .grazie p.nota-cur { font-size: 13px; color: var(--grigio-chiaro); }
 
 @media (max-width: 860px) {
-  .frasi { padding-top: 20px; }
+  .wrap.frasi { padding-top: 20px; }
   .frasi .el > li { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 16px 0; }
   .frasi .el .dx { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 16px; }
   .frasi .el .loc { font-size: 17px; }

@@ -59,6 +59,7 @@ const navItems = [
     .utente-nome { max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
     .utente-tondo { flex-shrink:0; width:26px; height:26px; border-radius:50%; background:#6E7331; color:#F7F4EE; display:inline-flex; align-items:center; justify-content:center; font-size:12px; }
     #menu-tel { display:none; width:44px; height:44px; align-items:center; justify-content:center; border:none; background:transparent; cursor:pointer; margin-right:-10px; }
+    #menu-tel[aria-expanded="false"] .menu-chiudi, #menu-tel[aria-expanded="true"] .menu-apri { display:none; }
     #menu-pannello { border-top:1px solid #DFD8CD; background:#F7F4EE; }
     #menu-pannello a { display:flex; align-items:center; min-height:48px; font-size:15px; color:#1C1A17; border-bottom:1px solid #E4DED4; }
     #menu-pannello a.nuova::after { content:'nuova'; margin-left:10px; font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:#A9522C; }
@@ -100,7 +101,8 @@ const navItems = [
         </span>
         <a id="user-slot" class="utente" href="/entra/">Entra</a>
         <button id="menu-tel" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu-pannello">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1A17" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          <svg class="menu-apri" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1A17" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          <svg class="menu-chiudi" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1A17" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
         </button>
       </nav>
     </div>
