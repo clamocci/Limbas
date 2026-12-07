@@ -110,7 +110,7 @@ import '../../styles/traduci.css';
     // Dopo l'accesso si torna dove si era: solo percorsi interni del sito.
     const params = new URLSearchParams(location.search);
     const rawNext = params.get('next') ?? '';
-    const next = safeNext(rawNext, '/traduci/frase/?lingua=sdc');
+    const next = safeNext(rawNext, '/');
 
     let email = '';
     const err = (id: string, msg: string) => { const e = $(id); e.textContent = msg; e.hidden = !msg; };
