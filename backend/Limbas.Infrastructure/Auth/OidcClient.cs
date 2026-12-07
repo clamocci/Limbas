@@ -40,6 +40,9 @@ public sealed class OidcClient(IHttpClientFactory http, TimeProvider clock)
         // (Macondo è nostro: vale l'issuer che dichiara, e in locale può avere un indirizzo diverso da quello di lettura.)
         if (p.StrictIssuer && !string.Equals(cfg.Issuer?.TrimEnd('/'), p.Authority, StringComparison.Ordinal))
             throw new InvalidOperationException("issuer_mismatch");
+        // Fuori da Development e Test (AuthorityOverridden falso) ogni endpoint del discovery dev'essere https.
+        if (!p.AuthorityOverridden && new[] { cfg.AuthorizationEndpoint, cfg.TokenEndpoint, cfg.JwksUri }.Any(e => !e.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("endpoint_not_https");
         return cfg;
     }
 

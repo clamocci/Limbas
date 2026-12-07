@@ -109,12 +109,12 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
 
     /// <summary>
     /// Collegare un accesso a un utente Limbas già esistente per email vale solo se il provider garantisce chi possiede l'indirizzo.
-    /// Google no per un indirizzo qualunque (un account Google può portare l'email di un altro dominio): solo @gmail.com / @googlemail.com
-    /// (esattamente, senza equivalenze fra i due) o un dominio gestito (`hd`). Gli altri provider verificano il possesso.
+    /// Apple sì (email verificata, anche il relay). Google solo per @gmail.com / @googlemail.com (esattamente, senza equivalenze) o un dominio gestito (`hd`).
+    /// Macondo no: la sua email verificata non prova che sia anche l'account Limbas. Il divieto vale per gli utenti già confermati: chi non ha mai confermato l'indirizzo non ha un proprietario da difendere.
     /// </summary>
     public static bool CanLinkExisting(string provider, string? verifiedEmail, bool hosted) =>
-        provider != "google" || hosted
-        || (verifiedEmail is not null && verifiedEmail[(verifiedEmail.LastIndexOf('@') + 1)..] is "gmail.com" or "googlemail.com");
+        provider == "apple" || (provider == "google" && hosted)
+        || (provider == "google" && verifiedEmail is not null && verifiedEmail[(verifiedEmail.LastIndexOf('@') + 1)..] is "gmail.com" or "googlemail.com");
 
     private static SocialOutcome Fail(string code, string? next) => new(null, code, next, false);
 
@@ -136,7 +136,7 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
                 user = new User { Id = Guid.NewGuid(), Email = verifiedEmail, CreatedAt = now, EmailConfirmedAt = now };
                 db.Users.Add(user);
             }
-            else if (!canLinkExisting) return (null, "usa_email");
+            else if (!canLinkExisting && user.EmailConfirmedAt is not null) return (null, "usa_email");     // un account già confermato non si aggancia: chi lo possiede entra con il link via email
             else if (user.EmailConfirmedAt is null)
             {
                 // Pre-hijacking: chi aveva chiesto un link per questo indirizzo non deve restare in gioco.

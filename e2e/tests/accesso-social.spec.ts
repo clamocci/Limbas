@@ -54,6 +54,12 @@ test('un indirizzo già registrato col link via email si collega all\'utente esi
   await viaProvider(page, 'apple', email);      // altro provider, stessa email verificata: stesso utente, profilo già completo
   await expect(page).toHaveURL(/\/traduci\//);
   expect((await (await page.request.get('/api/v1/me')).json()).email).toBe(email);
+
+  // Macondo non aggancia un account già confermato: chi lo possiede entra con il link via email.
+  await context.clearCookies();
+  await viaProvider(page, 'macondo', email);
+  await expect(page).toHaveURL(/\/entra\/\?errore=usa_email/);
+  expect((await page.request.get('/api/v1/me')).status()).toBe(401);
 });
 
 test('l\'elenco dei provider mostra Google e Apple col doppio acceso', async ({ request }) => {

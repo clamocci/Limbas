@@ -489,6 +489,46 @@ public class SocialLoginTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Accepted, (await c.SendAsync(link)).StatusCode);
     }
 
+    private sealed class Env(string name) : Microsoft.Extensions.Hosting.IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = name;
+        public string ApplicationName { get; set; } = "t";
+        public string ContentRootPath { get; set; } = "/";
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = null!;
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("/")]
+    public void Authority_vuota_usa_gli_indirizzi_veri_di_Google_e_Apple_cioe_l_authorize_va_ai_provider_veri(string vuota)
+    {
+        var cfg = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Auth:Google:ClientId"] = "g", ["Auth:Google:ClientSecret"] = "s", ["Auth:Google:Authority"] = vuota,
+            ["Auth:Apple:ClientId"] = "a", ["Auth:Apple:TeamId"] = "T", ["Auth:Apple:KeyId"] = "K", ["Auth:Apple:PrivateKey"] = _applePem, ["Auth:Apple:Authority"] = vuota,
+        }).Build();
+        foreach (var env in new[] { "Production", "Development" })
+        {
+            var p = new SocialConfig(cfg, new Env(env)).Providers;
+            Assert.Equal("https://accounts.google.com", p["google"].Authority);        // il discovery di qui dà l'authorize su accounts.google.com
+            Assert.Equal("https://appleid.apple.com", p["apple"].Authority);
+            Assert.False(p["google"].AuthorityOverridden);
+        }
+    }
+
+    [Fact]
+    public void L_issuer_di_Macondo_e_quello_dichiarato_solo_in_Development_e_Test_e_in_produzione_deve_coincidere()
+    {
+        var cfg = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Auth:Macondo:ClientId"] = "m", ["Auth:Macondo:ClientSecret"] = "s", ["Auth:Macondo:Authority"] = "https://macondo.example",
+        }).Build();
+        Assert.True(new SocialConfig(cfg, new Env("Production")).Providers["macondo"].StrictIssuer);
+        Assert.False(new SocialConfig(cfg, new Env("Development")).Providers["macondo"].StrictIssuer);
+        Assert.False(new SocialConfig(cfg, new Env("Test")).Providers["macondo"].StrictIssuer);
+    }
+
     [Fact]
     public void Authority_vuota_vale_come_assente_anche_in_produzione()
     {
@@ -523,7 +563,7 @@ public class SocialLoginTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Macondo_collega_un_utente_esistente_per_email_di_qualunque_dominio_ma_non_se_non_verificata()
+    public async Task Macondo_non_aggancia_un_utente_gia_confermato_ma_si_collega_a_uno_mai_confermato_e_crea_il_nuovo()
     {
         var email = Email(); var id = Guid.NewGuid();
         await using (var db = _pg.NewDb())
@@ -534,10 +574,27 @@ public class SocialLoginTests : IAsyncLifetime
         var n = await Start("macondo");
         await AssertErrore(await Callback(n, Code(n, Sub(), email, verified: false)), "email_mancante");
         var f = await Start("macondo");
-        Assert.NotNull(SessionCookie(await Callback(f, Code(f, Sub(), email))));
-        await using var db2 = _pg.NewDb();
-        Assert.Single(await db2.ExternalLogins.Where(l => l.UserId == id && l.Provider == "macondo").ToListAsync());
-        Assert.Equal(1, await db2.Users.CountAsync(u => u.NormalizedEmail == email));
+        await AssertErrore(await Callback(f, Code(f, Sub(), email)), "usa_email");
+        await using (var db2 = _pg.NewDb()) Assert.False(await db2.ExternalLogins.AnyAsync(l => l.UserId == id));
+
+        // mai confermato: nessun proprietario da difendere, si collega (e sessioni e link pendenti saltano)
+        var libero = Email(); var idLibero = Guid.NewGuid();
+        await using (var db3 = _pg.NewDb())
+        {
+            db3.Users.Add(new User { Id = idLibero, Email = libero, CreatedAt = DateTimeOffset.UtcNow });
+            await db3.SaveChangesAsync();
+        }
+        var g = await Start("macondo");
+        Assert.NotNull(SessionCookie(await Callback(g, Code(g, Sub(), libero))));
+        await using var db4 = _pg.NewDb();
+        Assert.Single(await db4.ExternalLogins.Where(l => l.UserId == idLibero && l.Provider == "macondo").ToListAsync());
+
+        // account nuovo, e poi (macondo, subject) noto: sempre ammessi
+        var sub = Sub(); var nuovo = Email();
+        var h = await Start("macondo");
+        Assert.NotNull(SessionCookie(await Callback(h, Code(h, sub, nuovo))));
+        var i = await Start("macondo");
+        Assert.NotNull(SessionCookie(await Callback(i, Code(i, sub, null))));
     }
 
     [Fact]
