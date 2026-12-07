@@ -86,7 +86,9 @@ public static class PublicEndpoints
 
             var ids = found.Take(q.Length > 0 ? SearchMax : LetterMax).Select(e => e.Id).ToList();
             Cache(ctx);
-            return Results.Ok(new { results = await Entries(db, ids, VoiceEndpoints.Published(config), ct), total = found.Count });
+            // La ricerca per testo trova anche i modi di dire e i proverbi, nel testo e nel significato.
+            var sayings = q.Length > 0 ? await PhraseEndpoints.SearchSayings(db, cache, config, Fold(q), ct) : [];
+            return Results.Ok(new { results = await Entries(db, ids, VoiceEndpoints.Published(config), ct), total = found.Count, sayings });
         });
 
         // La pagina di una parola: tutte le sue categorie, ciascuna con le forme approvate (anche nessuna).
@@ -143,14 +145,15 @@ public static class PublicEndpoints
     {
         cache.Remove(IndexKey);
         cache.Remove(HomeKey(now));
+        cache.Remove(PhraseEndpoints.CacheKey);
     }
 
     private static IResult Invalid() => Results.BadRequest(new { error = "invalid_query" });
 
-    private static void Cache(HttpContext ctx) => ctx.Response.Headers.CacheControl = "public, max-age=60";
+    internal static void Cache(HttpContext ctx) => ctx.Response.Headers.CacheControl = "public, max-age=60";
 
     /// <summary>In cache in memoria per `Public:CacheSeconds` (scadenza assoluta); con 0 si legge sempre dal database.</summary>
-    private static async Task<T> Cached<T>(IMemoryCache cache, IConfiguration config, string key, Func<Task<T>> load)
+    internal static async Task<T> Cached<T>(IMemoryCache cache, IConfiguration config, string key, Func<Task<T>> load)
     {
         var seconds = int.TryParse(config["Public:CacheSeconds"], out var s) ? s : CacheSecondsDefault;
         if (seconds <= 0) return await load();

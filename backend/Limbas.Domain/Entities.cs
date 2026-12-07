@@ -112,6 +112,10 @@ public static class StaffActionKinds
     public const string VoiceRemoved = "voice_removed";
     public const string FormRemoved = "form_removed";
     public const string ReportsClosed = "reports_closed";
+    public const string PhraseAdded = "phrase_added";
+    public const string PhraseRemoved = "phrase_removed";
+    public const string PermissionAdded = "permission_added";
+    public const string PermissionRemoved = "permission_removed";
 }
 
 /// <summary>

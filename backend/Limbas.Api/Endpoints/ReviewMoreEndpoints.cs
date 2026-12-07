@@ -48,13 +48,19 @@ public static partial class ReviewEndpoints
                                    where x.ClosedAt == null && mine.Contains(p.LanguageCode)
                                    select new { p.LanguageCode, x.ProposalId, x.RecordingId }).Distinct().ToListAsync(ct))
                 .GroupBy(x => x.LanguageCode).ToDictionary(g => g.Key, g => g.Count());
+            // Quante delle attese sono di «Frasi e proverbi».
+            var phrases = (await db.Proposals.AsNoTracking()
+                    .Where(p => mine.Contains(p.LanguageCode) && p.Status == ProposalStatus.Pending && db.Units.Any(u => u.Id == p.UnitId && u.Active
+                        && (u.ProjectId == PhraseProjects.SayingsId || u.ProjectId == PhraseProjects.DailyId)))
+                    .GroupBy(p => p.LanguageCode).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct))
+                .ToDictionary(g => g.Key, g => g.Count);
             return Results.Ok(new
             {
                 decidedToday = decided,
                 languages = mine.Select(code =>
                 {
                     var w = waiting.FirstOrDefault(x => x.Key == code);
-                    return new { code, pending = w?.Count ?? 0, oldest = w?.Oldest, reports = reported.GetValueOrDefault(code) };
+                    return new { code, pending = w?.Count ?? 0, oldest = w?.Oldest, reports = reported.GetValueOrDefault(code), phrases = phrases.GetValueOrDefault(code) };
                 }),
             });
         });
@@ -116,6 +122,7 @@ public static partial class ReviewEndpoints
             var places = await scope.Where(p => p.Place != null).Select(p => p.Place!).Distinct().OrderBy(x => x).ToListAsync(ct);
             var shared = await db.AnotherCuratorAsync(user!.Id, language, ct);
             var pageIds = page.Select(p => p.Id).ToList();
+            var meant = await db.Sayings.AsNoTracking().Where(d => pageIds.Contains(d.ProposalId)).ToDictionaryAsync(d => d.ProposalId, d => d.Meaning, ct);
             var recorded = await db.Recordings.AsNoTracking().Where(r => pageIds.Contains(r.ProposalId) || pageIds.Contains(r.SubmittedProposalId))
                 .OrderByDescending(r => r.CreatedAt).ToListAsync(ct);
 
@@ -138,7 +145,7 @@ public static partial class ReviewEndpoints
                     return new
                     {
                         id = p.Id, text = p.Text, place = p.Place, createdAt = p.CreatedAt, decidedAt = p.DecidedAt,
-                        unitText = u.Text, context = u.Context, section = u.Section, project = u.Slug, allowsVariants = u.AllowsVariants,
+                        unitText = meant.GetValueOrDefault(p.Id, u.Text), context = PhraseProjects.Context(u.Slug, u.Context), section = u.Section, project = u.Slug, allowsVariants = u.AllowsVariants,
                         fromImport = p.Origin == ProposalOrigin.Import,
                         // «Fonte scritta» solo ciò che è entrato già approvato: le frasi dell'app in attesa (o decise) sono dell'app.
                         fromSource = p.Origin == ProposalOrigin.Import && p.CuratorId == null && p.Status == ProposalStatus.Approved,
@@ -198,6 +205,7 @@ public static partial class ReviewEndpoints
                     if (Guid.TryParse(reason[MovedPrefix.Length..], out var origin)) contexts.TryGetValue(origin, out from);
                 }
                 else if (reason.StartsWith(VoicePrefix, StringComparison.Ordinal)) what = "voice_added";
+                else if (reason.StartsWith(JoinedPrefix, StringComparison.Ordinal)) what = "joined";
                 else if (e.ToStatus == ProposalStatus.Removed) what = "removed";
                 else if (reason == "annullata") what = e.ToStatus == ProposalStatus.Withdrawn ? "correction_undone" : "undone";
                 else if (e.ToStatus == ProposalStatus.Pending) what = p.Origin == ProposalOrigin.Import ? "in_app" : "proposed";
@@ -251,15 +259,19 @@ public static partial class ReviewEndpoints
             var live = byId.Values.Where(p => p.Status == ProposalStatus.Approved).OrderByDescending(p => p.DecidedAt).FirstOrDefault();
             var shared = await db.AnotherCuratorAsync(user!.Id, target.LanguageCode, ct);
             var rootAuthor = live is null ? null : live.OriginalProposalId is { } r && byId.TryGetValue(r, out var root) ? root.AuthorId : live.AuthorId;
+            var isSaying = project.Slug == PhraseProjects.Sayings;
+            var shownId = live?.Id ?? target.Id;
+            var meaning = isSaying ? await db.Sayings.Where(d => d.ProposalId == shownId).Select(d => d.Meaning).SingleOrDefaultAsync(ct) : null;
             return Results.Ok(new
             {
                 language = target.LanguageCode,
                 text = live?.Text ?? target.Text,
                 unit = new
                 {
-                    id = unit.Id, text = unit.Text, context = unit.Context, section = unit.Section, project = project.Slug, allowsVariants = project.AllowsVariants,
+                    id = unit.Id, text = meaning ?? unit.Text, context = PhraseProjects.Context(project.Slug, unit.Context), section = unit.Section,
+                    project = project.Slug, allowsVariants = project.AllowsVariants,
                     example = project.AllowsVariants ? Examples.Find(unit.Text, unit.Context) : null,
-                    meanings = project.AllowsVariants ? await OtherMeanings(db, unit, ct) : [],
+                    meanings = project.AllowsVariants && !isSaying ? await OtherMeanings(db, unit, ct) : [],
                 },
                 approved,
                 approvedId = live?.Id,
@@ -281,7 +293,8 @@ public static partial class ReviewEndpoints
             if (error is not null) return error;
             if (proposal!.Status != ProposalStatus.Approved) return Results.Json(new { error = "not_approved" }, statusCode: 409);
             var unit = await db.Units.AsNoTracking().SingleAsync(u => u.Id == proposal.UnitId, ct);
-            var check = TextRules.For(proposal.IsVariant, unit.Text, req.Text ?? "");
+            var slug = (await TextAndProject(db, unit.Id, ct)).Slug;
+            var check = TextRules.For(slug, proposal.IsVariant, unit.Text, req.Text ?? "");
             if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
             if (check.Normalized == proposal.Text) return Results.Json(new { error = "unchanged" }, statusCode: 409);
             var now = clock.GetUtcNow();
@@ -328,6 +341,9 @@ public static partial class ReviewEndpoints
             for (var i = 0; i < rows.Count; i++)
             {
                 db.Proposals.Add(replacements[i]);
+                var oldId = rows[i].Id;
+                if (await db.Sayings.AsNoTracking().SingleOrDefaultAsync(d => d.ProposalId == oldId, ct) is { } detail)
+                    db.Sayings.Add(detail.For(replacements[i].Id));
                 db.ProposalEvents.Add(Event(replacements[i].Id, null, ProposalStatus.Approved, user!.Id, $"correzione:{rows[i].Id}", now));
             }
             var files = new List<string?>();
@@ -368,7 +384,8 @@ public static partial class ReviewEndpoints
             if (error is not null) return error;
             var unit = await db.Units.AsNoTracking().SingleAsync(u => u.Id == proposal!.UnitId, ct);
             var target = await db.Units.AsNoTracking().SingleOrDefaultAsync(u => u.Id == req.UnitId, ct);
-            if (!proposal!.IsVariant || target is null || !target.Active || target.Id == unit.Id || target.ProjectId != unit.ProjectId || target.Text != unit.Text)
+            // Un modo di dire non ha «altri significati»: due unità con lo stesso significato non sono la stessa parola.
+            if (!proposal!.IsVariant || unit.ProjectId == PhraseProjects.SayingsId || target is null || !target.Active || target.Id == unit.Id || target.ProjectId != unit.ProjectId || target.Text != unit.Text)
                 return Results.Json(new { error = "invalid_meaning" }, statusCode: 422);
             var language = proposal.LanguageCode;
             var now = clock.GetUtcNow();
