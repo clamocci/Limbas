@@ -74,7 +74,9 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
         {
             e.ToTable("projects");
             e.HasIndex(x => x.Slug).IsUnique();
-            e.HasData(new Project { Id = new Guid("00000000-0000-0000-0000-00000000a001"), Slug = "macondo", Name = "Macondo" });
+            e.HasData(
+                new Project { Id = new Guid("00000000-0000-0000-0000-00000000a001"), Slug = "macondo", Name = "Macondo" },
+                new Project { Id = new Guid("00000000-0000-0000-0000-00000000a002"), Slug = "archivio", Name = "Archivio delle parole", AllowsVariants = true });
         });
 
         b.Entity<Unit>(e =>
@@ -107,10 +109,11 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasOne<User>().WithMany().HasForeignKey(x => x.AuthorId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.CuratorId);
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.OriginalProposalId);
-            // Al massimo una proposta approvata per unità e lingua, imposto dal database.
+            e.Property(x => x.Place).HasMaxLength(80);
+            // Al massimo una proposta approvata per unità e lingua, imposto dal database (le varianti, dove più forme valgono insieme, ne restano fuori).
             e.HasIndex(x => new { x.UnitId, x.LanguageCode })
                 .IsUnique()
-                .HasFilter("\"Status\" = 'Approved'")
+                .HasFilter("\"Status\" = 'Approved' AND NOT \"IsVariant\"")
                 .HasDatabaseName("ux_proposals_one_approved");
             e.HasIndex(x => new { x.LanguageCode, x.Status });
         });

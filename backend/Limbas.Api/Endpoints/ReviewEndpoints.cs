@@ -18,7 +18,7 @@ public static class ReviewEndpoints
     public static void MapReview(this IEndpointRouteBuilder app)
     {
         // La coda, una frase alla volta. `exclude` = frasi saltate «decido dopo»; `q` = cerca nel testo delle proposte.
-        app.MapGet("/v1/review", async (string language, string? exclude, string? q, HttpContext ctx, AuthService auth,
+        app.MapGet("/v1/review", async (string language, string? exclude, string? q, string? project, HttpContext ctx, AuthService auth,
             LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
             var (user, error) = await Curator(ctx, auth, db, language, ct);
@@ -30,7 +30,8 @@ public static class ReviewEndpoints
             if (search.Length is > 0 and < 3) search = "";
 
             var pending = db.Proposals.AsNoTracking().Where(p => p.LanguageCode == language && p.Status == ProposalStatus.Pending
-                && db.Units.Any(u => u.Id == p.UnitId && u.Active)
+                && db.Units.Any(u => u.Id == p.UnitId && u.Active
+                    && (project == null || db.Projects.Any(pr => pr.Id == u.ProjectId && pr.Slug == project)))
                 && (search == "" || EF.Functions.ILike(p.Text, "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%")));
             var unitIds = pending.Select(p => p.UnitId).Distinct();
             var remaining = await unitIds.CountAsync(ct);
@@ -44,7 +45,7 @@ public static class ReviewEndpoints
             var since = clock.GetUtcNow().AddHours(-24);
             var decided = await db.ProposalEvents.CountAsync(e => e.ActorId == user!.Id
                 && (e.ToStatus == ProposalStatus.Approved || e.ToStatus == ProposalStatus.Rejected) && e.At > since, ct);
-            if (next is null) return Results.Ok(new { unit = (object?)null, proposals = Array.Empty<object>(), remaining, decidedToday = decided, finished = true });
+            if (next is null) return Results.Ok(new { unit = (object?)null, approved = Array.Empty<object>(), proposals = Array.Empty<object>(), remaining, decidedToday = decided, finished = true });
 
             var props = await db.Proposals.AsNoTracking()
                 .Where(p => p.UnitId == next.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending)
@@ -54,17 +55,20 @@ public static class ReviewEndpoints
             var people = await db.Users.AsNoTracking().Where(u => authors.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
             var supporters = await (from s in db.Supports.AsNoTracking() join u in db.Users on s.UserId equals u.Id
                                     where ids.Contains(s.ProposalId) select new { s.ProposalId, u.Nickname, u.ShowName }).ToListAsync(ct);
-            var current = await db.Proposals.AsNoTracking().Where(p => p.UnitId == next.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved)
-                .Select(p => p.Text).FirstOrDefaultAsync(ct);
+            var approved = await db.Proposals.AsNoTracking().Where(p => p.UnitId == next.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved)
+                .OrderBy(p => p.DecidedAt).ThenBy(p => p.Text).Select(p => new { text = p.Text, place = p.Place }).ToListAsync(ct);
+            var current = approved.Select(a => a.text).FirstOrDefault();
             var uses = await db.UnitKeys.CountAsync(k => k.UnitId == next.Id, ct);
+            var proj = await db.Projects.AsNoTracking().Where(pr => pr.Id == next.ProjectId).Select(pr => new { pr.Slug, pr.AllowsVariants }).SingleAsync(ct);
 
             return Results.Ok(new
             {
-                unit = new { id = next.Id, text = next.Text, context = next.Context, section = next.Section, note = next.Note, uses },
+                unit = new { id = next.Id, text = next.Text, context = next.Context, section = next.Section, note = next.Note, uses, project = proj.Slug, allowsVariants = proj.AllowsVariants },
                 currentApproved = current,
+                approved,
                 proposals = props.Select(p => new
                 {
-                    id = p.Id, text = p.Text, fromApp = p.Origin == ProposalOrigin.Import, createdAt = p.CreatedAt,
+                    id = p.Id, text = p.Text, place = p.Place, fromApp = p.Origin == ProposalOrigin.Import, createdAt = p.CreatedAt,
                     author = Display(p.AuthorId is { } a && people.TryGetValue(a, out var au) ? au : null),
                     supports = supporters.Count(s => s.ProposalId == p.Id),
                     supporters = supporters.Where(s => s.ProposalId == p.Id).Take(5).Select(s => s.ShowName && s.Nickname != null ? s.Nickname : "una persona"),
@@ -113,15 +117,17 @@ public static class ReviewEndpoints
                 {
                     Id = Guid.NewGuid(), UnitId = fresh.UnitId, LanguageCode = fresh.LanguageCode, Text = corrected,
                     AuthorId = user!.Id, Origin = ProposalOrigin.User, Status = ProposalStatus.Pending, CreatedAt = now,
-                    OriginalProposalId = fresh.Id,
+                    OriginalProposalId = fresh.Id, Place = fresh.Place, IsVariant = fresh.IsVariant,
                 };
                 db.Proposals.Add(approved);
                 await db.SaveChangesAsync(ct);
             }
 
             // Prima si toglie di mezzo ciò che c'era (l'indice permette una sola approvata), poi si approva.
+            // Con le varianti le altre restano dov'erano: si toglie solo l'originale che la correzione sostituisce.
+            var isVariant = fresh.IsVariant;
             var others = await db.Proposals.Where(p => p.UnitId == fresh.UnitId && p.LanguageCode == fresh.LanguageCode && p.Id != approved.Id
-                && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved)).ToListAsync(ct);
+                && (!isVariant ? (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved) : (p.Id == fresh.Id && p.Status == ProposalStatus.Pending))).ToListAsync(ct);
             foreach (var o in others)
             {
                 db.ProposalEvents.Add(Event(o.Id, o.Status, ProposalStatus.Superseded, user!.Id, $"scelta:{approved.Id}", now));
@@ -181,7 +187,7 @@ public static class ReviewEndpoints
 
             var was = p.Status;
             var decidedAt = p.DecidedAt!.Value;
-            if (was == ProposalStatus.Rejected && await db.Proposals.AnyAsync(x => x.UnitId == p.UnitId && x.LanguageCode == p.LanguageCode && x.Status == ProposalStatus.Approved, ct))
+            if (was == ProposalStatus.Rejected && !p.IsVariant && await db.Proposals.AnyAsync(x => x.UnitId == p.UnitId && x.LanguageCode == p.LanguageCode && x.Status == ProposalStatus.Approved, ct))
                 return Results.Json(new { error = "not_undoable" }, statusCode: 409);
             var isCorrection = p.OriginalProposalId != null && p.Status == ProposalStatus.Approved && p.AuthorId == user.Id;
             // 1) la decisione stessa (prima di rimettere in piedi un'eventuale vecchia approvata)

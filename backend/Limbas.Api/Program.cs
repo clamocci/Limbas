@@ -56,6 +56,24 @@ if (args is ["project-token", var projectSlug])
     return 0;
 }
 
+// `dotnet Limbas.Api.dll load-words /file.tsv`: carica i lemmi nel progetto «archivio» (si può rilanciare: non duplica).
+if (args is ["load-words", var wordsFile])
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<LimbasDb>().Database.MigrateAsync();
+    try
+    {
+        var r = await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Macondo.WordLoader>().LoadAsync(wordsFile);
+        Console.WriteLine($"Aggiunte {r.Added}, riattivate {r.Reactivated}, spente {r.Deactivated}, invariate {r.Unchanged}.");
+        return 0;
+    }
+    catch (Limbas.Infrastructure.Macondo.SourceException e)
+    {
+        Console.Error.WriteLine($"{e.Code}: {System.Text.Json.JsonSerializer.Serialize(e.Details)}");
+        return 1;
+    }
+}
+
 // In sviluppo e nei contenitori locali lo schema si applica da solo all'avvio.
 if (builder.Configuration.GetValue("Database:MigrateOnStartup", false))
 {
