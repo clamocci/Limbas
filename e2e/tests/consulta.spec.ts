@@ -105,7 +105,7 @@ test('atlante: filtri sul telefono nel foglio', async ({ page }) => {
   test.skip(!telefono(page), 'il foglio esiste solo sul telefono');
   await finto(page, PIENO);
   await page.goto('/atlante/');
-  await page.getByRole('button', { name: 'Filtri' }).click();
+  await page.getByRole('button', { name: 'Filtri', exact: true }).click();
   const foglio = page.getByRole('dialog', { name: 'Filtri' });
   await foglio.getByRole('button', { name: 'Sardo campidanese' }).click();
   await foglio.getByRole('button', { name: 'Mostra 1 paese' }).click();
@@ -146,7 +146,7 @@ test('archivio: ricerca, filtri, paginazione e collegamenti', async ({ page }) =
     await expect(page.locator('.arc .dove')).toHaveText('Cagliari');
   } else {
     await cerca.fill('');
-    await page.getByRole('button', { name: 'Filtri' }).click();
+    await page.getByRole('button', { name: 'Filtri', exact: true }).click();
     const foglio = page.getByRole('dialog', { name: 'Filtri' });
     await foglio.getByRole('button', { name: 'Sardo campidanese' }).click();
     await foglio.getByRole('button', { name: 'Mostra 1 parola' }).click();
@@ -185,3 +185,49 @@ for (const pagina of ['/atlante/', '/archivio/'])
     await expect(page.getByText('Non riesco a caricare l\'archivio, riprova fra poco.')).toBeVisible();
     await expect(page.locator('.mappa, .arc')).toHaveCount(0);
   });
+
+test('atlante da tastiera: un solo punto nel Tab, frecce fra i punti, fuoco sul paese aperto', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.goto('/atlante/');
+  const punti = page.locator('.mappa .pt');
+  await expect(punti).toHaveCount(4);
+  await expect(page.locator('.mappa .pt[tabindex="0"]')).toHaveCount(1);
+  // Da nord a sud: Sorso, Sassari, Ozieri, Cagliari.
+  await page.locator('.mappa .pt[tabindex="0"]').focus();
+  await expect(page.locator('.pt[data-paese="Sorso"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.pt[data-paese="Sassari"]')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(page.locator('.pt[data-paese="Cagliari"]')).toBeFocused();
+  await expect(page.locator('.mappa .pt[tabindex="0"]')).toHaveAttribute('data-paese', 'Cagliari');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Cagliari', level: 2 })).toBeFocused();
+  await page.getByRole('button', { name: 'Tutti i paesi' }).click();
+  await page.locator('.pl').getByRole('button', { name: /^Sorso,/ }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Sorso', level: 2 })).toBeFocused();
+});
+
+test('archivio con 3000 parole: numeri col punto, ricerca, e un luogo che non è un comune', async ({ page }) => {
+  const words = Array.from({ length: 3000 }, (_, i) => ({
+    italian: `e2e-voce${String(i).padStart(4, '0')}`, category: 'nome m',
+    forms: [f(`e2e-forma${i}`, 'sdc', i === 7 ? 'e2e-non-un-comune' : 'Sassari'), f(`e2e-altra${i}`, 'src', 'Ozieri')],
+  }));
+  await finto(page, { words });
+  await page.goto('/archivio/');
+  await expect(page.getByRole('status').filter({ hasText: '3.000 parole' })).toBeVisible();
+  const cerca = page.getByRole('searchbox', { name: 'Cerca una parola, in italiano o in sardo' });
+  await cerca.pressSequentially('e2e-voce0007');
+  await expect(page.locator('.arc li')).toHaveCount(1);
+  await expect(page).toHaveURL(/q=e2e-voce0007/);
+  await page.goto('/archivio/?q=e2e-voce0007&lingua=sdc');
+  await expect(page.locator('.arc .fm')).toHaveText('e2e-forma7');
+  await expect(page.locator('.arc .dove')).toHaveText('');
+  await expect(page.getByText('e2e-non-un-comune')).toHaveCount(0);
+});
+
+test('menu: Archivio sta accanto ad Atlante', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.goto('/archivio/');
+  const voci = await page.locator('.nav-voci a').allTextContents();
+  expect(voci.map((v) => v.trim())).toEqual(['Cerca', 'Atlante', 'Archivio', 'Traduci le parole', 'Traduci Macondo', 'Dati aperti']);
+});

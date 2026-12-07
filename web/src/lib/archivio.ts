@@ -77,7 +77,8 @@ function uniche(f: Forma[]) {
   for (const v of f) {
     const k = v.language + '\n' + v.text;
     const u = per.get(k) ?? per.set(k, { language: v.language, text: v.text, paesi: [] }).get(k)!;
-    if (v.place && !u.paesi.includes(v.place)) u.paesi.push(v.place);
+    const paese = paeseDi(v);
+    if (paese && !u.paesi.includes(paese)) u.paesi.push(paese);
   }
   // Prima una forma per lingua, poi le altre.
   const viste = new Map<string, number>();
@@ -110,7 +111,10 @@ function scriviIndirizzo() {
   history.replaceState(null, '', location.pathname + (u.size ? '?' + u : ''));
 }
 
+let attesa = 0;
+
 function cambia(x: Partial<Filtri>) {
+  clearTimeout(attesa);
   Object.assign(filtri, x);
   mostrate = PAGINA;
   scriviIndirizzo();
@@ -330,7 +334,8 @@ export async function avviaArchivio() {
   const telefono = matchMedia('(max-width: 760px)');
   campo = campoCerca({
     etichetta: 'Cerca una parola, in italiano o in sardo', segnaposto: telefono.matches ? 'In italiano o in sardo' : 'Cerca una parola, in italiano o in sardo',
-    valore: filtri.q, scritto: (t) => cambia({ q: t }),
+    // Il testo vale subito, il ridisegno aspetta una breve pausa fra i tasti.
+    valore: filtri.q, scritto: (t) => { filtri.q = t; clearTimeout(attesa); attesa = window.setTimeout(() => cambia({}), 120); },
   });
   $('cerca').replaceChildren(campo.box);
   $('lettere').replaceChildren(...LETTERE.map((c) => {

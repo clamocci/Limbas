@@ -19,13 +19,21 @@ export const GUASTO = 'Non riesco a caricare l\'archivio, riprova fra poco.';
 export async function caricaDati(): Promise<Dati | null> {
   const [a, c] = await Promise.all([api<{ words: Parola[] }>('/v1/archive'), api<Comune[]>('/v1/comuni')]);
   if (!a.ok || !c.ok || !a.data?.words || !Array.isArray(c.data)) return null;
+  // Le forme senza accenti si calcolano una volta, qui: la ricerca poi le trova già fatte.
+  for (const p of a.data.words) { piega(p.italian); for (const f of p.forms) piega(f.text); }
   return { parole: a.data.words, comuni: new Map(c.data.map((x) => [x.name, x])) };
 }
 
 /** Minuscole, senza accenti e con un apostrofo solo: lo stesso confronto per ciò che si scrive e ciò che si cerca. */
-export const piega = (s: string) => s.trim().replace(/’/g, '\'').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-export const alfabetico = (a: string, b: string) => a.localeCompare(b, 'it');
-export const numero = (n: number) => n.toLocaleString('it-IT');
+const piegate = new Map<string, string>();
+export function piega(s: string) {
+  let r = piegate.get(s);
+  if (r === undefined) piegate.set(s, (r = s.trim().replace(/’/g, '\'').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()));
+  return r;
+}
+export const alfabetico = new Intl.Collator('it').compare;
+// «always»: senza, in italiano i numeri di quattro cifre restano senza punto.
+export const numero = (n: number) => n.toLocaleString('it-IT', { useGrouping: 'always' });
 export const quanti = (n: number, uno: string, molti: string) => `${numero(n)} ${n === 1 ? uno : molti}`;
 export const chiave = (p: Parola) => `${p.italian}\n${p.category}`;
 const ordineLingua = (code: string) => { const i = LINGUE.findIndex((l) => l.code === code); return i < 0 ? LINGUE.length : i; };

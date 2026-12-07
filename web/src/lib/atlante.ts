@@ -27,6 +27,8 @@ const vista = {
   ordineParole: 'az', cercaParole: '', mostrate: PAGINA,
   confronta: '', con: '', altro: false,
   gruppo: 0,
+  /** Il solo punto della mappa nel giro del Tab. */
+  punto: '',
 };
 
 // ---- calcoli ---------------------------------------------------------------------------------
@@ -80,7 +82,14 @@ function vai(cambia: Partial<typeof stato>) {
   disegna();
 }
 
-const apriPaese = (nome: string) => { vista.tel = 'elenco'; vai({ paese: nome, parola: '' }); inCima(); };
+const apriPaese = (nome: string) => {
+  vista.tel = 'elenco';
+  vista.punto = nome;
+  vai({ paese: nome, parola: '' });
+  // Il punto o la riga che si è premuta non c'è più: il fuoco va al nome del paese, non al body.
+  $('dx').querySelector<HTMLElement>('.paese h2')?.focus({ preventScroll: true });
+  inCima();
+};
 const scegliParola = (it: string) => { vista.tel = 'mappa'; vai({ parola: it, paese: '' }); };
 const azzera = () => { vista.tel = 'mappa'; vai({ parola: '', lingua: '', provincia: '', paese: '' }); };
 const inCima = () => { const dx = $('dx'); if (dx.getBoundingClientRect().top < 0) dx.scrollIntoView({ block: 'start' }); };
@@ -188,12 +197,13 @@ function mappa(larghezza: number, o: Punti) {
     const nome = `${p.c.name}, ${quanti(p.n, 'parola', 'parole')}`;
     const punto = svg('circle', {
       class: 'pt', cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1), fill: c, 'fill-opacity': o.evidenza && !o.evidenza.has(p.c.name) ? '.3' : '1',
-      stroke: '#F7F4EE', 'stroke-width': (1.4 / s).toFixed(2), tabindex: 0, role: 'button', 'aria-label': nome, 'data-paese': p.c.name,
+      stroke: '#F7F4EE', 'stroke-width': (1.4 / s).toFixed(2), tabindex: -1, role: 'button', 'aria-label': nome, 'data-paese': p.c.name,
     }, svg('title', {}, nome));
     punto.addEventListener('click', () => apriPaese(p.c.name));
     punto.addEventListener('keydown', (e) => { const k = (e as KeyboardEvent).key; if (k === 'Enter' || k === ' ') { e.preventDefault(); apriPaese(p.c.name); } });
     radice.append(punto);
   }
+  frecce(radice);
   if (o.vuoto) {
     const { x, y } = projectSardegna(o.vuoto.lon, o.vuoto.lat);
     radice.append(svg('circle', { class: 'senza', cx: x.toFixed(1), cy: y.toFixed(1), r: (7 / s).toFixed(1), fill: '#F7F4EE', stroke: '#1C1A17', 'stroke-width': (1.6 / s).toFixed(1), 'stroke-dasharray': `${(3 / s).toFixed(1)} ${(2.2 / s).toFixed(1)}` }));
@@ -206,6 +216,33 @@ function mappa(larghezza: number, o: Punti) {
     radice.append(svg('text', { x: (x + (sinistra ? -12 : 12) / s).toFixed(1), y: (y + carattere * 0.35).toFixed(1), 'text-anchor': sinistra ? 'end' : 'start', 'font-size': carattere.toFixed(1), class: 'lab' }, nome));
   }
   return radice;
+}
+
+/**
+ * Un punto solo nel giro del Tab; le frecce (e Inizio, Fine) passano agli altri, da nord a sud e, a pari latitudine,
+ * da ovest a est. L'ordine nel disegno resta quello per grandezza, che decide chi sta sopra.
+ */
+function frecce(radice: SVGElement) {
+  const punti = [...radice.querySelectorAll<SVGCircleElement>('.pt')]
+    .sort((x, y) => x.cy.baseVal.value - y.cy.baseVal.value || x.cx.baseVal.value - y.cx.baseVal.value);
+  if (!punti.length) return;
+  const scegli = (p: SVGCircleElement) => {
+    for (const q of punti) q.setAttribute('tabindex', q === p ? '0' : '-1');
+    vista.punto = p.dataset.paese!;
+  };
+  (punti.find((p) => p.dataset.paese === vista.punto) ?? punti[0]).setAttribute('tabindex', '0');
+  punti.forEach((p, i) => {
+    p.addEventListener('focus', () => scegli(p));
+    p.addEventListener('keydown', (e) => {
+      const n = punti.length;
+      const j = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? (i + 1) % n
+        : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? (i - 1 + n) % n
+          : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+      if (j < 0) return;
+      e.preventDefault();
+      punti[j].focus();
+    });
+  });
 }
 
 const larghezzaMappa = () => (telefono.matches ? 250 : medio.matches ? 300 : 430);
@@ -323,7 +360,9 @@ function pannelloPaese(nome: string) {
   const sez = mk('section', 'paese');
   const torna = segna(bottone('torna', '', () => { vista.tel = 'elenco'; vai({ paese: '' }); }), 'torna');
   torna.append(icona('indietro'), 'Tutti i paesi');
-  sez.append(torna, mk('h2', '', nome));
+  const titolo = mk('h2', '', nome);
+  titolo.tabIndex = -1;
+  sez.append(torna, titolo);
   const sotto = mk('p', 'sub', `Provincia di ${c.province}`);
   sez.append(sotto);
 
