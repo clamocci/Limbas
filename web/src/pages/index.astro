@@ -27,7 +27,7 @@ const lingue = [
   const mid = lx + (l.lato === 'l' ? 46 : -46);
   return { ...l, X, Y, punti: `${lx},${l.y} ${mid},${l.y} ${X},${Y}`, top: ((l.y / H) * 100).toFixed(2) };
 });
-const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
+const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 ---
 <Base title="Home" active="cerca" demo={false}>
   <section class="wrap apre">
@@ -58,8 +58,8 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
       </button>
     </form>
-    <div class="esiti" id="esiti" aria-live="polite" hidden>
-      <p class="esiti-testa" id="esiti-testa"></p>
+    <div class="esiti" id="esiti" hidden>
+      <p class="esiti-testa" id="esiti-testa" aria-live="polite"></p>
       <ul class="trovate" id="trovate"></ul>
     </div>
     <nav class="lettere" aria-label="Sfoglia per lettera">
@@ -68,8 +68,9 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
   </section>
 
   <div class="wrap corpo">
+    <p class="invito errore" id="home-errore" role="status" hidden>Non riesco a caricare l'archivio, riprova fra poco.</p>
     <div class="due">
-      <section aria-labelledby="vt">
+      <section aria-labelledby="vt" id="vetrina-sez">
         <h2 class="wk" id="vt">Parola in vetrina</h2>
         <div id="vetrina" hidden>
           <h3 class="lemma" id="v-lemma"></h3>
@@ -97,6 +98,7 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
         <div class="firma"><img src="/macondo-logo-fascia.svg" alt="" /><span>Macondo</span></div>
         <h2 id="mac-t">Aiutaci a far parlare Macondo in <span id="mac-lingua"></span></h2>
         <p>È un'app che riunisce chat, eventi, ricette, allenamento e promemoria. Le frasi che traduci qui, una volta approvate, entrano nell'app.</p>
+        <p class="vis" id="mac-stato"></p>
         <div class="az">
           <a class="btn2" href="/traduci/">Traduci una frase <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
           <a href="https://macondoapp.eu/" rel="noopener">Scopri Macondo</a>
@@ -126,7 +128,7 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
         </div>
         <p class="invito" id="cl-vuota" hidden>Ancora nessuna frase approvata: il primo nome qui può essere il tuo.</p>
       </section>
-      <section aria-labelledby="uv">
+      <section aria-labelledby="uv" id="voci-sez">
         <h2 class="wk" id="uv">Ultime voci</h2>
         <ul class="voci" id="voci" hidden></ul>
         <p class="invito" id="voci-vuote" hidden>Le voci approvate compariranno qui.</p>
@@ -247,8 +249,11 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
     .cl tr.primo .p { font-size: 36px; line-height: 1; color: var(--inchiostro); } .cl tr.primo td { height: 64px; }
     .cl .s { font-family: var(--serif); font-weight: 600; font-size: 20px; color: var(--inchiostro); overflow-wrap: anywhere; }
     .cl tr.primo .s { font-size: 23px; }
-    .cl .n { width: 130px; text-align: right; font-variant-numeric: tabular-nums; } .cl th.n { text-align: right; }
+    .cl .l { width: 34%; color: var(--testo); } .cl .pal { width: 9px; height: 9px; margin-right: 8px; vertical-align: 1px; }
+    .cl .s small { display: none; }
+    .cl .n { width: 96px; text-align: right; font-variant-numeric: tabular-nums; } .cl th.n { text-align: right; }
     .corpo p.cl-nessuno { font-size: 15px; color: var(--grigio); padding: 14px 0 0; }
+    .corpo p.errore { margin: 0 0 40px; }
     .corpo p.nota { font-size: 14px; line-height: 1.55; color: var(--grigio); margin: 14px 0 6px; }
     @media (max-width: 900px) {
       .apre { padding-top: 30px; }
@@ -269,7 +274,8 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
     }
     @media (min-width: 641px) and (max-width: 900px) { .mac { margin-left: 0; margin-right: 0; padding: 36px; } }
     @media (max-width: 640px) {
-      .cl .p { width: 44px; } .cl .n { width: 92px; } .cl td { height: 56px; }
+      .cl .p { width: 44px; } .cl .n { width: 72px; } .cl td { height: 56px; }
+      .cl .l { display: none; } .cl .s small { display: block; font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; font-size: 14px; color: var(--testo); margin-top: 2px; }
       .lettere button { min-width: 32px; min-height: 40px; }
     }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -281,9 +287,8 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
     type Form = { text: string; language: string; languageName: string; place: string | null };
     type Entry = { italian: string; category: string; forms: Form[] };
     type Latest = { italian: string; text: string; language: string; languageName: string; place: string | null; approvedAt: string };
-    type Leader = { name: string; approved: number };
+    type Leader = { name: string; approved: number; language: string; languageName: string };
     type Home = {
-      counts: { words: number; forms: number; contributors: number };
       featured: Entry | null;
       latest: Latest[];
       leaderboard: { month: Leader[]; all: Leader[] };
@@ -373,7 +378,7 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
       const r = await api<{ results: Entry[]; total: number }>('/v1/search?' + query);
       if (mio !== turno) return;
       if (r.status === 400) return avviso('Scrivi almeno due lettere.');
-      if (!r.ok || !r.data) return avviso('La ricerca non risponde: riprova fra poco.');
+      if (!r.ok || !r.data) return avviso("Non riesco a caricare l'archivio, riprova fra poco.");
       mostra(r.data.results ?? [], r.data.total ?? 0, lettera, q);
     }
 
@@ -431,20 +436,33 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
         return h;
       };
       const body = el('tbody');
+      const pal = (r: Leader) => {
+        const p = el('span', { class: 'pal', c: colore(r.language) });
+        p.setAttribute('aria-hidden', 'true');
+        return p;
+      };
+      // Sul telefono la colonna Lingua sparisce e la lingua va sotto il soprannome: a ogni larghezza se ne vede (e se ne legge) una sola.
       rows.forEach((r, i) => body.append(el('tr', { class: i === 0 ? 'primo' : '' },
         el('td', { class: 'p', text: String(i + 1) }),
-        el('td', { class: 's', text: r.name }),
+        el('td', { class: 's' }, r.name, el('small', {}, pal(r), r.languageName)),
+        el('td', { class: 'l' }, pal(r), r.languageName),
         el('td', { class: 'n', text: r.approved.toLocaleString('it-IT') }))));
       return el('table', { class: 'cl' },
         el('caption', { text: caption }),
-        el('thead', {}, el('tr', {}, th('p', el('span', { class: 'vis', text: 'Posizione' })), th('', 'Soprannome'), th('n', 'Frasi approvate'))),
+        el('thead', {}, el('tr', {}, th('p', el('span', { class: 'vis', text: 'Posizione' })), th('', 'Soprannome'), th('l', 'Lingua'), th('n', 'Frasi approvate'))),
         body);
     }
 
     // ---- dati della home -----------------------------------------------------------------------
-    function riempi(h: Home | null) {
+    // Senza risposta (rete, 429, errore del server) non si dice «nessuna parola»: una riga sola, e le sezioni dei dati restano nascoste.
+    function errore() {
+      for (const id of ['vetrina-sez', 'clas', 'voci-sez', 'macondo']) $(id).hidden = true;
+      $('home-errore').hidden = false;
+    }
+
+    function riempi(h: Home) {
       // vetrina: senza una parola tradotta, l'invito a tradurre
-      const f = h?.featured;
+      const f = h.featured;
       if (f && f.forms.length) {
         $('v-lemma').textContent = f.italian;
         $('v-cat').textContent = f.category;
@@ -458,7 +476,7 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
       } else $('vetrina-vuota').hidden = false;
 
       // Macondo: numeri veri, o niente fascia
-      const m = h?.macondo;
+      const m = h.macondo;
       if (m && m.total > 0) {
         const lingua = m.languageName.toLowerCase();
         $('mac-lingua').textContent = lingua;
@@ -466,11 +484,12 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
         $('mac-barra').style.width = `${Math.min(100, (m.approved / m.total) * 100)}%`;
         $('mac-pronte').textContent = m.approved === 1 ? '1 frase pronta' : `${m.approved.toLocaleString('it-IT')} frasi pronte`;
         $('mac-tot').textContent = `su ${m.total.toLocaleString('it-IT')}`;
+        $('mac-stato').textContent = `Avanzamento in ${lingua}: ${$('mac-pronte').textContent} ${$('mac-tot').textContent}.`;
         $('macondo').hidden = false;
       }
 
       // classifica
-      const lb = h?.leaderboard;
+      const lb = h.leaderboard;
       if (lb && (lb.month.length || lb.all.length)) {
         const mese = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date());
         $('p-mese').append(tabella(lb.month, `${mese[0].toUpperCase()}${mese.slice(1)}, frasi approvate dai curatori`, 'Questo mese ancora nessuno.'));
@@ -479,7 +498,7 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
       } else $('cl-vuota').hidden = false;
 
       // ultime voci
-      const voci = h?.latest ?? [];
+      const voci = h.latest ?? [];
       if (voci.length) {
         const ul = $('voci');
         for (const v of voci) ul.append(el('li', {}, el('b', { text: v.italian }), el('em', { text: v.text, c: colore(v.language) }), el('span', { text: dove(v) })));
@@ -487,6 +506,6 @@ const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
       } else $('voci-vuote').hidden = false;
     }
 
-    api<Home>('/v1/home').then((r) => riempi(r.ok ? r.data : null));
+    api<Home>('/v1/home').then((r) => (r.ok && r.data ? riempi(r.data) : errore()));
   </script>
 </Base>

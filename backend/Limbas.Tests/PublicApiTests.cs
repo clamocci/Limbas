@@ -33,16 +33,7 @@ public class PublicApiTests : IDisposable
     public PublicApiTests(PostgresFixture pg)
     {
         _pg = pg;
-        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
-        {
-            b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:LimbasDb"] = pg.ConnectionString,
-                ["Web:BaseUrl"] = "http://limbas.localhost",
-                ["RateLimits:PublicPerMinute"] = "10000",
-            }));
-            b.ConfigureServices(s => s.AddSingleton<TimeProvider>(_clock));
-        });
+        _factory = NewFactory(cacheSeconds: 0);     // i test cambiano i dati fra due chiamate: la cache la prova un test a parte
         using var db = pg.NewDb();
         db.Database.ExecuteSqlRaw("""
             TRUNCATE limbas.supports, limbas.skips, limbas.proposal_events, limbas.proposals, limbas.unit_keys, limbas.units,
@@ -52,6 +43,19 @@ public class PublicApiTests : IDisposable
     }
 
     public void Dispose() => _factory.Dispose();
+
+    private WebApplicationFactory<Program> NewFactory(int cacheSeconds) =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:LimbasDb"] = _pg.ConnectionString,
+                ["Web:BaseUrl"] = "http://limbas.localhost",
+                ["RateLimits:PublicPerMinute"] = "10000",
+                ["Public:CacheSeconds"] = cacheSeconds.ToString(),
+            }));
+            b.ConfigureServices(s => s.AddSingleton<TimeProvider>(_clock));
+        });
 
     // ---- aiuti ----------------------------------------------------------------------------
 
@@ -80,7 +84,8 @@ public class PublicApiTests : IDisposable
     }
 
     private Guid Form(Guid unit, string text, ProposalStatus status = ProposalStatus.Approved, Guid? author = null,
-        DateTimeOffset? decided = null, string language = "sdc", string? place = null, bool nameHidden = false, bool variant = true)
+        DateTimeOffset? decided = null, string language = "sdc", string? place = null, bool nameHidden = false, bool variant = true,
+        Guid? original = null)
     {
         using var db = _pg.NewDb();
         var p = new Proposal
@@ -88,16 +93,18 @@ public class PublicApiTests : IDisposable
             Id = Guid.NewGuid(), UnitId = unit, LanguageCode = language, Text = text, AuthorId = author,
             Origin = author is null ? ProposalOrigin.Import : ProposalOrigin.User, Status = status,
             CreatedAt = Now.AddDays(-40), DecidedAt = status == ProposalStatus.Pending ? null : decided ?? Now.AddHours(-1),
-            Place = place, AuthorNameHidden = nameHidden, IsVariant = variant,
+            Place = place, AuthorNameHidden = nameHidden, IsVariant = variant, OriginalProposalId = original,
         };
         db.Proposals.Add(p);
         db.SaveChanges();
         return p.Id;
     }
 
-    private async Task<(HttpResponseMessage Res, JsonElement Json, string Raw)> Get(string url)
+    private Task<(HttpResponseMessage Res, JsonElement Json, string Raw)> Get(string url) => Get(_factory, url);
+
+    private static async Task<(HttpResponseMessage Res, JsonElement Json, string Raw)> Get(WebApplicationFactory<Program> factory, string url)
     {
-        var res = await _factory.CreateClient().GetAsync(url);
+        var res = await factory.CreateClient().GetAsync(url);
         var raw = await res.Content.ReadAsStringAsync();
         return (res, JsonDocument.Parse(raw).RootElement.Clone(), raw);
     }
@@ -115,7 +122,7 @@ public class PublicApiTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal("public, max-age=60", res.Headers.CacheControl!.ToString());
         Assert.Equal(JsonValueKind.Null, json.GetProperty("featured").ValueKind);
-        Assert.Equal(0, json.GetProperty("counts").GetProperty("words").GetInt32());
+        Assert.False(json.TryGetProperty("counts", out _));       // la pagina non li usa: non escono
         Assert.Empty(json.GetProperty("latest").EnumerateArray());
     }
 
@@ -135,10 +142,6 @@ public class PublicApiTests : IDisposable
 
         var (_, json, raw) = await Home();
         Assert.DoesNotContain("segreta", raw);
-        var counts = json.GetProperty("counts");
-        Assert.Equal(1, counts.GetProperty("words").GetInt32());
-        Assert.Equal(1, counts.GetProperty("forms").GetInt32());
-        Assert.Equal(1, counts.GetProperty("contributors").GetInt32());
         Assert.Equal(["esse"], Strings(json.GetProperty("latest"), "text"));
         Assert.Equal("essere", json.GetProperty("featured").GetProperty("italian").GetString());
         // in classifica conta il lavoro approvato, anche su una parola poi spenta (il testo non esce)
@@ -152,22 +155,65 @@ public class PublicApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Contributori_contano_tutti_anche_senza_nome_e_su_entrambi_i_progetti()
+    public async Task Correzione_del_curatore_conta_per_l_autore_dell_originale()
     {
-        var visibile = User("Bea");
-        var nascosto = User("Ciro", showName: false);
-        var senzaNome = User(null);
-        var soloMacondo = User("Dario");
-        Form(Unit("uno"), "unu", author: visibile);
-        Form(Unit("due"), "dui", author: nascosto);
-        Form(Unit("tre"), "tre", author: senzaNome);
-        Form(Unit("Ciao", "", Macondo), "Ciao a te", author: soloMacondo, variant: false);
-        Form(Unit("quattro"), "battoru", ProposalStatus.Pending, User("Eva"));
-        Form(Unit("cinque"), "chimbe");     // importata, senza autore
+        var autrice = User("Autrice");
+        var curatore = User("Curatore");
+        var nascosta = User("Riservata");
+        var sospesa = User("Sospesa", suspended: true);
+        var monthStart = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var (_, json, _) = await Home();
-        Assert.Equal(4, json.GetProperty("counts").GetProperty("contributors").GetInt32());
-        Assert.Equal(4, json.GetProperty("counts").GetProperty("words").GetInt32());   // Macondo non conta fra le parole
+        // Originale dell'autrice superato dalla correzione del curatore, approvata a dicembre.
+        var u1 = Unit("uno");
+        var o1 = Form(u1, "unu-scritta-male", ProposalStatus.Superseded, autrice, decided: monthStart.AddDays(-20));
+        Form(u1, "unu", author: curatore, decided: monthStart.AddDays(2), original: o1);
+        // Originale con il nome nascosto: la correzione non lo fa comparire, né compare il curatore.
+        var u2 = Unit("due");
+        var o2 = Form(u2, "dui-x", ProposalStatus.Superseded, nascosta, nameHidden: true);
+        Form(u2, "dui", author: curatore, original: o2);
+        // Autrice sospesa: la correzione non conta per nessuno.
+        var u3 = Unit("tre");
+        var o3 = Form(u3, "tre-x", ProposalStatus.Superseded, sospesa);
+        Form(u3, "tre", author: curatore, original: o3);
+        // Originale importato, senza autore: nessuno in classifica.
+        var u4 = Unit("quattro");
+        var o4 = Form(u4, "battoru-x", ProposalStatus.Superseded);
+        Form(u4, "battoru", author: curatore, original: o4);
+
+        var (_, json, raw) = await Home();
+        var lb = json.GetProperty("leaderboard");
+        Assert.Equal(["Autrice"], Strings(lb.GetProperty("all"), "name"));
+        Assert.Equal(1, lb.GetProperty("all")[0].GetProperty("approved").GetInt32());
+        Assert.Equal(["Autrice"], Strings(lb.GetProperty("month"), "name"));     // il mese è quello dell'approvazione della correzione
+        Assert.DoesNotContain("Curatore", raw);
+        Assert.DoesNotContain("Riservata", raw);
+        Assert.DoesNotContain("Sospesa", raw);
+    }
+
+    [Fact]
+    public async Task Classifica_porta_la_lingua_prevalente_del_periodo()
+    {
+        var anna = User("Anna");
+        var monthStart = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        // Di sempre: 3 in logudorese (novembre), 2 in sassarese (dicembre). Nel mese: solo sassarese.
+        for (var i = 0; i < 3; i++) Form(Unit($"nov{i}"), $"n{i}", author: anna, language: "src", decided: monthStart.AddDays(-3));
+        for (var i = 0; i < 2; i++) Form(Unit($"dic{i}"), $"d{i}", author: anna, decided: monthStart.AddDays(2));
+        // A parità vince il codice minore.
+        var bea = User("Bea");
+        Form(Unit("b1"), "b1", author: bea, language: "src");
+        Form(Unit("b2"), "b2", author: bea, language: "sdc");
+
+        var lb = (await Home()).Json.GetProperty("leaderboard");
+        var all = lb.GetProperty("all");
+        Assert.Equal("Anna", all[0].GetProperty("name").GetString());
+        Assert.Equal(5, all[0].GetProperty("approved").GetInt32());
+        Assert.Equal("src", all[0].GetProperty("language").GetString());
+        Assert.Equal("Logudorese", all[0].GetProperty("languageName").GetString());
+        var anMese = lb.GetProperty("month").EnumerateArray().Single(e => e.GetProperty("name").GetString() == "Anna");
+        Assert.Equal("sdc", anMese.GetProperty("language").GetString());
+        Assert.Equal("Sassarese", anMese.GetProperty("languageName").GetString());
+        var b = all.EnumerateArray().Single(e => e.GetProperty("name").GetString() == "Bea");
+        Assert.Equal("sdc", b.GetProperty("language").GetString());
     }
 
     [Fact]
@@ -234,19 +280,45 @@ public class PublicApiTests : IDisposable
     public async Task In_evidenza_la_stessa_per_tutto_il_giorno_e_cambia_col_giorno()
     {
         var a = User("Anna");
-        Form(Unit("alfa", "nome m"), "alfa-sdc", author: a, place: "Sorso");
-        Form(Unit("alfa2", "nome m"), "alfa2-sdc", author: a);
+        for (var i = 0; i < 6; i++) Form(Unit($"alfa{i}", "nome m"), $"alfa{i}-sdc", author: a, place: "Sorso");
         Unit("senza-forme");
+        Form(Unit("solo-in-attesa"), "attesa", ProposalStatus.Pending, a);
+        Form(Unit("spenta", active: false), "spenta-sdc", author: a);
 
-        _clock.Now = new DateTimeOffset(2026, 12, 15, 0, 0, 1, TimeSpan.Zero);
-        var mattina = (await Home()).Json.GetProperty("featured").GetProperty("italian").GetString();
-        _clock.Now = new DateTimeOffset(2026, 12, 15, 23, 59, 59, TimeSpan.Zero);
-        Assert.Equal(mattina, (await Home()).Json.GetProperty("featured").GetProperty("italian").GetString());
-        _clock.Now = new DateTimeOffset(2026, 12, 16, 0, 0, 0, TimeSpan.Zero);
-        var domani = (await Home()).Json.GetProperty("featured");
-        Assert.NotEqual(mattina, domani.GetProperty("italian").GetString());
-        Assert.NotEqual("senza-forme", domani.GetProperty("italian").GetString());
-        Assert.Equal("nome m", domani.GetProperty("category").GetString());
+        async Task<string> Pick(DateTimeOffset at)
+        {
+            _clock.Now = at;
+            return (await Home()).Json.GetProperty("featured").GetProperty("italian").GetString()!;
+        }
+
+        var giorno = new DateTimeOffset(2026, 12, 15, 0, 0, 1, TimeSpan.Zero);
+        var mattina = await Pick(giorno);
+        Assert.Equal(mattina, await Pick(giorno.AddHours(12)));
+        Assert.Equal(mattina, await Pick(new DateTimeOffset(2026, 12, 15, 23, 59, 59, TimeSpan.Zero)));
+
+        // Su due settimane la scelta cambia (md5 di giorno e id) e resta fra le parole con forme approvate.
+        var scelte = new List<string>();
+        for (var d = 0; d < 14; d++) scelte.Add(await Pick(giorno.AddDays(d)));
+        Assert.True(scelte.Distinct().Count() > 1);
+        Assert.All(scelte, x => Assert.StartsWith("alfa", x));
+        Assert.Equal("nome m", (await Home()).Json.GetProperty("featured").GetProperty("category").GetString());
+    }
+
+    [Fact]
+    public async Task Home_e_ricerca_in_cache_sul_server_per_sessanta_secondi()
+    {
+        using var cached = NewFactory(cacheSeconds: 60);
+        Form(Unit("prima"), "prima-sdc", author: User("Anna"));
+        var home1 = (await Get(cached, "/v1/home")).Raw;
+        Assert.Equal(1, (await Get(cached, "/v1/search?q=prima")).Json.GetProperty("total").GetInt32());
+
+        Form(Unit("seconda"), "seconda-sdc", author: User("Bruno"));
+        Assert.Equal(home1, (await Get(cached, "/v1/home")).Raw);                                   // stessa risposta, dalla memoria
+        Assert.Equal(0, (await Get(cached, "/v1/search?q=seconda")).Json.GetProperty("total").GetInt32());
+        Assert.Contains("seconda-sdc", (await Get(_factory, "/v1/home")).Raw);                      // senza cache, il dato c'è
+
+        _clock.Now = _clock.Now.AddDays(1);                                                          // un giorno nuovo è un'altra chiave
+        Assert.Contains("seconda-sdc", (await Get(cached, "/v1/home")).Raw);
     }
 
     [Fact]
@@ -381,6 +453,28 @@ public class PublicApiTests : IDisposable
         Assert.Equal(20, json.GetProperty("results").GetArrayLength());
         Assert.Equal(25, json.GetProperty("total").GetInt32());
         Assert.Equal("parola00", json.GetProperty("results")[0].GetProperty("italian").GetString());
+    }
+
+    [Theory]
+    [InlineData("Perché", "perche")]
+    [InlineData("CITTÀ", "citta")]
+    [InlineData("àèéìòù", "aeeiou")]
+    [InlineData("niño", "nino")]
+    [InlineData("100%_vero", "100%_vero")]
+    public void Normalizzazione_minuscole_senza_accenti(string text, string folded) =>
+        Assert.Equal(folded, Limbas.Api.Endpoints.PublicEndpoints.Fold(text));
+
+    [Fact]
+    public async Task Ricerca_conta_e_pagina_dallo_stesso_risultato()
+    {
+        for (var i = 0; i < 22; i++) Unit($"cerca{i:00}");
+        Form(Unit("zeta"), "cercata");                          // trovata per la forma, e prima: inizia con «cerca»
+        var json = (await Get("/v1/search?q=cerca")).Json;
+        Assert.Equal(23, json.GetProperty("total").GetInt32());
+        var results = Strings(json.GetProperty("results"), "italian");
+        Assert.Equal(20, results.Length);
+        Assert.Equal("cerca00", results[0]);                      // tutti iniziano: in ordine alfabetico
+        Assert.Contains("zeta", (await Get("/v1/search?q=ercat")).Raw);
     }
 
     [Fact]

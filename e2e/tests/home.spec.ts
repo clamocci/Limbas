@@ -5,7 +5,6 @@ import { expect, test } from '@playwright/test';
 // con page.route (dati sintetici); la ricerca usa il server vero, su una parola dell'archivio.
 
 const VUOTA = {
-  counts: { words: 0, forms: 0, contributors: 0 },
   featured: null,
   latest: [],
   leaderboard: { month: [], all: [] },
@@ -13,7 +12,6 @@ const VUOTA = {
 };
 
 const PIENA = {
-  counts: { words: 1, forms: 2, contributors: 2 },
   featured: {
     italian: 'e2e-vetrina', category: 'nome m',
     forms: [
@@ -23,8 +21,11 @@ const PIENA = {
   },
   latest: [{ italian: 'e2e-ultima', text: 'e2e-forma-ultima', language: 'sdc', languageName: 'Sassarese', place: 'Sassari', approvedAt: '2026-12-07T10:00:00Z' }],
   leaderboard: {
-    month: [{ name: 'E2E Primo', approved: 12 }, { name: 'E2E Secondo', approved: 3 }],
-    all: [{ name: 'E2E Sempre', approved: 40 }],
+    month: [
+      { name: 'E2E Primo', approved: 12, language: 'sdc', languageName: 'Sassarese' },
+      { name: 'E2E Secondo', approved: 3, language: 'src', languageName: 'Logudorese' },
+    ],
+    all: [{ name: 'E2E Sempre', approved: 40, language: 'sdc', languageName: 'Sassarese' }],
   },
   macondo: { language: 'sdc', languageName: 'Sassarese', approved: 128, total: 500 },
 };
@@ -68,22 +69,48 @@ test('home piena: vetrina, classifica a schede e ultime voci dai dati del server
   await expect(page.locator('#v-forme tr')).toHaveCount(2);
   await expect(page.locator('#v-forme')).toContainText('Sorso, sassarese');
   await expect(page.getByRole('cell', { name: 'E2E Primo' })).toBeVisible();
+  // la lingua: in colonna sul computer, sotto il soprannome sul telefono (una sola delle due si vede)
+  const seconda = page.locator('#p-mese tbody tr').nth(1);
+  await expect(seconda.locator('td.l:visible, td.s small:visible')).toHaveText('Logudorese');
+  if (test.info().project.name === 'computer') await expect(page.getByRole('columnheader', { name: 'Lingua' }).first()).toBeVisible();
   await page.getByRole('tab', { name: 'Sempre' }).click();
   await expect(page.getByRole('cell', { name: 'E2E Sempre' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'E2E Primo' })).toBeHidden();
   await expect(page.locator('#voci li')).toHaveCount(1);
   await expect(page.locator('#voci')).toContainText('e2e-forma-ultima');
   await expect(page.locator('#mac-pronte')).toHaveText('128 frasi pronte');
+  // l'anteprima del foglio è aria-hidden: l'avanzamento si legge da un testo fuori
+  await expect(page.locator('#mac-stato')).toHaveText('Avanzamento in sassarese: 128 frasi pronte su 500.');
+  await expect(page.locator('#home-errore')).toBeHidden();
+});
+
+test('home senza server: una riga sola, nessuno stato vuoto', async ({ page }) => {
+  await page.route('**/api/v1/home', (r) => r.fulfill({ status: 500, json: { error: 'e2e' } }));
+  await page.route('**/api/v1/search?*', (r) => r.fulfill({ status: 500, json: { error: 'e2e' } }));
+  await page.goto('/');
+  await expect(page.getByText("Non riesco a caricare l'archivio, riprova fra poco.")).toBeVisible();
+  for (const id of ['#vetrina', '#vetrina-vuota', '#macondo', '#cl-vuota', '#voci-vuote', '#clas'])
+    await expect(page.locator(id)).toBeHidden();
+  await expect(page.getByText(/Nessuna parola è ancora tradotta/)).toBeHidden();
+
+  const box = page.getByRole('searchbox', { name: 'Cerca una parola in italiano' });
+  await box.fill('casa');
+  await box.press('Enter');
+  await expect(page.locator('#esiti-testa')).toHaveText("Non riesco a caricare l'archivio, riprova fra poco.");
+  await page.getByRole('navigation', { name: 'Sfoglia per lettera' }).getByRole('button', { name: 'K', exact: true }).click();
+  await expect(page.locator('#esiti-testa')).toHaveText("Non riesco a caricare l'archivio, riprova fra poco.");
 });
 
 test('ricerca: una parola dell\'archivio non tradotta porta a «Traducila tu»', async ({ page, request }) => {
-  const parola = 'aggressione';
-  // la parola è nell'archivio e (ancora) senza forme approvate
-  const api = await request.get(`/api/v1/search?q=${parola}`);
-  expect(api.ok()).toBeTruthy();
-  const trovata = ((await api.json()).results as { italian: string; forms: unknown[] }[]).find((r) => r.italian === parola);
-  expect(trovata, `«${parola}» deve essere nell'archivio`).toBeTruthy();
-  expect(trovata!.forms).toEqual([]);
+  // la parola si prende dal server: la prima ancora senza forme approvate fra quelle che finiscono come i verbi o i nomi comuni
+  let parola: string | undefined;
+  for (const q of ['are', 'ere', 'ire', 'one', 'ta']) {
+    const api = await request.get(`/api/v1/search?q=${q}`);
+    expect(api.ok()).toBeTruthy();
+    parola = ((await api.json()).results as { italian: string; forms: unknown[] }[]).find((r) => r.forms.length === 0)?.italian;
+    if (parola) break;
+  }
+  expect(parola, 'nell\'archivio deve esserci almeno una parola non tradotta').toBeTruthy();
 
   await page.goto('/');
   const box = page.getByRole('searchbox', { name: 'Cerca una parola in italiano' });
@@ -91,9 +118,10 @@ test('ricerca: una parola dell\'archivio non tradotta porta a «Traducila tu»',
   await box.press('Enter');
   await expect(page.locator('#esiti-testa')).toHaveText('Scrivi almeno due lettere.');
 
-  await box.fill(parola);
+  await box.fill(parola!);
   await box.press('Enter');
-  const riga = page.locator('#trovate > li', { has: page.locator('b', { hasText: new RegExp(`^${parola}$`) }) });
+  const esatta = new RegExp('^' + parola!.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&') + '$');
+  const riga = page.locator('#trovate > li', { has: page.locator('b', { hasText: esatta }) }).first();
   await expect(riga).toBeVisible();
   await expect(riga).toContainText('Non ancora tradotta.');
   const link = riga.getByRole('link', { name: /Traducila tu/ });
@@ -102,9 +130,11 @@ test('ricerca: una parola dell\'archivio non tradotta porta a «Traducila tu»',
   await expect(page).toHaveURL(/\/parole\/$/);
 });
 
-test('A–Z: una lettera senza parole tradotte dice cosa fare', async ({ page }) => {
+test('A–Z: tutte le lettere, e una senza parole tradotte dice cosa fare', async ({ page }) => {
   await page.route('**/api/v1/search?letter=*', (r) => r.fulfill({ json: { results: [], total: 0 } }));
   await page.goto('/');
+  await expect(page.getByRole('navigation', { name: 'Sfoglia per lettera' }).getByRole('button'))
+    .toHaveText('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
   await page.getByRole('navigation', { name: 'Sfoglia per lettera' }).getByRole('button', { name: 'Z', exact: true }).click();
   await expect(page.locator('#esiti-testa')).toContainText('Nessuna parola con la Z è ancora tradotta.');
   await expect(page.locator('#esiti-testa').getByRole('link', { name: /Traduci le parole/ })).toHaveAttribute('href', '/parole/');
