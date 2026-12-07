@@ -93,27 +93,6 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       </section>
     </div>
 
-    <section class="mac" id="macondo" aria-labelledby="mac-t" hidden>
-      <div>
-        <div class="firma"><img src="/macondo-logo-fascia.svg" alt="" /><span>Macondo</span></div>
-        <h2 id="mac-t">Aiutaci a far parlare Macondo in <span id="mac-lingua"></span></h2>
-        <p>È un'app che riunisce chat, eventi, ricette, allenamento e promemoria. Le frasi che traduci qui, una volta approvate, entrano nell'app.</p>
-        <p class="vis" id="mac-stato"></p>
-        <div class="az">
-          <a class="btn2" href="/traduci/">Traduci una frase <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
-          <a href="https://macondoapp.eu/" rel="noopener">Scopri Macondo</a>
-        </div>
-      </div>
-      <a class="foglio" href="/traduci/" tabindex="-1" aria-hidden="true">
-        <div class="et">In italiano</div>
-        <div class="it">Hai dimenticato la password?</div>
-        <div class="etl">In <span id="mac-lingua2"></span></div>
-        <div class="campo">Scrivi come lo diresti tu</div>
-        <div class="av"><span id="mac-barra"></span></div>
-        <div class="n"><span id="mac-pronte"></span><span id="mac-tot"></span></div>
-      </a>
-    </section>
-
     <div class="due clas" id="clas">
       <section aria-labelledby="clt">
         <h2 class="wk" id="clt">Chi ha tradotto di più</h2>
@@ -143,6 +122,27 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         <a href="/entra/"><b>Entra</b><span>Ti mandiamo un link per email, senza password.</span></a>
       </div>
     </section>
+
+    <section class="mac" id="macondo" aria-labelledby="mac-t" hidden>
+      <div>
+        <div class="firma"><img src="/macondo-logo-fascia.svg" alt="" /><span>Macondo</span></div>
+        <h2 id="mac-t">Aiutaci a far parlare Macondo in <span id="mac-lingua"></span></h2>
+        <p>È un'app che riunisce chat, eventi, ricette, allenamento e promemoria. Le frasi che traduci qui, una volta approvate, entrano nell'app.</p>
+        <p class="vis" id="mac-stato"></p>
+        <div class="az">
+          <a class="btn2" href="/traduci/">Traduci una frase <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
+          <a href="https://macondoapp.eu/" rel="noopener">Scopri Macondo</a>
+        </div>
+      </div>
+      <a class="foglio" href="/traduci/" tabindex="-1" aria-hidden="true">
+        <div class="et">In italiano</div>
+        <div class="it">Hai dimenticato la password?</div>
+        <div class="etl">In <span id="mac-lingua2"></span></div>
+        <div class="campo">Scrivi come lo diresti tu</div>
+        <div class="av"><span id="mac-barra"></span></div>
+        <div class="n"><span id="mac-pronte"></span><span id="mac-tot"></span></div>
+      </a>
+    </section>
   </div>
 
   <style is:global>
@@ -152,7 +152,6 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       --grigio: #6B655C; --linea: #DFD8CD; --terra: #A9522C; --terra-scura: #7E3B1E; --sassarese: #6E7331;
       --serif: 'Bodoni Moda', Didot, Georgia, serif;
     }
-    .wrap { max-width: 1184px; }
     main :focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }
     /* --- apertura: il portale --- */
     .apre { text-align: center; padding-top: 40px; }
@@ -213,7 +212,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .sai { margin: 0; padding: 0; list-style: none; } .sai li { font-size: 16px; line-height: 1.62; color: var(--testo); padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--linea); } .sai li:last-child { border: 0; margin: 0; padding: 0; } .sai b { color: var(--inchiostro); }
     .vai { font-size: 16px; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
     /* --- Macondo --- */
-    .mac { margin: 72px 0; background: #0f3f3d; color: #fff; display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 56px; padding: 56px; align-items: center; }
+    .mac { margin: 72px 0 0; background: #0f3f3d; color: #fff; display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 56px; padding: 56px; align-items: center; }
     .mac .firma { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; } .mac .firma img { width: 64px; height: 64px; } .mac .firma span { font-family: var(--serif); font-weight: 600; font-size: 30px; }
     .mac h2 { font-family: var(--serif); font-weight: 600; font-size: clamp(30px, 3.3vw, 40px); line-height: 1.13; margin: 0 0 16px; text-wrap: balance; }
     .corpo .mac p { color: #D5E4E1; font-size: 17px; max-width: 52ch; }
@@ -235,8 +234,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .fai { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); } .fai a { display: block; padding: 2px 32px 4px; border-left: 1px solid var(--linea); } .fai a:first-child { border-left: 0; padding-left: 0; } .fai a:last-child { padding-right: 0; }
     .fai b { display: block; font-size: 17px; font-weight: 600; color: var(--terra); } .fai span { display: block; font-size: 15px; line-height: 1.5; color: var(--grigio); margin-top: 3px; }
     /* --- classifica --- */
-    .clas { margin: 0 0 72px; }
-    .corpo > .mac[hidden] + .clas { margin-top: 72px; }
+    .clas { margin: 72px 0; }
     .schede { display: flex; gap: 28px; margin: -8px 0 6px; border-bottom: 1px solid var(--linea); }
     .schede button { font: inherit; font-size: 15.5px; font-weight: 600; color: var(--grigio); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 0; min-height: 44px; cursor: pointer; }
     .schede button:hover { color: var(--inchiostro); } .schede button[aria-selected=true] { color: var(--inchiostro); border-bottom-color: var(--terra); }
@@ -269,8 +267,8 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       .cerca input { font-size: 19px; padding: 0 14px; height: 56px; }
       .corpo { padding-top: 52px; padding-bottom: 56px; } .due { grid-template-columns: minmax(0,1fr); gap: 48px; }
       .fai { grid-template-columns: minmax(0,1fr); } .fai a, .fai a:first-child, .fai a:last-child { padding: 0 0 18px; margin-bottom: 18px; border-left: 0; border-bottom: 1px solid var(--linea); } .fai a:last-child { border: 0; margin: 0; padding: 0; }
-      .mac { grid-template-columns: minmax(0,1fr); gap: 36px; padding: 36px 20px; margin: 52px -20px; } .foglio { padding: 24px 20px; }
-      .corpo > .mac[hidden] + .clas { margin-top: 52px; } .clas { margin-bottom: 52px; }
+      .mac { grid-template-columns: minmax(0,1fr); gap: 36px; padding: 36px 20px; margin: 52px -20px 0; } .foglio { padding: 24px 20px; }
+      .clas { margin: 52px 0; }
     }
     @media (min-width: 641px) and (max-width: 900px) { .mac { margin-left: 0; margin-right: 0; padding: 36px; } }
     @media (max-width: 640px) {
