@@ -23,9 +23,13 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<Support> Supports => Set<Support>();
     public DbSet<Skip> Skips => Set<Skip>();
 
+    /// <summary>`limbas.fold(text)`: minuscole e senza accenti (estensione unaccent), per la ricerca pubblica. Solo dentro le query.</summary>
+    public static string Fold(string text) => throw new NotSupportedException("Solo dentro una query.");
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.HasDefaultSchema(Schema);
+        b.HasDbFunction(typeof(LimbasDb).GetMethod(nameof(Fold))!).HasName("fold").HasSchema(Schema);
 
         b.Entity<Language>(e =>
         {

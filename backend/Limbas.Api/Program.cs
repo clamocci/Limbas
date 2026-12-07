@@ -43,6 +43,14 @@ builder.Services.AddRateLimiter(o =>
         }
         return ValueTask.CompletedTask;
     };
+    // Home e ricerca pubbliche: anonime, un limite per IP ampio (la cache di 60 s ne assorbe gran parte).
+    o.AddPolicy(PublicEndpoints.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = int.TryParse(builder.Configuration["RateLimits:PublicPerMinute"], out var n) ? n : 120,
+            Window = TimeSpan.FromMinutes(1),
+        }));
     o.AddPolicy("auth-link", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions
@@ -122,6 +130,7 @@ app.MapSocial();
 app.MapTranslate();
 app.MapReview();
 app.MapAdmin();
+app.MapPublic();
 
 app.Run();
 return 0;

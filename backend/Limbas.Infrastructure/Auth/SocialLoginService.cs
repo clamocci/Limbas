@@ -18,7 +18,7 @@ public record SocialStart(string Url, string Binding);
 public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, IConfiguration config, TimeProvider clock, ILogger<SocialLoginService> log)
 {
     public static readonly TimeSpan FlowLifetime = TimeSpan.FromMinutes(10);
-    public const string DefaultNext = "/traduci/";
+    public const string DefaultNext = "/";
 
     /// <summary>Solo un percorso locale: niente `//`, `\`, schema o caratteri di controllo.</summary>
     public static string SafeNext(string? raw)

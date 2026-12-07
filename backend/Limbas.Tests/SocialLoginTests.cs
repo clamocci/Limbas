@@ -530,12 +530,12 @@ public class SocialLoginTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Authority_vuota_vale_come_assente_anche_in_produzione()
+    public async Task Authority_vuota_vale_come_assente_anche_in_produzione()
     {
         var config = Config(macondo: false);
         config["Auth:Google:Authority"] = ""; config["Auth:Apple:Authority"] = "  ";
         using var prod = Factory(config, "Production");
-        Assert.Equal(HttpStatusCode.OK, prod.CreateClient().GetAsync("/v1/auth/providers").Result.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await prod.CreateClient().GetAsync("/v1/auth/providers")).StatusCode);
     }
 
     // ---- Macondo ---------------------------------------------------------------------------------
@@ -621,11 +621,11 @@ public class SocialLoginTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Macondo_senza_authority_non_c_e_e_le_regole_di_produzione_valgono()
+    public async Task Macondo_senza_authority_non_c_e_e_le_regole_di_produzione_valgono()
     {
         var senza = Config(false, false); senza["Auth:Macondo:Authority"] = "";
         using (var f = Factory(senza, "Production"))
-            Assert.Equal("{\"providers\":[]}", f.CreateClient().GetStringAsync("/v1/auth/providers").Result);
+            Assert.Equal("{\"providers\":[]}", await f.CreateClient().GetStringAsync("/v1/auth/providers"));
 
         var http = Config(false, false); http["Auth:Macondo:Authority"] = "http://macondo.example";
         Assert.Throws<InvalidOperationException>(() => Factory(http, "Production").CreateClient());
@@ -646,7 +646,7 @@ public class SocialLoginTests : IAsyncLifetime
     [InlineData("/a\tb")]
     [InlineData("/a\nb")]
     [InlineData("")]
-    public void Next_non_locale_ripiega_su_traduci(string next) => Assert.Equal("/traduci/", SocialLoginService.SafeNext(next));
+    public void Next_non_locale_ripiega_sulla_home(string next) => Assert.Equal("/", SocialLoginService.SafeNext(next));
 
     [Theory]
     [InlineData("/traduci/frase/?lingua=sdc")]
@@ -658,7 +658,7 @@ public class SocialLoginTests : IAsyncLifetime
     {
         var f = await Start("google", "//evil.example/x");
         var res = await Callback(f, Code(f, Sub(), Email()));
-        Assert.Equal($"{Web}/entra/?next=" + Uri.EscapeDataString("/traduci/"), Where(res));
+        Assert.Equal($"{Web}/entra/?next=" + Uri.EscapeDataString("/"), Where(res));
     }
 
     [Fact]
