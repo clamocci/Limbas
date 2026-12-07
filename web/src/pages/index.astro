@@ -1,69 +1,492 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Home dell'archivio. Mockup approvato: docs/Da fare/2026-12-07-nuova-home/mockup/ (costruisci.py per mappa e misure).
+// I dati (vetrina, ultime voci, classifica, Macondo, ricerca) arrivano dal server nel browser:
+// GET /api/v1/home e GET /api/v1/search. Nessuna parola sarda scritta qui a mano.
 import Base from '../layouts/Base.astro';
-import { getVoci, getComuni } from '../lib/data.ts';
+import { SARDEGNA_PATH } from '../lib/sardegna-path.ts';
+import { projectSardegna } from '../lib/sardegna-projection.ts';
 
-const voci = getVoci();
-const comuni = getComuni();
-const nomiComuni = comuni.map((c) => c.nome).join(' e ');
+// Scena della mappa: le stesse misure del mockup.
+const W = 1120, H = 476, S = 0.7;
+const OX = (W - 360 * S) / 2, OY = (H - 664.5 * S) / 2;
+
+// chiave, nome, come si chiama da sé, luoghi, colore, lon, lat, lato, y dell'etichetta
+const lingue = [
+  { k: 'sdc', nome: 'Sassarese', da: 'sassaresu', luoghi: 'Sassari, Porto Torres, Sorso', c: '#6E7331', lon: 8.50, lat: 40.78, lato: 'l', y: 84 },
+  { k: 'alg', nome: 'Algherese', da: 'alguerés', luoghi: 'Alghero', c: '#2E6B66', lon: 8.32, lat: 40.565, lato: 'l', y: 190 },
+  { k: 'log', nome: 'Sardo logudorese', da: 'sardu logudoresu', luoghi: 'Ozieri, Bonorva, Macomer, Bosa', c: '#A9522C', lon: 8.90, lat: 40.45, lato: 'l', y: 296 },
+  { k: 'tab', nome: 'Tabarchino', da: 'tabarchin', luoghi: 'Carloforte, Calasetta', c: '#34557F', lon: 8.31, lat: 39.15, lato: 'l', y: 400 },
+  { k: 'gal', nome: 'Gallurese', da: 'gadduresu', luoghi: 'Tempio, La Maddalena, Arzachena', c: '#9A7526', lon: 9.20, lat: 40.95, lato: 'r', y: 66 },
+  { k: 'nuo', nome: 'Sardo nuorese', da: 'sardu nugoresu', luoghi: 'Nuoro, Orgosolo, Orune, Barbagia', c: '#6B3FA0', lon: 9.30, lat: 40.30, lato: 'r', y: 200 },
+  { k: 'cam', nome: 'Sardo campidanese', da: 'sardu campidanesu', luoghi: 'Cagliari, Oristano, Campidano, Ogliastra', c: '#7A4257', lon: 8.95, lat: 39.55, lato: 'r', y: 400 },
+].map((l) => {
+  const p = projectSardegna(l.lon, l.lat);
+  const X = (OX + p.x * S).toFixed(1), Y = (OY + p.y * S).toFixed(1);
+  const lx = l.lato === 'l' ? 318 : W - 318;
+  const mid = lx + (l.lato === 'l' ? 46 : -46);
+  return { ...l, X, Y, punti: `${lx},${l.y} ${mid},${l.y} ${X},${Y}`, top: ((l.y / H) * 100).toFixed(2) };
+});
+const lettere = 'ABCDEFGHILMNOPQRSTUVZ'.split('');
 ---
-<Base title="Cerca" active="cerca">
-  <div class="wrap" style="max-width:900px; padding-top:64px; padding-bottom:90px; text-align:center;">
-    <div style="font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:#9A9184;">
-      Cinque lingue · una parola alla volta
-    </div>
-    <h1 style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-weight:600; font-size:clamp(34px,5vw,58px); line-height:1.08; margin:20px 0 16px;">
-      Come si dice, dalle tue parti?
-    </h1>
-    <p style="font-size:16px; line-height:1.6; color:#6B655C; max-width:620px; margin:0 auto 40px;">
-      Sardo con le sue varietà, sassarese, gallurese, catalano di Alghero, tabarchino.
-      In questa dimostrazione puoi cercare fra le {voci.length} parole raccolte a {nomiComuni}.
-    </p>
-
-    <div style="display:flex; align-items:center; gap:16px; border-bottom:1.5px solid #1C1A17; padding-bottom:14px; margin-bottom:22px;">
-      <input
-        id="ricerca"
-        type="search"
-        aria-label="Cerca una parola in italiano"
-        placeholder="cerca una parola in italiano…"
-        autocomplete="off"
-        style="flex:1; border:none; background:transparent; outline:none; font-family:'Bodoni Moda',Didot,Georgia,serif; font-style:italic; font-size:clamp(20px,3vw,32px); color:#1C1A17;"
-      />
-      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1C1A17" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-    </div>
-
-    <ul id="risultati" style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; text-align:left;">
-      {voci.map((v) => (
-        <li data-italiano={v.italiano.toLowerCase()}>
-          <a
-            href={`/parola/${v.slug}/`}
-            style="display:flex; align-items:baseline; justify-content:space-between; padding:14px 4px; border-bottom:1px solid #E4DED4; color:#1C1A17;"
-          >
-            <span style="font-family:'Bodoni Moda',Didot,Georgia,serif; font-size:22px;">{v.italiano}</span>
-            <span style="font-family:'IBM Plex Mono',monospace; font-size:12px; color:#9A9184;">{v.forme.length} forme</span>
-          </a>
-        </li>
+<Base title="Home" active="cerca" demo={false}>
+  <section class="wrap apre">
+    <h1>Benvenuti su Limbas</h1>
+    <p class="sotto">L'archivio libero delle lingue di Sardegna, scritto da chi le parla.</p>
+    <div class="scena">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Mappa della Sardegna con i luoghi delle sue lingue">
+        <path class="isola" transform={`translate(${OX.toFixed(1)},${OY.toFixed(1)}) scale(${S})`} d={SARDEGNA_PATH}></path>
+        <g class="sopra">
+          {lingue.map((l) => <polyline data-l={l.k} points={l.punti} style={`--c:${l.c}`}></polyline>)}
+        </g>
+        {lingue.map((l) => (
+          <g data-l={l.k} style={`--c:${l.c}`}>
+            <circle class="alone" cx={l.X} cy={l.Y} r="13"></circle>
+            <circle class="punto" cx={l.X} cy={l.Y} r="5.5"></circle>
+          </g>
+        ))}
+      </svg>
+      {lingue.map((l) => (
+        <div class={`lng ${l.lato}`} data-l={l.k} style={`--c:${l.c};--y:${l.top}%`}>
+          <b>{l.nome}</b><i>{l.da}</i><small>{l.luoghi}</small>
+        </div>
       ))}
-    </ul>
-    <p id="vuoto" hidden style="color:#9A9184; font-size:14px; margin-top:20px;">
-      Nessuna parola trovata in questa dimostrazione.
-    </p>
+    </div>
+    <form class="cerca" role="search" id="cerca">
+      <input id="q" type="search" autocomplete="off" aria-label="Cerca una parola in italiano" placeholder="Cerca una parola in italiano" maxlength="60" />
+      <button type="submit" aria-label="Cerca">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
+      </button>
+    </form>
+    <div class="esiti" id="esiti" aria-live="polite" hidden>
+      <p class="esiti-testa" id="esiti-testa"></p>
+      <ul class="trovate" id="trovate"></ul>
+    </div>
+    <nav class="lettere" aria-label="Sfoglia per lettera">
+      {lettere.map((c) => <button type="button" data-lettera={c} aria-pressed="false">{c}</button>)}
+    </nav>
+  </section>
+
+  <div class="wrap corpo">
+    <div class="due">
+      <section aria-labelledby="vt">
+        <h2 class="wk" id="vt">Parola in vetrina</h2>
+        <div id="vetrina" hidden>
+          <h3 class="lemma" id="v-lemma"></h3>
+          <div class="cat" id="v-cat"></div>
+          <table class="forme"><tbody id="v-forme"></tbody></table>
+          <a class="vai" href="/parole/">Aggiungi come la dici tu <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
+        </div>
+        <div id="vetrina-vuota" hidden>
+          <p class="invito">Nessuna parola è ancora tradotta: l'archivio comincia adesso, e le prime parole le scrive chi le parla.</p>
+          <a class="vai" href="/parole/">Traduci le parole <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
+        </div>
+      </section>
+      <section aria-labelledby="ls">
+        <h2 class="wk" id="ls">Lo sapevi che…</h2>
+        <ul class="sai">
+          <li>A <b>Carloforte</b> si parla una lingua ligure: il tabarchino arrivò nel Settecento dall'isola tunisina di Tabarca.</li>
+          <li>Ad <b>Alghero</b> si parla catalano dal Trecento, quando la città fu ripopolata da coloni venuti dalla Catalogna.</li>
+          <li>Il <b>sassarese</b> ha radici toscane e corse, mescolate al sardo logudorese che lo circonda.</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="mac" id="macondo" aria-labelledby="mac-t" hidden>
+      <div>
+        <div class="firma"><img src="/macondo-logo-fascia.svg" alt="" /><span>Macondo</span></div>
+        <h2 id="mac-t">Aiutaci a far parlare Macondo in <span id="mac-lingua"></span></h2>
+        <p>È un'app che riunisce chat, eventi, ricette, allenamento e promemoria. Le frasi che traduci qui, una volta approvate, entrano nell'app.</p>
+        <div class="az">
+          <a class="btn2" href="/traduci/">Traduci una frase <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
+          <a href="https://macondoapp.eu/" rel="noopener">Scopri Macondo</a>
+        </div>
+      </div>
+      <a class="foglio" href="/traduci/" tabindex="-1" aria-hidden="true">
+        <div class="et">In italiano</div>
+        <div class="it">Hai dimenticato la password?</div>
+        <div class="etl">In <span id="mac-lingua2"></span></div>
+        <div class="campo">Scrivi come lo diresti tu</div>
+        <div class="av"><span id="mac-barra"></span></div>
+        <div class="n"><span id="mac-pronte"></span><span id="mac-tot"></span></div>
+      </a>
+    </section>
+
+    <div class="due clas" id="clas">
+      <section aria-labelledby="clt">
+        <h2 class="wk" id="clt">Chi ha tradotto di più</h2>
+        <div id="cl-piena" hidden>
+          <div class="schede" role="tablist" aria-label="Periodo">
+            <button type="button" role="tab" id="t-mese" aria-controls="p-mese" aria-selected="true">Questo mese</button>
+            <button type="button" role="tab" id="t-sempre" aria-controls="p-sempre" aria-selected="false" tabindex="-1">Sempre</button>
+          </div>
+          <div role="tabpanel" id="p-mese" aria-labelledby="t-mese" tabindex="0"></div>
+          <div role="tabpanel" id="p-sempre" aria-labelledby="t-sempre" tabindex="0" hidden></div>
+          <p class="nota">Contano solo le frasi approvate. Compare solo chi ha scelto di mostrare il proprio soprannome.</p>
+        </div>
+        <p class="invito" id="cl-vuota" hidden>Ancora nessuna frase approvata: il primo nome qui può essere il tuo.</p>
+      </section>
+      <section aria-labelledby="uv">
+        <h2 class="wk" id="uv">Ultime voci</h2>
+        <ul class="voci" id="voci" hidden></ul>
+        <p class="invito" id="voci-vuote" hidden>Le voci approvate compariranno qui.</p>
+      </section>
+    </div>
+
+    <section aria-labelledby="pt">
+      <h2 class="wk" id="pt">Partecipa</h2>
+      <div class="fai">
+        <a href="/parole/"><b>Aggiungi una parola</b><span>Scrivila come la dici tu, senza badare all'ortografia.</span></a>
+        <a href="/traduci/"><b>Traduci Macondo</b><span>Una frase alla volta, anche dal telefono.</span></a>
+        <a href="/entra/"><b>Entra</b><span>Ti mandiamo un link per email, senza password.</span></a>
+      </div>
+    </section>
   </div>
 
-  <script>
-    const input = document.querySelector<HTMLInputElement>('#ricerca');
-    const righe = Array.from(document.querySelectorAll<HTMLLIElement>('#risultati li'));
-    const vuoto = document.querySelector<HTMLElement>('#vuoto');
+  <style is:global>
+    @font-face { font-family: 'Archivo'; font-weight: 500 700; font-display: swap; src: url('/fonts/k3k6o8UDI-1M0wlSV9XAw6lQkqWY8Q82sJaRE-NWIDdgffTTNDNZ9xdp.woff2') format('woff2'); }
+    :root {
+      --carta: #F7F4EE; --carta-chiara: #FCFAF5; --inchiostro: #1C1A17; --testo: #3A362F;
+      --grigio: #6B655C; --linea: #DFD8CD; --terra: #A9522C; --terra-scura: #7E3B1E; --sassarese: #6E7331;
+      --serif: 'Bodoni Moda', Didot, Georgia, serif;
+    }
+    .wrap { max-width: 1184px; }
+    main :focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }
+    /* --- apertura: il portale --- */
+    .apre { text-align: center; padding-top: 40px; }
+    .apre h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(34px, 4.4vw, 54px); line-height: 1.08; margin: 0; text-wrap: balance; }
+    .apre .sotto { font-size: 17px; line-height: 1.55; color: var(--grigio); margin: 12px auto 0; max-width: 560px; text-wrap: balance; }
+    .scena { position: relative; max-width: 1120px; margin: 20px auto 0; aspect-ratio: 1120/476; }
+    .scena > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .isola { fill: #EADFCE; stroke: #B5A68E; stroke-width: 1.8; }
+    .scena polyline { fill: none; stroke: #AFA48F; stroke-width: 1; transition: stroke .15s, stroke-width .15s; }
+    .punto { fill: var(--c); stroke: var(--carta); stroke-width: 2; }
+    .alone { fill: var(--c); opacity: 0; transition: opacity .15s; }
+    .scena polyline.su { stroke: var(--c); stroke-width: 1.8; } .scena g.su .alone { opacity: .22; }
+    .lng { position: absolute; top: var(--y); transform: translateY(-19px); width: calc(318/1120*100% - 14px); color: var(--inchiostro); display: block; }
+    .lng.l { left: 0; text-align: right; } .lng.r { right: 0; text-align: left; }
+    .lng b { display: block; font-family: var(--serif); font-weight: 600; font-size: 25px; line-height: 38px; white-space: nowrap; }
+    .lng i { display: block; font-family: var(--serif); font-size: 17px; line-height: 1.3; color: var(--c); }
+    .lng small { display: block; font-size: 13.5px; line-height: 1.45; color: var(--grigio); margin-top: 3px; }
+    .lng.su b, .lng:hover b { color: var(--c); }
+    .cerca { display: flex; align-items: stretch; max-width: 680px; margin: 26px auto 0; border: 1.5px solid var(--inchiostro); background: var(--carta-chiara); }
+    .cerca:focus-within { border-color: var(--terra); box-shadow: 0 0 0 3px rgba(169,82,44,.16); }
+    .cerca input { flex: 1; min-width: 0; border: 0; background: none; outline: 0; padding: 0 20px; height: 60px; font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--inchiostro); }
+    main .cerca input:focus-visible { outline: 0; }
+    .cerca input::placeholder { color: #7d7568; opacity: 1; }
+    .cerca input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+    .cerca button { width: 64px; border: 0; background: var(--terra); color: #fff; cursor: pointer; display: grid; place-items: center; }
+    .cerca button:hover { background: var(--terra-scura); }
+    .lettere { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 2px; margin: 16px auto 0; max-width: 760px; }
+    .lettere button { min-width: 26px; padding: 7px 4px; font: inherit; font-size: 14px; color: var(--grigio); text-align: center; background: none; border: 0; cursor: pointer; }
+    .lettere button:hover, .lettere button[aria-pressed=true] { color: var(--terra); }
+    .lettere button[aria-pressed=true] { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+    /* --- risultati della ricerca --- */
+    .esiti { max-width: 680px; width: 100%; margin: 18px auto 0; text-align: left; }
+    .esiti-testa { font-size: 14px; color: var(--grigio); margin: 0 0 4px; }
+    .esiti-testa a { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+    .trovate { list-style: none; margin: 0; padding: 0; }
+    .trovate > li { padding: 14px 0; border-bottom: 1px solid var(--linea); }
+    .trovate .ti { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+    .trovate .ti b { font-family: var(--serif); font-weight: 600; font-size: 22px; color: var(--inchiostro); }
+    .trovate .ti i { font-family: var(--serif); font-size: 15px; color: var(--grigio); }
+    .trovate .fm { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 22px; }
+    .trovate .fm li { font-size: 14.5px; color: var(--grigio); }
+    .trovate .fm strong { font-family: var(--serif); font-weight: 600; font-size: 18px; color: var(--c); margin-right: 6px; }
+    .trovate .manca { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; margin-top: 2px; font-size: 14.5px; color: var(--grigio); }
+    .trovate .manca a { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+    /* --- corpo --- */
+    .corpo { padding-top: 72px; padding-bottom: 72px; }
+    .due { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(0,1fr); gap: 56px 64px; }
+    .wk { font-family: var(--serif); font-weight: 600; font-size: 28px; line-height: 1.2; margin: 0 0 22px; padding-bottom: 10px; border-bottom: 1px solid #BDB3A3; }
+    .corpo p { font-size: 16px; line-height: 1.65; color: var(--testo); margin: 0; }
+    .corpo p.invito { margin-bottom: 8px; }
+    .lemma { font-family: var(--serif); font-weight: 600; font-size: 46px; line-height: 1.1; margin: 0; }
+    .lemma + .cat { font-family: var(--serif); font-style: italic; font-size: 18px; color: var(--grigio); margin: 4px 0 14px; }
+    .forme { width: 100%; border-collapse: collapse; margin: 22px 0 20px; }
+    .forme td { padding: 13px 0; border-top: 1px solid var(--linea); font-size: 15px; vertical-align: middle; } .forme tr:last-child td { border-bottom: 1px solid var(--linea); }
+    .forme .f { font-family: var(--serif); font-weight: 600; font-size: 23px; padding-left: 10px; } .forme .d { color: var(--grigio); text-align: right; }
+    .forme .a { width: 22px; }
+    .pal { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); vertical-align: middle; }
+    .sai { margin: 0; padding: 0; list-style: none; } .sai li { font-size: 16px; line-height: 1.62; color: var(--testo); padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--linea); } .sai li:last-child { border: 0; margin: 0; padding: 0; } .sai b { color: var(--inchiostro); }
+    .vai { font-size: 16px; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+    /* --- Macondo --- */
+    .mac { margin: 72px 0; background: #0f3f3d; color: #fff; display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 56px; padding: 56px; align-items: center; }
+    .mac .firma { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; } .mac .firma img { width: 64px; height: 64px; } .mac .firma span { font-family: var(--serif); font-weight: 600; font-size: 30px; }
+    .mac h2 { font-family: var(--serif); font-weight: 600; font-size: clamp(30px, 3.3vw, 40px); line-height: 1.13; margin: 0 0 16px; text-wrap: balance; }
+    .corpo .mac p { color: #D5E4E1; font-size: 17px; max-width: 52ch; }
+    .mac .btn2 { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 26px; background: #F2B650; color: #1C1A17; font-weight: 600; font-size: 17px; } .mac .btn2:hover { background: #F8C66E; color: #1C1A17; }
+    .mac .az { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; margin-top: 28px; } .mac .az > a:last-child { color: #fff; text-decoration: underline; text-underline-offset: 4px; font-size: 16px; min-height: 44px; display: inline-flex; align-items: center; }
+    main .mac :focus-visible { outline-color: #F2B650; }
+    .foglio { display: block; background: var(--carta-chiara); color: var(--inchiostro); padding: 30px 30px 26px; }
+    .foglio:hover { color: var(--inchiostro); } .foglio:hover .campo { border-color: var(--sassarese); }
+    .foglio .et { font-size: 14px; color: var(--grigio); } .foglio .it { font-family: var(--serif); font-weight: 600; font-size: 27px; line-height: 1.22; margin: 6px 0 24px; }
+    .foglio .etl { font-size: 14px; color: #585d22; font-weight: 600; }
+    .foglio .campo { display: flex; align-items: center; height: 52px; border-bottom: 1.5px solid var(--inchiostro); font-family: var(--serif); font-style: italic; font-size: 21px; color: #7d7568; }
+    .foglio .av { height: 5px; background: #E4DED4; margin: 28px 0 10px; } .foglio .av span { display: block; height: 100%; width: 0; background: var(--sassarese); }
+    .foglio .n { font-size: 14px; color: var(--grigio); display: flex; justify-content: space-between; gap: 12px; }
+    /* --- elenchi --- */
+    .voci { list-style: none; margin: 0; padding: 0; }
+    .voci li { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; min-height: 54px; padding: 13px 0; border-bottom: 1px solid var(--linea); color: var(--inchiostro); }
+    .voci b { font-family: var(--serif); font-weight: 600; font-size: 21px; } .voci em { font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--c); }
+    .voci span { margin-left: auto; font-size: 14.5px; color: var(--grigio); text-align: right; }
+    .fai { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); } .fai a { display: block; padding: 2px 32px 4px; border-left: 1px solid var(--linea); } .fai a:first-child { border-left: 0; padding-left: 0; } .fai a:last-child { padding-right: 0; }
+    .fai b { display: block; font-size: 17px; font-weight: 600; color: var(--terra); } .fai span { display: block; font-size: 15px; line-height: 1.5; color: var(--grigio); margin-top: 3px; }
+    /* --- classifica --- */
+    .clas { margin: 0 0 72px; }
+    .corpo > .mac[hidden] + .clas { margin-top: 72px; }
+    .schede { display: flex; gap: 28px; margin: -8px 0 6px; border-bottom: 1px solid var(--linea); }
+    .schede button { font: inherit; font-size: 15.5px; font-weight: 600; color: var(--grigio); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 0; min-height: 44px; cursor: pointer; }
+    .schede button:hover { color: var(--inchiostro); } .schede button[aria-selected=true] { color: var(--inchiostro); border-bottom-color: var(--terra); }
+    .cl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .vis { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .cl caption { text-align: left; font-size: 14px; color: var(--grigio); padding: 12px 0 8px; }
+    .cl th { font-size: 13px; font-weight: 600; color: var(--grigio); text-align: left; padding: 0 0 8px; border-bottom: 1px solid #BDB3A3; }
+    .cl td { height: 50px; padding: 6px 0; border-bottom: 1px solid var(--linea); font-size: 15.5px; vertical-align: middle; }
+    .cl .p { width: 52px; font-family: var(--serif); font-weight: 600; font-size: 21px; color: var(--grigio); }
+    .cl tr.primo .p { font-size: 36px; line-height: 1; color: var(--inchiostro); } .cl tr.primo td { height: 64px; }
+    .cl .s { font-family: var(--serif); font-weight: 600; font-size: 20px; color: var(--inchiostro); overflow-wrap: anywhere; }
+    .cl tr.primo .s { font-size: 23px; }
+    .cl .n { width: 130px; text-align: right; font-variant-numeric: tabular-nums; } .cl th.n { text-align: right; }
+    .corpo p.cl-nessuno { font-size: 15px; color: var(--grigio); padding: 14px 0 0; }
+    .corpo p.nota { font-size: 14px; line-height: 1.55; color: var(--grigio); margin: 14px 0 6px; }
+    @media (max-width: 900px) {
+      .apre { padding-top: 30px; }
+      .scena { aspect-ratio: auto; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 20px; margin-top: 18px; overflow: hidden; }
+      .scena > svg { position: static; grid-column: 1/-1; width: 894px; height: 380px; margin: 0 0 20px calc(50% - 447px); max-width: none; }
+      .scena polyline { display: none; }
+      .lng, .lng.l, .lng.r { position: static; transform: none; width: auto; text-align: left; padding: 12px 0 14px; border-top: 1px solid var(--linea); }
+      .lng b { font-size: 19px; line-height: 1.25; white-space: normal; }
+      .lng b::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 8px; vertical-align: 2px; }
+      .lng small { display: none; } .lng i { font-size: 16px; }
+      .apre { display: flex; flex-direction: column; }
+      .apre .cerca { order: 1; width: 100%; margin-top: 22px; } .apre .esiti { order: 2; } .apre .scena { order: 3; width: 100%; } .apre .lettere { order: 4; }
+      .cerca input { font-size: 19px; padding: 0 14px; height: 56px; }
+      .corpo { padding-top: 52px; padding-bottom: 56px; } .due { grid-template-columns: minmax(0,1fr); gap: 48px; }
+      .fai { grid-template-columns: minmax(0,1fr); } .fai a, .fai a:first-child, .fai a:last-child { padding: 0 0 18px; margin-bottom: 18px; border-left: 0; border-bottom: 1px solid var(--linea); } .fai a:last-child { border: 0; margin: 0; padding: 0; }
+      .mac { grid-template-columns: minmax(0,1fr); gap: 36px; padding: 36px 20px; margin: 52px -20px; } .foglio { padding: 24px 20px; }
+      .corpo > .mac[hidden] + .clas { margin-top: 52px; } .clas { margin-bottom: 52px; }
+    }
+    @media (min-width: 641px) and (max-width: 900px) { .mac { margin-left: 0; margin-right: 0; padding: 36px; } }
+    @media (max-width: 640px) {
+      .cl .p { width: 44px; } .cl .n { width: 92px; } .cl td { height: 56px; }
+      .lettere button { min-width: 32px; min-height: 40px; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
 
-    input?.addEventListener('input', () => {
-      const q = input.value.trim().toLowerCase();
-      let visibili = 0;
-      for (const riga of righe) {
-        const match = !q || (riga.dataset.italiano ?? '').includes(q);
-        riga.hidden = !match;
-        if (match) visibili++;
+  <script>
+    import { api } from '../lib/traduci';
+
+    type Form = { text: string; language: string; languageName: string; place: string | null };
+    type Entry = { italian: string; category: string; forms: Form[] };
+    type Latest = { italian: string; text: string; language: string; languageName: string; place: string | null; approvedAt: string };
+    type Leader = { name: string; approved: number };
+    type Home = {
+      counts: { words: number; forms: number; contributors: number };
+      featured: Entry | null;
+      latest: Latest[];
+      leaderboard: { month: Leader[]; all: Leader[] };
+      macondo: { language: string; languageName: string; approved: number; total: number } | null;
+    };
+
+    // Colori delle lingue del server (gli stessi della mappa); una lingua nuova prende il grigio.
+    const COLORE: Record<string, string> = { sdc: '#6E7331', sdn: '#9A7526', src: '#A9522C', sro: '#7A4257' };
+    const colore = (code: string) => COLORE[code] ?? '#6B655C';
+    const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+    // Solo createElement e textContent: i dati del server non passano mai da innerHTML.
+    function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: { class?: string; text?: string; c?: string } = {}, ...kids: (Node | string)[]) {
+      const e = document.createElement(tag);
+      if (props.class) e.className = props.class;
+      if (props.text !== undefined) e.textContent = props.text;
+      if (props.c) e.style.setProperty('--c', props.c);
+      e.append(...kids);
+      return e;
+    }
+    const dove = (f: { place: string | null; languageName: string }) =>
+      f.place ? `${f.place}, ${f.languageName.toLowerCase()}` : f.languageName;
+    function freccia() {
+      const ns = 'http://www.w3.org/2000/svg';
+      const s = document.createElementNS(ns, 'svg');
+      for (const [k, v] of Object.entries({ width: '16', height: '16', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }))
+        s.setAttribute(k, v);
+      const p = document.createElementNS(ns, 'path');
+      p.setAttribute('d', 'M5 12h14M12 5l7 7-7 7');
+      s.append(p);
+      return s;
+    }
+    function link(testo: string, href: string) {
+      const a = el('a', { text: testo }, freccia());
+      a.href = href;
+      return a;
+    }
+
+    // ---- mappa: lingua accesa al passaggio ----------------------------------------------------
+    for (const a of document.querySelectorAll<HTMLElement>('.lng, .scena svg g[data-l]')) {
+      const su = (v: boolean) => () => document.querySelectorAll(`[data-l="${a.dataset.l}"]`).forEach((e) => e.classList.toggle('su', v));
+      a.addEventListener('mouseenter', su(true));
+      a.addEventListener('mouseleave', su(false));
+    }
+
+    // ---- ricerca e A–Z ------------------------------------------------------------------------
+    const form = $<HTMLFormElement>('cerca');
+    const input = $<HTMLInputElement>('q');
+    const esiti = $('esiti'), testa = $('esiti-testa'), lista = $('trovate');
+    const lettere = [...document.querySelectorAll<HTMLButtonElement>('.lettere button')];
+    let turno = 0;
+
+    function avviso(testo: string) {
+      testa.textContent = testo;
+      lista.textContent = '';
+      esiti.hidden = false;
+    }
+
+    function mostra(entries: Entry[], total: number, lettera: string | null, q: string) {
+      lista.textContent = '';
+      if (!entries.length) {
+        if (lettera) {
+          testa.textContent = `Nessuna parola con la ${lettera} è ancora tradotta. `;
+          testa.append(link('Traduci le parole', '/parole/'));
+        } else testa.textContent = `Nessuna parola trovata per «${q}».`;
+      } else {
+        const n = total === 1 ? '1 parola' : `${total.toLocaleString('it-IT')} parole`;
+        testa.textContent = total > entries.length ? `${n}, ecco le prime ${entries.length}` : n;
       }
-      if (vuoto) vuoto.hidden = visibili > 0;
+      for (const e of entries) {
+        const li = el('li', {}, el('div', { class: 'ti' }, el('b', { text: e.italian }), el('i', { text: e.category })));
+        if (e.forms.length) {
+          const fm = el('ul', { class: 'fm' });
+          for (const f of e.forms) fm.append(el('li', { c: colore(f.language) }, el('strong', { text: f.text }), dove(f)));
+          li.append(fm);
+        } else {
+          li.append(el('div', { class: 'manca' }, el('span', { text: 'Non ancora tradotta.' }), link('Traducila tu', '/parole/')));
+        }
+        lista.append(li);
+      }
+      esiti.hidden = false;
+    }
+
+    async function cerca(query: string, lettera: string | null, q: string) {
+      const mio = ++turno;
+      avviso('Cerco…');
+      const r = await api<{ results: Entry[]; total: number }>('/v1/search?' + query);
+      if (mio !== turno) return;
+      if (r.status === 400) return avviso('Scrivi almeno due lettere.');
+      if (!r.ok || !r.data) return avviso('La ricerca non risponde: riprova fra poco.');
+      mostra(r.data.results ?? [], r.data.total ?? 0, lettera, q);
+    }
+
+    const segna = (c: string | null) => lettere.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lettera === c)));
+
+    function cercaTesto() {
+      const q = input.value.trim();
+      segna(null);
+      if (!q) { turno++; esiti.hidden = true; return; }
+      if (q.length < 2) { turno++; avviso('Scrivi almeno due lettere.'); return; }
+      cerca('q=' + encodeURIComponent(q), null, q);
+    }
+    let attesa: number | undefined;
+    form.addEventListener('submit', (ev) => { ev.preventDefault(); clearTimeout(attesa); cercaTesto(); });
+    input.addEventListener('input', () => { clearTimeout(attesa); attesa = window.setTimeout(cercaTesto, 350); });
+    for (const b of lettere) {
+      b.addEventListener('click', async () => {
+        const c = b.dataset.lettera!;
+        clearTimeout(attesa);
+        input.value = '';
+        segna(c);
+        await cerca('letter=' + c, c, '');
+        esiti.scrollIntoView({ block: 'nearest' });
+      });
+    }
+
+    // ---- schede della classifica ---------------------------------------------------------------
+    const tl = document.querySelector<HTMLElement>('[role=tablist]')!;
+    const ts = [...tl.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    const sel = (t: HTMLButtonElement) => {
+      for (const x of ts) {
+        const on = x === t;
+        x.setAttribute('aria-selected', String(on));
+        x.tabIndex = on ? 0 : -1;
+        $(x.getAttribute('aria-controls')!).hidden = !on;
+      }
+    };
+    for (const t of ts) t.addEventListener('click', () => sel(t));
+    tl.addEventListener('keydown', (e) => {
+      const i = ts.indexOf(document.activeElement as HTMLButtonElement);
+      if (i < 0) return;
+      const d = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number>)[e.key];
+      const j = d != null ? (i + d + ts.length) % ts.length : e.key === 'Home' ? 0 : e.key === 'End' ? ts.length - 1 : -1;
+      if (j < 0) return;
+      e.preventDefault();
+      ts[j].focus();
+      sel(ts[j]);
     });
+
+    function tabella(rows: Leader[], caption: string, vuota: string) {
+      if (!rows.length) return el('p', { class: 'cl-nessuno', text: vuota });
+      const th = (cls: string, ...k: (Node | string)[]) => {
+        const h = el('th', { class: cls }, ...k);
+        h.scope = 'col';
+        return h;
+      };
+      const body = el('tbody');
+      rows.forEach((r, i) => body.append(el('tr', { class: i === 0 ? 'primo' : '' },
+        el('td', { class: 'p', text: String(i + 1) }),
+        el('td', { class: 's', text: r.name }),
+        el('td', { class: 'n', text: r.approved.toLocaleString('it-IT') }))));
+      return el('table', { class: 'cl' },
+        el('caption', { text: caption }),
+        el('thead', {}, el('tr', {}, th('p', el('span', { class: 'vis', text: 'Posizione' })), th('', 'Soprannome'), th('n', 'Frasi approvate'))),
+        body);
+    }
+
+    // ---- dati della home -----------------------------------------------------------------------
+    function riempi(h: Home | null) {
+      // vetrina: senza una parola tradotta, l'invito a tradurre
+      const f = h?.featured;
+      if (f && f.forms.length) {
+        $('v-lemma').textContent = f.italian;
+        $('v-cat').textContent = f.category;
+        const tb = $('v-forme');
+        for (const x of f.forms)
+          tb.append(el('tr', { c: colore(x.language) },
+            el('td', { class: 'a' }, el('span', { class: 'pal' })),
+            el('td', { class: 'f', text: x.text }),
+            el('td', { class: 'd', text: dove(x) })));
+        $('vetrina').hidden = false;
+      } else $('vetrina-vuota').hidden = false;
+
+      // Macondo: numeri veri, o niente fascia
+      const m = h?.macondo;
+      if (m && m.total > 0) {
+        const lingua = m.languageName.toLowerCase();
+        $('mac-lingua').textContent = lingua;
+        $('mac-lingua2').textContent = lingua;
+        $('mac-barra').style.width = `${Math.min(100, (m.approved / m.total) * 100)}%`;
+        $('mac-pronte').textContent = m.approved === 1 ? '1 frase pronta' : `${m.approved.toLocaleString('it-IT')} frasi pronte`;
+        $('mac-tot').textContent = `su ${m.total.toLocaleString('it-IT')}`;
+        $('macondo').hidden = false;
+      }
+
+      // classifica
+      const lb = h?.leaderboard;
+      if (lb && (lb.month.length || lb.all.length)) {
+        const mese = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date());
+        $('p-mese').append(tabella(lb.month, `${mese[0].toUpperCase()}${mese.slice(1)}, frasi approvate dai curatori`, 'Questo mese ancora nessuno.'));
+        $('p-sempre').append(tabella(lb.all, 'Dall’inizio, frasi approvate dai curatori', 'Ancora nessuno.'));
+        $('cl-piena').hidden = false;
+      } else $('cl-vuota').hidden = false;
+
+      // ultime voci
+      const voci = h?.latest ?? [];
+      if (voci.length) {
+        const ul = $('voci');
+        for (const v of voci) ul.append(el('li', {}, el('b', { text: v.italian }), el('em', { text: v.text, c: colore(v.language) }), el('span', { text: dove(v) })));
+        ul.hidden = false;
+      } else $('voci-vuote').hidden = false;
+    }
+
+    api<Home>('/v1/home').then((r) => riempi(r.ok ? r.data : null));
   </script>
 </Base>

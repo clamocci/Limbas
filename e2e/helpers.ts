@@ -44,7 +44,9 @@ export async function signUp(page: Page, tag: string, opts: { nickname?: string;
   if (opts.showName === false) await page.getByLabel(/Mostra il mio soprannome/).uncheck();
   await page.getByLabel(/Ho almeno 14 anni/).check();
   await page.getByRole('button', { name: /Comincia a tradurre/ }).click();
-  await expect(page).toHaveURL(/\/traduci\/frase\//);
+  // il link dell'email non porta con sé la pagina di partenza: senza, dopo l'accesso si va alla Home
+  await expect(page).toHaveURL((u) => u.pathname === '/');
+  await page.goto('/traduci/frase/?lingua=sdc');
   return { email };
 }
 

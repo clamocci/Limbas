@@ -3,6 +3,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { uniqueEmail } from '../helpers';
 
+// Da /entra/ senza pagina di partenza, dopo l'accesso si va alla Home.
+const HOME = (u: URL) => u.host === 'limbas.localhost' && u.pathname === '/';
 const nickname = () => `Social ${Date.now().toString(36).slice(-4)}`;
 
 /** Dalla pagina /entra/ al provider finto, e di nuovo al sito. */
@@ -20,7 +22,7 @@ async function completaProfilo(page: Page) {
   await page.getByRole('textbox', { name: 'Soprannome' }).fill(nickname());
   await page.getByLabel(/Ho almeno 14 anni/).check();
   await page.getByRole('button', { name: /Comincia a tradurre/ }).click();
-  await expect(page).toHaveURL(/\/traduci\//);
+  await expect(page).toHaveURL(HOME);
 }
 
 for (const provider of ['google', 'apple', 'macondo'] as const) {
@@ -35,7 +37,7 @@ for (const provider of ['google', 'apple', 'macondo'] as const) {
     // Esce e rientra: il profilo è completo, si va dritti alla destinazione. Apple la seconda volta non manda l'email.
     await context.clearCookies();
     await viaProvider(page, provider, email, { senzaEmail: provider === 'apple' });
-    await expect(page).toHaveURL(/\/traduci\//);
+    await expect(page).toHaveURL(HOME);
     expect((await (await page.request.get('/api/v1/me')).json()).email).toBe(email);
   });
 
@@ -52,7 +54,7 @@ test('un indirizzo già registrato col link via email si collega all\'utente esi
   await completaProfilo(page);
   await context.clearCookies();
   await viaProvider(page, 'apple', email);      // altro provider, stessa email verificata: stesso utente, profilo già completo
-  await expect(page).toHaveURL(/\/traduci\//);
+  await expect(page).toHaveURL(HOME);
   expect((await (await page.request.get('/api/v1/me')).json()).email).toBe(email);
 
   // Macondo non aggancia un account già confermato: chi lo possiede entra con il link via email.

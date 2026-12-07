@@ -6,6 +6,8 @@ import '../styles/traduci.css';
 interface Props { progetto: 'macondo' | 'archivio' }
 const { progetto } = Astro.props;
 const parole = progetto === 'archivio';
+// Prima che lo script legga lingua e sessione, «Inizia» porta già alla pagina giusta (lingua predefinita).
+const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/parola/' : '/traduci/frase/'}?lingua=sdc`);
 ---
 <Base title={parole ? 'Traduci le parole' : 'Traduci Macondo'} active={parole ? 'parole' : 'traduci'} demo={false}>
   <div class="wrap p-home" id="invito" data-progetto={progetto} style="padding-top:52px;">
@@ -23,7 +25,7 @@ const parole = progetto === 'archivio';
         <div class="lingue" id="lingue" role="radiogroup" aria-labelledby="lbl-lingua"></div>
         <p class="errore" id="errore-rete" hidden>Non riesco a raggiungere Limbas. Riprova fra poco.</p>
 
-        <a class="btn btn-pieno btn-largo" id="inizia" href="/entra/">Inizia →</a>
+        <a class="btn btn-pieno btn-largo" id="inizia" href={iniziaHref}>Inizia →</a>
         <p class="piccolo" id="nota-inizia" style="margin:10px 0 0; text-align:center;">La prima volta ti chiediamo solo l'email. Niente password.</p>
 
         <div style="margin-top:48px; padding-top:28px; border-top:1px solid var(--linea);">
