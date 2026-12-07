@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copia del database (pg_dump, formato custom) con controllo che sia leggibile e pulizia delle vecchie.
+# Copia del database (pg_dump, formato custom) e delle voci registrate (archivio tar), con controllo che si leggano e pulizia delle vecchie.
 #
 #   COMPOSE_FILE=deploy/docker-compose.prod.yml deploy/backup/backup.sh
 #
@@ -20,7 +20,7 @@ compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
 mkdir -p "$BACKUP_DIR"
 out="$BACKUP_DIR/limbas-$(date -u +%Y%m%d-%H%M%S).dump"
 tmp="$out.partial"
-trap 'rm -f "$tmp"' EXIT
+trap 'rm -f "$tmp" "${out%.dump}-voci.tar.partial"' EXIT
 
 # Utente e database sono quelli del contenitore: stessi nomi del compose.
 compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$tmp"
@@ -33,9 +33,22 @@ mv "$tmp" "$out"
 chmod 600 "$out"
 echo "Copia scritta: $out ($(wc -c < "$out") byte)"
 
-find "$BACKUP_DIR" \( -name 'limbas-*.dump' -o -name 'limbas-*.dump.partial' \) -mtime "+$KEEP_DAYS" -print -delete | sed 's/^/Tolta la vecchia: /'
+# Le voci, dopo il database: un file arrivato nel frattempo è in più, mai in meno.
+audio="${out%.dump}-voci.tar"
+if [ -n "$(compose ps -q --status running api 2>/dev/null)" ]; then
+  compose exec -T api tar -C /var/limbas/audio -cf - . > "$audio.partial"
+  tar -tf "$audio.partial" > /dev/null
+  mv "$audio.partial" "$audio"
+  chmod 600 "$audio"
+  echo "Voci copiate: $audio ($(wc -c < "$audio") byte)"
+else
+  echo "ATTENZIONE: l'API non è in funzione, le voci NON sono state copiate." >&2
+fi
+
+find "$BACKUP_DIR" \( -name 'limbas-*.dump' -o -name 'limbas-*.dump.partial' -o -name 'limbas-*-voci.tar' -o -name 'limbas-*-voci.tar.partial' \) -mtime "+$KEEP_DAYS" -print -delete | sed 's/^/Tolta la vecchia: /'
 
 if [ -n "${BACKUP_RSYNC:-}" ]; then
   rsync -a "$out" "$BACKUP_RSYNC"
+  [ -f "$audio" ] && rsync -a "$audio" "$BACKUP_RSYNC"
   echo "Copiata anche su $BACKUP_RSYNC"
 fi

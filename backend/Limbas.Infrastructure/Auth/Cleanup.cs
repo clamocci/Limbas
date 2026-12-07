@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Domain;
+using Limbas.Infrastructure.Audio;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,8 +12,25 @@ namespace Limbas.Infrastructure.Auth;
 /// <summary>Toglie ciò che non serve più: sessioni, link e accessi esterni scaduti (le righe di external_logins degli utenti cancellati se ne vanno a cascata), indirizzi mai confermati (privacy, §4).</summary>
 public static class Cleanup
 {
-    public static async Task RunOnceAsync(LimbasDb db, DateTimeOffset now, CancellationToken ct)
+    /// <summary>Il file di una voce rifiutata resta il tempo di poter annullare la decisione, poi si cancella.</summary>
+    public static readonly TimeSpan RejectedVoiceGrace = TimeSpan.FromMinutes(10);
+
+    public static async Task RunOnceAsync(LimbasDb db, DateTimeOffset now, CancellationToken ct, AudioStore? audio = null)
     {
+        if (audio is not null)
+        {
+            // Tutto ciò che non è più in attesa né approvato non tiene file (le righe restano).
+            var limit = now - RejectedVoiceGrace;
+            var gone = await db.Recordings.Where(r => r.FileName != null
+                && (r.Status == RecordingStatus.Withdrawn || r.Status == RecordingStatus.Removed
+                    || (r.Status == RecordingStatus.Rejected && (r.DecidedAt == null || r.DecidedAt <= limit)))).ToListAsync(ct);
+            foreach (var r in gone)
+            {
+                audio.Delete(r.FileName);
+                r.FileName = null;
+            }
+            await db.SaveChangesAsync(ct);
+        }
         await db.Sessions.Where(s => s.ExpiresAt < now).ExecuteDeleteAsync(ct);
         await db.LoginTokens.Where(t => t.ExpiresAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
         await db.ExternalLoginStates.Where(x => x.ExpiresAt < now).ExecuteDeleteAsync(ct);
@@ -27,13 +46,14 @@ public class CleanupService(IServiceScopeFactory scopes, TimeProvider clock, ILo
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
+        using var timer = new PeriodicTimer(Cleanup.RejectedVoiceGrace);
         do
         {
             try
             {
                 using var scope = scopes.CreateScope();
-                await Cleanup.RunOnceAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), clock.GetUtcNow(), stop);
+                await Cleanup.RunOnceAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), clock.GetUtcNow(), stop,
+                    scope.ServiceProvider.GetRequiredService<AudioStore>());
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

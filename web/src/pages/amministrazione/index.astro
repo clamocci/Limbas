@@ -1,6 +1,7 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Mockup approvato: docs/Da fare/2026-12-07-backoffice-revisione/mockup/ (schermate 8, 9, 10).
+// La scheda «Voci» (togliere una voce su richiesta, anche senza essere curatore) non ha un mockup.
 import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
 import '../../styles/revisione.css';
@@ -13,6 +14,7 @@ import '../../styles/revisione.css';
       <nav class="schede" id="schede" aria-label="Viste" hidden>
         <a href="/amministrazione/" data-scheda="curatori">Lingue e curatori</a>
         <a href="/amministrazione/?scheda=persone" data-scheda="persone">Persone</a>
+        <a href="/amministrazione/?scheda=voci" data-scheda="voci">Voci</a>
         <a href="/amministrazione/?scheda=registro" data-scheda="registro">Registro dello staff</a>
       </nav>
     </div>
@@ -22,7 +24,7 @@ import '../../styles/revisione.css';
       <section class="sez" aria-labelledby="t-lingue">
         <div class="sez-t"><span class="etichetta" id="t-lingue">Lingue</span><p class="piccolo">Le proposte arrivano in tutte e sette. Dove non c'è un curatore aspettano.</p></div>
         <div class="righe">
-          <div class="ad-testa lingue-g" style="padding-top:10px"><span>Lingua</span><span>Curatori</span><span>In attesa</span><span>La più vecchia</span></div>
+          <div class="ad-testa lingue-g" style="padding-top:10px"><span>Lingua</span><span>Curatori</span><span>In attesa</span><span>La più vecchia</span><span class="dx">Segnalazioni</span></div>
           <div id="lingue"></div>
         </div>
       </section>
@@ -54,6 +56,17 @@ import '../../styles/revisione.css';
       </section>
     </div>
 
+    <div id="v-voci" hidden>
+      <section class="sez" style="margin-top:24px" aria-label="Voci pubblicate">
+        <form class="invito-form" id="f-voci">
+          <input id="v-q" placeholder="cerca per parola, forma o paese" aria-label="Cerca fra le voci" />
+          <button class="btn btn-vuoto" type="submit">Cerca</button>
+        </form>
+        <div class="righe" id="voci"></div>
+        <p class="piccolo" style="margin-top:12px">Le voci approvate restano anche se chi le ha mandate cancella l'account. Si tolgono solo con un motivo, che resta nella storia e nel registro.</p>
+      </section>
+    </div>
+
     <div id="v-registro" hidden>
       <section class="sez" style="margin-top:24px" aria-label="Registro dello staff">
         <div class="filtri" id="filtri" role="group" aria-label="Mostra"></div>
@@ -67,16 +80,18 @@ import '../../styles/revisione.css';
   <script>
     import { api, initChrome } from '../../lib/traduci';
     import { LINGUE } from '../../lib/lingue';
+    import { tastoVoce, durata } from '../../lib/ascolta';
     import { $, mk, bottone, nomeLingua, linguaTag, delNome, delParlato, giorni, daQuando, giorniDa, dataCorta, dataLunga, dataOra, entra } from '../../lib/staff';
 
     type Cur = { userId: string; email: string; nickname: string | null; suspended: boolean; language: string; since: string | null; invited: boolean; invitedBy: string | null };
     type Invito = { id: string; email: string; language: string; createdAt: string; expiresAt: string; expired: boolean };
-    type Lang = { code: string; name: string; curators: number; pending: number; oldest: string | null };
+    type Lang = { code: string; name: string; curators: number; pending: number; oldest: string | null; reports: number };
+    type Pubblicata = { recordingId: string; proposalId: string; text: string; unitText: string; place: string; languageName: string; seconds: number; approvedAt: string };
     type Persona = { id: string; email: string; nickname: string | null; suspended: boolean; suspendedAt: string | null; admin: boolean };
     type Voce = { at: string; kind: string; actor: string; target: string | null; languageName: string | null; detail: string | null; reason: string | null };
 
     const params = new URLSearchParams(location.search);
-    const scheda = ['persone', 'registro'].includes(params.get('scheda') ?? '') ? params.get('scheda')! : 'curatori';
+    const scheda = ['persone', 'registro', 'voci'].includes(params.get('scheda') ?? '') ? params.get('scheda')! : 'curatori';
     const fail = (m: string) => { $('errore').textContent = m; $('errore').hidden = !m; };
     /** La riga di cui si sta chiedendo conferma. */
     let conferma: string | null = null;
@@ -141,7 +156,7 @@ import '../../styles/revisione.css';
         const riga = mk('div', 'ad-riga lingue-g', mk('span', 'forte', linguaTag(l.code)), cur,
           mk('span', 'tel-piena', mk('span', 'n', String(l.pending)), ' ', mk('span', 'lbl-g', 'in attesa')),
           mk('span', senza && l.pending ? 'ocra' : '', mk('span', 'lbl-g', 'la più vecchia '), vecchia),
-          mk('span', 'vuoto-tel'));
+          mk('span', l.reports ? 'n dx' : 'n dx vuoto-tel', l.reports ? String(l.reports) : mk('span', 'grigio', '—'), mk('span', 'lbl-g', l.reports === 1 ? ' segnalazione' : ' segnalazioni')));
         riga.dataset.lingua = l.code;
         box.append(riga);
       }
@@ -278,8 +293,47 @@ import '../../styles/revisione.css';
 
     $('f-cerca').addEventListener('submit', (e) => { e.preventDefault(); conferma = null; void caricaPersone(); });
 
+    // ---- voci -----------------------------------------------------------------------------------------
+    let pubblicate: Pubblicata[] = [];
+
+    async function caricaVoci() {
+      const r = await api<Pubblicata[]>('/v1/admin/voices?q=' + encodeURIComponent($<HTMLInputElement>('v-q').value));
+      if (!r.ok) { fail('Non riesco a leggere le voci.'); return; }
+      pubblicate = r.data;
+      disegnaVoci();
+    }
+
+    function disegnaVoci() {
+      const box = $('voci');
+      box.textContent = '';
+      if (!pubblicate.length) box.append(mk('p', 'piccolo', 'Nessuna voce approvata con questa ricerca.'));
+      for (const v of pubblicate) {
+        const aperta = conferma === v.recordingId;
+        const nome = `la voce da ${v.place} di «${v.text}»`;
+        const riga = mk('div', 'ad-riga per-g', mk('span', 'forte', `«${v.text}» (${v.unitText})`),
+          azione(aperta ? '' : 'Togli', () => { conferma = v.recordingId; fail(''); disegnaVoci(); }, `Togli ${nome}`),
+          mk('span', 'tel-piena', tastoVoce(v.recordingId, v.place, `${v.place} · ${durata(v.seconds)}`)),
+          mk('span', 'tel-piena grigio', `${v.languageName} · ${dataCorta(v.approvedAt)}`));
+        if (aperta) {
+          const cosa = mk('select');
+          cosa.setAttribute('aria-label', 'Cosa togliere');
+          cosa.add(new Option('Solo la voce', 'voce'));
+          cosa.add(new Option('La forma, con le sue voci', 'forma'));
+          riga.append(rigaConferma(`Togliere ${nome}?`, 'Togli', async (reason) => {
+            const r = await api(`/v1/proposals/${v.proposalId}/remove`, { body: { recordingId: cosa.value === 'voce' ? v.recordingId : null, reason } });
+            if (!r.ok) fail('Non sono riuscito a toglierla: forse è già stata tolta.');
+            conferma = null;
+            await caricaVoci();
+          }, () => { conferma = null; disegnaVoci(); }, true, cosa));
+        }
+        box.append(riga);
+      }
+    }
+
+    $('f-voci').addEventListener('submit', (e) => { e.preventDefault(); conferma = null; void caricaVoci(); });
+
     // ---- registro ------------------------------------------------------------------------------------
-    const FILTRI: [string, string][] = [['', 'Tutto'], ['curators', 'Curatori'], ['suspensions', 'Sospensioni']];
+    const FILTRI: [string, string][] = [['', 'Tutto'], ['curators', 'Curatori'], ['suspensions', 'Sospensioni'], ['removals', 'Rimozioni'], ['reports', 'Segnalazioni'], ['listens', 'Ascolti']];
     let filtro = '';
     let viste = 0;
 
@@ -298,6 +352,13 @@ import '../../styles/revisione.css';
         case 'self_decision': return `Ha deciso una sua proposta, da unico curatore ${lingua}: «${v.detail}»`;
         case 'meaning_moved': return `Ha spostato una forma su un altro significato in ${v.languageName}: ${v.detail}`;
         case 'form_corrected': return `Ha corretto una grafia approvata in ${v.languageName}: ${v.detail}`;
+        case 'voice_listened': return `Ha ascoltato per la prima volta una voce in attesa: ${v.detail}`;
+        case 'voice_removed': return `Ha tolto la voce ${v.detail}`;
+        case 'form_removed': return `Ha tolto la forma ${v.detail}`;
+        case 'reports_closed': {
+          const [quante, su] = (v.detail ?? '').split('|');
+          return `Ha chiuso ${quante === '1' ? '1 segnalazione' : `${quante} segnalazioni`} su ${su}`;
+        }
         default: return v.kind;
       }
     }
@@ -346,6 +407,7 @@ import '../../styles/revisione.css';
       $('v-' + scheda).hidden = false;
       if (scheda === 'curatori') await caricaCuratori();
       else if (scheda === 'persone') await caricaPersone();
+      else if (scheda === 'voci') await caricaVoci();
       else { disegnaFiltri(); await caricaRegistro(true); }
     })();
   </script>

@@ -16,7 +16,7 @@ public static class InvitationEndpoints
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
     /// <summary>Il testo delle regole del curatore è una bozza, da approvare.</summary>
-    public const string RulesVersion = "2026-12-07-bozza";
+    public const string RulesVersion = "2026-12-07-voci-bozza";
 
     public record InviteRequest(string? Email, string? Language);
     public record AcceptRequest(bool AcceptRules);

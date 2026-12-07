@@ -52,6 +52,10 @@ builder.Services.AddRateLimiter(o =>
             PermitLimit = int.TryParse(builder.Configuration["RateLimits:PublicPerMinute"], out var n) ? n : 120,
             Window = TimeSpan.FromMinutes(1),
         }));
+    // L'ascolto delle voci: il browser ne chiede i pezzi uno alla volta.
+    o.AddPolicy(VoiceEndpoints.AudioPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("auth-link", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions
@@ -149,6 +153,7 @@ app.MapSocial();
 app.MapTranslate();
 app.MapReview();
 app.MapReviewMore();
+app.MapVoices();
 app.MapInvitations();
 app.MapAdmin();
 app.MapPublic();

@@ -21,6 +21,7 @@ import '../../styles/revisione.css';
       <nav class="schede" aria-label="Viste">
         <a id="s-prossima">La prossima</a>
         <a id="s-elenco">Elenco</a>
+        <a id="s-segnalazioni">Segnalazioni <b id="n-segnalazioni" hidden></b></a>
       </nav>
     </div>
 
@@ -43,7 +44,9 @@ import '../../styles/revisione.css';
           <span class="etichetta">Dalla tastiera</span>
           <dl>
             <dt id="dt-numeri"><kbd>1</kbd> … <kbd>9</kbd></dt><dd id="dd-numeri">scegli la proposta</dd>
-            <dt><kbd>A</kbd></dt><dd>approva</dd>
+            <dt data-voce><kbd>Spazio</kbd></dt><dd data-voce>ascolta la voce</dd>
+            <dt><kbd>A</kbd></dt><dd id="dd-approva">approva</dd>
+            <dt data-voce><kbd>V</kbd></dt><dd data-voce>approva la forma, rifiuta la voce</dd>
             <dt><kbd>C</kbd></dt><dd>correggi la grafia e approva</dd>
             <dt><kbd>R</kbd></dt><dd>rifiuta, con un motivo</dd>
             <dt><kbd>S</kbd></dt><dd>salta, decidi dopo</dd>
@@ -57,11 +60,12 @@ import '../../styles/revisione.css';
         <p class="tua" id="tua" hidden></p>
 
         <div class="decisioni" id="decisioni">
-          <button class="btn btn-pieno" type="button" id="b-approva">Approva <span class="tasto">A</span></button>
+          <button class="btn btn-pieno" type="button" id="b-approva"><span id="t-approva">Approva</span> <span class="tasto">A</span></button>
           <button class="btn btn-vuoto" type="button" id="b-correggi">Correggi <span class="tasto">C</span></button>
           <button class="btn btn-vuoto btn-rifiuta" type="button" id="b-rifiuta">Rifiuta <span class="tasto">R</span></button>
         </div>
         <div class="secondaria" id="salta-box">
+          <button class="link-btn" type="button" id="b-senza-voce" hidden>Approva la forma, rifiuta la voce <kbd class="solo-tastiera">V</kbd></button>
           <button class="link-btn grigio" type="button" id="b-salta" style="margin-left:auto">Salta, decido dopo <kbd class="solo-tastiera">S</kbd></button>
         </div>
 
@@ -70,9 +74,24 @@ import '../../styles/revisione.css';
           <textarea id="correzione" class="area" rows="2" spellcheck="false"></textarea>
           <div id="err-corr" class="errore" role="alert" style="margin-top:12px;" hidden></div>
           <p class="piccolo" style="margin:10px 0 0;" id="nota-correggi"></p>
+          <div id="corr-voce" hidden>
+            <label class="spunta"><input type="checkbox" id="voce-dice" /> <span id="t-voce-dice"></span></label>
+            <p class="piccolo" style="margin:6px 0 0 32px;">Senza la spunta la voce non resta: si rifiuta con «dice un'altra parola».</p>
+          </div>
           <div class="pannello-azioni">
             <button class="btn btn-vuoto" type="button" data-annulla>Annulla <span class="tasto">Esc</span></button>
-            <button class="btn btn-pieno" type="button" id="ok-corr">Approva corretta <span class="tasto">Ctrl+Invio</span></button>
+            <button class="btn btn-pieno" type="button" id="ok-corr"><span id="t-ok-corr">Approva corretta</span> <span class="tasto">Ctrl+Invio</span></button>
+          </div>
+        </div>
+
+        <div class="pannello" id="p-voce" hidden>
+          <label class="etichetta" for="motivo-voce">Approva la forma, rifiuta la voce</label>
+          <p class="chi-legge" id="chi-legge-voce"></p>
+          <div class="motivi" id="motivi-voce"></div>
+          <textarea id="motivo-voce" class="campo-motivo" maxlength="500" placeholder="Scrivi il motivo con parole gentili…"></textarea>
+          <div class="pannello-azioni">
+            <button class="btn btn-vuoto" type="button" data-annulla>Annulla <span class="tasto">Esc</span></button>
+            <button class="btn btn-pieno" type="button" id="ok-voce" disabled>Approva la forma, rifiuta la voce <span class="tasto">Ctrl+Invio</span></button>
           </div>
         </div>
 
@@ -84,7 +103,7 @@ import '../../styles/revisione.css';
             <textarea id="motivo" class="campo-motivo" maxlength="500" placeholder="Scrivi il motivo con parole gentili…"></textarea>
             <div class="pannello-azioni">
               <button class="btn btn-vuoto" type="button" data-annulla>Annulla <span class="tasto">Esc</span></button>
-              <button class="btn btn-pieno" type="button" id="ok-rif" disabled>Rifiuta <span class="tasto">Ctrl+Invio</span></button>
+              <button class="btn btn-pieno" type="button" id="ok-rif" disabled><span id="t-ok-rif">Rifiuta</span> <span class="tasto">Ctrl+Invio</span></button>
             </div>
           </div>
           <div id="scrivi-motivi" hidden>
@@ -103,7 +122,7 @@ import '../../styles/revisione.css';
     <div id="v-elenco" hidden>
       <div class="filtri" id="stati" role="group" aria-label="Stato" style="margin-top:20px"></div>
       <div class="filtri2" id="filtri2"></div>
-      <div class="el-testa"><span>Proposta</span><span>Parola</span><span>Paese</span><span></span><span>Chi</span><span style="text-align:right" id="t-quando">Aspetta da</span></div>
+      <div class="el-testa"><span>Proposta</span><span>Parola</span><span>Paese</span><span>Voce</span><span>Chi</span><span style="text-align:right" id="t-quando">Aspetta da</span></div>
       <div id="righe"></div>
       <p class="piccolo" id="nessuna-riga" style="margin-top:16px" hidden>Niente da mostrare con questi filtri.</p>
       <button type="button" class="altre" id="altre" hidden></button>
@@ -115,17 +134,23 @@ import '../../styles/revisione.css';
       <p class="es-it" style="margin-top:8px" id="st-esempio"></p>
       <span class="etichetta" style="margin-top:26px" id="st-t-archivio">Nell'archivio</span>
       <ul class="gia" id="st-gia"></ul>
-      <p class="fonte" id="st-fonte" hidden>Importata da una fonte scritta, senza autore.</p>
+      <p class="fonte" id="st-fonte" hidden></p>
       <div class="azioni-riga" id="st-azioni">
         <button type="button" class="link-btn" id="st-correggi">Correggi la grafia</button>
         <button type="button" class="link-btn" id="st-sposta" hidden>Sposta su un altro significato</button>
+        <button type="button" class="link-btn rosso" id="st-togli" hidden>Togli…</button>
       </div>
+      <div id="st-p-togli" hidden></div>
       <div class="pannello p-sposta" id="st-p-sposta" hidden></div>
       <div class="pannello" id="st-pannello" hidden>
         <label class="etichetta" for="st-testo" id="st-t-testo"></label>
         <textarea id="st-testo" class="area" rows="2" spellcheck="false"></textarea>
         <div id="st-err" class="errore" role="alert" style="margin-top:12px;" hidden></div>
         <p class="piccolo" style="margin:10px 0 0;">La grafia di prima resta nella storia.</p>
+        <div id="st-corr-voce" hidden>
+          <label class="spunta"><input type="checkbox" id="st-voce-dice" /> <span id="st-t-voce-dice"></span></label>
+          <p class="piccolo" style="margin:6px 0 0 32px;">Senza la spunta le voci non restano: si rifiutano con «dice un'altra parola».</p>
+        </div>
         <div class="pannello-azioni">
           <button class="btn btn-vuoto" type="button" id="st-annulla">Annulla <span class="tasto">Esc</span></button>
           <button class="btn btn-pieno" type="button" id="st-ok">Salva la grafia <span class="tasto">Ctrl+Invio</span></button>
@@ -134,6 +159,28 @@ import '../../styles/revisione.css';
       <span class="etichetta" style="margin-top:34px">Storia</span>
       <ul class="storia" id="st-storia"></ul>
       <p class="piccolo" style="margin-top:12px">I nomi dei curatori li vede solo lo staff. Chi propone compare con il soprannome solo se ha scelto di mostrarlo.</p>
+    </div>
+
+    <div id="v-segnalazioni" hidden>
+      <div class="due">
+        <section>
+          <div class="occhiello" id="sg-occhiello"></div>
+          <div class="forma-titolo" style="font-size:52px" id="sg-forma"></div>
+          <p class="es-it" id="sg-esempio"></p>
+          <ul class="gia" style="margin-top:16px" id="sg-gia"></ul>
+          <a class="link-piccolo" id="sg-storia"></a>
+        </section>
+        <section>
+          <span class="etichetta" id="sg-conto"></span>
+          <div style="border-top:1px solid var(--linea)" id="sg-righe"></div>
+          <p class="piccolo" style="margin-top:10px" id="sg-nota"></p>
+          <div class="decisioni" style="grid-template-columns:1fr 1fr" id="sg-azioni">
+            <button class="btn btn-vuoto" type="button" id="sg-lascia">Lascia com'è</button>
+            <button class="btn btn-vuoto btn-rifiuta" type="button" id="sg-togli">Togli…</button>
+          </div>
+          <div id="sg-p-togli" hidden></div>
+        </section>
+      </div>
     </div>
 
     <div id="finita" class="stretta" style="margin:0 auto; text-align:center; padding:80px 0 24px;" hidden>

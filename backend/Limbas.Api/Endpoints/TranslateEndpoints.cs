@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Limbas.Application;
 using Limbas.Domain;
+using Limbas.Infrastructure.Audio;
 using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Macondo;
 using Limbas.Infrastructure.Persistence;
@@ -122,52 +123,26 @@ public static class TranslateEndpoints
         {
             var (user, error) = await CompleteUser(ctx, auth);
             if (error is not null) return error;
-            var unit = await db.Units.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.Active, ct);
-            var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == (req.Language ?? ""), ct);
-            if (unit is null || lang is null) return Results.NotFound(new { error = "not_found" });
-            var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == unit.ProjectId, ct);
-            if (!lang.ListedIn(project)) return Results.NotFound(new { error = "not_found" });
-            if (!lang.OpenIn(project)) return Results.Json(new { error = "language_closed" }, statusCode: 403);
-
             var now = clock.GetUtcNow();
-            if (await db.Proposals.CountAsync(p => p.AuthorId == user!.Id && p.CreatedAt > now.AddHours(-1), ct) >= MaxProposalsPerHour)
-                return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
-
-            var variants = project.AllowsVariants;
-            var check = TextRules.For(variants, unit.Text, req.Text ?? "");
-            if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
-            if (!variants && check.Normalized == TextRules.Normalize(unit.Text))
-                return Results.Json(new { error = "invalid_text", errors = new[] { "same_as_source" } }, statusCode: 422);
-
-            // «Dove si dice così»: facoltativo, e solo un comune dell'elenco; negli altri progetti si ignora.
-            string? place = null;
-            var named = !string.IsNullOrWhiteSpace(req.Comune) ? req.Comune : req.Place;
-            if (variants && !string.IsNullOrWhiteSpace(named))
-            {
-                place = Comuni.Find(named)?.Name;
-                if (place is null) return Results.Json(new { error = "invalid_text", errors = new[] { "comune" } }, statusCode: 422);
-            }
+            var (draft, refused) = await Prepare(db, id, req.Language, req.Text, req.Comune, req.Place, user!, now, ct);
+            if (refused is not null) return refused;
 
             // Con le varianti il confronto non distingue le maiuscole (testo e luogo).
-            var lowerText = check.Normalized.ToLower();
+            var variants = draft!.Variants;
+            var text = draft.Text;
+            var place = draft.Place;
+            var lowerText = text.ToLower();
             var lowerPlace = place?.ToLower();
-            var duplicate = await db.Proposals.AsNoTracking().Where(p => p.UnitId == id && p.LanguageCode == lang.Code
+            var duplicate = await db.Proposals.AsNoTracking().Where(p => p.UnitId == id && p.LanguageCode == draft.Language
                 && (variants ? p.Text.ToLower() == lowerText && (p.Place == null ? lowerPlace == null : p.Place.ToLower() == lowerPlace)
-                             : p.Text == check.Normalized && p.Place == place)
+                             : p.Text == text && p.Place == place)
                 && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved))
                 .Select(p => (Guid?)p.Id).FirstOrDefaultAsync(ct);
             if (duplicate is not null) return Results.Json(new { error = "already_proposed", proposalId = duplicate }, statusCode: 409);
 
-            var proposal = new Proposal
-            {
-                Id = Guid.NewGuid(), UnitId = id, LanguageCode = lang.Code, Text = check.Normalized, AuthorId = user!.Id,
-                Origin = ProposalOrigin.User, Status = ProposalStatus.Pending, CreatedAt = now,
-                Place = place, IsVariant = variants,
-            };
-            db.Proposals.Add(proposal);
-            db.ProposalEvents.Add(new ProposalEvent { Id = Guid.NewGuid(), ProposalId = proposal.Id, ToStatus = ProposalStatus.Pending, ActorId = user.Id, At = now });
+            var proposal = NewProposal(db, draft, user!.Id, now);
             await db.SaveChangesAsync(ct);
-            return Results.Json(new { id = proposal.Id, warnings = check.Warnings }, statusCode: 201);
+            return Results.Json(new { id = proposal.Id, warnings = draft.Warnings }, statusCode: 201);
         });
 
         app.MapPost("/v1/units/{id:guid}/skip", async (Guid id, SkipRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
@@ -214,7 +189,7 @@ public static class TranslateEndpoints
         });
 
         // L'autore ritira una proposta finché è in attesa.
-        app.MapPost("/v1/proposals/{id:guid}/withdraw", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/v1/proposals/{id:guid}/withdraw", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, AudioStore store, CancellationToken ct) =>
         {
             var (user, error) = await CompleteUser(ctx, auth);
             if (error is not null) return error;
@@ -224,8 +199,13 @@ public static class TranslateEndpoints
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProposalStatus.Withdrawn), ct);
             if (changed == 0) return Results.Json(new { error = "not_withdrawable" }, statusCode: 409);
             db.ProposalEvents.Add(new ProposalEvent { Id = Guid.NewGuid(), ProposalId = id, FromStatus = ProposalStatus.Pending, ToStatus = ProposalStatus.Withdrawn, ActorId = user!.Id, At = now });
+            // Ritirata la proposta si ritira anche la sua voce, e il file si cancella subito.
+            var voices = await db.Recordings.Where(r => r.ProposalId == id && r.Status == RecordingStatus.Pending).ToListAsync(ct);
+            var files = voices.Select(r => r.FileName).ToList();
+            foreach (var r in voices) { r.Status = RecordingStatus.Withdrawn; r.DecidedAt = now; r.FileName = null; }
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
+            foreach (var file in files) store.Delete(file);
             return Results.NoContent();
         });
 
@@ -256,14 +236,75 @@ public static class TranslateEndpoints
                                   Corrected = db.Proposals.Where(c => c.OriginalProposalId == p.Id && c.Status == ProposalStatus.Approved)
                                       .Select(c => c.Text).FirstOrDefault(),
                               }).ToListAsync(ct);
-            return Results.Ok(mine.Select(p => new
+            // La voce mandata con ciascuna proposta, e quelle finite in una forma che c'era già.
+            var ids = mine.Select(p => p.Id).ToList();
+            var voices = (await db.Recordings.AsNoTracking().Where(r => ids.Contains(r.SubmittedProposalId)).ToListAsync(ct))
+                .ToDictionary(r => r.SubmittedProposalId);
+            return Results.Ok(mine.Select(p =>
             {
-                id = p.Id, unitId = p.UnitId, project = p.Project, place = p.Place, unitText = p.UnitText, context = p.Context, language = p.LanguageCode, text = p.Text,
-                status = p.Corrected != null ? "approved_corrected" : p.Status.ToString().ToLowerInvariant(),
-                correctedText = p.Corrected, rejectionReason = p.RejectionReason, createdAt = p.CreatedAt,
-                supports = p.Supports, nameHidden = p.AuthorNameHidden,
+                var voice = voices.GetValueOrDefault(p.Id);
+                var added = p.Status == ProposalStatus.Superseded && voice is { Status: RecordingStatus.Approved or RecordingStatus.Removed };
+                return new
+                {
+                    id = p.Id, unitId = p.UnitId, project = p.Project, place = p.Place, unitText = p.UnitText, context = p.Context, language = p.LanguageCode, text = p.Text,
+                    status = p.Corrected != null ? "approved_corrected" : added ? "approved" : p.Status.ToString().ToLowerInvariant(),
+                    correctedText = p.Corrected, rejectionReason = p.RejectionReason, createdAt = p.CreatedAt,
+                    supports = p.Supports, nameHidden = p.AuthorNameHidden,
+                    voice = voice is null ? null : new
+                    {
+                        id = voice.Id, status = voice.Status.ToString().ToLowerInvariant(), seconds = voice.DurationMs / 1000.0,
+                        reason = voice.Status is RecordingStatus.Rejected or RecordingStatus.Removed ? voice.Reason : null,
+                    },
+                };
             }));
         });
+    }
+
+    /// <summary>Una proposta controllata e pronta da scrivere.</summary>
+    internal sealed record Draft(Guid UnitId, string Language, bool Variants, string Text, string? Place, IReadOnlyList<string> Warnings);
+
+    /// <summary>I controlli comuni a chi manda solo il testo e a chi manda anche la voce: frase, lingua, limite, grafia e paese.</summary>
+    internal static async Task<(Draft?, IResult?)> Prepare(LimbasDb db, Guid id, string? language, string? text, string? comune, string? placeName,
+        User user, DateTimeOffset now, CancellationToken ct)
+    {
+        var unit = await db.Units.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.Active, ct);
+        var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == (language ?? ""), ct);
+        if (unit is null || lang is null) return (null, Results.NotFound(new { error = "not_found" }));
+        var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == unit.ProjectId, ct);
+        if (!lang.ListedIn(project)) return (null, Results.NotFound(new { error = "not_found" }));
+        if (!lang.OpenIn(project)) return (null, Results.Json(new { error = "language_closed" }, statusCode: 403));
+
+        if (await db.Proposals.CountAsync(p => p.AuthorId == user.Id && p.CreatedAt > now.AddHours(-1), ct) >= MaxProposalsPerHour)
+            return (null, Results.Json(new { error = "too_many_requests" }, statusCode: 429));
+
+        var variants = project.AllowsVariants;
+        var check = TextRules.For(variants, unit.Text, text ?? "");
+        if (!check.Ok) return (null, Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422));
+        if (!variants && check.Normalized == TextRules.Normalize(unit.Text))
+            return (null, Results.Json(new { error = "invalid_text", errors = new[] { "same_as_source" } }, statusCode: 422));
+
+        // «Dove si dice così»: facoltativo, e solo un comune dell'elenco; negli altri progetti si ignora.
+        string? place = null;
+        var named = !string.IsNullOrWhiteSpace(comune) ? comune : placeName;
+        if (variants && !string.IsNullOrWhiteSpace(named))
+        {
+            place = Comuni.Find(named)?.Name;
+            if (place is null) return (null, Results.Json(new { error = "invalid_text", errors = new[] { "comune" } }, statusCode: 422));
+        }
+        return (new Draft(id, lang.Code, variants, check.Normalized, place, check.Warnings), null);
+    }
+
+    /// <summary>La proposta in attesa e la sua prima riga di storia; salva chi chiama.</summary>
+    internal static Proposal NewProposal(LimbasDb db, Draft draft, Guid author, DateTimeOffset now)
+    {
+        var proposal = new Proposal
+        {
+            Id = Guid.NewGuid(), UnitId = draft.UnitId, LanguageCode = draft.Language, Text = draft.Text, AuthorId = author,
+            Origin = ProposalOrigin.User, Status = ProposalStatus.Pending, CreatedAt = now, Place = draft.Place, IsVariant = draft.Variants,
+        };
+        db.Proposals.Add(proposal);
+        db.ProposalEvents.Add(new ProposalEvent { Id = Guid.NewGuid(), ProposalId = proposal.Id, ToStatus = ProposalStatus.Pending, ActorId = author, At = now });
+        return proposal;
     }
 
     /// <summary>La frase è attiva e il suo progetto accetta proposte in quella lingua.</summary>
@@ -279,7 +320,7 @@ public static class TranslateEndpoints
     }
 
     /// <summary>Scrivere richiede un profilo completo (soprannome e consenso).</summary>
-    private static async Task<(User?, IResult?)> CompleteUser(HttpContext ctx, AuthService auth)
+    internal static async Task<(User?, IResult?)> CompleteUser(HttpContext ctx, AuthService auth)
     {
         var user = await SessionCookie.UserAsync(ctx, auth);
         if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401));

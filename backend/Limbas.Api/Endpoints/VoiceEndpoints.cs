@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Domain;
+using Limbas.Infrastructure;
+using Limbas.Infrastructure.Audio;
+using Limbas.Infrastructure.Auth;
+using Limbas.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+
+namespace Limbas.Api.Endpoints;
+
+/// <summary>
+/// Le voci: mandarle insieme alla parola scritta, ascoltarle, segnalarle e toglierle dopo l'approvazione.
+/// La decisione di approvarle o rifiutarle sta nella revisione.
+/// </summary>
+public static class VoiceEndpoints
+{
+    /// <summary>BOZZA da approvare: la versione del testo del consenso mostrato da web/src/lib/voce.ts. Se il testo cambia, cambia anche questa.</summary>
+    public const string ConsentVersion = "voce-2026-12-07-bozza";
+    public const string AudioPolicy = "voice-audio";
+    public const int MaxPerFormAndPlace = 3;
+    public const int MaxPerHour = 30;
+    public const int MaxReportsPerHour = 30;
+    private const int NoteMax = 500;
+
+    public record ReportRequest(Guid? ProposalId, Guid? RecordingId, string? Reason, string? Note);
+    public record RemoveRequest(Guid? RecordingId, string? Reason);
+    public record CloseRequest(Guid? ProposalId, Guid? RecordingId);
+
+    /// <summary>Le voci si pubblicano solo se l'impostazione è accesa (`Voices:Publish`, spenta di default).</summary>
+    public static bool Published(IConfiguration config) => config.GetValue("Voices:Publish", false);
+
+    public static void MapVoices(this IEndpointRouteBuilder app)
+    {
+        // La parola scritta e la voce, insieme: la voce da sola non si manda.
+        app.MapPost("/v1/units/{id:guid}/proposals/voice", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock,
+            AudioStore store, AudioConverter converter, CancellationToken ct) =>
+        {
+            var (user, error) = await TranslateEndpoints.CompleteUser(ctx, auth);
+            if (error is not null) return error;
+            if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size) size.MaxRequestBodySize = AudioConverter.MaxBytes + 64 * 1024;
+            if (!ctx.Request.HasFormContentType) return Results.BadRequest(new { error = "invalid_payload" });
+            IFormCollection form;
+            try { form = await ctx.Request.ReadFormAsync(new FormOptions { MultipartBodyLengthLimit = AudioConverter.MaxBytes + 64 * 1024 }, ct); }
+            catch (Exception e) when (e is InvalidDataException or BadHttpRequestException) { return Audio("too_big"); }
+
+            var now = clock.GetUtcNow();
+            var (draft, refused) = await TranslateEndpoints.Prepare(db, id, form["language"], form["text"], form["comune"], null, user!, now, ct);
+            if (refused is not null) return refused;
+            if (!draft!.Variants) return Results.Json(new { error = "voice_not_allowed" }, statusCode: 422);
+            if (draft.Place is null) return Results.Json(new { error = "invalid_text", errors = new[] { "comune_required" } }, statusCode: 422);
+
+            // Il consenso: chi parla è maggiorenne e, se è un'altra persona, è d'accordo.
+            var speaker = form["speaker"].ToString();
+            if (speaker is not ("self" or "other") || form["adult"] != "true" || (speaker == "other" && form["agreed"] != "true"))
+                return Results.Json(new { error = "consent_required" }, statusCode: 422);
+            if (form["consentVersion"] != ConsentVersion) return Results.Json(new { error = "consent_changed" }, statusCode: 409);
+
+            var file = form.Files.GetFile("audio");
+            if (file is null || file.Length == 0) return Audio("missing");
+            if (file.Length > AudioConverter.MaxBytes) return Audio("too_big");
+            if (await db.Recordings.CountAsync(r => r.AuthorId == user!.Id && r.CreatedAt > now.AddHours(-1), ct) >= MaxPerHour)
+                return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
+
+            var lower = draft.Text.ToLower();
+            var place = draft.Place.ToLower();
+            if (await db.Proposals.AsNoTracking().AnyAsync(p => p.UnitId == id && p.LanguageCode == draft.Language && p.AuthorId == user!.Id
+                    && p.Status == ProposalStatus.Pending && p.Text.ToLower() == lower && p.Place != null && p.Place.ToLower() == place, ct))
+                return Results.Json(new { error = "already_proposed" }, statusCode: 409);
+            if (await VoicesOf(db, id, draft.Language, draft.Text, draft.Place, ct) >= MaxPerFormAndPlace)
+                return Results.Json(new { error = "voice_limit" }, statusCode: 409);
+
+            using var bytes = new MemoryStream();
+            await file.CopyToAsync(bytes, ct);
+            var name = AudioStore.NewName();
+            var converted = await converter.ConvertAsync(bytes.ToArray(), store.PathOf(name), ct);
+            if (converted.Error is { } why) return Audio(why);
+
+            var saved = false;
+            try
+            {
+                await using var tx = await db.Database.BeginTransactionAsync(ct);
+                // In fila: due invii insieme non superano il massimo.
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {id} FOR UPDATE", ct);
+                if (await VoicesOf(db, id, draft.Language, draft.Text, draft.Place, ct) >= MaxPerFormAndPlace)
+                    return Results.Json(new { error = "voice_limit" }, statusCode: 409);
+                var proposal = TranslateEndpoints.NewProposal(db, draft, user!.Id, now);
+                var recording = new Recording
+                {
+                    Id = Guid.NewGuid(), ProposalId = proposal.Id, SubmittedProposalId = proposal.Id, AuthorId = user.Id, Place = draft.Place,
+                    OtherSpeaker = speaker == "other", ConsentVersion = ConsentVersion, ConsentAt = now, DurationMs = converted.DurationMs,
+                    FileName = name, CreatedAt = now,
+                };
+                db.Recordings.Add(recording);
+                await db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+                saved = true;
+                return Results.Json(new { id = proposal.Id, recordingId = recording.Id, warnings = draft.Warnings }, statusCode: 201);
+            }
+            finally
+            {
+                if (!saved) store.Delete(name);
+            }
+        });
+
+        // Una voce approvata si ascolta liberamente solo se la pubblicazione è accesa; altrimenti, e finché aspetta,
+        // la sentono solo chi l'ha mandata, i curatori della sua lingua e l'amministratore.
+        app.MapGet("/v1/voices/{id:guid}/audio", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock,
+            AudioStore store, IConfiguration config, CancellationToken ct) =>
+        {
+            var found = await (from r in db.Recordings.AsNoTracking()
+                               join p in db.Proposals on r.ProposalId equals p.Id
+                               join u in db.Units on p.UnitId equals u.Id
+                               where r.Id == id
+                               select new { Recording = r, Proposal = p, u.Text, u.Context, u.Active }).SingleOrDefaultAsync(ct);
+            var recording = found?.Recording;
+            if (recording is null || recording.Status is not (RecordingStatus.Pending or RecordingStatus.Approved)) return Results.NotFound(new { error = "not_found" });
+
+            var open = Published(config) && recording.Status == RecordingStatus.Approved && found!.Proposal.Status == ProposalStatus.Approved && found.Active;
+            if (!open)
+            {
+                var user = await SessionCookie.UserAsync(ctx, auth);
+                var curator = user is not null && await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == found!.Proposal.LanguageCode, ct);
+                // 404 e non 403: a chi non può ascoltarla non si dice nemmeno che esiste.
+                if (user is null || !(recording.AuthorId == user.Id || curator || user.IsAdmin)) return Results.NotFound(new { error = "not_found" });
+                // Il primo ascolto di una voce in attesa, per ogni curatore, resta nel registro.
+                if (recording.Status == RecordingStatus.Pending && recording.AuthorId != user.Id
+                    && !await db.StaffActions.AnyAsync(a => a.ActorId == user.Id && a.RecordingId == id && a.Kind == StaffActionKinds.VoiceListened, ct))
+                {
+                    db.Record(clock.GetUtcNow(), user.Id, StaffActionKinds.VoiceListened, language: found!.Proposal.LanguageCode,
+                        proposal: found.Proposal.Id, detail: $"«{found.Proposal.Text}», {recording.Place}", recording: id);
+                    await db.SaveChangesAsync(ct);
+                }
+            }
+
+            var stream = store.Open(recording.FileName);
+            if (stream is null) return Results.NotFound(new { error = "not_found" });
+            ctx.Response.Headers.CacheControl = open ? "public, max-age=60" : "private, no-store";
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(stream, "audio/mpeg", enableRangeProcessing: true);
+        }).RequireRateLimiting(AudioPolicy);
+
+        // «Segnala» su una forma approvata o su una sua voce.
+        app.MapPost("/v1/reports", async (ReportRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var (user, error) = await TranslateEndpoints.CompleteUser(ctx, auth);
+            if (error is not null) return error;
+            var note = req.Note?.Trim();
+            if (!ReportReasons.All.Contains(req.Reason) || note is { Length: > NoteMax }) return Results.Json(new { error = "invalid_reason" }, statusCode: 422);
+            if (!await db.Proposals.AnyAsync(p => p.Id == req.ProposalId && p.Status == ProposalStatus.Approved, ct)
+                || (req.RecordingId is { } rid && !await db.Recordings.AnyAsync(r => r.Id == rid && r.ProposalId == req.ProposalId && r.Status == RecordingStatus.Approved, ct)))
+                return Results.NotFound(new { error = "not_found" });
+            var now = clock.GetUtcNow();
+            // Una segnalazione aperta per persona e bersaglio: ripetere non ne aggiunge.
+            if (await db.Reports.AnyAsync(r => r.ReporterId == user!.Id && r.ProposalId == req.ProposalId && r.RecordingId == req.RecordingId && r.ClosedAt == null, ct))
+                return Results.NoContent();
+            if (await db.Reports.CountAsync(r => r.ReporterId == user!.Id && r.CreatedAt > now.AddHours(-1), ct) >= MaxReportsPerHour)
+                return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
+            db.Reports.Add(new Report
+            {
+                Id = Guid.NewGuid(), ProposalId = req.ProposalId!.Value, RecordingId = req.RecordingId, ReporterId = user!.Id,
+                Reason = req.Reason!, Note = string.IsNullOrEmpty(note) ? null : note, CreatedAt = now,
+            });
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        // La coda delle segnalazioni di una lingua: una voce per bersaglio, senza dire chi ha segnalato.
+        app.MapGet("/v1/review/reports", async (string language, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var user = await SessionCookie.UserAsync(ctx, auth);
+            if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
+            if (!await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == language, ct))
+                return Results.Json(new { error = "not_a_curator" }, statusCode: 403);
+            var open = await (from r in db.Reports.AsNoTracking()
+                              join p in db.Proposals on r.ProposalId equals p.Id
+                              where r.ClosedAt == null && p.LanguageCode == language
+                              orderby r.CreatedAt
+                              select r).ToListAsync(ct);
+            var ids = open.Select(r => r.ProposalId).Distinct().ToList();
+            var proposals = await (from p in db.Proposals.AsNoTracking()
+                                   join u in db.Units on p.UnitId equals u.Id
+                                   join pr in db.Projects on u.ProjectId equals pr.Id
+                                   where ids.Contains(p.Id)
+                                   select new { p, u.Text, u.Context, pr.AllowsVariants }).ToDictionaryAsync(x => x.p.Id, ct);
+            var recordingIds = open.Where(r => r.RecordingId != null).Select(r => r.RecordingId!.Value).Distinct().ToList();
+            var recordings = await db.Recordings.AsNoTracking().Where(r => recordingIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
+            // Di una correzione conta chi aveva proposto l'originale.
+            var originals = proposals.Values.Where(x => x.p.OriginalProposalId != null).Select(x => x.p.OriginalProposalId!.Value).ToList();
+            var roots = await db.Proposals.AsNoTracking().Where(p => originals.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+            var authorIds = proposals.Values.Select(x => x.p.AuthorId).Concat(roots.Values.Select(p => p.AuthorId))
+                .Concat(recordings.Values.Select(r => r.AuthorId)).Where(a => a != null).Select(a => a!.Value).Distinct().ToList();
+            var people = await db.Users.AsNoTracking().Where(u => authorIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
+            var supports = await db.Supports.AsNoTracking().Where(s => ids.Contains(s.ProposalId)).GroupBy(s => s.ProposalId)
+                .Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.N, ct);
+            var voices = await db.Recordings.AsNoTracking().Where(r => ids.Contains(r.ProposalId) && r.Status == RecordingStatus.Approved).ToListAsync(ct);
+
+            var targets = open.GroupBy(r => (r.ProposalId, r.RecordingId)).Select(g =>
+            {
+                var x = proposals[g.Key.ProposalId];
+                var recording = g.Key.RecordingId is { } rid ? recordings.GetValueOrDefault(rid) : null;
+                var root = x.p.OriginalProposalId is { } o && roots.TryGetValue(o, out var found) ? found : x.p;
+                var author = recording?.AuthorId ?? root.AuthorId;
+                var hidden = root.AuthorNameHidden;
+                return new
+                {
+                    proposalId = g.Key.ProposalId, recordingId = g.Key.RecordingId,
+                    text = x.p.Text, unitText = x.Text, context = x.Context,
+                    example = x.AllowsVariants ? Limbas.Application.Examples.Find(x.Text, x.Context) : null,
+                    place = recording?.Place ?? x.p.Place, approvedAt = recording?.DecidedAt ?? x.p.DecidedAt,
+                    seconds = recording is null ? (double?)null : recording.DurationMs / 1000.0,
+                    voices = voices.Where(v => v.ProposalId == g.Key.ProposalId).OrderBy(v => v.DecidedAt)
+                        .Select(v => new { id = v.Id, place = v.Place, seconds = v.DurationMs / 1000.0 }),
+                    author = hidden ? "una persona" : author is { } a && people.TryGetValue(a, out var au) ? (au.ShowName && au.Nickname != null ? au.Nickname : "una persona") : null,
+                    supports = supports.GetValueOrDefault(g.Key.ProposalId),
+                    items = g.OrderBy(r => r.CreatedAt).Select(r => new { reason = r.Reason, note = r.Note, at = r.CreatedAt }),
+                };
+            });
+            return Results.Ok(new { items = targets });
+        });
+
+        // «Lascia com'è»: chiude tutte le segnalazioni aperte su quel bersaglio.
+        app.MapPost("/v1/review/reports/close", async (CloseRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var (user, error, proposal) = await Staff(req.ProposalId, ctx, auth, db, adminToo: false, ct);
+            if (error is not null) return error;
+            var now = clock.GetUtcNow();
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var closed = await db.Reports.Where(r => r.ProposalId == proposal!.Id && r.RecordingId == req.RecordingId && r.ClosedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.ClosedAt, now).SetProperty(r => r.ClosedById, user!.Id).SetProperty(r => r.Outcome, "kept"), ct);
+            if (closed == 0) return Results.Json(new { error = "already_closed" }, statusCode: 409);
+            db.Record(now, user!.Id, StaffActionKinds.ReportsClosed, language: proposal!.LanguageCode, proposal: proposal.Id,
+                detail: $"{closed}|«{proposal.Text}»{(proposal.Place is null ? "" : " da " + proposal.Place)}", recording: req.RecordingId);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Results.NoContent();
+        });
+
+        // «Togli»: una voce approvata, o la forma con le sue voci. Lo fa il curatore della lingua o l'amministratore, con un motivo.
+        app.MapPost("/v1/proposals/{id:guid}/remove", async (Guid id, RemoveRequest req, HttpContext ctx, AuthService auth, LimbasDb db,
+            TimeProvider clock, AudioStore store, IMemoryCache cache, CancellationToken ct) =>
+        {
+            var reason = (req.Reason ?? "").Trim();
+            if (reason.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+            var (user, error, proposal) = await Staff(id, ctx, auth, db, adminToo: true, ct);
+            if (error is not null) return error;
+            var now = clock.GetUtcNow();
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {proposal!.UnitId} FOR UPDATE", ct);
+            var fresh = await db.Proposals.SingleAsync(p => p.Id == id, ct);
+            if (fresh.Status != ProposalStatus.Approved) return Results.Json(new { error = "not_approved" }, statusCode: 409);
+            var unit = await db.Units.AsNoTracking().SingleAsync(u => u.Id == fresh.UnitId, ct);
+            var recordings = await db.Recordings.Where(r => r.ProposalId == id && r.Status == RecordingStatus.Approved
+                && (req.RecordingId == null || r.Id == req.RecordingId)).ToListAsync(ct);
+            if (req.RecordingId != null && recordings.Count == 0) return Results.Json(new { error = "not_approved" }, statusCode: 409);
+
+            var files = recordings.Select(r => r.FileName).ToList();
+            foreach (var r in recordings)
+            {
+                r.Status = RecordingStatus.Removed;
+                r.Reason = reason;
+                r.DecidedById = user!.Id;
+                r.DecidedAt = now;
+                r.FileName = null;
+            }
+            if (req.RecordingId is null)
+            {
+                fresh.Status = ProposalStatus.Removed;
+                fresh.RejectionReason = reason;
+                fresh.CuratorId = user!.Id;
+                fresh.DecidedAt = now;
+                db.ProposalEvents.Add(new ProposalEvent
+                    { Id = Guid.NewGuid(), ProposalId = id, FromStatus = ProposalStatus.Approved, ToStatus = ProposalStatus.Removed, ActorId = user.Id, Reason = reason, At = now });
+            }
+            await db.Reports.Where(r => r.ProposalId == id && r.ClosedAt == null && (req.RecordingId == null || r.RecordingId == req.RecordingId))
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.ClosedAt, now).SetProperty(r => r.ClosedById, user!.Id).SetProperty(r => r.Outcome, "removed"), ct);
+            var where = req.RecordingId is null ? fresh.Place : recordings[0].Place;
+            db.Record(now, user!.Id, req.RecordingId is null ? StaffActionKinds.FormRemoved : StaffActionKinds.VoiceRemoved,
+                recording: req.RecordingId, language: fresh.LanguageCode, proposal: id,
+                detail: $"{(where is null ? "" : "da " + where + " ")}di «{fresh.Text}» ({unit.Text})", reason: reason);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            foreach (var file in files) store.Delete(file);
+            PublicEndpoints.Forget(cache, now);
+            return Results.NoContent();
+        });
+
+        // Chi amministra deve poter trovare una voce quando qualcuno scrive per farla togliere.
+        app.MapGet("/v1/admin/voices", async (string? q, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var (_, error) = await AdminEndpoints.Admin(ctx, auth);
+            if (error is not null) return error;
+            var search = (q ?? "").Trim();
+            var pattern = "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            var rows = await (from r in db.Recordings.AsNoTracking()
+                              join p in db.Proposals on r.ProposalId equals p.Id
+                              join u in db.Units on p.UnitId equals u.Id
+                              join l in db.Languages on p.LanguageCode equals l.Code
+                              where r.Status == RecordingStatus.Approved
+                                    && (search == "" || EF.Functions.ILike(p.Text, pattern) || EF.Functions.ILike(u.Text, pattern) || EF.Functions.ILike(r.Place, pattern))
+                              orderby r.DecidedAt descending
+                              select new
+                              {
+                                  recordingId = r.Id, proposalId = p.Id, text = p.Text, unitText = u.Text, place = r.Place, languageName = l.Name,
+                                  seconds = r.DurationMs / 1000.0, approvedAt = r.DecidedAt,
+                              }).Take(50).ToListAsync(ct);
+            return Results.Ok(rows);
+        });
+    }
+
+    private static IResult Audio(string reason) => Results.Json(new { error = "invalid_audio", reason }, statusCode: 422);
+
+    /// <summary>Quante voci, approvate o in attesa, ha già quella grafia in quel paese per quel significato.</summary>
+    internal static Task<int> VoicesOf(LimbasDb db, Guid unitId, string language, string text, string place, CancellationToken ct)
+    {
+        var lower = text.ToLower();
+        var where = place.ToLower();
+        return db.Recordings.CountAsync(r => (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved) && r.Place.ToLower() == where
+            && db.Proposals.Any(p => p.Id == r.ProposalId && p.UnitId == unitId && p.LanguageCode == language && p.Text.ToLower() == lower), ct);
+    }
+
+    private static async Task<(User?, IResult?, Proposal?)> Staff(Guid? proposalId, HttpContext ctx, AuthService auth, LimbasDb db, bool adminToo, CancellationToken ct)
+    {
+        var user = await SessionCookie.UserAsync(ctx, auth);
+        if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401), null);
+        var p = await db.Proposals.AsNoTracking().SingleOrDefaultAsync(x => x.Id == proposalId, ct);
+        if (p is null) return (null, Results.NotFound(new { error = "not_found" }), null);
+        if (!(adminToo && user.IsAdmin) && !await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == p.LanguageCode, ct))
+            return (null, Results.Json(new { error = "not_a_curator" }, statusCode: 403), null);
+        return (user, null, p);
+    }
+}

@@ -27,7 +27,9 @@ public static class PublicEndpoints
     /// <summary>Secondi di cache in memoria della home e dell'indice di ricerca (`Public:CacheSeconds`, 0 = niente cache).</summary>
     public const int CacheSecondsDefault = 60;
 
-    public record Form(string Text, string Language, string LanguageName, string? Place);
+    public record Voice(Guid Id, string Place);
+    /// <summary>`Id` è quello della forma (serve per «Segnala»); le voci ci sono solo se la pubblicazione è accesa.</summary>
+    public record Form(string Text, string Language, string LanguageName, string? Place, Guid Id, IReadOnlyList<Voice> Voices);
     public record Entry(string Italian, string Category, IReadOnlyList<Form> Forms);
     /// <summary>
     /// Un significato nella pagina di una parola: serve l'id della frase per proporre.
@@ -50,7 +52,7 @@ public static class PublicEndpoints
         {
             var now = clock.GetUtcNow();
             // La vetrina cambia col giorno e la classifica col mese: la chiave è il giorno UTC.
-            var home = await Cached(cache, config, $"public:home:{now.UtcDateTime:yyyy-MM-dd}", () => BuildHome(db, now, ct));
+            var home = await Cached(cache, config, HomeKey(now), () => BuildHome(db, now, VoiceEndpoints.Published(config), ct));
             Cache(ctx);
             return Results.Ok(home);
         });
@@ -65,7 +67,7 @@ public static class PublicEndpoints
             {
                 if (q.Length < QueryMin || q.Length > QueryMax) return Invalid();
                 var fq = Fold(q);
-                var index = await Cached(cache, config, "public:search-index", () => BuildIndex(db, ct));
+                var index = await Cached(cache, config, IndexKey, () => BuildIndex(db, ct));
                 // Corrisponde l'italiano o una forma approvata; prima chi inizia con q, poi chi lo contiene.
                 found = index.Where(e => e.Key.Contains(fq, StringComparison.Ordinal) || e.Forms.Any(f => f.Contains(fq, StringComparison.Ordinal)))
                     .OrderByDescending(e => e.Key.StartsWith(fq, StringComparison.Ordinal) || e.Forms.Any(f => f.StartsWith(fq, StringComparison.Ordinal)))
@@ -75,7 +77,7 @@ public static class PublicEndpoints
             else if (letter.Length == 1 && char.IsAsciiLetter(letter[0]))
             {
                 var fl = letter.ToLowerInvariant();
-                var index = await Cached(cache, config, "public:search-index", () => BuildIndex(db, ct));
+                var index = await Cached(cache, config, IndexKey, () => BuildIndex(db, ct));
                 found = index.Where(e => e.Forms.Length > 0 && e.Key.StartsWith(fl, StringComparison.Ordinal))
                     .OrderBy(e => e.Key, StringComparer.Ordinal).ThenBy(e => e.Id)
                     .ToList();
@@ -84,11 +86,11 @@ public static class PublicEndpoints
 
             var ids = found.Take(q.Length > 0 ? SearchMax : LetterMax).Select(e => e.Id).ToList();
             Cache(ctx);
-            return Results.Ok(new { results = await Entries(db, ids, ct), total = found.Count });
+            return Results.Ok(new { results = await Entries(db, ids, VoiceEndpoints.Published(config), ct), total = found.Count });
         });
 
         // La pagina di una parola: tutte le sue categorie, ciascuna con le forme approvate (anche nessuna).
-        group.MapGet("/word", async (string? it, HttpContext ctx, LimbasDb db, CancellationToken ct) =>
+        group.MapGet("/word", async (string? it, HttpContext ctx, LimbasDb db, IConfiguration config, CancellationToken ct) =>
         {
             var word = TextRules.Normalize(it?.Trim() ?? "");
             if (word.Length == 0 || word.Length > QueryMax) return Invalid();
@@ -97,7 +99,7 @@ public static class PublicEndpoints
                 .OrderBy(u => u.Context).Select(u => u.Id).ToListAsync(ct);
             if (ids.Count == 0) return Results.NotFound(new { error = "unknown_word" });
             Cache(ctx);
-            var entries = await Entries(db, ids, ct);
+            var entries = await Entries(db, ids, VoiceEndpoints.Published(config), ct);
             return Results.Ok(new
             {
                 results = entries.Select((e, i) => new Meaning(ids[i], e.Italian, e.Category,
@@ -133,6 +135,16 @@ public static class PublicEndpoints
         return sb.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
     }
 
+    private const string IndexKey = "public:search-index";
+    private static string HomeKey(DateTimeOffset now) => $"public:home:{now.UtcDateTime:yyyy-MM-dd}";
+
+    /// <summary>Dopo una rimozione le pagine pubbliche si rifanno subito (nel browser resta al massimo un minuto).</summary>
+    internal static void Forget(IMemoryCache cache, DateTimeOffset now)
+    {
+        cache.Remove(IndexKey);
+        cache.Remove(HomeKey(now));
+    }
+
     private static IResult Invalid() => Results.BadRequest(new { error = "invalid_query" });
 
     private static void Cache(HttpContext ctx) => ctx.Response.Headers.CacheControl = "public, max-age=60";
@@ -151,7 +163,7 @@ public static class PublicEndpoints
     private static Task<Guid> ProjectId(LimbasDb db, string slug, CancellationToken ct) =>
         db.Projects.AsNoTracking().Where(p => p.Slug == slug).Select(p => p.Id).SingleAsync(ct);
 
-    private static async Task<HomeResponse> BuildHome(LimbasDb db, DateTimeOffset now, CancellationToken ct)
+    private static async Task<HomeResponse> BuildHome(LimbasDb db, DateTimeOffset now, bool voices, CancellationToken ct)
     {
         var archiveId = await ProjectId(db, ArchiveSlug, ct);
         var archiveApproved = db.Proposals.AsNoTracking().Where(p => p.Status == ProposalStatus.Approved
@@ -167,7 +179,7 @@ public static class PublicEndpoints
             ORDER BY md5({day} || u."Id"::text)
             LIMIT 1
             """).ToListAsync(ct);
-        var featured = picked.Count > 0 ? (await Entries(db, picked, ct)).Single() : null;
+        var featured = picked.Count > 0 ? (await Entries(db, picked, voices, ct)).Single() : null;
 
         var latest = await (from p in archiveApproved
                             join u in db.Units on p.UnitId equals u.Id
@@ -215,7 +227,7 @@ public static class PublicEndpoints
     }
 
     /// <summary>Le unità nell'ordine dato, ciascuna con tutte le sue forme approvate (anche nessuna).</summary>
-    private static async Task<List<Entry>> Entries(LimbasDb db, List<Guid> ids, CancellationToken ct)
+    private static async Task<List<Entry>> Entries(LimbasDb db, List<Guid> ids, bool publishVoices, CancellationToken ct)
     {
         var units = await db.Units.AsNoTracking().Where(u => ids.Contains(u.Id))
             .Select(u => new { u.Id, u.Text, u.Context }).ToDictionaryAsync(u => u.Id, ct);
@@ -223,8 +235,14 @@ public static class PublicEndpoints
                            join l in db.Languages on p.LanguageCode equals l.Code
                            where ids.Contains(p.UnitId) && p.Status == ProposalStatus.Approved
                            orderby p.LanguageCode, p.DecidedAt, p.Text
-                           select new { p.UnitId, Form = new Form(p.Text, l.Code, l.Name, p.Place) }).ToListAsync(ct);
-        var byUnit = forms.ToLookup(f => f.UnitId, f => f.Form);
+                           select new { p.UnitId, p.Id, p.Text, l.Code, l.Name, p.Place }).ToListAsync(ct);
+        var voices = !publishVoices ? [] : await (from r in db.Recordings.AsNoTracking()
+                                                  join p in db.Proposals on r.ProposalId equals p.Id
+                                                  where ids.Contains(p.UnitId) && p.Status == ProposalStatus.Approved && r.Status == RecordingStatus.Approved
+                                                  orderby r.DecidedAt, r.Place
+                                                  select new { r.ProposalId, r.Id, r.Place }).ToListAsync(ct);
+        var byForm = voices.ToLookup(v => v.ProposalId, v => new Voice(v.Id, v.Place));
+        var byUnit = forms.ToLookup(f => f.UnitId, f => new Form(f.Text, f.Code, f.Name, f.Place, f.Id, byForm[f.Id].ToList()));
         return ids.Select(id => new Entry(units[id].Text, units[id].Context, byUnit[id].ToList())).ToList();
     }
 

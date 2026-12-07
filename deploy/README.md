@@ -28,5 +28,6 @@ I nomi `*.localhost` li risolvono i browser da soli su 127.0.0.1: non serve tocc
   alla prima creazione del volume. Per rifarle da zero: `make reset`.
 - Finché `backend/` e `web/` sono vuoti, `make up-app` non ha niente da costruire e il proxy
   risponde con una pagina che lo dice invece di un errore.
-- Le registrazioni vivono nel volume `audio`, mai nella cartella di build.
+- Le registrazioni vivono nel volume `audio`, mai nella cartella di build; si ascoltano solo attraverso l'API.
+  In locale la pubblicazione è accesa (`Voices__Publish`), in produzione è spenta di default.
 - `make reset` **cancella database e registrazioni**. È l'unico comando distruttivo.

@@ -70,7 +70,7 @@ public static class AuthEndpoints
         });
 
         // Chi cancella l'account diventa anonimo; le frasi approvate restano.
-        app.MapDelete("/v1/me", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        app.MapDelete("/v1/me", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, Limbas.Infrastructure.Audio.AudioStore store, CancellationToken ct) =>
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
@@ -100,6 +100,10 @@ public static class AuthEndpoints
             var now = clock.GetUtcNow();
             db.ProposalEvents.AddRange(pending.Select(id => new ProposalEvent
                 { Id = Guid.NewGuid(), ProposalId = id, FromStatus = ProposalStatus.Pending, ToStatus = ProposalStatus.Withdrawn, ActorId = user.Id, At = now }));
+            // Le voci in attesa se ne vanno col file; quelle approvate restano nell'archivio, senza il nome.
+            var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && r.Status == RecordingStatus.Pending).ToListAsync(ct);
+            var files = voices.Select(r => r.FileName).ToList();
+            foreach (var r in voices) { r.Status = RecordingStatus.Withdrawn; r.DecidedAt = now; r.FileName = null; }
             await db.SaveChangesAsync(ct);
             await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.Email, $"anonimo-{user.Id:N}@anonimo.invalid")
@@ -107,6 +111,7 @@ public static class AuthEndpoints
                 .SetProperty(u => u.ShowName, false)
                 .SetProperty(u => u.IsAdmin, false), ct);
             await tx.CommitAsync(ct);
+            foreach (var file in files) store.Delete(file);
             SessionCookie.Clear(ctx);
             return Results.NoContent();
         });

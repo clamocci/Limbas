@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 namespace Limbas.Domain;
 
-public enum ProposalStatus { Pending, Approved, Rejected, Withdrawn, Superseded }
+/// <summary>`Removed` = «tolta»: era approvata ed è stata levata dall'archivio con un motivo (non è un rifiuto).</summary>
+public enum ProposalStatus { Pending, Approved, Rejected, Withdrawn, Superseded, Removed }
 public enum ProposalOrigin { User, Import }
 
 public class Language
@@ -107,6 +108,10 @@ public static class StaffActionKinds
     public const string SelfDecision = "self_decision";
     public const string FormCorrected = "form_corrected";
     public const string MeaningMoved = "meaning_moved";
+    public const string VoiceListened = "voice_listened";
+    public const string VoiceRemoved = "voice_removed";
+    public const string FormRemoved = "form_removed";
+    public const string ReportsClosed = "reports_closed";
 }
 
 /// <summary>
@@ -121,6 +126,8 @@ public class StaffAction
     public Guid? TargetUserId { get; set; }
     public string? LanguageCode { get; set; }
     public Guid? ProposalId { get; set; }
+    /// <summary>La voce di cui si parla (primo ascolto, rimozione).</summary>
+    public Guid? RecordingId { get; set; }
     /// <summary>L'invito di cui si parla: l'email si legge da lì, nel registro non si scrive mai.</summary>
     public Guid? InvitationId { get; set; }
     /// <summary>Un dettaglio senza dati personali (la forma, la parola).</summary>
@@ -207,6 +214,64 @@ public class Proposal
     public string? Place { get; set; }
     /// <summary>Decisa alla creazione dal progetto: una proposta di variante può convivere con altre approvate.</summary>
     public bool IsVariant { get; set; }
+    /// <summary>Per le forme importate: la fonte scritta e la pagina.</summary>
+    public string? Source { get; set; }
+}
+
+public enum RecordingStatus { Pending, Approved, Rejected, Withdrawn, Removed }
+
+/// <summary>
+/// La voce di una forma. Nasce sempre insieme a una proposta scritta, e testo e voce si decidono separatamente.
+/// Di chi parla non si tiene niente: solo se è chi ha mandato la voce o un'altra persona, e il consenso dichiarato.
+/// La riga resta anche quando il file è stato cancellato (`FileName` null).
+/// </summary>
+public class Recording
+{
+    public Guid Id { get; set; }
+    /// <summary>La forma a cui appartiene oggi.</summary>
+    public Guid ProposalId { get; set; }
+    /// <summary>La proposta con cui è arrivata (serve per «annulla» e per i contributi di chi l'ha mandata).</summary>
+    public Guid SubmittedProposalId { get; set; }
+    public Guid? AuthorId { get; set; }
+    public RecordingStatus Status { get; set; } = RecordingStatus.Pending;
+    public string Place { get; set; } = "";
+    public bool OtherSpeaker { get; set; }
+    public string ConsentVersion { get; set; } = "";
+    public DateTimeOffset ConsentAt { get; set; }
+    public int DurationMs { get; set; }
+    public string? FileName { get; set; }
+    /// <summary>Perché è stata rifiutata o tolta: la legge chi l'ha mandata.</summary>
+    public string? Reason { get; set; }
+    public Guid? DecidedById { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>I motivi di una segnalazione: elenco chiuso.</summary>
+public static class ReportReasons
+{
+    public const string Spelling = "spelling";
+    public const string Place = "place";
+    public const string UnwantedVoice = "unwanted_voice";
+    public const string Offensive = "offensive";
+    public const string Other = "other";
+    public static readonly string[] All = [Spelling, Place, UnwantedVoice, Offensive, Other];
+}
+
+/// <summary>«Segnala» su una forma approvata o su una sua voce. Chi segnala non si mostra a nessuno.</summary>
+public class Report
+{
+    public Guid Id { get; set; }
+    public Guid ProposalId { get; set; }
+    public Guid? RecordingId { get; set; }
+    public Guid ReporterId { get; set; }
+    public string Reason { get; set; } = "";
+    public string? Note { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+    public Guid? ClosedById { get; set; }
+    /// <summary>`kept` (lasciata com'è) o `removed`.</summary>
+    public string? Outcome { get; set; }
 }
 
 /// <summary>Storia delle decisioni: ogni cambio di stato resta, con chi e quando.</summary>

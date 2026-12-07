@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Limbas.Application;
+using Limbas.Infrastructure.Audio;
 using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Macondo;
 using Limbas.Infrastructure.Persistence;
@@ -30,6 +31,8 @@ public static class DependencyInjection
         services.AddSingleton<OidcClient>();
         services.AddScoped<SocialLoginService>();
         services.AddHostedService<CleanupService>();
+        services.AddSingleton<AudioStore>();
+        services.AddSingleton<AudioConverter>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         return services;
     }

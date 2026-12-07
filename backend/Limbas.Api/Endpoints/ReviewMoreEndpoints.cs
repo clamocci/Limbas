@@ -18,12 +18,16 @@ public static partial class ReviewEndpoints
 
     private const string MovedPrefix = "spostata:";
 
-    public record CorrectRequest(string? Text);
+    /// <summary>`VoiceSays`: se la forma ha delle voci, dicono proprio la grafia corretta?</summary>
+    public record CorrectRequest(string? Text, bool? VoiceSays = null);
     public record MoveRequest(Guid? UnitId);
+    public record HistoryLine(DateTimeOffset at, string what, string who, bool curator, string text, string? place, string? reason, bool self,
+        string? from, string? voice, string? voiceReason, string? report);
     public record Meaning(Guid id, string context, string? example);
     public record ReasonItem(string? Label, string? Text);
     public record ReasonsRequest(string? Language, List<ReasonItem>? Items);
-    public record ApprovedForm(string text, string? place, bool fromSource);
+    public record VoiceRef(Guid id, string place, double seconds);
+    public record ApprovedForm(string text, string? place, bool fromSource, Guid id, IReadOnlyList<VoiceRef> voices, string? source);
 
     public static void MapReviewMore(this IEndpointRouteBuilder app)
     {
@@ -40,19 +44,23 @@ public static partial class ReviewEndpoints
             var decided = await db.ProposalEvents.CountAsync(e => e.ActorId == user.Id
                 && (e.ToStatus == ProposalStatus.Approved || e.ToStatus == ProposalStatus.Rejected) && e.At > since
                 && (e.Reason == null || !e.Reason.StartsWith(MovedPrefix)), ct);
+            var reported = (await (from x in db.Reports.AsNoTracking() join p in db.Proposals on x.ProposalId equals p.Id
+                                   where x.ClosedAt == null && mine.Contains(p.LanguageCode)
+                                   select new { p.LanguageCode, x.ProposalId, x.RecordingId }).Distinct().ToListAsync(ct))
+                .GroupBy(x => x.LanguageCode).ToDictionary(g => g.Key, g => g.Count());
             return Results.Ok(new
             {
                 decidedToday = decided,
                 languages = mine.Select(code =>
                 {
                     var w = waiting.FirstOrDefault(x => x.Key == code);
-                    return new { code, pending = w?.Count ?? 0, oldest = w?.Oldest };
+                    return new { code, pending = w?.Count ?? 0, oldest = w?.Oldest, reports = reported.GetValueOrDefault(code) };
                 }),
             });
         });
 
         // L'elenco per lingua, progetto e stato. `author` = «me» o l'id di chi ha scelto di mostrare il nome.
-        app.MapGet("/v1/review/list", async (string language, string? status, string? project, string? place, string? author, string? order, string? q, int? skip, int? take,
+        app.MapGet("/v1/review/list", async (string language, string? status, string? project, string? place, string? author, string? order, string? q, int? skip, int? take, string? voice,
             HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
         {
             var (user, error) = await Curator(ctx, auth, db, language, ct);
@@ -63,8 +71,10 @@ public static partial class ReviewEndpoints
                 "approved" => ProposalStatus.Approved,
                 "rejected" => ProposalStatus.Rejected,
                 "withdrawn" => ProposalStatus.Withdrawn,
+                "removed" => ProposalStatus.Removed,
                 _ => ProposalStatus.Pending,
             };
+            var reportedOnly = status == "reported";
             var search = (q ?? "").Trim();
             var pattern = "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
 
@@ -78,10 +88,15 @@ public static partial class ReviewEndpoints
                 // Chi non mostra il nome non si può isolare: sarebbe un modo per riconoscerlo.
                 filtered = filtered.Where(p => p.AuthorId == who && !p.AuthorNameHidden && db.Users.Any(u => u.Id == who && u.ShowName && u.Nickname != null));
 
+            if (voice == "with") filtered = filtered.Where(p => db.Recordings.Any(r => r.ProposalId == p.Id || r.SubmittedProposalId == p.Id));
+            else if (voice == "without") filtered = filtered.Where(p => !db.Recordings.Any(r => r.ProposalId == p.Id || r.SubmittedProposalId == p.Id));
+            var withReports = filtered.Where(p => db.Reports.Any(r => r.ProposalId == p.Id && r.ClosedAt == null));
+
             var counts = await filtered.GroupBy(p => p.Status).Select(g => new { g.Key, N = g.Count() }).ToListAsync(ct);
             int Count(ProposalStatus s) => counts.FirstOrDefault(c => c.Key == s)?.N ?? 0;
 
-            var matching = filtered.Where(p => p.Status == wanted);
+            var reportedCount = await withReports.CountAsync(ct);
+            var matching = reportedOnly ? withReports : filtered.Where(p => p.Status == wanted);
             var newest = order == "newest";
             var sorted = wanted == ProposalStatus.Pending || wanted == ProposalStatus.Withdrawn
                 ? (newest ? matching.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id) : matching.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id))
@@ -100,6 +115,9 @@ public static partial class ReviewEndpoints
             var people = await db.Users.AsNoTracking().Where(u => pageAuthors.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
             var places = await scope.Where(p => p.Place != null).Select(p => p.Place!).Distinct().OrderBy(x => x).ToListAsync(ct);
             var shared = await db.AnotherCuratorAsync(user!.Id, language, ct);
+            var pageIds = page.Select(p => p.Id).ToList();
+            var recorded = await db.Recordings.AsNoTracking().Where(r => pageIds.Contains(r.ProposalId) || pageIds.Contains(r.SubmittedProposalId))
+                .OrderByDescending(r => r.CreatedAt).ToListAsync(ct);
 
             return Results.Ok(new
             {
@@ -107,8 +125,9 @@ public static partial class ReviewEndpoints
                 {
                     pending = Count(ProposalStatus.Pending), approved = Count(ProposalStatus.Approved),
                     rejected = Count(ProposalStatus.Rejected), withdrawn = Count(ProposalStatus.Withdrawn),
+                    removed = Count(ProposalStatus.Removed), reported = reportedCount,
                 },
-                total = Count(wanted),
+                total = reportedOnly ? reportedCount : Count(wanted),
                 places,
                 authors = shown,
                 items = page.Select(p =>
@@ -126,6 +145,7 @@ public static partial class ReviewEndpoints
                         author = own ? user.Nickname : p.AuthorNameHidden ? "una persona" : Display(a),
                         own,
                         blocked = own && shared && p.Status == ProposalStatus.Pending,
+                        voiceSeconds = recorded.FirstOrDefault(r => r.ProposalId == p.Id || r.SubmittedProposalId == p.Id) is { } v ? v.DurationMs / 1000.0 : (double?)null,
                         suspended = a?.IsSuspended == true,
                     };
                 }),
@@ -156,12 +176,16 @@ public static partial class ReviewEndpoints
             }
             var byId = sameUnit.Where(p => related.Contains(p.Id)).ToDictionary(p => p.Id);
             var events = await db.ProposalEvents.AsNoTracking().Where(e => related.Contains(e.ProposalId)).OrderBy(e => e.At).ToListAsync(ct);
+            var recordings = await db.Recordings.AsNoTracking().Where(r => related.Contains(r.ProposalId) || related.Contains(r.SubmittedProposalId)).ToListAsync(ct);
+            var reports = await db.Reports.AsNoTracking().Where(r => related.Contains(r.ProposalId)).OrderBy(r => r.CreatedAt).ToListAsync(ct);
             var ids = events.Where(e => e.ActorId != null).Select(e => e.ActorId!.Value)
-                .Concat(byId.Values.Where(p => p.AuthorId != null).Select(p => p.AuthorId!.Value)).Distinct().ToList();
+                .Concat(byId.Values.Where(p => p.AuthorId != null).Select(p => p.AuthorId!.Value))
+                .Concat(recordings.Where(r => r.DecidedById != null).Select(r => r.DecidedById!.Value))
+                .Concat(reports.Where(r => r.ClosedById != null).Select(r => r.ClosedById!.Value)).Distinct().ToList();
             var people = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
 
             var contexts = await db.Units.AsNoTracking().Where(u => u.ProjectId == unit.ProjectId && u.Text == unit.Text).ToDictionaryAsync(u => u.Id, u => u.Context, ct);
-            var lines = new List<object>();
+            var lines = new List<HistoryLine>();
             foreach (var e in events)
             {
                 if (!byId.TryGetValue(e.ProposalId, out var p)) continue;
@@ -173,6 +197,8 @@ public static partial class ReviewEndpoints
                     what = "moved";
                     if (Guid.TryParse(reason[MovedPrefix.Length..], out var origin)) contexts.TryGetValue(origin, out from);
                 }
+                else if (reason.StartsWith(VoicePrefix, StringComparison.Ordinal)) what = "voice_added";
+                else if (e.ToStatus == ProposalStatus.Removed) what = "removed";
                 else if (reason == "annullata") what = e.ToStatus == ProposalStatus.Withdrawn ? "correction_undone" : "undone";
                 else if (e.ToStatus == ProposalStatus.Pending) what = p.Origin == ProposalOrigin.Import ? "in_app" : "proposed";
                 else if (e.ToStatus == ProposalStatus.Approved && p.Origin == ProposalOrigin.Import && e.ActorId is null) what = "imported";
@@ -194,14 +220,32 @@ public static partial class ReviewEndpoints
                     _ when byAuthor => p.AuthorNameHidden ? "una persona" : Display(actor),
                     _ => actor?.Nickname ?? "una persona cancellata",
                 };
-                lines.Add(new
+                // La voce arrivata con la proposta, e che cosa ne ha deciso chi ha deciso la forma.
+                string? voiceOutcome = null, voiceReason = null;
+                if (what == "proposed" && recordings.Any(r => r.SubmittedProposalId == p.Id)) voiceOutcome = "sent";
+                else if (what is "approved" or "corrected" or "voice_added" or "rejected")
                 {
-                    at = e.At, what, who = name, curator = !byAuthor, text = p.Text, place = p.Place,
-                    reason = what == "rejected" ? reason : null,
-                    self = reason == "autoapprovazione",
-                    from,
-                });
+                    var decided = recordings.FirstOrDefault(r => (r.SubmittedProposalId == p.Id || r.SubmittedProposalId == p.OriginalProposalId)
+                        && r.DecidedById == e.ActorId && (r.Status != RecordingStatus.Pending) && (r.DecidedAt == e.At || r.Status is RecordingStatus.Removed or RecordingStatus.Approved));
+                    if (decided is not null)
+                    {
+                        voiceOutcome = decided.Status == RecordingStatus.Rejected ? "rejected" : "approved";
+                        voiceReason = decided.Status == RecordingStatus.Rejected && what != "rejected" ? decided.Reason : null;
+                    }
+                }
+                lines.Add(new HistoryLine(e.At, what, name, !byAuthor, p.Text, p.Place,
+                    what is "rejected" or "removed" ? reason : null, reason == "autoapprovazione", from, voiceOutcome, voiceReason, null));
             }
+            string Curator_(Guid? id) => id is { } c && people.TryGetValue(c, out var u) ? u.Nickname ?? "una persona cancellata" : "una persona cancellata";
+            // Voci tolte e segnalazioni stanno nella stessa storia, in ordine di tempo.
+            foreach (var rec in recordings.Where(x => x.Status == RecordingStatus.Removed && x.DecidedAt != null && byId.ContainsKey(x.ProposalId)))
+                if (!lines.Any(l => l.what == "removed" && l.at == rec.DecidedAt))
+                    lines.Add(new HistoryLine(rec.DecidedAt!.Value, "voice_removed", Curator_(rec.DecidedById), true, byId[rec.ProposalId].Text, rec.Place, rec.Reason, false, null, null, null, null));
+            foreach (var rep in reports.Where(x => byId.ContainsKey(x.ProposalId)))
+                lines.Add(new HistoryLine(rep.CreatedAt, "reported", "una persona", false, byId[rep.ProposalId].Text, byId[rep.ProposalId].Place, rep.Note, false, null, null, null, rep.Reason));
+            foreach (var g in reports.Where(x => x.Outcome == "kept" && x.ClosedAt != null && byId.ContainsKey(x.ProposalId)).GroupBy(x => (x.ClosedAt, x.ProposalId)))
+                lines.Add(new HistoryLine(g.Key.ClosedAt!.Value, "reports_closed", Curator_(g.First().ClosedById), true, byId[g.Key.ProposalId].Text, byId[g.Key.ProposalId].Place, null, false, null, null, null, null));
+            lines = [.. lines.OrderBy(l => l.at)];
 
             var approved = await ApprovedForms(db, unit.Id, target.LanguageCode, ct);
             var live = byId.Values.Where(p => p.Status == ProposalStatus.Approved).OrderByDescending(p => p.DecidedAt).FirstOrDefault();
@@ -219,6 +263,8 @@ public static partial class ReviewEndpoints
                 },
                 approved,
                 approvedId = live?.Id,
+                source = approved.Where(f => byId.ContainsKey(f.id)).Select(f => f.source).FirstOrDefault(x => x != null),
+                openReports = reports.Count(r => r.ClosedAt == null),
                 fromSource = events.Any(e => e.ActorId == null && e.ToStatus == ProposalStatus.Approved && byId.TryGetValue(e.ProposalId, out var i) && i.Origin == ProposalOrigin.Import),
                 canCorrect = live is not null && unit.Active && !(shared && rootAuthor == user.Id),
                 // Si sposta ciò che è vivo: la forma approvata o, se non c'è, la proposta in attesa.
@@ -229,7 +275,7 @@ public static partial class ReviewEndpoints
 
         // Correggere la grafia di una forma già approvata: la vecchia resta nella storia, la nuova prende il suo posto.
         app.MapPost("/v1/proposals/{id:guid}/correct", async (Guid id, CorrectRequest req, HttpContext ctx, AuthService auth,
-            LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+            LimbasDb db, TimeProvider clock, Limbas.Infrastructure.Audio.AudioStore store, CancellationToken ct) =>
         {
             var (user, error, proposal) = await Decide(id, ctx, auth, db, ct, requirePending: false, notOwn: false);
             if (error is not null) return error;
@@ -268,6 +314,11 @@ public static partial class ReviewEndpoints
                 AuthorNameHidden = Root(old).Origin == ProposalOrigin.Import,
             }).ToList();
 
+            // Le voci restano solo se il curatore conferma che dicono la grafia corretta.
+            var oldIds = rows.Select(p => p.Id).ToList();
+            var voices = await db.Recordings.Where(r => oldIds.Contains(r.ProposalId) && r.Status == RecordingStatus.Approved).ToListAsync(ct);
+            if (voices.Count > 0 && req.VoiceSays is null) return Results.Json(new { error = "voice_decision_required" }, statusCode: 422);
+
             for (var i = 0; i < rows.Count; i++)
             {
                 db.ProposalEvents.Add(Event(rows[i].Id, ProposalStatus.Approved, ProposalStatus.Superseded, user!.Id, $"scelta:{replacements[i].Id}", now));
@@ -279,10 +330,32 @@ public static partial class ReviewEndpoints
                 db.Proposals.Add(replacements[i]);
                 db.ProposalEvents.Add(Event(replacements[i].Id, null, ProposalStatus.Approved, user!.Id, $"correzione:{rows[i].Id}", now));
             }
+            var files = new List<string?>();
+            foreach (var v in voices)
+            {
+                if (req.VoiceSays == true) v.ProposalId = replacements[oldIds.IndexOf(v.ProposalId)].Id;
+                else
+                {
+                    files.Add(v.FileName);
+                    v.Status = RecordingStatus.Removed;
+                    v.Reason = "Dice un'altra parola: la grafia è stata corretta.";
+                    v.DecidedById = user!.Id;
+                    v.DecidedAt = now;
+                    v.FileName = null;
+                }
+            }
+            // Le segnalazioni aperte seguono la forma nuova.
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var (was, became) = (rows[i].Id, replacements[i].Id);
+                await db.SaveChangesAsync(ct);
+                await db.Reports.Where(r => r.ProposalId == was && r.ClosedAt == null).ExecuteUpdateAsync(s => s.SetProperty(r => r.ProposalId, became), ct);
+            }
             db.Record(now, user!.Id, StaffActionKinds.FormCorrected, language: proposal.LanguageCode, proposal: replacements[0].Id,
                 detail: $"«{Short(proposal.Text)}» → «{Short(check.Normalized)}»");
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
+            foreach (var file in files) store.Delete(file);
             return Results.Ok(new { approvedId = replacements[0].Id });
         });
 
@@ -395,16 +468,22 @@ public static partial class ReviewEndpoints
     private static string Short(string s) => s.Length <= 80 ? s : s[..79] + "…";
 
     /// <summary>Le forme approvate di un significato; «da una fonte scritta» se la forma (o ciò che ha corretto) è stata importata.</summary>
-    private static async Task<List<ApprovedForm>> ApprovedForms(LimbasDb db, Guid unitId, string language, CancellationToken ct) =>
-        (await db.Proposals.AsNoTracking().Where(p => p.UnitId == unitId && p.LanguageCode == language && p.Status == ProposalStatus.Approved)
+    private static async Task<List<ApprovedForm>> ApprovedForms(LimbasDb db, Guid unitId, string language, CancellationToken ct)
+    {
+        var forms = await db.Proposals.AsNoTracking().Where(p => p.UnitId == unitId && p.LanguageCode == language && p.Status == ProposalStatus.Approved)
             .OrderBy(p => p.DecidedAt).ThenBy(p => p.Text)
             .Select(p => new
             {
-                p.Text, p.Place,
-                Source = (p.Origin == ProposalOrigin.Import && p.CuratorId == null)
+                p.Id, p.Text, p.Place,
+                FromSource = (p.Origin == ProposalOrigin.Import && p.CuratorId == null)
                     || db.Proposals.Any(o => o.Id == p.OriginalProposalId && o.Origin == ProposalOrigin.Import && o.CuratorId == null),
-            }).ToListAsync(ct))
-        .Select(p => new ApprovedForm(p.Text, p.Place, p.Source)).ToList();
+                Source = p.Source ?? db.Proposals.Where(o => o.Id == p.OriginalProposalId).Select(o => o.Source).FirstOrDefault(),
+            }).ToListAsync(ct);
+        var ids = forms.Select(f => f.Id).ToList();
+        var voices = (await db.Recordings.AsNoTracking().Where(r => ids.Contains(r.ProposalId) && r.Status == RecordingStatus.Approved)
+            .OrderBy(r => r.DecidedAt).ToListAsync(ct)).ToLookup(r => r.ProposalId, r => new VoiceRef(r.Id, r.Place, r.DurationMs / 1000.0));
+        return forms.Select(f => new ApprovedForm(f.Text, f.Place, f.FromSource, f.Id, voices[f.Id].ToList(), f.Source)).ToList();
+    }
 
     /// <summary>Una sola decisione alla volta per frase: chi arriva insieme va in fila, ritiri compresi.</summary>
     private static async Task LockUnit(LimbasDb db, Guid unitId, string language, CancellationToken ct)

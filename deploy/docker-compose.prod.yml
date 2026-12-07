@@ -38,6 +38,9 @@ services:
       ASPNETCORE_HTTP_PORTS: 8080
       ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-limbas};Username=${POSTGRES_USER:-limbas_api_user};Password=${POSTGRES_PASSWORD}"
       Database__MigrateOnStartup: "true"
+      # Le voci stanno su un volume proprio e si leggono solo attraverso l'API. La pubblicazione è spenta finché non si decide.
+      Audio__StoragePath: /var/limbas/audio
+      Voices__Publish: "${VOICES_PUBLISH:-false}"
       # Solo la rete del compose può dire l'IP vero dei visitatori (la rete è fissata qui sotto).
       Proxy__TrustedNetworks: "172.28.0.0/24"
       Web__BaseUrl: "https://${LIMBAS_DOMAIN:?Manca LIMBAS_DOMAIN in deploy/.env}"
@@ -58,6 +61,8 @@ services:
       Auth__Macondo__ClientId: "${AUTH_MACONDO_CLIENT_ID:-}"
       Auth__Macondo__ClientSecret: "${AUTH_MACONDO_CLIENT_SECRET:-}"
       Auth__Macondo__Authority: "${AUTH_MACONDO_AUTHORITY:-}"     # https obbligatorio; mai BackchannelBase
+    volumes:
+      - audio:/var/limbas/audio     # le registrazioni: da non perdere
     depends_on:
       db: { condition: service_healthy }
     networks: [limbas]
@@ -89,6 +94,7 @@ services:
 
 volumes:
   db_data:
+  audio:
   caddy_data:
   caddy_config:
 

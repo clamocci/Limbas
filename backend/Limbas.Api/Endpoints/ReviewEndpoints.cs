@@ -13,7 +13,13 @@ public static partial class ReviewEndpoints
 {
     public static readonly TimeSpan UndoWindow = TimeSpan.FromMinutes(10);
 
-    public record ApproveRequest(string? Text);
+    /// <summary>
+    /// Se la proposta ha una voce va detto che cosa se ne fa: `Voice` = «approve» o «reject» (con `VoiceReason`);
+    /// correggendo la grafia, `VoiceSays` = la voce dice proprio la forma corretta.
+    /// </summary>
+    public record ApproveRequest(string? Text, string? Voice = null, string? VoiceReason = null, bool? VoiceSays = null);
+    private const string VoicePrefix = "voce:";
+    private const string OtherWord = "Dice un'altra parola.";
     public record RejectRequest(string? Reason);
 
     public static void MapReview(this IEndpointRouteBuilder app)
@@ -65,6 +71,7 @@ public static partial class ReviewEndpoints
             var people = await db.Users.AsNoTracking().Where(u => authors.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
             var supporters = await (from s in db.Supports.AsNoTracking() join u in db.Users on s.UserId equals u.Id
                                     where ids.Contains(s.ProposalId) select new { s.ProposalId, u.Nickname, u.ShowName }).ToListAsync(ct);
+            var voices = await db.Recordings.AsNoTracking().Where(r => ids.Contains(r.ProposalId) && r.Status == RecordingStatus.Pending).ToDictionaryAsync(r => r.ProposalId, ct);
             var approved = await ApprovedForms(db, next.Id, language, ct);
             var current = approved.Select(a => a.text).FirstOrDefault();
             var uses = await db.UnitKeys.CountAsync(k => k.UnitId == next.Id, ct);
@@ -99,6 +106,9 @@ public static partial class ReviewEndpoints
                     check = TextRules.For(proj.AllowsVariants, next.Text, p.Text).Errors,
                     warnings = proj.AllowsVariants ? TextRules.CheckWord(next.Text, p.Text).Warnings : [],
                     near = Near(p.Text),
+                    voice = voices.TryGetValue(p.Id, out var v) ? new { id = v.Id, seconds = v.DurationMs / 1000.0, place = v.Place, otherSpeaker = v.OtherSpeaker } : null,
+                    // La stessa grafia è già nell'archivio: la voce si aggiunge a quella riga.
+                    sameSpelling = approved.Any(a => string.Equals(a.text, p.Text, StringComparison.OrdinalIgnoreCase)),
                     // Il paese si controlla solo dove si sa che lingua si parla; i vecchi nomi scritti a mano si segnalano.
                     placeLanguage = Comuni.Find(p.Place)?.Language is { } spoken && spoken != language ? spoken : null,
                     placeUnknown = p.Place != null && Comuni.Find(p.Place) == null,
@@ -138,9 +148,50 @@ public static partial class ReviewEndpoints
             var fresh = await db.Proposals.SingleAsync(p => p.Id == id, ct);
             if (fresh.Status != ProposalStatus.Pending) return Results.Json(new { error = "already_decided" }, statusCode: 409);
 
+            // Testo e voce si decidono separatamente: la decisione sulla voce si dice sempre.
+            var voice = await db.Recordings.SingleOrDefaultAsync(r => r.ProposalId == id && r.Status == RecordingStatus.Pending, ct);
+            var keepVoice = false;
+            string? voiceReason = null;
+            if (voice is not null)
+            {
+                if (corrected is not null)
+                {
+                    if (req.VoiceSays is null) return Results.Json(new { error = "voice_decision_required" }, statusCode: 422);
+                    keepVoice = req.VoiceSays.Value;
+                    voiceReason = keepVoice ? null : OtherWord;
+                }
+                else
+                {
+                    if (req.Voice is not ("approve" or "reject")) return Results.Json(new { error = "voice_decision_required" }, statusCode: 422);
+                    keepVoice = req.Voice == "approve";
+                    voiceReason = keepVoice ? null : (req.VoiceReason ?? "").Trim();
+                    if (!keepVoice && voiceReason!.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+                }
+                if (keepVoice && await ApprovedVoices(db, fresh.UnitId, fresh.LanguageCode, corrected ?? fresh.Text, voice.Place, ct) >= VoiceEndpoints.MaxPerFormAndPlace)
+                    return Results.Json(new { error = "voice_limit" }, statusCode: 409);
+                voice.Status = keepVoice ? RecordingStatus.Approved : RecordingStatus.Rejected;
+                voice.Reason = voiceReason;
+                voice.DecidedById = user!.Id;
+                voice.DecidedAt = now;
+            }
+
             // Con le varianti non si approvano due forme uguali (stesso testo e luogo, maiuscole a parte).
+            // Se però c'è una voce da tenere, si aggiunge alla forma che c'è già e la proposta si chiude lì.
             if (fresh.IsVariant && await DuplicateApproved(db, fresh.UnitId, fresh.LanguageCode, corrected ?? fresh.Text, fresh.Place, fresh.Id, ct))
-                return Results.Json(new { error = "duplicate_variant" }, statusCode: 409);
+            {
+                if (voice is null || !keepVoice) return Results.Json(new { error = "duplicate_variant" }, statusCode: 409);
+                var existing = await SameForm(db, fresh.UnitId, fresh.LanguageCode, corrected ?? fresh.Text, fresh.Place, fresh.Id).Select(x => x.Id).FirstAsync(ct);
+                voice.ProposalId = existing;
+                fresh.Status = ProposalStatus.Superseded;
+                fresh.CuratorId = user!.Id;
+                fresh.DecidedAt = now;
+                db.ProposalEvents.Add(Event(fresh.Id, ProposalStatus.Pending, ProposalStatus.Superseded, user.Id, $"{VoicePrefix}{existing}", now));
+                if (fresh.AuthorId == user.Id)
+                    db.Record(now, user.Id, StaffActionKinds.SelfDecision, language: fresh.LanguageCode, proposal: existing, detail: fresh.Text);
+                await db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+                return Results.Ok(new { approvedId = existing, corrected = false, voiceAdded = true });
+            }
 
             var approved = fresh;
             if (corrected is not null)
@@ -172,6 +223,7 @@ public static partial class ReviewEndpoints
             db.ProposalEvents.Add(Event(approved.Id, approved.Id == fresh.Id ? ProposalStatus.Pending : null, ProposalStatus.Approved, user!.Id,
                 corrected is not null ? $"correzione:{fresh.Id}" : fresh.AuthorId == user.Id ? "autoapprovazione" : null, now));
             approved.Status = ProposalStatus.Approved;
+            if (voice is not null && keepVoice) voice.ProposalId = approved.Id;
             approved.CuratorId = user.Id;
             approved.DecidedAt = now;
             if (fresh.AuthorId == user.Id)       // unico curatore della lingua: permesso, ma segnato
@@ -201,6 +253,14 @@ public static partial class ReviewEndpoints
             fresh.CuratorId = user!.Id;
             fresh.DecidedAt = now;
             db.ProposalEvents.Add(Event(fresh.Id, ProposalStatus.Pending, ProposalStatus.Rejected, user.Id, reason, now));
+            // Rifiutata la forma, la voce se ne va con lei (il file si cancella passato il tempo di annullare).
+            foreach (var v in await db.Recordings.Where(r => r.ProposalId == id && r.Status == RecordingStatus.Pending).ToListAsync(ct))
+            {
+                v.Status = RecordingStatus.Rejected;
+                v.Reason = reason;
+                v.DecidedById = user.Id;
+                v.DecidedAt = now;
+            }
             if (fresh.AuthorId == user.Id)
                 db.Record(now, user.Id, StaffActionKinds.SelfDecision, language: fresh.LanguageCode, proposal: fresh.Id, detail: fresh.Text, reason: reason);
             await db.SaveChangesAsync(ct);
@@ -219,8 +279,11 @@ public static partial class ReviewEndpoints
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {proposal!.UnitId} FOR UPDATE", ct);
             var p = await db.Proposals.SingleAsync(x => x.Id == id, ct);
+            // Una voce aggiunta a una forma che c'era già: la proposta è chiusa come «superata», ma è una decisione che si annulla.
+            var voiceAdded = p.Status == ProposalStatus.Superseded
+                && await db.ProposalEvents.AnyAsync(e => e.ProposalId == id && e.At >= p.DecidedAt && e.Reason!.StartsWith(VoicePrefix), ct);
             if (p.CuratorId != user!.Id || p.DecidedAt is null || now - p.DecidedAt > UndoWindow
-                || (p.Status != ProposalStatus.Approved && p.Status != ProposalStatus.Rejected)
+                || (p.Status != ProposalStatus.Approved && p.Status != ProposalStatus.Rejected && !voiceAdded)
                 // Dopo uno spostamento la decisione non si annulla più: la storia sarebbe su un altro significato.
                 || await db.ProposalEvents.AnyAsync(e => e.ProposalId == id && e.At >= p.DecidedAt && e.Reason!.StartsWith(MovedPrefix), ct))
                 return Results.Json(new { error = "not_undoable" }, statusCode: 409);
@@ -236,6 +299,16 @@ public static partial class ReviewEndpoints
             p.DecidedAt = null;
             p.RejectionReason = null;
             db.ProposalEvents.Add(Event(p.Id, was, p.Status, user.Id, "annullata", now));
+            // La voce decisa insieme torna in attesa sulla proposta con cui era arrivata, se il file c'è ancora.
+            foreach (var v in await db.Recordings.Where(r => (r.SubmittedProposalId == id || r.SubmittedProposalId == p.OriginalProposalId)
+                         && r.DecidedById == user.Id && r.DecidedAt == decidedAt && r.FileName != null).ToListAsync(ct))
+            {
+                v.ProposalId = v.SubmittedProposalId;
+                v.Status = RecordingStatus.Pending;
+                v.Reason = null;
+                v.DecidedById = null;
+                v.DecidedAt = null;
+            }
             await db.SaveChangesAsync(ct);
 
             // 2) ciò che quella scelta aveva messo da parte torna com'era
@@ -255,6 +328,22 @@ public static partial class ReviewEndpoints
             await tx.CommitAsync(ct);
             return Results.NoContent();
         });
+    }
+
+    private static IQueryable<Proposal> SameForm(LimbasDb db, Guid unitId, string language, string text, string? place, Guid except)
+    {
+        var t = text.ToLower();
+        var pl = place?.ToLower();
+        return db.Proposals.Where(x => x.UnitId == unitId && x.LanguageCode == language && x.Status == ProposalStatus.Approved && x.Id != except
+            && x.Text.ToLower() == t && (x.Place == null ? pl == null : x.Place.ToLower() == pl));
+    }
+
+    private static Task<int> ApprovedVoices(LimbasDb db, Guid unitId, string language, string text, string place, CancellationToken ct)
+    {
+        var t = text.ToLower();
+        var where = place.ToLower();
+        return db.Recordings.CountAsync(r => r.Status == RecordingStatus.Approved && r.Place.ToLower() == where
+            && db.Proposals.Any(p => p.Id == r.ProposalId && p.UnitId == unitId && p.LanguageCode == language && p.Text.ToLower() == t), ct);
     }
 
     /// <summary>Esiste già un'altra forma approvata con lo stesso testo e luogo (senza distinzione di maiuscole)?</summary>

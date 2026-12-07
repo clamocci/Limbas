@@ -16,6 +16,7 @@ import '../../styles/revisione.css';
       <p class="intro" style="margin-bottom:22px">L'invito viene da chi amministra Limbas. Prima di accettare, leggi cosa vuol dire.</p>
       <ul class="regole">
         <li id="r-decidi"></li>
+        <li>Le voci in attesa sono di chi le ha mandate: le ascolti solo qui, non le scarichi e non le fai sentire ad altri. Il primo ascolto di ogni voce resta nel registro dello staff.</li>
         <li>Le tue proposte le decide un altro curatore. Se resti l'unico della lingua puoi deciderle tu, e resta segnato.</li>
         <li>Ogni decisione resta nella storia della forma. Il tuo nome lo vede solo lo staff.</li>
         <li>Chi propone vede il motivo di un rifiuto: scrivilo con parole gentili.</li>
@@ -79,7 +80,7 @@ import '../../styles/revisione.css';
       if (state !== 'pending') { chiuso(state, language); return; }
 
       $('titolo').textContent = `Ti invitano a curare ${conArticolo(language)}`;
-      $('r-decidi').textContent = `Decidi le proposte ${delNome(nomeLingua(language))}: parole e frasi scritte.`;
+      $('r-decidi').textContent = `Decidi le proposte ${delNome(nomeLingua(language))}: forme scritte e voci.`;
       $('invito').hidden = false;
       $<HTMLInputElement>('accetto').addEventListener('change', (e) => { $<HTMLButtonElement>('si').disabled = !(e.target as HTMLInputElement).checked; });
       $('si').addEventListener('click', async () => {

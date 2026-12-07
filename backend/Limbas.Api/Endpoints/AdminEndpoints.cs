@@ -32,6 +32,10 @@ public static class AdminEndpoints
                 .GroupBy(p => p.LanguageCode)
                 .Select(g => new { Code = g.Key, Count = g.Count(), Oldest = g.Min(p => p.CreatedAt) }).ToDictionaryAsync(g => g.Code, ct);
             var languages = await db.Languages.AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct);
+            // Le segnalazioni aperte per lingua, contate per bersaglio come nella coda.
+            var reported = (await (from r in db.Reports.AsNoTracking() join p in db.Proposals on r.ProposalId equals p.Id
+                                   where r.ClosedAt == null select new { p.LanguageCode, r.ProposalId, r.RecordingId }).Distinct().ToListAsync(ct))
+                .GroupBy(x => x.LanguageCode).ToDictionary(g => g.Key, g => g.Count());
             var now = clock.GetUtcNow();
             var invitations = await db.CuratorInvitations.AsNoTracking()
                 .Where(i => i.AcceptedAt == null && i.WithdrawnAt == null).OrderByDescending(i => i.CreatedAt)
@@ -52,6 +56,7 @@ public static class AdminEndpoints
                     curators = rows.Count(r => r.LanguageCode == l.Code && !r.IsSuspended),
                     pending = pending.GetValueOrDefault(l.Code)?.Count ?? 0,
                     oldest = pending.GetValueOrDefault(l.Code)?.Oldest,
+                    reports = reported.GetValueOrDefault(l.Code),
                 }),
             });
         });
@@ -119,6 +124,9 @@ public static class AdminEndpoints
                 "curators" => [StaffActionKinds.CuratorAdded, StaffActionKinds.CuratorRemoved, StaffActionKinds.CuratorLeft,
                     StaffActionKinds.CuratorInvited, StaffActionKinds.InvitationWithdrawn, StaffActionKinds.InvitationAccepted],
                 "suspensions" => [StaffActionKinds.UserSuspended, StaffActionKinds.UserReinstated],
+                "removals" => [StaffActionKinds.VoiceRemoved, StaffActionKinds.FormRemoved],
+                "reports" => [StaffActionKinds.ReportsClosed],
+                "listens" => [StaffActionKinds.VoiceListened],
                 _ => null,
             };
             if (kinds is not null) query = query.Where(a => kinds.Contains(a.Kind));

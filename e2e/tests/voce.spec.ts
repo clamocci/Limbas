@@ -5,7 +5,7 @@ import { linkFromMail, signIn, uniqueEmail, invitaCuratore } from '../helpers';
 const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
 const BASE = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
 
-// La pagina di una parola: aggiungere come si dice (solo scritto). Usa la parola vera «questo», che ha due
+// La pagina di una parola: aggiungere come si dice, la parte scritta (la voce sta in voci.spec.ts). Usa la parola vera «questo», che ha due
 // significati; le forme scritte qui sono [ESEMPIO] e non vengono mai approvate (si ritirano o si rifiutano).
 
 type Mine = { id: string; text: string; status: string; language: string; place: string | null };
@@ -34,8 +34,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     await expect(page.locator('#modulo')).toBeHidden();
     await page.getByRole('button', { name: '+ Aggiungi come si dice' }).click();
     await expect(page.getByText(/Per aggiungere una parola entra con il tuo account/)).toBeVisible();
-    // niente promesse sulla voce
-    await expect(page.locator('main')).not.toContainText(/registra|ascolt|voce/i);
+    await expect(page.locator('#accedi')).toContainText('Guardare e ascoltare resta libero per tutti.');
     await page.getByRole('button', { name: 'Non ora' }).click();
     await page.getByRole('button', { name: '+ Aggiungi come si dice' }).click();
     await page.getByRole('link', { name: /Entra per aggiungere/ }).click();
@@ -73,7 +72,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     await paese.fill('alghe');
     await paese.press('Enter');
     await expect(page.getByRole('radio', { name: 'Algherese' })).toBeChecked();
-    await page.getByText('Gallurese', { exact: true }).click();
+    await page.locator('#modulo').getByText('Gallurese', { exact: true }).click();
     await paese.fill('Sorso');
     await paese.blur();
     await expect(page.getByRole('radio', { name: 'Gallurese' })).toBeChecked();
@@ -87,7 +86,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     // ---- si manda in una lingua senza curatori --------------------------------------------------
     await paese.fill('Sorso');
     await paese.press('Enter');
-    await page.getByText('Algherese', { exact: true }).click();
+    await page.locator('#modulo').getByText('Algherese', { exact: true }).click();
     await page.getByRole('button', { name: 'Manda la proposta' }).click();
     await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();
     const riga = page.locator('li.mia', { hasText: run });
@@ -121,7 +120,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
 
     // ---- revisione: il curatore di due lingue sceglie la lingua -----------------------------------
     await page.getByRole('button', { name: '+ Aggiungi come si dice' }).click();
-    await page.getByText('Tabarchino', { exact: true }).click();
+    await page.locator('#modulo').getByText('Tabarchino', { exact: true }).click();
     await page.getByLabel('Come si dice', { exact: true }).fill(`[ESEMPIO] rev ${run}`);
     await page.getByRole('button', { name: 'Manda la proposta' }).click();
     await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();

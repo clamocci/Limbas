@@ -18,8 +18,9 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
     res = await fetch('/api' + path, {
       method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
       credentials: 'same-origin',
-      headers: init.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      // Un modulo con un file (la voce) va com'è: il tipo e i separatori li mette il browser.
+      headers: init.body !== undefined && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : undefined,
+      body: init.body === undefined ? undefined : init.body instanceof FormData ? init.body : JSON.stringify(init.body),
     });
   } catch {
     return { ok: false, status: 0, data: null as T };      // rete assente: le pagine mostrano un messaggio

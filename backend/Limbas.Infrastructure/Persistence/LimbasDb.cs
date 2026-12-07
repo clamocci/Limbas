@@ -26,6 +26,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<StaffAction> StaffActions => Set<StaffAction>();
     public DbSet<CuratorInvitation> CuratorInvitations => Set<CuratorInvitation>();
     public DbSet<RejectionReason> RejectionReasons => Set<RejectionReason>();
+    public DbSet<Recording> Recordings => Set<Recording>();
+    public DbSet<Report> Reports => Set<Report>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -170,6 +172,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasOne<User>().WithMany().HasForeignKey(x => x.CuratorId);
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.OriginalProposalId);
             e.Property(x => x.Place).HasMaxLength(80);
+            e.Property(x => x.Source).HasMaxLength(200);
             // Al massimo una proposta approvata per unità e lingua, imposto dal database (le varianti, dove più forme valgono insieme, ne restano fuori).
             e.HasIndex(x => new { x.UnitId, x.LanguageCode })
                 .IsUnique()
@@ -194,6 +197,35 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasKey(x => new { x.ProposalId, x.UserId });
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+        });
+
+        b.Entity<Recording>(e =>
+        {
+            e.ToTable("recordings");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Place).HasMaxLength(80);
+            e.Property(x => x.ConsentVersion).HasMaxLength(40);
+            e.Property(x => x.FileName).HasMaxLength(80);
+            e.Property(x => x.Reason).HasMaxLength(500);
+            e.HasIndex(x => x.ProposalId);
+            e.HasIndex(x => x.SubmittedProposalId);
+            e.HasIndex(x => x.Status);
+            e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.SubmittedProposalId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AuthorId);
+        });
+
+        b.Entity<Report>(e =>
+        {
+            e.ToTable("reports");
+            e.Property(x => x.Reason).HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.Outcome).HasMaxLength(20);
+            e.HasIndex(x => x.ProposalId);
+            e.HasIndex(x => x.ClosedAt);
+            e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Recording>().WithMany().HasForeignKey(x => x.RecordingId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ReporterId);
         });
 
         b.Entity<Skip>(e =>

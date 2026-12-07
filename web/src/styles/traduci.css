@@ -231,6 +231,7 @@ kbd { font-family: var(--mono); font-size: 11px; min-width: 20px; display: inlin
 .p-rev .pannello .area { font-size: 20px; min-height: 96px; background: var(--carta); }
 .p-rev .motivi { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .p-rev .motivi button { min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--linea); background: var(--carta); font-size: 13.5px; color: var(--testo); cursor: pointer; }
+.p-rev .motivi button[aria-pressed='true'] { border-color: var(--inchiostro); }
 .p-rev .campo-motivo { width: 100%; min-height: 80px; border: 1.5px solid var(--linea); border-radius: 8px; background: var(--carta); padding: 12px 14px; font-family: var(--sans); font-size: 16px; line-height: 1.5; resize: vertical; outline: none; }
 .p-rev .campo-motivo:focus { border-color: var(--inchiostro); }
 .p-rev .pannello-azioni { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }

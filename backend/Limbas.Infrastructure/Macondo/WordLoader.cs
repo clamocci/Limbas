@@ -60,6 +60,14 @@ public class WordLoader(LimbasDb db, SourceImporter importer)
         return await importer.ImportAsync(project, upload, force: false, ct);
     }
 
+    /// <summary>La fonte scritta da mostrare nella storia di una forma importata.</summary>
+    private static string? SourceOf(string language, string page)
+    {
+        var name = language == "sdc" ? "standard ortografico del sassarese" : null;
+        var at = int.TryParse(page, out var n) ? $"pagina {n}" : null;
+        return name is null && at is null ? null : string.Join(", ", new[] { name, at }.Where(x => x != null));
+    }
+
     public record FormsResult(int Added, int AlreadyThere, int Skipped);
 
     /// <summary>
@@ -78,10 +86,11 @@ public class WordLoader(LimbasDb db, SourceImporter importer)
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var units = await db.Units.Where(u => u.ProjectId == project.Id && u.Active).ToDictionaryAsync(u => (u.Text, u.Context), ct);
-        var known = (await db.Proposals
-                .Where(x => x.LanguageCode == language && db.Units.Any(u => u.Id == x.UnitId && u.ProjectId == project.Id))
-                .Select(x => new { x.UnitId, x.Text }).ToListAsync(ct))
-            .Select(x => (x.UnitId, x.Text)).ToHashSet();
+        var existing = await db.Proposals
+            .Where(x => x.LanguageCode == language && db.Units.Any(u => u.Id == x.UnitId && u.ProjectId == project.Id))
+            .ToListAsync(ct);
+        var known = existing.Select(x => (x.UnitId, x.Text)).ToHashSet();
+        var imported = existing.Where(x => x.Origin == ProposalOrigin.Import && x.Source == null).ToLookup(x => (x.UnitId, x.Text));
 
         int added = 0, there = 0, skipped = 0;
         var now = DateTimeOffset.UtcNow;
@@ -91,13 +100,20 @@ public class WordLoader(LimbasDb db, SourceImporter importer)
             if (cells.Length < 3 || !units.TryGetValue((TextRules.Normalize(cells[0]), cells[1]), out var unit)) { skipped++; continue; }
             var check = TextRules.Check(unit.Text, cells[2]);
             if (!check.Ok) { skipped++; continue; }
-            if (!known.Add((unit.Id, check.Normalized))) { there++; continue; }
+            var source = SourceOf(language, cells.Length > 3 ? cells[3] : "");
+            if (!known.Add((unit.Id, check.Normalized)))
+            {
+                // Le forme caricate prima di tenere la fonte la ricevono al caricamento successivo.
+                foreach (var old in imported[(unit.Id, check.Normalized)]) old.Source = source;
+                there++;
+                continue;
+            }
 
             var id = Guid.NewGuid();
             db.Proposals.Add(new Proposal
             {
                 Id = id, UnitId = unit.Id, LanguageCode = language, Text = check.Normalized, Origin = ProposalOrigin.Import,
-                Status = ProposalStatus.Approved, CreatedAt = now, DecidedAt = now, IsVariant = project.AllowsVariants,
+                Status = ProposalStatus.Approved, CreatedAt = now, DecidedAt = now, IsVariant = project.AllowsVariants, Source = source,
             });
             db.ProposalEvents.Add(new ProposalEvent { Id = Guid.NewGuid(), ProposalId = id, ToStatus = ProposalStatus.Approved, At = now });
             added++;

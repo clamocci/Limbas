@@ -9,11 +9,12 @@ public static class StaffLog
 {
     /// <summary>Aggiunge una riga al registro dello staff; la salva chi chiama, nella stessa transazione dell'azione.</summary>
     public static void Record(this LimbasDb db, DateTimeOffset at, Guid actor, string kind, Guid? target = null, string? language = null,
-        Guid? proposal = null, string? detail = null, string? reason = null, Guid? invitation = null) =>
+        Guid? proposal = null, string? detail = null, string? reason = null, Guid? invitation = null,
+        Guid? recording = null) =>
         db.StaffActions.Add(new StaffAction
         {
             Id = Guid.NewGuid(), At = at, ActorId = actor, Kind = kind, TargetUserId = target, LanguageCode = language,
-            ProposalId = proposal, Detail = detail is { Length: > 300 } ? detail[..300] : detail, Reason = reason, InvitationId = invitation,
+            ProposalId = proposal, Detail = detail is { Length: > 300 } ? detail[..300] : detail, Reason = reason, InvitationId = invitation, RecordingId = recording,
         });
 
     /// <summary>

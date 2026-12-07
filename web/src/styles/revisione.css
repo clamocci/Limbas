@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* Revisione, amministrazione e invito: le sole regole nuove del mockup approvato
    (docs/Da fare/2026-12-07-backoffice-revisione/mockup/costruisci.py), copiate così come sono.
-   Si importa dopo traduci.css: l'ordine fa parte dell'aspetto. Voce, segnalazioni e rimozioni non ci sono. */
+   Si importa dopo traduci.css: l'ordine fa parte dell'aspetto. Il disegno dell'ascolto sta in ascolta.css. */
 
 main { padding-bottom: 72px; }
 /* schede in testa: «La prossima», «Elenco», «Segnalazioni» */
@@ -70,6 +70,15 @@ main { padding-bottom: 72px; }
 .pannello .chi-legge { font-size: 13px; color: var(--grigio); margin: -4px 0 12px; }
 .motivi-lingua { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 12.5px; color: var(--grigio-chiaro); margin-bottom: 8px; }
 .pannello .spunta { margin-top: 14px; }
+.dich { width: 100%; font-size: 13px; color: var(--grigio); line-height: 1.5; margin-top: 10px; }
+.dich b { font-weight: 600; color: var(--testo); }
+.btn-rosso { background: #A2331E; color: var(--carta); }
+.btn-rosso[disabled] { background: var(--linea); color: var(--grigio-chiaro); cursor: not-allowed; }
+.el-riga .voce-c { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; color: var(--grigio); }
+.segnalazione { padding: 14px 0; border-bottom: 1px solid var(--linea-chiara); }
+.segnalazione .mot-t { font-size: 15px; color: var(--inchiostro); font-weight: 600; }
+.segnalazione .q { font-family: var(--mono); font-size: 12px; color: var(--grigio); margin-left: 8px; font-weight: 400; }
+.segnalazione p { margin: 6px 0 0; font-size: 14px; line-height: 1.55; color: var(--testo); overflow-wrap: anywhere; }
 .tua { font-size: 13.5px; color: var(--grigio); padding: 14px 16px; border-left: 2px solid var(--linea); margin-top: 22px; }
 
 /* storia */
@@ -191,3 +200,7 @@ button.link-piccolo { text-decoration: none; font-size: 13.5px; font-family: inh
 .scelta-tipo .on .dot { border: 5px solid var(--inchiostro); }
 .avviso b { font-weight: 600; }
 .p-sposta { margin: 6px 0 4px; }
+
+/* la scheda con la voce ha dentro dei tasti: non può essere un bottone */
+div.scelta[role='radio'] .scelta-testo, div.scelta[role='radio'] .scelta-chi { width: 100%; }
+.azioni-riga .link-btn.rosso { color: #A2331E; }

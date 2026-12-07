@@ -77,6 +77,7 @@ services:
       ASPNETCORE_HTTP_PORTS: 8080
       ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-limbas_dev};Username=${POSTGRES_USER:-limbas_api_user};Password=${POSTGRES_PASSWORD:-limbas_api_dev_password}"
       Audio__StoragePath: /var/limbas/audio
+      Voices__Publish: "true"      # solo in locale: in produzione la pubblicazione delle voci è spenta finché la licenza non è confermata
       Smtp__Host: mail
       Smtp__Port: 1025
       PublicBaseUrl: http://api.limbas.localhost

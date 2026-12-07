@@ -40,7 +40,7 @@ Copia giornaliera e prova di ripristino. Dal server, nella cartella del reposito
 
 ```bash
 export COMPOSE_FILE=deploy/docker-compose.prod.yml BACKUP_DIR=/var/backups/limbas
-deploy/backup/backup.sh                      # scrive limbas-AAAAMMGG-hhmmss.dump, tiene 14 giorni
+deploy/backup/backup.sh                      # scrive limbas-AAAAMMGG-hhmmss.dump e -voci.tar, tiene 14 giorni
 deploy/backup/restore-test.sh "$BACKUP_DIR"/limbas-….dump
 ```
 
@@ -58,7 +58,10 @@ Per averla ogni notte alle 03:15 (`crontab -e`):
 - **Copiare le copie fuori dal server**: con `BACKUP_RSYNC=utente@altro-host:/percorso/` lo script le manda anche lì.
   Una copia solo sullo stesso disco non salva da un disco rotto.
 - **Provare il ripristino ogni tanto** (una volta al mese, e subito dopo aver cambiato server): una copia mai ripristinata è un'ipotesi.
-- Le copie contengono email e frasi degli utenti: cartella accessibile solo a chi amministra (`chmod 700`), mai in un posto pubblico.
+- Le **voci registrate** stanno nel volume `audio`, non nel database: `backup.sh` le copia accanto al dump
+  (`limbas-…-voci.tar`) solo se l'API è in funzione. Una voce tolta o rifiutata resta nelle copie vecchie fino a quando
+  scadono (14 giorni).
+- Le copie contengono email, frasi e voci degli utenti: cartella accessibile solo a chi amministra (`chmod 700`), mai in un posto pubblico.
 
 ### Ripristino vero (database perso)
 
@@ -67,6 +70,7 @@ docker compose -f deploy/docker-compose.prod.yml stop api
 docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" -T template0 "$POSTGRES_DB"'
 docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner' < "$BACKUP_DIR"/limbas-….dump
 docker compose -f deploy/docker-compose.prod.yml start api
+docker compose -f deploy/docker-compose.prod.yml exec -T api tar -C /var/limbas/audio -xf - < "$BACKUP_DIR"/limbas-…-voci.tar   # le voci
 ```
 
 Si cancella il database in uso: farlo solo dopo aver provato la copia con `restore-test.sh`.
@@ -80,6 +84,16 @@ docker compose -f deploy/docker-compose.prod.yml up -d --build
 
 Le migration si applicano da sole all'avvio. **Prima di un aggiornamento che cambia lo schema fare una copia** (`backup.sh`).
 Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se l'API parte prima del database riprova la migration per circa un minuto.
+
+## Voci registrate
+
+- La pubblicazione è **spenta** (`VOICES_PUBLISH=false` in `deploy/.env`): si registrano e si rivedono, ma chi visita non le sente.
+  Accenderla solo dopo aver confermato la licenza (CC BY-SA 4.0), il testo del consenso e l'informativa.
+- Il server riscrive ogni voce in MP3 mono con `ffmpeg` (incluso nell'immagine dell'API): Safari registra in MP4/AAC,
+  Chrome e Firefox in WebM/Opus, e l'MP3 lo leggono tutti. La riscrittura toglie anche i metadati.
+- Il microfono chiede `https://`, e `Caddyfile.prod` lo consente solo al sito stesso (`Permissions-Policy`).
+- **Qualcuno chiede di togliere la sua voce**: Amministrazione, scheda «Voci», cercare la parola o il paese, «Togli…» con il motivo.
+  Il file si cancella subito; nelle copie di backup resta fino a quando scadono.
 
 ## Cose da sapere
 

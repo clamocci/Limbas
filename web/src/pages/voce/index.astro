@@ -1,8 +1,10 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // La pagina di una parola dell'archivio: /voce/?p=cavallo (con &aggiungi=1 si apre il modulo).
-// Mockup approvato: docs/Da fare/2026-12-07-aggiungi-parola-e-voce/mockup/. Qui c'è la sola parte scritta.
+// Mockup approvato: docs/Da fare/2026-12-07-aggiungi-parola-e-voce/mockup/ (scritta e voce).
 // I dati arrivano dal server nel browser: GET /api/v1/word, /api/v1/me/proposals, /api/v1/comuni.
+// Non c'è nel mockup: «Segnala un errore», in fondo e solo per chi è entrato.
+// I testi del consenso sono una BOZZA da approvare (VERSIONE_CONSENSO in lib/registra.ts).
 import Base from '../../layouts/Base.astro';
 import { LINGUE } from '../../lib/lingue.ts';
 ---
@@ -15,12 +17,12 @@ import { LINGUE } from '../../lib/lingue.ts';
     <p class="errore" id="err-ritiro" role="alert" hidden></p>
 
     <div class="invito" id="invito" hidden>
-      <p>Da te si dice così, o in un altro modo? Aggiungi come lo dici tu, con il tuo paese.</p>
+      <p>Da te si dice così, o in un altro modo? Aggiungi come lo dici tu, con il tuo paese. Puoi anche registrare la voce.</p>
       <button type="button" class="agg" data-apri>+ Aggiungi come si dice</button>
     </div>
 
     <div class="invito" id="accedi" tabindex="-1" hidden>
-      <p>Per aggiungere una parola entra con il tuo account. Ti mandiamo un link per email, niente password. Guardare resta libero per tutti.</p>
+      <p>Per aggiungere una parola entra con il tuo account. Ti mandiamo un link per email, niente password. Guardare e ascoltare resta libero per tutti.</p>
       <a class="primario" id="entra">Entra per aggiungere →</a>
       <button type="button" class="neutro" data-chiudi>Non ora</button>
     </div>
@@ -74,13 +76,79 @@ import { LINGUE } from '../../lib/lingue.ts';
         </div>
       </div>
 
+      <div class="riga" role="radiogroup" aria-labelledby="et-chi" id="r-chi" hidden>
+        <div class="et" id="et-chi">Chi parla</div>
+        <div class="ctl">
+          <div class="chips">
+            <label class="chip" style="--c:#6E7331"><input type="radio" name="chi" value="self" checked /><span>Io</span></label>
+            <label class="chip" style="--c:#6E7331"><input type="radio" name="chi" value="other" /><span>Un'altra persona</span></label>
+          </div>
+          <p class="nota">Puoi registrare anche un'altra persona, per esempio un nonno, se è d'accordo.</p>
+        </div>
+      </div>
+
+      <div class="riga" id="r-voce" role="group" aria-labelledby="et-voce">
+        <div class="et" id="et-voce">Voce <i id="voce-facoltativa">facoltativa</i></div>
+        <div class="ctl">
+          <div id="v-vuota">
+            <button type="button" class="contorno" id="rec-prepara"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> Registra la voce</button>
+            <p class="nota">Solo insieme alla parola scritta: non si manda la voce da sola.</p>
+          </div>
+          <div id="v-pronta" hidden>
+            <div class="reg">
+              <button type="button" class="rec" id="rec-avvia" aria-label="Registra"><span class="pallino"></span></button>
+              <div><div class="reg-t">Tocca e di' la parola una volta, con calma.</div><div id="barre-pronta"></div></div>
+            </div>
+            <button type="button" class="neutro piccolo" data-togli-voce>Togli la voce</button>
+          </div>
+          <div id="v-registra" hidden>
+            <div class="reg">
+              <button type="button" class="rec in" id="rec-ferma" aria-label="Ferma"><span class="quadro"></span></button>
+              <div><div class="reg-t" role="status"><span class="live"></span>Sto registrando… tocca per fermare <span class="mono" id="durata-registra" aria-hidden="true">0:00</span></div><div id="barre-registra"></div></div>
+            </div>
+          </div>
+          <div id="v-riascolto" hidden>
+            <div class="reg">
+              <button type="button" class="play" id="rec-riascolta" aria-label="Riascolta"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1v10l8-5z" fill="currentColor"/></svg></button>
+              <div><div class="reg-t">Riascolta prima di mandarla <span class="mono" id="durata-riascolto"></span></div><div id="barre-riascolto"></div></div>
+            </div>
+            <div class="azioni-reg">
+              <button type="button" class="neutro piccolo" id="rec-rifai">Rifai</button>
+              <button type="button" class="neutro piccolo" data-togli-voce>Togli la voce</button>
+            </div>
+          </div>
+          <div id="v-negata" hidden>
+            <div class="negato" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/></svg><div>
+              <div class="neg-t">Il browser non lascia usare il microfono.</div>
+              <p>Per registrare, permetti il microfono a questo sito dalle impostazioni del browser (di solito dal simbolo accanto all'indirizzo) e tocca Riprova. Intanto puoi mandare solo la parola scritta.</p>
+              <button type="button" class="contorno" id="rec-riprova">Riprova</button>
+            </div></div>
+          </div>
+          <p class="errore" id="err-voce" role="alert" hidden></p>
+        </div>
+      </div>
+
+      <div class="riga" id="r-consenso" role="group" aria-labelledby="et-consenso" hidden>
+        <div class="et" id="et-consenso">Consenso</div>
+        <div class="ctl">
+          <div id="consenso-io"><label class="spunta"><input type="checkbox" id="c-eta" /> Ho almeno 18 anni.</label></div>
+          <div id="consenso-altro" hidden>
+            <label class="spunta"><input type="checkbox" id="c-accordo" /> Chi parla è d'accordo a essere registrato e a mandare la voce a Limbas.</label>
+            <label class="spunta"><input type="checkbox" id="c-eta-altro" /> Chi parla ha almeno 18 anni.</label>
+          </div>
+          <p class="errore" id="err-consenso" role="alert" hidden>Senza questa spunta la voce non si può mandare.</p>
+          <p class="nota">Non si registrano minori.</p>
+          <p class="nota">Se un curatore la approva, la voce resta nell'archivio con licenza CC BY-SA 4.0 anche se un giorno lasci il sito o cancelli l'account: resta il file, senza il tuo nome. Testo in bozza.</p>
+        </div>
+      </div>
+
       <div class="invia">
         <p class="errore" id="err-invio" role="alert" hidden></p>
         <div class="bottoni">
           <button type="submit" class="primario" id="manda">Manda la proposta</button>
           <button type="button" class="neutro" data-chiudi>Annulla</button>
         </div>
-        <p class="nota">Compare nella pagina solo dopo che un curatore l'ha controllata.</p>
+        <p class="nota">Compare nella pagina solo dopo che un curatore l'ha controllata. Licenza delle voci e delle parole aggiunte: CC BY-SA 4.0.</p>
       </div>
     </form>
 
@@ -95,6 +163,38 @@ import { LINGUE } from '../../lib/lingue.ts';
     </div>
 
     <a class="vai" id="vai" href="/parole/" hidden>Traduci le parole →</a>
+
+    <button type="button" class="neutro piccolo segnala-apri" id="segnala-apri" aria-expanded="false" hidden>Segnala un errore o una voce</button>
+    <p class="nota" id="segnalata" role="status" tabindex="-1" hidden>Grazie: la segnalazione è arrivata ai curatori.</p>
+    <form class="modulo segnala" id="segnala" aria-labelledby="segnala-t" novalidate hidden>
+      <h2 id="segnala-t" tabindex="-1">Segnala un errore o una voce</h2>
+      <div class="riga">
+        <label class="et" for="sg-cosa">Che cosa</label>
+        <div class="ctl"><select id="sg-cosa"></select></div>
+      </div>
+      <div class="riga" role="radiogroup" aria-labelledby="et-motivo">
+        <div class="et" id="et-motivo">Perché</div>
+        <div class="ctl">
+          <div class="chips" id="sg-motivi">
+            {[['spelling', 'Grafia sbagliata'], ['place', 'Paese sbagliato'], ['unwanted_voice', 'Voce di una persona che non vuole esserci'], ['offensive', 'Contenuto offensivo'], ['other', 'Altro']].map(([v, n]) => (
+              <label class="chip" style="--c:#6B655C"><input type="radio" name="motivo" value={v} /><span>{n}</span></label>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div class="riga">
+        <label class="et" for="sg-nota">Due parole <i>facoltative</i></label>
+        <div class="ctl"><textarea id="sg-nota" maxlength="500" rows="3"></textarea></div>
+      </div>
+      <div class="invia">
+        <p class="errore" id="err-segnala" role="alert" hidden></p>
+        <div class="bottoni">
+          <button type="submit" class="primario">Manda la segnalazione</button>
+          <button type="button" class="neutro" id="sg-annulla">Annulla</button>
+        </div>
+        <p class="nota">La leggono i curatori di quella lingua. Chi ha proposto non sa chi ha segnalato.</p>
+      </div>
+    </form>
   </div>
 
   <style is:global>
@@ -183,7 +283,35 @@ import { LINGUE } from '../../lib/lingue.ts';
     .voce .invia .errore { margin: 0 0 12px; }
     .voce .bottoni { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
 
+    /* --- voci e registrazione --- */
+    .voce li.mia button.ascolta { color: #9A9184; }
+    .voce .contorno { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1.5px solid #CFC7B9; background: transparent; color: #1C1A17; font-size: 14px; }
+    .voce .neutro.piccolo { font-size: 13.5px; min-height: 40px; padding: 0; }
+    .voce .reg { display: flex; align-items: center; gap: 18px; }
+    .voce .reg > div { flex: 1; min-width: 0; }
+    .voce .reg-t { font-size: 14.5px; color: #3A362F; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .voce .reg-t .mono { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #6B655C; margin-left: 2px; }
+    .voce .rec { flex-shrink: 0; width: 60px; height: 60px; border-radius: 50%; background: #A9522C; border: none; display: flex; align-items: center; justify-content: center; padding: 0; }
+    .voce .rec.in { box-shadow: 0 0 0 6px rgba(169, 82, 44, .16); }
+    .voce .pallino { width: 18px; height: 18px; border-radius: 50%; background: #F7F4EE; }
+    .voce .quadro { width: 17px; height: 17px; border-radius: 3px; background: #F7F4EE; }
+    .voce .reg .play { flex-shrink: 0; width: 60px; height: 60px; border-radius: 50%; border: 1.5px solid #3A362F; background: transparent; color: #1C1A17; display: flex; align-items: center; justify-content: center; padding: 0 0 0 3px; }
+    .voce .reg .play svg { width: 16px; height: 16px; }
+    .voce .live { width: 8px; height: 8px; border-radius: 50%; background: #A9522C; }
+    .voce .azioni-reg { display: flex; gap: 14px; margin-top: 6px; }
+    .voce .spunta { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.5; color: #1C1A17; padding: 8px 0; cursor: pointer; }
+    .voce .spunta input { margin: 4px 0 0; width: 17px; height: 17px; accent-color: #6E7331; flex-shrink: 0; }
+    .voce .negato { display: flex; gap: 12px; color: #A2331E; }
+    .voce .negato svg { flex-shrink: 0; margin-top: 3px; }
+    .voce .neg-t { font-size: 15px; font-weight: 600; color: #1C1A17; margin-top: 1px; }
+    .voce .negato p { font-size: 14px; line-height: 1.55; color: #3A362F; margin: 6px 0 12px; }
+
+    /* --- segnalazione --- */
+    .voce .segnala-apri { display: flex; margin-top: 6px; text-decoration: underline; text-underline-offset: 3px; }
+    .voce .segnala select, .voce .segnala textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid #DFD8CD; border-radius: 8px; background: #FCFAF5; font: inherit; font-size: 16px; color: #1C1A17; }
+
     @media (max-width: 760px) {
+      .voce .voci { margin-left: 0; width: 100%; order: 3; }
       .voce section li { gap: 2px 12px; }
       .voce .dx { order: 2; }
       .voce .paesi { order: 3; width: 100%; margin-left: 0; }
@@ -200,13 +328,15 @@ import { LINGUE } from '../../lib/lingue.ts';
 
   <script>
     import { api, checkWord, errorMessage, initChrome, type Me } from '../../lib/traduci';
+    import { tastoVoce } from '../../lib/ascolta';
+    import { registratore, VERSIONE_CONSENSO } from '../../lib/registra';
     import { COLORE_LINGUA, NOME_LINGUA } from '../../lib/lingue';
     import { descriviCategoria, pezziEsempio } from '../../lib/categorie';
     import { campoComune, PAESE_DALL_ELENCO, type Comune } from '../../lib/comuni';
 
-    type Form = { text: string; language: string; languageName: string; place: string | null };
+    type Form = { text: string; language: string; languageName: string; place: string | null; id: string; voices: { id: string; place: string }[] };
     type Meaning = { unitId: string; italian: string; category: string; example: string | null; forms: Form[] };
-    type Mine = { id: string; unitId: string; project: string; language: string; text: string; place: string | null; status: string };
+    type Mine = { id: string; unitId: string; project: string; language: string; text: string; place: string | null; status: string; voice: { id: string; status: string } | null };
 
     const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
     // Solo createElement e textContent: né il server né l'indirizzo passano da innerHTML.
@@ -245,11 +375,19 @@ import { LINGUE } from '../../lib/lingue.ts';
       return t;
     }
 
-    function riga(testo: string, lingua: string, nome: string, paesi: string[], mia?: Mine) {
+    function riga(testo: string, lingua: string, nome: string, paesi: string[], voci: { id: string; place: string }[], mia?: Mine) {
       const li = el('li', mia ? 'mia' : '');
-      li.style.setProperty('--c', COLORE_LINGUA[lingua] ?? '#6B655C');
+      li.dataset.lingua = lingua;
+      li.style.setProperty('--c', mia ? '#9A9184' : COLORE_LINGUA[lingua] ?? '#6B655C');
       li.append(el('b', '', testo));
-      if (paesi.length) li.append(el('span', 'paesi', paesi.join(', ')));
+      if (voci.length) {
+        const s = el('span', 'voci');
+        for (const v of voci) s.append(tastoVoce(v.id, v.place));
+        li.append(s);
+      }
+      // I paesi che si ascoltano stanno già accanto al loro tasto.
+      const muti = paesi.filter((p) => !voci.some((v) => v.place === p));
+      if (muti.length) li.append(el('span', 'paesi', muti.join(', ')));
       if (mia) li.append(statoMia(mia));
       const dx = el('span', 'dx');
       dx.append(linguaTag(lingua, nome));
@@ -260,7 +398,7 @@ import { LINGUE } from '../../lib/lingue.ts';
     function statoMia(p: Mine) {
       const st = el('span', 'st');
       if (conferma === p.id) {
-        const c = el('span', 'conferma', 'Ritirare la proposta?');
+        const c = el('span', 'conferma', p.voice?.status === 'pending' ? 'Ritirare la proposta? Voce compresa.' : 'Ritirare la proposta?');
         const no = bottone('neutro', 'No', () => { conferma = null; elenco(); fuoco(p.id, '.ritira'); });
         no.dataset.no = '';
         c.append(bottone('rosso', 'Ritira', () => ritira(p)), no);
@@ -287,18 +425,25 @@ import { LINGUE } from '../../lib/lingue.ts';
         } else sez.append(el('h2', '', v.category));
 
         // La stessa forma nella stessa lingua da più paesi sta in una riga sola.
-        const righe = new Map<string, { f: Form; paesi: string[] }>();
+        const righe = new Map<string, { f: Form; paesi: string[]; voci: Form['voices'] }>();
         for (const f of v.forms) {
           const k = f.language + '\n' + f.text;
-          const r = righe.get(k) ?? { f, paesi: [] };
+          const r = righe.get(k) ?? { f, paesi: [], voci: [] };
+          r.voci.push(...(f.voices ?? []));
           if (f.place && !r.paesi.includes(f.place)) r.paesi.push(f.place);
           righe.set(k, r);
         }
         const attese = mie.filter((p) => p.unitId === v.unitId);
         if (righe.size || attese.length) {
           const ul = el('ul');
-          for (const { f, paesi } of righe.values()) ul.append(riga(f.text, f.language, f.languageName, paesi));
-          for (const p of attese) ul.append(riga(p.text, p.language, NOME_LINGUA[p.language] ?? p.language, p.place ? [p.place] : [], p));
+          for (const { f, paesi, voci } of righe.values()) ul.append(riga(f.text, f.language, f.languageName, paesi, voci));
+          for (const p of attese) {
+            const sua = p.voice?.status === 'pending' && p.place ? [{ id: p.voice.id, place: p.place }] : [];
+            const nuova = riga(p.text, p.language, NOME_LINGUA[p.language] ?? p.language, p.place ? [p.place] : [], sua, p);
+            // La proposta in attesa sta subito sotto le righe della sua lingua.
+            const vicina = [...ul.querySelectorAll(`:scope > li[data-lingua="${CSS.escape(p.language)}"]`)].pop();
+            if (vicina) vicina.after(nuova); else ul.append(nuova);
+          }
           sez.append(ul);
         } else sez.append(el('p', 'manca', 'Non ancora tradotta.'));
         box.append(sez);
@@ -326,6 +471,8 @@ import { LINGUE } from '../../lib/lingue.ts';
     // ---- cosa c'è sotto l'elenco ----------------------------------------------------------------
     type Sotto = 'invito' | 'accedi' | 'modulo' | 'grazie';
     function mostra(cosa: Sotto) {
+      if (cosa !== 'modulo') voce.azzera();      // il microfono non resta acceso a modulo chiuso
+      chiudiSegnala();
       for (const id of ['invito', 'accedi', 'modulo', 'grazie']) $(id).hidden = id !== cosa;
     }
 
@@ -364,12 +511,13 @@ import { LINGUE } from '../../lib/lingue.ts';
       if (id === 'err-paese') $('nota-paese').hidden = !!testo;   // come nel mockup: l'errore prende il posto della nota
     };
     function pulisciErrori() {
-      for (const id of ['err-paese', 'err-lingua', 'err-forma', 'err-invio']) errore(id, '');
+      for (const id of ['err-paese', 'err-lingua', 'err-forma', 'err-voce', 'err-invio']) errore(id, '');
       $('cerca-paese').classList.remove('err');
     }
 
     function preparaModulo() {
       $<HTMLFormElement>('modulo').reset();
+      voce.azzera();
       pulisciErrori();
       campoPaese.chiudi();
       daPaese = true;
@@ -416,6 +564,21 @@ import { LINGUE } from '../../lib/lingue.ts';
     });
     forma.addEventListener('input', () => errore('err-forma', ''));
 
+    // ---- voce -----------------------------------------------------------------------------------
+    const PAESE_CON_VOCE = 'Scegli il paese: con la voce serve sapere da dove viene.';
+    /** Con la voce il paese diventa obbligatorio. */
+    function paeseObbligatorio(si: boolean) {
+      const et = document.querySelector('label[for=paese]')!;
+      et.querySelector('i')!.hidden = si;
+      $('nota-paese').textContent = si ? 'Obbligatorio quando c\'è la voce. Scegli dall\'elenco dei comuni.'
+        : 'Dove si dice così. Facoltativo se scrivi soltanto; serve se registri la voce.';
+    }
+    const voce = registratore((stato) => {
+      errore('err-voce', '');
+      paeseObbligatorio(stato !== 'vuota' && stato !== 'negata');
+    });
+    paeseObbligatorio(false);
+
     let invio = false;
     $('modulo').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -433,17 +596,32 @@ import { LINGUE } from '../../lib/lingue.ts';
       const testo = forma.value.trim();
       const comune = await campoPaese.leggi();
       let manca = false;
-      if (comune === false) {
-        errore('err-paese', PAESE_DALL_ELENCO);
+      const sua = voce.voce();
+      if (comune === false || (sua && !comune)) {
+        errore('err-paese', sua ? PAESE_CON_VOCE : PAESE_DALL_ELENCO);
         $('cerca-paese').classList.add('err');
         manca = true;
       }
+      if (voce.stato() === 'registra') { errore('err-voce', 'Ferma la registrazione prima di mandare.'); manca = true; }
+      if (sua && !voce.consenso()) manca = true;
       if (!lingua) { errore('err-lingua', 'Scegli la lingua.'); manca = true; }
       if (!testo) { errore('err-forma', 'Scrivi come si dice.'); manca = true; }
       else if (checkWord(testo).length) { errore('err-forma', errorMessage(checkWord(testo)[0], parola, testo, true)); manca = true; }
       if (manca || !unitId) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); return; }
 
-      const r = await api(`/v1/units/${unitId}/proposals`, { body: { language: lingua, text: testo, comune: comune ? comune.name : null } });
+      let r;
+      if (sua) {
+        const dati = new FormData();
+        dati.set('language', lingua!);
+        dati.set('text', testo);
+        dati.set('comune', (comune as Comune).name);
+        dati.set('speaker', sua.chi);
+        dati.set('adult', 'true');
+        if (sua.chi === 'other') dati.set('agreed', 'true');
+        dati.set('consentVersion', VERSIONE_CONSENSO);
+        dati.set('audio', sua.blob, 'voce');
+        r = await api(`/v1/units/${unitId}/proposals/voice`, { body: dati });
+      } else r = await api(`/v1/units/${unitId}/proposals`, { body: { language: lingua, text: testo, comune: comune ? comune.name : null } });
       if (r.ok) {
         await caricaMie();
         elenco();
@@ -453,11 +631,63 @@ import { LINGUE } from '../../lib/lingue.ts';
         return;
       }
       if (r.status === 401 || r.data?.error === 'profile_incomplete') { me = null; apri(); return; }
-      if (r.status === 409) errore('err-invio', 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.');
+      if (r.data?.error === 'invalid_audio') errore('err-voce', AUDIO_NON_VA[r.data.reason] ?? AUDIO_NON_VA.unreadable);
+      else if (r.data?.error === 'voice_limit') errore('err-voce', 'Per questa parola ci sono già tre voci da questo paese: puoi mandare solo la parola scritta.');
+      else if (r.data?.error === 'consent_changed') errore('err-invio', 'Il testo del consenso è cambiato: ricarica la pagina.');
+      else if (r.status === 409) errore('err-invio', 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.');
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
       else if (r.status === 422) errore('err-forma', errorMessage(r.data?.errors?.[0] ?? '', parola, testo, true));
       else errore('err-invio', 'Non sono riuscito a mandarla. Riprova fra poco.');
     }
+
+    const AUDIO_NON_VA: Record<string, string> = {
+      too_short: 'La registrazione è troppo corta: rifalla.',
+      too_long: 'La registrazione dura più di 15 secondi: rifalla più breve.',
+      too_big: 'La registrazione pesa troppo: rifalla più breve.',
+      unsupported_type: 'Questo browser registra in un formato che non leggiamo. Puoi mandare la sola parola scritta.',
+      unreadable: 'Non riesco a leggere la registrazione: rifalla.',
+      missing: 'Manca la registrazione: rifalla.',
+    };
+
+    // ---- segnalazione ---------------------------------------------------------------------------
+    function bersagli() {
+      return voci.flatMap((v) => v.forms.flatMap((f) => {
+        const forma = `«${f.text}» · ${f.languageName}`;
+        return [
+          { proposalId: f.id, recordingId: null as string | null, nome: forma + (f.place ? ` · ${f.place}` : '') },
+          ...f.voices.map((s) => ({ proposalId: f.id, recordingId: s.id as string | null, nome: `Voce da ${s.place} · ${forma}` })),
+        ];
+      }));
+    }
+    function chiudiSegnala() {
+      $('segnala').hidden = true;
+      $('segnalata').hidden = true;
+      $('segnala-apri').setAttribute('aria-expanded', 'false');
+    }
+    $('segnala-apri').addEventListener('click', () => {
+      const select = $<HTMLSelectElement>('sg-cosa');
+      $<HTMLFormElement>('segnala').reset();
+      select.textContent = '';
+      bersagli().forEach((b, i) => select.add(new Option(b.nome, String(i))));
+      errore('err-segnala', '');
+      $('segnalata').hidden = true;
+      $('segnala').hidden = false;
+      $('segnala-apri').setAttribute('aria-expanded', 'true');
+      $('segnala-t').focus({ preventScroll: true });
+      $('segnala').scrollIntoView({ block: 'start' });
+    });
+    $('sg-annulla').addEventListener('click', () => { chiudiSegnala(); $('segnala-apri').focus(); });
+    $('segnala').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const b = bersagli()[Number($<HTMLSelectElement>('sg-cosa').value)];
+      const reason = document.querySelector<HTMLInputElement>('input[name=motivo]:checked')?.value;
+      if (!b || !reason) return errore('err-segnala', 'Scegli che cosa segnali e perché.');
+      const r = await api('/v1/reports', { body: { proposalId: b.proposalId, recordingId: b.recordingId, reason, note: $<HTMLTextAreaElement>('sg-nota').value.trim() || null } });
+      if (!r.ok) return errore('err-segnala', r.status === 429 ? 'Hai mandato molte segnalazioni: riprova fra un po\'.' : 'Non sono riuscito a mandarla. Riprova fra poco.');
+      chiudiSegnala();
+      $('segnalata').hidden = false;
+      $('segnalata').focus();
+    });
 
     // ---- avvio ----------------------------------------------------------------------------------
     async function carica() {
@@ -482,6 +712,7 @@ import { LINGUE } from '../../lib/lingue.ts';
       await caricaMie();
       elenco();
       mostra('invito');
+      $('segnala-apri').hidden = !(me?.profileComplete && bersagli().length);
       if (new URLSearchParams(location.search).has('aggiungi')) apri();
     }
     carica();

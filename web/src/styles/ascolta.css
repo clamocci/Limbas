@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Voci: misure dei mockup approvati (pagina della parola e backoffice della revisione). */
+.voci { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-left: 10px; }
+button.ascolta { display: inline-flex; align-items: center; gap: 8px; border: none; background: none; padding: 0; font: inherit; font-size: 14px; color: #3A362F; cursor: pointer; min-height: 44px; }
+button.ascolta .tondo { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--c, #3A362F); color: var(--c, #3A362F); display: inline-flex; align-items: center; justify-content: center; padding-left: 2px; flex-shrink: 0; }
+button.ascolta.suona .tondo { background: var(--c, #3A362F); color: #F7F4EE; padding-left: 0; }
+.barre { display: flex; align-items: center; gap: 3px; height: 26px; }
+.barre i { display: block; width: 3px; border-radius: 2px; flex-shrink: 0; }
+/* il lettore della scheda di revisione */
+.lettore { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--linea-chiara); width: 100%; flex-wrap: wrap; }
+.lettore .play { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--inchiostro); background: transparent; color: var(--inchiostro); display: flex; align-items: center; justify-content: center; padding: 0 0 0 3px; flex-shrink: 0; cursor: pointer; }
+.lettore .play svg { width: 15px; height: 15px; }
+.lettore .barre { height: 28px; flex: 1; min-width: 120px; }
+.lettore .tempo { font-family: var(--mono); font-size: 12.5px; color: var(--grigio); }
+.velocita { display: inline-flex; border: 1.5px solid var(--linea); border-radius: 999px; overflow: hidden; }
+.velocita button { font-family: inherit; min-height: 36px; padding: 0 12px; border: none; background: transparent; font-size: 13px; color: var(--grigio); cursor: pointer; }
+.velocita button[aria-pressed='true'] { background: var(--inchiostro); color: var(--carta); }
+/* nel backoffice il tondo è un poco più piccolo che sulla pagina della parola */
+.p-rev button.ascolta, .p-admin button.ascolta { font-size: 13.5px; min-height: 40px; color: var(--testo); }
+.p-rev button.ascolta .tondo, .p-admin button.ascolta .tondo { width: 28px; height: 28px; border-color: var(--c, var(--sassarese)); color: var(--c, var(--sassarese)); }
+.p-rev button.ascolta.suona .tondo, .p-admin button.ascolta.suona .tondo { background: var(--c, var(--sassarese)); color: var(--carta); }
+.p-rev button.ascolta svg, .p-admin button.ascolta svg { width: 10px; height: 10px; }
