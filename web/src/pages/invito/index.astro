@@ -1,0 +1,94 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Il curatore accetta l'invito: mockup approvato, schermata 11 (docs/Da fare/2026-12-07-backoffice-revisione/mockup/).
+// ATTENZIONE: il testo delle regole è una bozza, da approvare (InvitationEndpoints.RulesVersion).
+import Base from '../../layouts/Base.astro';
+import '../../styles/traduci.css';
+import '../../styles/revisione.css';
+---
+<Base title="Invito" active="traduci" demo={false}>
+  <div class="wrap stretta" style="padding-top:56px">
+    <p class="errore" id="errore" role="alert" hidden></p>
+
+    <div id="invito" hidden>
+      <div class="occhiello">Invito</div>
+      <h1 class="titolo" id="titolo"></h1>
+      <p class="intro" style="margin-bottom:22px">L'invito viene da chi amministra Limbas. Prima di accettare, leggi cosa vuol dire.</p>
+      <ul class="regole">
+        <li id="r-decidi"></li>
+        <li>Le tue proposte le decide un altro curatore. Se resti l'unico della lingua puoi deciderle tu, e resta segnato.</li>
+        <li>Ogni decisione resta nella storia della forma. Il tuo nome lo vede solo lo staff.</li>
+        <li>Chi propone vede il motivo di un rifiuto: scrivilo con parole gentili.</li>
+      </ul>
+      <label class="spunta" style="margin-top:22px"><input type="checkbox" id="accetto" /> Ho letto e accetto le regole del curatore.</label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px">
+        <button type="button" class="btn btn-pieno" style="flex:1 1 260px" id="si" disabled>Accetto, divento curatore</button>
+        <a class="btn btn-vuoto" href="/">Non ora</a>
+      </div>
+      <p class="piccolo" style="margin-top:14px">Puoi lasciare il ruolo quando vuoi, dal tuo profilo.</p>
+    </div>
+
+    <div id="esito" hidden>
+      <div class="occhiello">Invito</div>
+      <h1 class="titolo" id="esito-titolo"></h1>
+      <p class="intro" style="margin-bottom:22px" id="esito-testo"></p>
+      <a class="btn btn-pieno" id="esito-azione" href="/">Vai alla Home</a>
+      <button type="button" class="btn btn-vuoto" id="esci" hidden>Esci e rientra con un'altra email</button>
+    </div>
+  </div>
+
+  <script>
+    import { api, initChrome } from '../../lib/traduci';
+    import { $, nomeLingua, delNome, entra } from '../../lib/staff';
+
+    const id = new URLSearchParams(location.search).get('id') ?? '';
+    const conArticolo = (code: string) => { const n = nomeLingua(code); return /^[aeiou]/i.test(n) ? `l'${n}` : `il ${n}`; };
+
+    function esito(titolo: string, testo: string, azione = 'Vai alla Home', href = '/') {
+      $('invito').hidden = true;
+      $('esito').hidden = false;
+      $('esito-titolo').textContent = titolo;
+      $('esito-testo').textContent = testo;
+      $('esito-azione').textContent = azione;
+      $<HTMLAnchorElement>('esito-azione').href = href;
+    }
+
+    const CHIUSI: Record<string, [string, string]> = {
+      withdrawn: ['Invito ritirato.', 'Chi amministra ha ritirato questo invito.'],
+      expired: ['Invito scaduto.', 'Un invito vale sette giorni. Chiedi a chi amministra di mandartene un altro.'],
+    };
+
+    function chiuso(stato: string, lingua: string) {
+      if (stato === 'accepted') esito('Hai già accettato.', `Sei fra i curatori di questa lingua: ${nomeLingua(lingua)}.`, 'Vai alla revisione', `/revisione/?lingua=${encodeURIComponent(lingua)}`);
+      else esito(...(CHIUSI[stato] ?? ['Invito non valido.', 'Questo invito non si può più accettare.']));
+    }
+
+    (async () => {
+      const me = await initChrome();
+      // Chi non è entrato, o non ha finito il profilo, passa dall'accesso e torna qui.
+      if (!me || !me.profileComplete) { entra(); return; }
+      const r = await api<{ language: string; state: string }>(`/v1/invitations/${encodeURIComponent(id)}`);
+      if (r.status === 404) {
+        esito('Questo invito non è per questo account.', `Sei entrato come ${me.email}. Entra con l'email a cui è arrivato l'invito.`);
+        $('esci').hidden = false;
+        $('esci').addEventListener('click', async () => { await api('/v1/auth/logout', { method: 'POST' }); entra(); });
+        return;
+      }
+      if (!r.ok) { $('errore').textContent = 'Non riesco a leggere l\'invito. Riprova fra poco.'; $('errore').hidden = false; return; }
+      const { language, state } = r.data;
+      if (state !== 'pending') { chiuso(state, language); return; }
+
+      $('titolo').textContent = `Ti invitano a curare ${conArticolo(language)}`;
+      $('r-decidi').textContent = `Decidi le proposte ${delNome(nomeLingua(language))}: parole e frasi scritte.`;
+      $('invito').hidden = false;
+      $<HTMLInputElement>('accetto').addEventListener('change', (e) => { $<HTMLButtonElement>('si').disabled = !(e.target as HTMLInputElement).checked; });
+      $('si').addEventListener('click', async () => {
+        $<HTMLButtonElement>('si').disabled = true;
+        const a = await api(`/v1/invitations/${encodeURIComponent(id)}/accept`, { body: { acceptRules: true } });
+        if (a.ok) esito('Benvenuto fra i curatori.', `Da adesso decidi le proposte in questa lingua: ${nomeLingua(language)}.`, 'Vai alla revisione', `/revisione/?lingua=${encodeURIComponent(language)}`);
+        else if (a.status === 409) chiuso((a.data as any)?.error ?? '', language);
+        else { $('errore').textContent = 'Non sono riuscito ad accettare. Riprova.'; $('errore').hidden = false; $<HTMLButtonElement>('si').disabled = false; }
+      });
+    })();
+  </script>
+</Base>

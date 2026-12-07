@@ -24,6 +24,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<Support> Supports => Set<Support>();
     public DbSet<Skip> Skips => Set<Skip>();
     public DbSet<StaffAction> StaffActions => Set<StaffAction>();
+    public DbSet<CuratorInvitation> CuratorInvitations => Set<CuratorInvitation>();
     public DbSet<RejectionReason> RejectionReasons => Set<RejectionReason>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -74,6 +75,16 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.Detail).HasMaxLength(300);
             e.Property(x => x.Reason).HasMaxLength(500);
             e.HasIndex(x => x.At);
+        });
+
+        b.Entity<CuratorInvitation>(e =>
+        {
+            e.ToTable("curator_invitations");
+            e.Property(x => x.Email).HasMaxLength(320);
+            e.Property(x => x.LanguageCode).HasMaxLength(LanguageCodeLength);
+            // Un solo invito aperto per persona e lingua.
+            e.HasIndex(x => new { x.Email, x.LanguageCode }).IsUnique().HasFilter("\"AcceptedAt\" IS NULL AND \"WithdrawnAt\" IS NULL");
+            e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<RejectionReason>(e =>

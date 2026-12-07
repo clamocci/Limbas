@@ -149,6 +149,7 @@ app.MapSocial();
 app.MapTranslate();
 app.MapReview();
 app.MapReviewMore();
+app.MapInvitations();
 app.MapAdmin();
 app.MapPublic();
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { linkFromMail, signIn, signUp, uniqueEmail } from '../helpers';
+import { linkFromMail, signIn, signUp, uniqueEmail, invitaCuratore } from '../helpers';
 
 const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
 const BASE = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
@@ -83,13 +83,9 @@ test('archivio: una parola alla volta, con il paese; forma uguale all\'italiano 
     const adm = await (await browser.newContext(opt)).newPage();
     await signIn(adm, ADMIN, 'Admin E2E');
     const curEmail = uniqueEmail('cur');
-    await adm.goto('/amministrazione/');
-    await adm.getByLabel('Email della persona').fill(curEmail);
-    await adm.getByLabel('Lingua').selectOption('sdc');
-    await adm.getByRole('button', { name: 'Nomina curatore' }).click();
-    await expect(adm.locator('#curatori')).toContainText(curEmail);
     const cur = await (await browser.newContext(opt)).newPage();
     await signIn(cur, curEmail, 'Curatore E2E');
+    await invitaCuratore(adm, cur, curEmail, 'sdc');
     await cur.goto(`/revisione/?lingua=sdc&q=${run}`);
     const scelta = cur.locator('.scelta', { hasText: run });
     await expect(scelta).toBeVisible();

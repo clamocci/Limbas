@@ -73,6 +73,23 @@ public class Curator
     /// <summary>Da quando è curatore e chi l'ha invitato; null per le nomine fatte prima del registro dello staff.</summary>
     public DateTimeOffset? CreatedAt { get; set; }
     public Guid? InvitedById { get; set; }
+    /// <summary>Quale testo delle regole del curatore ha accettato; null per chi è stato nominato prima degli inviti.</summary>
+    public string? RulesVersion { get; set; }
+}
+
+/// <summary>Invito a curare una lingua, mandato a un'email. Finché non è accettato non dà nessun permesso.</summary>
+public class CuratorInvitation
+{
+    public Guid Id { get; set; }
+    /// <summary>Normalizzata; diventa anonima se la persona cancella l'account.</summary>
+    public string Email { get; set; } = "";
+    public string LanguageCode { get; set; } = "";
+    public Guid InvitedById { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? AcceptedAt { get; set; }
+    public Guid? AcceptedById { get; set; }
+    public DateTimeOffset? WithdrawnAt { get; set; }
 }
 
 /// <summary>Le azioni dello staff che finiscono nel registro.</summary>
@@ -82,6 +99,10 @@ public static class StaffActionKinds
     public const string UserReinstated = "user_reinstated";
     public const string CuratorAdded = "curator_added";
     public const string CuratorRemoved = "curator_removed";
+    public const string CuratorLeft = "curator_left";
+    public const string CuratorInvited = "curator_invited";
+    public const string InvitationWithdrawn = "invitation_withdrawn";
+    public const string InvitationAccepted = "invitation_accepted";
     public const string SelfDecision = "self_decision";
     public const string FormCorrected = "form_corrected";
 }
@@ -98,6 +119,8 @@ public class StaffAction
     public Guid? TargetUserId { get; set; }
     public string? LanguageCode { get; set; }
     public Guid? ProposalId { get; set; }
+    /// <summary>L'invito di cui si parla: l'email si legge da lì, nel registro non si scrive mai.</summary>
+    public Guid? InvitationId { get; set; }
     /// <summary>Un dettaglio senza dati personali (la forma, la parola).</summary>
     public string? Detail { get; set; }
     public string? Reason { get; set; }

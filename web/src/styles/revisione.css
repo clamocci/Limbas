@@ -178,3 +178,5 @@ button.link-piccolo { text-decoration: none; font-size: 13.5px; font-family: inh
 .motivo-riga input, .motivo-riga textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--linea); border-radius: 8px; background: var(--carta); font-size: 16px; font-family: var(--sans); color: var(--inchiostro); }
 .motivo-riga textarea { grid-column: 1 / -1; resize: vertical; line-height: 1.5; }
 .motivo-riga .link-btn { font-size: 13.5px; }
+/* la colonna stretta del mockup: sul sito vero «.wrap» ha la precedenza e va ripetuta. */
+.wrap.stretta { max-width: 640px; }

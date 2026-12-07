@@ -82,8 +82,16 @@ public static class AuthEndpoints
             await db.Skips.Where(s => s.UserId == user.Id).ExecuteDeleteAsync(ct);
             var curated = await db.Curators.Where(c => c.UserId == user.Id).Select(c => c.LanguageCode).ToListAsync(ct);
             foreach (var language in curated)
-                db.Record(clock.GetUtcNow(), user.Id, StaffActionKinds.CuratorRemoved, user.Id, language, reason: "Ha cancellato il suo account.");
+                db.Record(clock.GetUtcNow(), user.Id, StaffActionKinds.CuratorLeft, user.Id, language, reason: "Ha cancellato il suo account.");
             await db.Curators.Where(c => c.UserId == user.Id).ExecuteDeleteAsync(ct);
+            // Gli inviti non tengono l'email di chi se ne va, e quelli aperti si chiudono.
+            var address = AuthService.NormalizeEmail(user.Email);
+            var gone = $"anonimo-{user.Id:N}@anonimo.invalid";
+            var closedAt = clock.GetUtcNow();
+            await db.CuratorInvitations.Where(i => (i.Email == address || i.AcceptedById == user.Id) && i.AcceptedAt == null && i.WithdrawnAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.WithdrawnAt, closedAt), ct);
+            await db.CuratorInvitations.Where(i => i.Email == address || i.AcceptedById == user.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.Email, gone), ct);
             var pending = await db.Proposals.Where(p => p.AuthorId == user.Id && p.Status == ProposalStatus.Pending).Select(p => p.Id).ToListAsync(ct);
             await db.Proposals.Where(p => pending.Contains(p.Id) && p.Status == ProposalStatus.Pending)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProposalStatus.Withdrawn), ct);

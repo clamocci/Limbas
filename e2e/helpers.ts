@@ -6,8 +6,8 @@ const MAIL = process.env.LIMBAS_MAIL ?? 'http://mail.limbas.localhost';
 
 export const uniqueEmail = (tag: string) => `${tag}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@esempio.it`;
 
-/** Legge dalla posta in uscita (mailpit) il link di accesso mandato a `email`. */
-export async function linkFromMail(email: string, since = 0): Promise<string> {
+/** Legge dalla posta in uscita (mailpit) il link mandato a `email` (di accesso, se non si dice altro). */
+export async function linkFromMail(email: string, since = 0, link = /https?:\/\/\S+\/entra\/\?token=\S+/): Promise<string> {
   for (let i = 0; i < 30; i++) {
     const res = await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent('to:' + email)}`);
     const list = (await res.json()) as { messages?: { ID: string; Created: string }[] };
@@ -16,7 +16,7 @@ export async function linkFromMail(email: string, since = 0): Promise<string> {
       if (!fresh.length) { await new Promise((r) => setTimeout(r, 500)); continue; }
       const newest = [...fresh].sort((a, b) => b.Created.localeCompare(a.Created))[0];
       const msg = (await (await fetch(`${MAIL}/api/v1/message/${newest.ID}`)).json()) as { Text: string };
-      const m = msg.Text.match(/https?:\/\/\S+\/entra\/\?token=\S+/);
+      const m = msg.Text.match(link);
       if (m) return m[0];
     }
     await new Promise((r) => setTimeout(r, 500));
@@ -88,4 +88,21 @@ export async function signIn(page: Page, email: string, nickname = 'E2E ' + Math
 export function resetLinks(email: string) {
   execFileSync('docker', ['exec', 'limbas-db', 'psql', '-U', process.env.POSTGRES_USER ?? 'limbas_api_user', '-d', process.env.POSTGRES_DB ?? 'limbas_dev', '-c',
     `DELETE FROM limbas.login_tokens WHERE "UserId" IN (SELECT "Id" FROM limbas.users WHERE "NormalizedEmail" = '${email.replace(/'/g, '')}')`], { stdio: 'ignore' });
+}
+
+/** L'amministratore invita da /amministrazione/, il curatore (già entrato) apre il link e accetta le regole. */
+export async function invitaCuratore(adm: Page, cur: Page, email: string, lingua: string) {
+  const since = Date.now() - 2000;
+  await adm.goto('/amministrazione/');
+  await adm.getByLabel('Email della persona').fill(email);
+  await adm.getByLabel('Lingua').selectOption(lingua);
+  await adm.getByRole('button', { name: "Manda l'invito" }).click();
+  await expect(adm.locator(`#inviti [data-email="${email}"]`).first()).toBeVisible();
+  await cur.goto(await linkFromMail(email, since, /https?:\/\/\S+\/invito\/\?id=\S+/));
+  await expect(cur.getByRole('heading', { name: /^Ti invitano a curare/ })).toBeVisible();
+  const accetta = cur.getByRole('button', { name: 'Accetto, divento curatore' });
+  await expect(accetta).toBeDisabled();
+  await cur.getByLabel('Ho letto e accetto le regole del curatore.').check();
+  await accetta.click();
+  await expect(cur.getByRole('heading', { name: 'Benvenuto fra i curatori.' })).toBeVisible();
 }

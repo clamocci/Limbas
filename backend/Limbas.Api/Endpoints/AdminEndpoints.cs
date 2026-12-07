@@ -7,38 +7,43 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Limbas.Api.Endpoints;
 
-/// <summary>Amministratore: curatori, persone, registro dello staff. Il primo si crea da `Admin:Email`.</summary>
+/// <summary>Amministratore: curatori (gli inviti sono in <see cref="InvitationEndpoints"/>), persone, registro dello staff. Il primo si crea da `Admin:Email`.</summary>
 public static class AdminEndpoints
 {
     public const int RegisterPage = 30;
     public const int ReasonMax = 500;
 
-    public record CuratorRequest(string? Email, string? Language);
     public record ReasonRequest(string? Reason);
     public record SuspendRequest(bool Suspended, string? Reason = null);
 
     public static void MapAdmin(this IEndpointRouteBuilder app)
     {
         // Le lingue (curatori, attese, la proposta più vecchia) e i curatori, una riga per persona e lingua.
-        app.MapGet("/v1/admin/curators", async (HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        app.MapGet("/v1/admin/curators", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
             var (_, error) = await Admin(ctx, auth);
             if (error is not null) return error;
             var rows = await (from c in db.Curators.AsNoTracking() join u in db.Users on c.UserId equals u.Id
                               orderby c.CreatedAt, u.Email, c.LanguageCode
-                              select new { u.Id, u.Email, u.Nickname, u.IsSuspended, c.LanguageCode, c.CreatedAt, c.InvitedById }).ToListAsync(ct);
+                              select new { u.Id, u.Email, u.Nickname, u.IsSuspended, c.LanguageCode, c.CreatedAt, c.InvitedById, c.RulesVersion }).ToListAsync(ct);
             var names = await Names(db, rows.Where(r => r.InvitedById != null).Select(r => r.InvitedById!.Value), ct);
             var pending = await db.Proposals.AsNoTracking()
                 .Where(p => p.Status == ProposalStatus.Pending && db.Units.Any(u => u.Id == p.UnitId && u.Active))
                 .GroupBy(p => p.LanguageCode)
                 .Select(g => new { Code = g.Key, Count = g.Count(), Oldest = g.Min(p => p.CreatedAt) }).ToDictionaryAsync(g => g.Code, ct);
             var languages = await db.Languages.AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct);
+            var now = clock.GetUtcNow();
+            var invitations = await db.CuratorInvitations.AsNoTracking()
+                .Where(i => i.AcceptedAt == null && i.WithdrawnAt == null && i.ExpiresAt > now).OrderByDescending(i => i.CreatedAt)
+                .Select(i => new { id = i.Id, email = i.Email, language = i.LanguageCode, createdAt = i.CreatedAt, expiresAt = i.ExpiresAt })
+                .ToListAsync(ct);
             return Results.Ok(new
             {
+                invitations,
                 curators = rows.Select(r => new
                 {
                     userId = r.Id, email = r.Email, nickname = r.Nickname, suspended = r.IsSuspended, language = r.LanguageCode,
-                    since = r.CreatedAt, invitedBy = r.InvitedById is { } by ? names.GetValueOrDefault(by) : null,
+                    since = r.CreatedAt, invited = r.RulesVersion != null, invitedBy = r.InvitedById is { } by ? names.GetValueOrDefault(by) : null,
                 }),
                 languages = languages.Select(l => new
                 {
@@ -48,31 +53,6 @@ public static class AdminEndpoints
                     oldest = pending.GetValueOrDefault(l.Code)?.Oldest,
                 }),
             });
-        });
-
-        app.MapPost("/v1/admin/curators", async (CuratorRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
-        {
-            var (me, error) = await Admin(ctx, auth);
-            if (error is not null) return error;
-            var email = AuthService.NormalizeEmail(req.Email);
-            if (email is null) return Results.Json(new { error = "invalid_email" }, statusCode: 400);
-            if (!await db.Languages.AnyAsync(l => l.Code == (req.Language ?? ""), ct)) return Results.NotFound(new { error = "language_not_found" });
-
-            // Se la persona non è ancora iscritta si prepara l'account: entrerà con il suo link.
-            var now = clock.GetUtcNow();
-            var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == email, ct);
-            if (user is null)
-            {
-                user = new User { Id = Guid.NewGuid(), Email = email, CreatedAt = now, EmailConfirmedAt = now };
-                db.Users.Add(user);
-            }
-            if (!await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == req.Language, ct))
-            {
-                db.Curators.Add(new Curator { UserId = user.Id, LanguageCode = req.Language!, CreatedAt = now, InvitedById = me!.Id });
-                db.Record(now, me.Id, StaffActionKinds.CuratorAdded, user.Id, req.Language);
-            }
-            try { await db.SaveChangesAsync(ct); } catch (DbUpdateException) { /* due richieste insieme */ }
-            return Results.NoContent();
         });
 
         // La revoca chiede un motivo, che resta nel registro.
@@ -135,7 +115,8 @@ public static class AdminEndpoints
             var query = db.StaffActions.AsNoTracking();
             string[]? kinds = filter switch
             {
-                "curators" => [StaffActionKinds.CuratorAdded, StaffActionKinds.CuratorRemoved],
+                "curators" => [StaffActionKinds.CuratorAdded, StaffActionKinds.CuratorRemoved, StaffActionKinds.CuratorLeft,
+                    StaffActionKinds.CuratorInvited, StaffActionKinds.InvitationWithdrawn, StaffActionKinds.InvitationAccepted],
                 "suspensions" => [StaffActionKinds.UserSuspended, StaffActionKinds.UserReinstated],
                 _ => null,
             };
@@ -144,12 +125,15 @@ public static class AdminEndpoints
                 .Skip(Math.Max(0, skip ?? 0)).Take(RegisterPage + 1).ToListAsync(ct);
             var names = await Names(db, rows.Select(r => r.ActorId).Concat(rows.Where(r => r.TargetUserId != null).Select(r => r.TargetUserId!.Value)), ct);
             var languages = await db.Languages.AsNoTracking().ToDictionaryAsync(l => l.Code, l => l.Name, ct);
+            var invitationIds = rows.Where(r => r.InvitationId != null).Select(r => r.InvitationId!.Value).Distinct().ToList();
+            var invited = await db.CuratorInvitations.AsNoTracking().Where(i => invitationIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.Email, ct);
             return Results.Ok(new
             {
                 items = rows.Take(RegisterPage).Select(a => new
                 {
                     at = a.At, kind = a.Kind, actor = names.GetValueOrDefault(a.ActorId) ?? Gone,
-                    target = a.TargetUserId is { } t ? names.GetValueOrDefault(t) ?? Gone : null,
+                    target = a.TargetUserId is { } t ? names.GetValueOrDefault(t) ?? Gone
+                        : a.InvitationId is { } i && invited.TryGetValue(i, out var address) ? (Anonymous(address) ? Gone : address) : null,
                     language = a.LanguageCode, languageName = a.LanguageCode is { } l ? languages.GetValueOrDefault(l, l) : null,
                     detail = a.Detail, reason = a.Reason,
                 }),
@@ -165,8 +149,10 @@ public static class AdminEndpoints
     {
         var list = ids.Distinct().ToList();
         var users = await db.Users.AsNoTracking().Where(u => list.Contains(u.Id)).Select(u => new { u.Id, u.Nickname, u.Email }).ToListAsync(ct);
-        return users.ToDictionary(u => u.Id, u => u.Nickname ?? (u.Email.EndsWith("@anonimo.invalid", StringComparison.Ordinal) ? Gone : u.Email));
+        return users.ToDictionary(u => u.Id, u => u.Nickname ?? (Anonymous(u.Email) ? Gone : u.Email));
     }
+
+    private static bool Anonymous(string email) => email.EndsWith("@anonimo.invalid", StringComparison.Ordinal);
 
     private static string? Reason(string? raw) => raw?.Trim() is { Length: > 0 and <= ReasonMax } r ? r : null;
 

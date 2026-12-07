@@ -512,40 +512,112 @@ public class ReviewApiTests : IDisposable
         foreach (var c in new[] { vol, cur })
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/v1/admin/curators")).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync("/v1/admin/curators", new { email = "x@esempio.it", language = "sdc" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync("/v1/admin/invitations", new { email = "x@esempio.it", language = "sdc" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync($"/v1/admin/invitations/{Guid.NewGuid()}/withdraw", new { })).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/v1/admin/users")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync($"/v1/admin/users/{Guid.NewGuid()}/suspend", new { suspended = true })).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync($"/v1/admin/curators/{Guid.NewGuid()}/sdc/remove", new { reason = "x" })).StatusCode);
         }
     }
 
+    private string InvitationLink(string email) =>
+        Regex.Match(_mail.Sent.Last(m => m.To == email && m.Body.Contains("/invito/")).Body, @"invito/\?id=([0-9a-f\-]{36})").Groups[1].Value;
+
+    private static Task<HttpResponseMessage> Invite(HttpClient admin, string email, string language = "sdc") =>
+        admin.PostAsJsonAsync("/v1/admin/invitations", new { email, language });
+
+    private static Task<HttpResponseMessage> Accept(HttpClient c, string id, bool rules = true) =>
+        c.PostAsJsonAsync($"/v1/invitations/{id}/accept", new { acceptRules = rules });
+
     [Fact]
-    public async Task L_amministratore_assegna_e_toglie_i_curatori()
+    public async Task L_amministratore_invita_la_persona_accetta_le_regole_e_poi_si_puo_togliere()
     {
         var (admin, _, _) = await SignIn("adm", admin: true);
-        var nuovo = $"nuovo.{Guid.NewGuid():N}@esempio.it";
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/v1/admin/curators", new { email = "no", language = "sdc" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync("/v1/admin/curators", new { email = nuovo, language = "zzz" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync("/v1/admin/curators", new { email = nuovo.ToUpperInvariant(), language = "sdc" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync("/v1/admin/curators", new { email = nuovo, language = "sdc" })).StatusCode);   // ripetere non fa danni
+        var (c, userId0, nuovo) = await SignIn("nuovo");
+        var (altro, _, _) = await SignIn("altro");
+        Assert.Equal(HttpStatusCode.BadRequest, (await Invite(admin, "no")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Invite(admin, nuovo, "zzz")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Invite(admin, nuovo.ToUpperInvariant())).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Invite(admin, nuovo)).StatusCode);   // ripetere rinnova lo stesso invito
+        var id = InvitationLink(nuovo);
 
         var lista = await J(await admin.GetAsync("/v1/admin/curators"));
-        var suoi = lista.GetProperty("curators").EnumerateArray().Where(c => c.GetProperty("email").GetString() == nuovo).ToList();
-        Assert.Single(suoi);
-        Assert.Contains(lista.GetProperty("languages").EnumerateArray(), l => l.GetProperty("code").GetString() == "sdc");
+        Assert.Single(lista.GetProperty("invitations").EnumerateArray(), i => i.GetProperty("email").GetString() == nuovo);
+        Assert.DoesNotContain(lista.GetProperty("curators").EnumerateArray(), x => x.GetProperty("email").GetString() == nuovo);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/v1/review?language=sdc")).StatusCode);        // finché non accetta non è curatore
 
-        // la persona entra col suo link e diventa curatore del sassarese
-        var c = NewClient();
-        await c.PostAsJsonAsync("/v1/auth/link", new { email = nuovo });
-        var token = Regex.Match(_mail.Sent.Last(m => m.To == nuovo).Body, @"token=(lnk_[A-Za-z0-9_\-]+)").Groups[1].Value;
-        await c.PostAsJsonAsync("/v1/auth/confirm", new { token });
+        // l'invito è solo per quell'email
+        Assert.Equal(HttpStatusCode.Unauthorized, (await NewClient().GetAsync($"/v1/invitations/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await altro.GetAsync($"/v1/invitations/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Accept(altro, id)).StatusCode);
+        Assert.Equal("pending", (await J(await c.GetAsync($"/v1/invitations/{id}"))).GetProperty("state").GetString());
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Accept(c, id, rules: false)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Accept(c, id)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Accept(c, id)).StatusCode);
         Assert.Equal(["sdc"], (await J(await c.GetAsync("/v1/me"))).GetProperty("curatorLanguages").EnumerateArray().Select(e => e.GetString()));
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/v1/review?language=sdc")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Invite(admin, nuovo)).StatusCode);
+        await using (var db = _pg.NewDb())
+        {
+            Assert.NotNull((await db.Curators.SingleAsync(x => x.UserId == userId0)).RulesVersion);
+            // nel registro non finisce mai l'email: si legge dall'invito
+            Assert.All(await db.StaffActions.ToListAsync(), x => Assert.DoesNotContain("@", (x.Detail ?? "") + (x.Reason ?? "")));
+        }
+        var registro = (await J(await admin.GetAsync("/v1/admin/register?filter=curators"))).GetProperty("items").EnumerateArray().Select(x => x.GetProperty("kind").GetString()).ToList();
+        Assert.Contains("curator_invited", registro);
+        Assert.Contains("invitation_accepted", registro);
+
+        lista = await J(await admin.GetAsync("/v1/admin/curators"));
+        var suoi = lista.GetProperty("curators").EnumerateArray().Where(x => x.GetProperty("email").GetString() == nuovo).ToList();
+        Assert.Single(suoi);
+        Assert.DoesNotContain(lista.GetProperty("invitations").EnumerateArray(), i => i.GetProperty("email").GetString() == nuovo);
+        Assert.Contains(lista.GetProperty("languages").EnumerateArray(), l => l.GetProperty("code").GetString() == "sdc");
 
         var userId = suoi[0].GetProperty("userId").GetString();
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/v1/admin/curators/{userId}/sdc/remove", new { reason = "" })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/v1/admin/curators/{userId}/sdc/remove", new { reason = "[ESEMPIO] lo ha chiesto" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/v1/review?language=sdc")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Un_invito_ritirato_o_scaduto_non_si_accetta()
+    {
+        var (admin, _, _) = await SignIn("adm", admin: true);
+        var (c, _, email) = await SignIn("inv");
+        await Invite(admin, email, "sdn");
+        var ritirato = InvitationLink(email);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/v1/admin/invitations/{ritirato}/withdraw", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync($"/v1/admin/invitations/{ritirato}/withdraw", new { })).StatusCode);
+        var res = await Accept(c, ritirato);
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal("withdrawn", (await J(res)).GetProperty("error").GetString());
+
+        await Invite(admin, email, "sdn");
+        var scaduto = InvitationLink(email);
+        await using (var db = _pg.NewDb())
+            await db.CuratorInvitations.Where(i => i.Id == Guid.Parse(scaduto)).ExecuteUpdateAsync(s => s.SetProperty(i => i.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        Assert.Equal("expired", (await J(await c.GetAsync($"/v1/invitations/{scaduto}"))).GetProperty("state").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await Accept(c, scaduto)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/v1/review?language=sdn")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Il_curatore_lascia_il_ruolo_e_chi_cancella_l_account_non_lascia_l_email_negli_inviti()
+    {
+        var (admin, _, _) = await SignIn("adm", admin: true);
+        var (c, id, email) = await SignIn("via", curator: ["sdn"]);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.DeleteAsync("/v1/me/curator/sdc")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync("/v1/me/curator/sdn")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/v1/review?language=sdn")).StatusCode);
+
+        await Invite(admin, email, "sdn");
+        var invito = Guid.Parse(InvitationLink(email));
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync("/v1/me")).StatusCode);
+        await using var db = _pg.NewDb();
+        var i = await db.CuratorInvitations.SingleAsync(x => x.Id == invito);
+        Assert.NotNull(i.WithdrawnAt);
+        Assert.EndsWith("@anonimo.invalid", i.Email);
+        Assert.Contains(await db.StaffActions.Where(x => x.ActorId == id).ToListAsync(), x => x.Kind == StaffActionKinds.CuratorLeft);
     }
 
     [Fact]

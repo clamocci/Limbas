@@ -33,6 +33,8 @@ import '../../../styles/traduci.css';
         </div>
         <div style="display:flex; flex-direction:column; align-items:flex-start;">
           <a class="azione" id="amministrazione" href="/amministrazione/" style="color:var(--testo);" hidden>Amministrazione</a>
+          <a class="azione" id="revisione" href="/revisione/" style="color:var(--testo);" hidden>Revisione</a>
+          <div id="ruoli" style="display:flex; flex-direction:column; align-items:flex-start;"></div>
           <button class="azione" id="esci" type="button" style="color:var(--testo);">Esci</button>
           <button class="azione" id="cancella" type="button">Cancella il mio account</button>
           <span class="piccolo">Le frasi approvate restano, senza il tuo nome.</span>
@@ -43,6 +45,7 @@ import '../../../styles/traduci.css';
 
   <script>
     import { api, initChrome, renderRich } from '../../../lib/traduci';
+    import { delParlato } from '../../../lib/staff';
 
     type P = { id: string; project: string; place: string | null; unitText: string; context: string; language: string; text: string; status: string;
       correctedText: string | null; rejectionReason: string | null; createdAt: string; supports: number; nameHidden: boolean };
@@ -154,6 +157,26 @@ import '../../../styles/traduci.css';
       }
     }
 
+    // Il ruolo di curatore si lascia da qui, una lingua alla volta.
+    function ruoli() {
+      const box = $('ruoli');
+      box.textContent = '';
+      const lingue: string[] = me.curatorLanguages ?? [];
+      $('revisione').hidden = lingue.length === 0;
+      for (const code of lingue) {
+        const b = mk('button', 'azione', `Lascia il ruolo di curatore ${delParlato(code)}`);
+        b.type = 'button';
+        b.style.color = 'var(--testo)';
+        b.addEventListener('click', async () => {
+          if (!window.confirm(`Vuoi lasciare il ruolo di curatore ${delParlato(code)}? Per tornare servirà un nuovo invito.`)) return;
+          const r = await api(`/v1/me/curator/${encodeURIComponent(code)}`, { method: 'DELETE' });
+          if (r.ok) { me.curatorLanguages = lingue.filter((c) => c !== code); ruoli(); fail(''); }
+          else fail('Non sono riuscito a toglierti il ruolo. Riprova.');
+        });
+        box.append(b);
+      }
+    }
+
     async function saveProfile(body: { nickname: string; showName: boolean }) {
       const r = await api('/v1/me', { method: 'PUT', body: { ...body, acceptTerms: true, over14: true } });
       if (r.ok) { me = r.data; $('p-nick').textContent = me.nickname; ($('p-mostra') as HTMLInputElement).checked = me.showName; fail(''); }
@@ -178,6 +201,7 @@ import '../../../styles/traduci.css';
       if (!me.profileComplete) { location.href = '/entra/?next=' + encodeURIComponent('/traduci/contributi/'); return; }
       $('p-nick').textContent = me.nickname;
       $('amministrazione').hidden = !me.isAdmin;
+      ruoli();
       ($('p-mostra') as HTMLInputElement).checked = me.showName;
       const r = await api<P[]>('/v1/me/proposals');
       if (r.ok) items = r.data; else fail('Non riesco a leggere i tuoi contributi. Riprova fra poco.');

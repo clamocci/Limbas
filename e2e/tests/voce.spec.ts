@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type BrowserContext } from '@playwright/test';
-import { linkFromMail, signIn, uniqueEmail } from '../helpers';
+import { linkFromMail, signIn, uniqueEmail, invitaCuratore } from '../helpers';
 
 const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
 const BASE = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
@@ -129,16 +129,10 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     const adm = await (await browser.newContext(opt)).newPage();
     await signIn(adm, ADMIN, 'Admin E2E');
     const curEmail = uniqueEmail('curvoce');
-    await adm.goto('/amministrazione/');
-    for (const lingua of ['algherese', 'tabarchino']) {
-      await adm.getByLabel('Email della persona').fill(curEmail);
-      await adm.getByLabel('Lingua').selectOption(lingua);
-      await adm.getByRole('button', { name: 'Nomina curatore' }).click();
-      await expect(adm.locator(`#curatori [data-email="${curEmail}"]`)).toContainText(lingua === 'algherese' ? 'Algherese' : 'Tabarchino');
-    }
     const cur = await (await browser.newContext(opt)).newPage();
     try {
       await signIn(cur, curEmail, 'Curatore voce');
+      for (const lingua of ['algherese', 'tabarchino']) await invitaCuratore(adm, cur, curEmail, lingua);
       await cur.goto(`/revisione/?q=${run}`);
       const lingue = cur.getByRole('radiogroup', { name: 'Lingua' }).getByRole('radio');
       await expect(lingue).toHaveText([/^Algherese\d+$/, /^Tabarchino\d+$/]);

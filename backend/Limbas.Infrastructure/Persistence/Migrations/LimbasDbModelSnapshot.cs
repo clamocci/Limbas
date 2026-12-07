@@ -37,11 +37,59 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("InvitedById")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("RulesVersion")
+                        .HasColumnType("text");
+
                     b.HasKey("UserId", "LanguageCode");
 
                     b.HasIndex("LanguageCode");
 
                     b.ToTable("curators", "limbas");
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CuratorInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("AcceptedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InvitedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LanguageCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("WithdrawnAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LanguageCode");
+
+                    b.HasIndex("Email", "LanguageCode")
+                        .IsUnique()
+                        .HasFilter("\"AcceptedAt\" IS NULL AND \"WithdrawnAt\" IS NULL");
+
+                    b.ToTable("curator_invitations", "limbas");
                 });
 
             modelBuilder.Entity("Limbas.Domain.ExternalLogin", b =>
@@ -505,6 +553,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<Guid?>("InvitationId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -683,6 +734,15 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.HasOne("Limbas.Domain.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CuratorInvitation", b =>
+                {
+                    b.HasOne("Limbas.Domain.Language", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageCode")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

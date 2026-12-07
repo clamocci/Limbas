@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
-import { goToPhraseWithPlaceholder, signIn, signUp, uniqueEmail } from '../helpers';
+import { goToPhraseWithPlaceholder, signIn, signUp, uniqueEmail, invitaCuratore } from '../helpers';
 
 const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
 const API = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
@@ -29,15 +29,13 @@ test('giro completo: carica, propone, il curatore approva e la frase è nel cata
   const adm = await (await browser.newContext(opt)).newPage();
   await signIn(adm, ADMIN, 'Admin E2E');
   const curEmail = uniqueEmail('cur');
-  await adm.goto('/amministrazione/');
-  await adm.getByLabel('Email della persona').fill(curEmail);
-  await adm.getByLabel('Lingua').selectOption('sdc');
-  await adm.getByRole('button', { name: 'Nomina curatore' }).click();
-  await expect(adm.locator('#curatori')).toContainText(curEmail);
-
-  // ---- il curatore approva la prima ---------------------------------------------------------
   const cur = await (await browser.newContext(opt)).newPage();
   await signIn(cur, curEmail, 'Curatore E2E');
+  await invitaCuratore(adm, cur, curEmail, 'sdc');
+  await adm.reload();
+  await expect(adm.locator('#curatori')).toContainText('Curatore E2E');
+
+  // ---- il curatore approva la prima ---------------------------------------------------------
   await cur.goto(`/revisione/?lingua=sdc&q=${run}-ok`);
   // la frase può avere anche proposte vecchie di prove precedenti: si sceglie quella di questa prova
   await cur.locator('.scelta', { hasText: `${run}-ok` }).click();
@@ -73,6 +71,16 @@ test('giro completo: carica, propone, il curatore approva e la frase è nel cata
   await cur.getByRole('button', { name: 'Grafia' }).click();
   await cur.locator('#ok-rif').click();
   await expect(cur.getByRole('heading', { name: 'Hai deciso tutto.' })).toBeVisible();
+
+  // ---- il curatore lascia il ruolo dal profilo, e lo staff lo legge nel registro -------------
+  await cur.goto('/traduci/contributi/');
+  cur.once('dialog', (d) => d.accept());
+  await cur.getByRole('button', { name: 'Lascia il ruolo di curatore del sassarese' }).click();
+  await expect(cur.getByRole('button', { name: /Lascia il ruolo/ })).toHaveCount(0);
+  await adm.goto('/amministrazione/?scheda=registro');
+  await adm.getByRole('button', { name: 'Curatori', exact: true }).click();
+  await expect(adm.locator('#registro')).toContainText('Ha lasciato il ruolo di curatore del Sassarese');
+  await expect(adm.locator('#registro')).toContainText("Ha accettato l'invito: curatore del Sassarese");
 
   await v.goto('/traduci/contributi/');
   await expect(v.getByText(seconda)).toBeVisible();

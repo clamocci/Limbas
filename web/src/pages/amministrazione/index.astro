@@ -27,12 +27,15 @@ import '../../styles/revisione.css';
         </div>
       </section>
       <section class="sez" aria-labelledby="t-nomina">
-        <span class="etichetta" id="t-nomina">Nomina un curatore</span>
+        <span class="etichetta" id="t-nomina">Invita un curatore</span>
         <form class="invito-form" id="f-cur">
           <input type="email" id="c-email" placeholder="email della persona" aria-label="Email della persona" required />
           <select id="c-lingua" aria-label="Lingua"></select>
-          <button class="btn btn-pieno" type="submit">Nomina curatore</button>
+          <button class="btn btn-pieno" type="submit">Manda l'invito</button>
         </form>
+        <p class="piccolo" style="margin:0 0 14px">La persona entra con il link, completa il profilo e accetta le regole del curatore. Finché non accetta non è curatore.</p>
+        <p class="piccolo" id="mandato" role="status" style="margin:0 0 14px" hidden></p>
+        <div class="righe" id="inviti" style="border-top-color:var(--linea)" hidden></div>
       </section>
       <section class="sez" aria-labelledby="t-cur">
         <span class="etichetta" id="t-cur">Curatori</span>
@@ -66,7 +69,8 @@ import '../../styles/revisione.css';
     import { LINGUE } from '../../lib/lingue';
     import { $, mk, bottone, nomeLingua, linguaTag, delNome, delParlato, giorni, giorniDa, dataCorta, dataLunga, dataOra, entra } from '../../lib/staff';
 
-    type Cur = { userId: string; email: string; nickname: string | null; suspended: boolean; language: string; since: string | null; invitedBy: string | null };
+    type Cur = { userId: string; email: string; nickname: string | null; suspended: boolean; language: string; since: string | null; invited: boolean; invitedBy: string | null };
+    type Invito = { id: string; email: string; language: string; createdAt: string; expiresAt: string };
     type Lang = { code: string; name: string; curators: number; pending: number; oldest: string | null };
     type Persona = { id: string; email: string; nickname: string | null; suspended: boolean; suspendedAt: string | null; admin: boolean };
     type Voce = { at: string; kind: string; actor: string; target: string | null; languageName: string | null; detail: string | null; reason: string | null };
@@ -110,16 +114,19 @@ import '../../styles/revisione.css';
     // ---- lingue e curatori -------------------------------------------------------------------------
     let curatori: Cur[] = [];
     let lingue: Lang[] = [];
+    let inviti: Invito[] = [];
 
     async function caricaCuratori() {
-      const r = await api<{ curators: Cur[]; languages: Lang[] }>('/v1/admin/curators');
+      const r = await api<{ curators: Cur[]; languages: Lang[]; invitations: Invito[] }>('/v1/admin/curators');
       if (!r.ok) { fail('Non riesco a leggere i curatori.'); return; }
       curatori = r.data.curators;
+      inviti = r.data.invitations;
       lingue = LINGUE.map((l) => r.data.languages.find((x) => x.code === l.code)).filter((x): x is Lang => !!x);
       const sel = $<HTMLSelectElement>('c-lingua');
       if (!sel.options.length) for (const l of lingue) sel.add(new Option(l.name, l.code));
       disegnaLingue();
       disegnaCuratori();
+      disegnaInviti();
     }
 
     function disegnaLingue() {
@@ -152,8 +159,8 @@ import '../../styles/revisione.css';
         const p = righe[0];
         const nome = p.nickname ?? p.email;
         const date = righe.filter((r) => r.since).map((r) => r.since!).sort();
-        const chi = righe.find((r) => r.since === date[0])?.invitedBy;
-        const da = date.length ? `dal ${dataLunga(date[0])}` + (chi ? ` · nomina di ${chi}` : '') : 'da prima del registro';
+        const prima = righe.find((r) => r.since === date[0]);
+        const da = date.length ? `dal ${dataLunga(date[0])}` + (prima?.invitedBy ? ` · ${prima.invited ? 'invito' : 'nomina'} di ${prima.invitedBy}` : '') : 'da prima del registro';
         const aperta = conferma === id;
         const forte = mk('span', 'forte', nome);
         forte.title = p.email;
@@ -182,10 +189,45 @@ import '../../styles/revisione.css';
       }
     }
 
+    function disegnaInviti() {
+      const box = $('inviti');
+      box.textContent = '';
+      box.hidden = inviti.length === 0;
+      for (const i of inviti) {
+        const aperta = conferma === i.id;
+        const restano = Math.max(0, Math.ceil((Date.parse(i.expiresAt) - Date.now()) / 86_400_000));
+        const riga = mk('div', 'ad-riga inv-g', mk('span', 'forte', i.email),
+          azione(aperta ? '' : 'Ritira', () => { conferma = i.id; fail(''); disegnaInviti(); }, `Ritira l'invito a ${i.email}`),
+          mk('span', 'tel-piena', nomeLingua(i.language)),
+          mk('span', 'tel-piena grigio', `mandato il ${dataCorta(i.createdAt)} · scade ${restano <= 1 ? 'entro un giorno' : `fra ${restano} giorni`}`));
+        riga.dataset.email = i.email;
+        if (aperta) riga.append(rigaConferma(`Ritirare l'invito a ${i.email}?`, 'Ritira', async () => {
+          const r = await api(`/v1/admin/invitations/${i.id}/withdraw`, { method: 'POST' });
+          if (!r.ok) fail('Non sono riuscito a ritirarlo: forse è già stato accettato.');
+          conferma = null;
+          await caricaCuratori();
+        }, () => { conferma = null; disegnaInviti(); }, false));
+        box.append(riga);
+      }
+    }
+
+    const ERRORI_INVITO: Record<string, string> = {
+      invalid_email: 'Controlla l\'email.', already_curator: 'Quella persona è già curatore di questa lingua.',
+      user_suspended: 'Quella persona è sospesa: prima va riammessa.', mail_failed: 'L\'invito è salvato ma l\'email non è partita. Mandalo di nuovo.',
+    };
+
     $('f-cur').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const r = await api('/v1/admin/curators', { body: { email: $<HTMLInputElement>('c-email').value, language: $<HTMLSelectElement>('c-lingua').value } });
-      if (r.ok) { fail(''); $<HTMLInputElement>('c-email').value = ''; await caricaCuratori(); } else fail('Non sono riuscito a nominare il curatore. Controlla l\'email.');
+      const email = $<HTMLInputElement>('c-email').value.trim();
+      $('mandato').hidden = true;
+      const r = await api('/v1/admin/invitations', { body: { email, language: $<HTMLSelectElement>('c-lingua').value } });
+      if (r.ok) {
+        fail('');
+        $<HTMLInputElement>('c-email').value = '';
+        $('mandato').textContent = `Invito mandato a ${email}.`;
+        $('mandato').hidden = false;
+      } else fail(ERRORI_INVITO[(r.data as any)?.error] ?? 'Non sono riuscito a mandare l\'invito. Riprova.');
+      await caricaCuratori();
     });
 
     // ---- persone -------------------------------------------------------------------------------------
@@ -237,8 +279,12 @@ import '../../styles/revisione.css';
       switch (v.kind) {
         case 'user_suspended': return `Ha sospeso ${v.target}`;
         case 'user_reinstated': return `Ha riammesso ${v.target}`;
+        case 'curator_invited': return `Ha invitato ${v.target ?? 'una persona'} come curatore ${lingua}`;
+        case 'invitation_withdrawn': return `Ha ritirato l'invito a ${v.target ?? 'una persona'}, curatore ${lingua}`;
+        case 'invitation_accepted': return `Ha accettato l'invito: curatore ${lingua}`;
+        case 'curator_left': return `Ha lasciato il ruolo di curatore ${lingua}`;
         case 'curator_added': return `Ha nominato ${v.target} curatore ${lingua}`;
-        case 'curator_removed': return v.target === v.actor ? `Ha lasciato il ruolo di curatore ${lingua}` : `Ha tolto ${v.target} dai curatori ${lingua}`;
+        case 'curator_removed': return `Ha tolto ${v.target} dai curatori ${lingua}`;
         case 'self_decision': return `Ha deciso una sua proposta, da unico curatore ${lingua}: «${v.detail}»`;
         case 'form_corrected': return `Ha corretto una grafia approvata in ${v.languageName}: ${v.detail}`;
         default: return v.kind;
