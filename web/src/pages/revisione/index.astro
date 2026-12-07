@@ -90,7 +90,7 @@ import '../../styles/traduci.css';
 
     type Prop = { id: string; place: string | null; text: string; fromApp: boolean; author: string; supports: number; supporters: string[]; muchLonger: boolean; check: string[] };
     type Queue = { unit: { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean } | null; proposals: Prop[];
-      currentApproved: string | null; remaining: number; decidedToday: number; finished: boolean };
+      currentApproved: string | null; approved?: { text: string; place: string | null }[]; remaining: number; decidedToday: number; finished: boolean };
 
     const $ = (id: string) => document.getElementById(id)!;
     const params = new URLSearchParams(location.search);
@@ -127,8 +127,11 @@ import '../../styles/traduci.css';
       }
     }
 
+    // Attorno a una parola gli spazi non contano.
+    const correzione = () => { const v = ($('correzione') as HTMLTextAreaElement).value; return q?.unit?.allowsVariants ? v.trim() : v; };
+
     function checkCorr() {
-      const v = ($('correzione') as HTMLTextAreaElement).value;
+      const v = correzione();
       const errs = checkText(q!.unit!.text, v);
       const e = $('err-corr');
       e.hidden = errs.length === 0;
@@ -164,7 +167,10 @@ import '../../styles/traduci.css';
       $('t-proposte').textContent = `${q!.proposals.length} ${q!.proposals.length === 1 ? 'proposta' : 'proposte'} · scegline una`;
       const at = $('attuale');
       at.hidden = !q!.currentApproved;
-      at.textContent = q!.currentApproved ? `${u.allowsVariants ? 'Già nell\'archivio' : 'Oggi nel catalogo'}: «${q!.currentApproved}». ` + (u.allowsVariants ? 'Approvando, restano tutte e due.' : 'Approvando, sarà sostituita.') : '';
+      const gia = (q!.approved ?? []).map((x) => `«${x.text}»` + (x.place ? ` (${x.place})` : '')).join(', ');
+      at.textContent = !q!.currentApproved ? ''
+        : u.allowsVariants ? `Già nell'archivio: ${gia}. Approvando, si aggiunge.`
+        : `Oggi nel catalogo: «${q!.currentApproved}». Approvando, sarà sostituita.`;
       const box = $('scelte');
       box.textContent = '';
       q!.proposals.forEach((p, i) => {
@@ -219,7 +225,8 @@ import '../../styles/traduci.css';
           done(msg, path === 'approve' && r.data?.approvedId ? r.data.approvedId : id);
           await load();
           $('fatto').scrollIntoView({ block: 'start' });        // da telefono «Annulla» deve restare in vista
-        } else if (r.status === 409) { await load(); fail('Qualcun altro ha già deciso su questa frase. Ecco la prossima.'); }
+        } else if (r.status === 409 && r.data?.error === 'duplicate_variant') fail('Questa forma è già nell\'archivio per lo stesso paese: puoi rifiutare il doppione.');
+        else if (r.status === 409) { await load(); fail('Qualcun altro ha già deciso su questa frase. Ecco la prossima.'); }
         else if (r.status === 403) fail('Prima completa il tuo profilo (soprannome e consenso).');
         else if (r.status === 422) fail('Il testo corretto non va bene: controlla segnaposto e tag.');
         else fail('Non sono riuscito a salvare. Riprova.');
@@ -230,7 +237,7 @@ import '../../styles/traduci.css';
     const approva = () => decide('approve', {}, `Approvata la proposta di ${chi()} per «${nome()}». Ecco la prossima.`);
     const conferma = () => {
       if (modo === 'correggi' && !($('ok-corr') as HTMLButtonElement).disabled)
-        return decide('approve', { text: ($('correzione') as HTMLTextAreaElement).value }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
+        return decide('approve', { text: correzione() }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
       if (modo === 'rifiuta' && !($('ok-rif') as HTMLButtonElement).disabled)
         return decide('reject', { reason: ($('motivo') as HTMLTextAreaElement).value.trim() }, `Non accettata la proposta di ${chi()} per «${nome()}». Ecco la prossima.`);
     };
