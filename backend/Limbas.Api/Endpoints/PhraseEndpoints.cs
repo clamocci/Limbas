@@ -62,12 +62,14 @@ public static class PhraseEndpoints
                                                    select new { p, d, l.Name }).SingleOrDefaultAsync(ct);
             if (row is null) return Results.NotFound(new { error = "not_found" });
             ctx.Response.Headers.CacheControl = "no-store";
-            var form = new PublicEndpoints.Form(row.p.Text, row.p.LanguageCode, row.Name, row.p.Place, row.p.Id, []);
+            // La sua voce in attesa la riascolta solo lui (l'indirizzo dell'audio controlla di nuovo chi chiede).
+            var heard = await db.Recordings.AsNoTracking().Where(r => r.ProposalId == id && r.Status == RecordingStatus.Pending)
+                .Select(r => new PublicEndpoints.Voice(r.Id, r.Place)).ToListAsync(ct);
+            var form = new PublicEndpoints.Form(row.p.Text, row.p.LanguageCode, row.Name, row.p.Place, row.p.Id, heard);
             return Results.Ok(new
             {
                 status = row.p.Status == ProposalStatus.Pending ? "pending" : "rejected",
                 reason = row.p.RejectionReason,
-                voicePending = await db.Recordings.AnyAsync(r => r.ProposalId == id && r.Status == RecordingStatus.Pending, ct),
                 saying = new Saying(row.p.Id, row.p.UnitId, row.d.Kind, row.p.Text, row.p.LanguageCode, row.Name, row.d.Meaning, row.d.Literal, row.d.Usage,
                     row.p.CreatedAt, [form], [SourceOf(row.d, row.p.Place)]),
                 elsewhere = all.Sayings.Where(s => s.UnitId == row.p.UnitId),

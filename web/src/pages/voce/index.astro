@@ -1,17 +1,22 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // La pagina di una parola dell'archivio: /voce/?p=cavallo (con &aggiungi=1 si apre il modulo).
+// Con /voce/?frase=<id> è la pagina di una frase di tutti i giorni: stesse righe e stesso modulo.
 // Mockup approvato: docs/Da fare/2026-12-07-aggiungi-parola-e-voce/mockup/ (scritta e voce).
 // I dati arrivano dal server nel browser: GET /api/v1/word, /api/v1/me/proposals, /api/v1/comuni.
 // Non c'è nel mockup: «Segnala un errore», in fondo e solo per chi è entrato.
 // I testi del consenso sono una BOZZA da approvare (VERSIONE_CONSENSO in lib/registra.ts).
 import Base from '../../layouts/Base.astro';
 import { LINGUE } from '../../lib/lingue.ts';
+import RigheVoce from '../../components/RigheVoce.astro';
+import Segnala from '../../components/Segnala.astro';
+import '../../styles/voce.css';
 ---
 <Base title="Parola" active="cerca" demo={false}>
   <div class="wrap voce">
-    <a class="torna" href="/">← Torna alla ricerca</a>
+    <a class="torna" id="torna" href="/">← Torna alla ricerca</a>
     <p class="stato" id="stato" role="status">Carico…</p>
+    <div class="tipo-t" id="tipo-frase" hidden></div>
     <h1 id="lemma" hidden></h1>
     <div id="categorie"></div>
     <p class="errore" id="err-ritiro" role="alert" hidden></p>
@@ -76,71 +81,7 @@ import { LINGUE } from '../../lib/lingue.ts';
         </div>
       </div>
 
-      <div class="riga" role="radiogroup" aria-labelledby="et-chi" id="r-chi" hidden>
-        <div class="et" id="et-chi">Chi parla</div>
-        <div class="ctl">
-          <div class="chips">
-            <label class="chip" style="--c:#6E7331"><input type="radio" name="chi" value="self" checked /><span>Io</span></label>
-            <label class="chip" style="--c:#6E7331"><input type="radio" name="chi" value="other" /><span>Un'altra persona</span></label>
-          </div>
-          <p class="nota">Puoi registrare anche un'altra persona, per esempio un nonno, se è d'accordo.</p>
-        </div>
-      </div>
-
-      <div class="riga" id="r-voce" role="group" aria-labelledby="et-voce">
-        <div class="et" id="et-voce">Voce <i id="voce-facoltativa">facoltativa</i></div>
-        <div class="ctl">
-          <div id="v-vuota">
-            <button type="button" class="contorno" id="rec-prepara"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> Registra la voce</button>
-            <p class="nota">Solo insieme alla parola scritta: non si manda la voce da sola.</p>
-          </div>
-          <div id="v-pronta" hidden>
-            <div class="reg">
-              <button type="button" class="rec" id="rec-avvia" aria-label="Registra"><span class="pallino"></span></button>
-              <div><div class="reg-t">Tocca e di' la parola una volta, con calma.</div><div id="barre-pronta"></div></div>
-            </div>
-            <button type="button" class="neutro piccolo" data-togli-voce>Togli la voce</button>
-          </div>
-          <div id="v-registra" hidden>
-            <div class="reg">
-              <button type="button" class="rec in" id="rec-ferma" aria-label="Ferma"><span class="quadro"></span></button>
-              <div><div class="reg-t" role="status"><span class="live"></span>Sto registrando… tocca per fermare <span class="mono" id="durata-registra" aria-hidden="true">0:00</span></div><div id="barre-registra"></div></div>
-            </div>
-          </div>
-          <div id="v-riascolto" hidden>
-            <div class="reg">
-              <button type="button" class="play" id="rec-riascolta" aria-label="Riascolta"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1v10l8-5z" fill="currentColor"/></svg></button>
-              <div><div class="reg-t">Riascolta prima di mandarla <span class="mono" id="durata-riascolto"></span></div><div id="barre-riascolto"></div></div>
-            </div>
-            <div class="azioni-reg">
-              <button type="button" class="neutro piccolo" id="rec-rifai">Rifai</button>
-              <button type="button" class="neutro piccolo" data-togli-voce>Togli la voce</button>
-            </div>
-          </div>
-          <div id="v-negata" hidden>
-            <div class="negato" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/></svg><div>
-              <div class="neg-t">Il browser non lascia usare il microfono.</div>
-              <p>Per registrare, permetti il microfono a questo sito dalle impostazioni del browser (di solito dal simbolo accanto all'indirizzo) e tocca Riprova. Intanto puoi mandare solo la parola scritta.</p>
-              <button type="button" class="contorno" id="rec-riprova">Riprova</button>
-            </div></div>
-          </div>
-          <p class="errore" id="err-voce" role="alert" hidden></p>
-        </div>
-      </div>
-
-      <div class="riga" id="r-consenso" role="group" aria-labelledby="et-consenso" hidden>
-        <div class="et" id="et-consenso">Consenso</div>
-        <div class="ctl">
-          <div id="consenso-io"><label class="spunta"><input type="checkbox" id="c-eta" /> Ho almeno 18 anni.</label></div>
-          <div id="consenso-altro" hidden>
-            <label class="spunta"><input type="checkbox" id="c-accordo" /> Chi parla è d'accordo a essere registrato e a mandare la voce a Limbas.</label>
-            <label class="spunta"><input type="checkbox" id="c-eta-altro" /> Chi parla ha almeno 18 anni.</label>
-          </div>
-          <p class="errore" id="err-consenso" role="alert" hidden>Senza questa spunta la voce non si può mandare.</p>
-          <p class="nota">Non si registrano minori.</p>
-          <p class="nota">Se un curatore la approva, la voce resta nell'archivio con licenza CC BY-SA 4.0 anche se un giorno lasci il sito o cancelli l'account: resta il file, senza il tuo nome. Testo in bozza.</p>
-        </div>
-      </div>
+      <RigheVoce />
 
       <div class="invia">
         <p class="errore" id="err-invio" role="alert" hidden></p>
@@ -164,173 +105,15 @@ import { LINGUE } from '../../lib/lingue.ts';
 
     <a class="vai" id="vai" href="/parole/" hidden>Traduci le parole →</a>
 
-    <button type="button" class="neutro piccolo segnala-apri" id="segnala-apri" aria-expanded="false" hidden>Segnala un errore o una voce</button>
-    <p class="nota" id="segnalata" role="status" tabindex="-1" hidden>Grazie: la segnalazione è arrivata ai curatori.</p>
-    <form class="modulo segnala" id="segnala" aria-labelledby="segnala-t" novalidate hidden>
-      <h2 id="segnala-t" tabindex="-1">Segnala un errore o una voce</h2>
-      <div class="riga">
-        <label class="et" for="sg-cosa">Che cosa</label>
-        <div class="ctl"><select id="sg-cosa"></select></div>
-      </div>
-      <div class="riga" role="radiogroup" aria-labelledby="et-motivo">
-        <div class="et" id="et-motivo">Perché</div>
-        <div class="ctl">
-          <div class="chips" id="sg-motivi">
-            {[['spelling', 'Grafia sbagliata'], ['place', 'Paese sbagliato'], ['unwanted_voice', 'Voce di una persona che non vuole esserci'], ['offensive', 'Contenuto offensivo'], ['other', 'Altro']].map(([v, n]) => (
-              <label class="chip" style="--c:#6B655C"><input type="radio" name="motivo" value={v} /><span>{n}</span></label>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div class="riga">
-        <label class="et" for="sg-nota">Due parole <i>facoltative</i></label>
-        <div class="ctl"><textarea id="sg-nota" maxlength="500" rows="3"></textarea></div>
-      </div>
-      <div class="invia">
-        <p class="errore" id="err-segnala" role="alert" hidden></p>
-        <div class="bottoni">
-          <button type="submit" class="primario">Manda la segnalazione</button>
-          <button type="button" class="neutro" id="sg-annulla">Annulla</button>
-        </div>
-        <p class="nota">La leggono i curatori di quella lingua. Chi ha proposto non sa chi ha segnalato.</p>
-      </div>
-    </form>
+    <Segnala />
   </div>
 
-  <style is:global>
-    .voce { padding-top: 40px; padding-bottom: 90px; --serif: 'Bodoni Moda', Didot, Georgia, serif; }
-    .voce .torna { font-size: 14px; color: #6B655C; display: inline-flex; align-items: center; min-height: 44px; }
-    .voce .stato { font-size: 16px; color: #3A362F; }
-    .voce h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(44px, 7vw, 72px); line-height: 1.05; margin: 18px 0 8px; overflow-wrap: anywhere; }
-    .voce button { font-family: inherit; cursor: pointer; }
-    .voce :focus-visible { outline: 2px solid #A9522C; outline-offset: 2px; }
-    .voce [tabindex="-1"]:focus { outline: none; }
-
-    /* --- elenco delle forme, per significato --- */
-    .voce section > h2 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: #6B655C; margin: 22px 0 10px; }
-    .voce section > h2.esempi { font-family: inherit; font-style: normal; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 26px 0 10px; }
-    .voce .es { font-family: var(--serif); font-style: italic; font-size: 21px; color: #3A362F; }
-    .voce .es em { font-synthesis: style; font-weight: 600; color: #1C1A17; background: linear-gradient(transparent 62%, #EAD9B8 62%); }
-    .voce .cat { font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif; font-style: normal; font-size: 13px; color: #9A9184; letter-spacing: .02em; }
-    .voce section ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid #DFD8CD; }
-    .voce section li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 14px 0; border-bottom: 1px solid #DFD8CD; min-height: 67px; }
-    .voce section li > b { font-family: var(--serif); font-weight: 600; font-size: 26px; color: var(--c); overflow-wrap: anywhere; min-width: 0; }
-    .voce .paesi { font-size: 14px; color: #3A362F; margin-left: 10px; }
-    .voce .dx { margin-left: auto; display: flex; align-items: center; }
-    .voce .lng { display: inline-flex; align-items: center; gap: 7px; font-size: 14.5px; color: #3A362F; white-space: nowrap; }
-    .voce .pal { width: 9px; height: 9px; border-radius: 50%; background: var(--l); flex-shrink: 0; }
-    .voce li.mia > b, .voce li.mia .lng, .voce li.mia .paesi { color: #9A9184; }
-    .voce .st { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
-    .voce .st + .dx { margin-left: 18px; }
-    .voce .attesa { font-size: 13.5px; color: #9A9184; }
-    .voce .ritira, .voce .rosso { background: none; border: 0; padding: 0 4px; min-height: 44px; font-size: 14px; color: #A2331E; }
-    .voce .rosso { font-weight: 600; }
-    .voce .conferma { font-size: 14px; color: #3A362F; display: inline-flex; gap: 4px 14px; align-items: center; flex-wrap: wrap; }
-    .voce .manca { font-size: 15px; color: #6B655C; margin: 0; }
-    .voce .vai { font-weight: 600; display: flex; width: fit-content; align-items: center; min-height: 44px; margin-top: 22px; }
-
-    /* --- invito, accesso, grazie --- */
-    .voce .invito { padding: 22px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
-    .voce .invito p { flex: 1 1 420px; margin: 0; font-size: 15px; line-height: 1.55; color: #3A362F; max-width: 620px; }
-    .voce .agg { font-size: 16px; font-weight: 600; color: #A9522C; background: none; border: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; }
-    .voce .primario { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border: 0; border-radius: 8px; background: #A9522C; color: #F7F4EE; font-weight: 600; font-size: 14.5px; }
-    .voce .primario:hover { background: #7E3B1E; color: #F7F4EE; }
-    .voce .primario:disabled { opacity: .6; cursor: default; }
-    .voce .neutro { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 6px; background: none; border: 0; color: #6B655C; font-size: 14.5px; }
-    .voce .grazie { display: flex; gap: 14px; padding: 24px 0 0; max-width: 640px; }
-    .voce .ok { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; background: #6E7331; color: #F7F4EE; display: flex; align-items: center; justify-content: center; margin-top: -3px; }
-    .voce .grazie-t { font-size: 16px; font-weight: 600; }
-    .voce .grazie p { font-size: 14.5px; line-height: 1.55; color: #3A362F; margin: 6px 0 4px; }
-    .voce .grazie p.nota-cur { font-size: 13px; color: #6B655C; margin: 2px 0 6px; }
-
-    /* --- modulo a righe piatte --- */
-    .voce .modulo { margin-top: 34px; scroll-margin-top: 90px; }
-    .voce .modulo > h2 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: #6B655C; margin: 0; padding-bottom: 10px; border-bottom: 1px solid #DFD8CD; }
-    .voce .riga { display: grid; grid-template-columns: 200px minmax(0, 560px); gap: 8px 32px; margin: 0; padding: 18px 0; border: 0; border-bottom: 1px solid #E4DED4; min-width: 0; }
-    /* Nei due campi di testo il fuoco si vede dalla riga sotto, che cambia colore (e si ispessisce). */
-    .voce .cerca input:focus-visible, .voce .forma:focus-visible { outline: none; }
-    .voce .forma:focus-visible { border-bottom-color: #A9522C; box-shadow: 0 1px 0 #A9522C; }
-    .voce .et { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #6B655C; padding-top: 12px; align-self: start; }
-    .voce .et i { font-style: normal; text-transform: none; letter-spacing: 0; color: #9A9184; font-size: 12px; display: block; margin-top: 3px; }
-    .voce .ctl { min-width: 0; }
-    .voce .nota { font-size: 12.5px; color: #9A9184; line-height: 1.5; margin: 8px 0 0; }
-    .voce .errore { font-size: 13px; color: #A2331E; line-height: 1.5; margin: 8px 0 0; }
-    .voce .sig { display: flex; flex-direction: column; border-top: 1px solid #E4DED4; }
-    .voce .sig label { display: flex; gap: 12px; align-items: flex-start; padding: 12px 4px; border-bottom: 1px solid #E4DED4; cursor: pointer; }
-    .voce .sig label:has(input:checked) { background: #EFE9DE; }
-    .voce .sig input { appearance: none; margin: 6px 0 0; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #9A9184; flex-shrink: 0; background: #F7F4EE; cursor: pointer; }
-    .voce .sig input:checked { border: 5px solid #6E7331; }
-    .voce .sig label > span { display: flex; flex-direction: column; gap: 2px; }
-    .voce .sig .es { font-size: 19px; }
-    .voce .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .voce .chip { position: relative; display: inline-flex; cursor: pointer; }
-    .voce .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
-    .voce .chip span { display: inline-flex; align-items: center; padding: 9px 15px; min-height: 40px; border-radius: 999px; font-size: 13.5px; border: 1.5px solid var(--c); color: #3A362F; }
-    .voce .chip input:checked + span { background: var(--c); color: #F7F4EE; }
-    .voce .chip input:focus-visible + span { outline: 2px solid #1C1A17; outline-offset: 2px; }
-    .voce .forma { width: 100%; border: none; border-bottom: 1.5px solid #1C1A17; border-radius: 0; background: transparent; font-family: var(--serif); font-style: italic; font-size: 24px; padding: 4px 0 10px; color: #1C1A17; }
-    .voce .cerca { display: flex; align-items: center; gap: 10px; border-bottom: 1.5px solid #1C1A17; color: #6B655C; }
-    .voce .cerca.err { border-bottom-color: #A2331E; }
-    .voce .cerca:focus-within { border-bottom-color: #A9522C; box-shadow: 0 1px 0 #A9522C; }
-    .voce .cerca input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit; font-size: 16px; padding: 10px 0; color: #1C1A17; }
-    .voce .cerca-lista { list-style: none; margin: 0; padding: 0; }
-    .voce .cerca-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 46px; padding: 4px; border-bottom: 1px solid #E4DED4; font-size: 15px; color: #3A362F; cursor: pointer; }
-    .voce .cerca-lista li[aria-selected="true"], .voce .cerca-lista li:hover { background: #EFE9DE; }
-    .voce .cerca-lista b { font-weight: 600; color: #1C1A17; }
-    .voce .cerca-lista small { color: #9A9184; font-size: 12.5px; }
-    .voce .cerca-lista .lng { font-size: 13px; color: #6B655C; }
-    .voce .invia { padding: 22px 0 0; margin-left: 232px; max-width: 560px; }
-    .voce .invia .errore { margin: 0 0 12px; }
-    .voce .bottoni { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
-
-    /* --- voci e registrazione --- */
-    .voce li.mia button.ascolta { color: #9A9184; }
-    .voce .contorno { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1.5px solid #CFC7B9; background: transparent; color: #1C1A17; font-size: 14px; }
-    .voce .neutro.piccolo { font-size: 13.5px; min-height: 40px; padding: 0; }
-    .voce .reg { display: flex; align-items: center; gap: 18px; }
-    .voce .reg > div { flex: 1; min-width: 0; }
-    .voce .reg-t { font-size: 14.5px; color: #3A362F; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .voce .reg-t .mono { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #6B655C; margin-left: 2px; }
-    .voce .rec { flex-shrink: 0; width: 60px; height: 60px; border-radius: 50%; background: #A9522C; border: none; display: flex; align-items: center; justify-content: center; padding: 0; }
-    .voce .rec.in { box-shadow: 0 0 0 6px rgba(169, 82, 44, .16); }
-    .voce .pallino { width: 18px; height: 18px; border-radius: 50%; background: #F7F4EE; }
-    .voce .quadro { width: 17px; height: 17px; border-radius: 3px; background: #F7F4EE; }
-    .voce .reg .play { flex-shrink: 0; width: 60px; height: 60px; border-radius: 50%; border: 1.5px solid #3A362F; background: transparent; color: #1C1A17; display: flex; align-items: center; justify-content: center; padding: 0 0 0 3px; }
-    .voce .reg .play svg { width: 16px; height: 16px; }
-    .voce .live { width: 8px; height: 8px; border-radius: 50%; background: #A9522C; }
-    .voce .azioni-reg { display: flex; gap: 14px; margin-top: 6px; }
-    .voce .spunta { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.5; color: #1C1A17; padding: 8px 0; cursor: pointer; }
-    .voce .spunta input { margin: 4px 0 0; width: 17px; height: 17px; accent-color: #6E7331; flex-shrink: 0; }
-    .voce .negato { display: flex; gap: 12px; color: #A2331E; }
-    .voce .negato svg { flex-shrink: 0; margin-top: 3px; }
-    .voce .neg-t { font-size: 15px; font-weight: 600; color: #1C1A17; margin-top: 1px; }
-    .voce .negato p { font-size: 14px; line-height: 1.55; color: #3A362F; margin: 6px 0 12px; }
-
-    /* --- segnalazione --- */
-    .voce .segnala-apri { display: flex; margin-top: 6px; text-decoration: underline; text-underline-offset: 3px; }
-    .voce .segnala select, .voce .segnala textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid #DFD8CD; border-radius: 8px; background: #FCFAF5; font: inherit; font-size: 16px; color: #1C1A17; }
-
-    @media (max-width: 760px) {
-      .voce .voci { margin-left: 0; width: 100%; order: 3; }
-      .voce section li { gap: 2px 12px; }
-      .voce .dx { order: 2; }
-      .voce .paesi { order: 3; width: 100%; margin-left: 0; }
-      .voce .st { order: 4; width: 100%; margin-left: 0; justify-content: space-between; }
-      .voce .st + .dx { margin-left: auto; }
-      .voce .riga { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 16px 0; }
-      .voce .et { padding-top: 0; }
-      .voce .et i { display: inline; margin-left: 6px; }
-      .voce .invia { margin-left: 0; }
-      .voce .bottoni > * { width: 100%; }
-      .voce .invito p { flex-basis: 100%; }
-    }
-  </style>
-
   <script>
-    import { api, checkWord, errorMessage, initChrome, type Me } from '../../lib/traduci';
+    import { api, checkPhrase, checkWord, errorMessage, initChrome, MAX_FRASE, type Me } from '../../lib/traduci';
     import { tastoVoce } from '../../lib/ascolta';
-    import { registratore, VERSIONE_CONSENSO } from '../../lib/registra';
+    import { registratore, AUDIO_NON_VA, VERSIONE_CONSENSO } from '../../lib/registra';
     import { COLORE_LINGUA, NOME_LINGUA } from '../../lib/lingue';
+    import { bersagliDi, segnalazioni } from '../../lib/segnala';
     import { descriviCategoria, pezziEsempio } from '../../lib/categorie';
     import { campoComune, PAESE_DALL_ELENCO, type Comune } from '../../lib/comuni';
 
@@ -353,7 +136,11 @@ import { LINGUE } from '../../lib/lingue.ts';
       return b;
     }
 
-    const parola = new URLSearchParams(location.search).get('p')?.trim() ?? '';
+    const query = new URLSearchParams(location.search);
+    const frase = query.get('frase')?.trim() ?? '';          // l'id di una frase di tutti i giorni
+    const parola = query.get('p')?.trim() ?? '';
+    const indirizzo = frase ? '/voce/?frase=' + encodeURIComponent(frase) : '/voce/?p=' + encodeURIComponent(parola);
+    const controlla = frase ? checkPhrase : checkWord;
     let voci: Meaning[] = [];
     let mie: Mine[] = [];
     let me: Me | null = null;
@@ -387,7 +174,7 @@ import { LINGUE } from '../../lib/lingue.ts';
       }
       // I paesi che si ascoltano stanno già accanto al loro tasto.
       const muti = paesi.filter((p) => !voci.some((v) => v.place === p));
-      if (muti.length) li.append(el('span', 'paesi', muti.join(', ')));
+      if (muti.length) li.append(el('span', 'paesi', muti.join(', ') + (frase && !voci.length ? ', senza voce' : '')));
       if (mia) li.append(statoMia(mia));
       const dx = el('span', 'dx');
       dx.append(linguaTag(lingua, nome));
@@ -422,7 +209,7 @@ import { LINGUE } from '../../lib/lingue.ts';
           if (v.example) h.append(esempio(v.example));
           h.append(categoria(v));
           sez.append(h);
-        } else sez.append(el('h2', '', v.category));
+        } else if (!frase) sez.append(el('h2', '', v.category));
 
         // La stessa forma nella stessa lingua da più paesi sta in una riga sola.
         const righe = new Map<string, { f: Form; paesi: string[]; voci: Form['voices'] }>();
@@ -453,7 +240,7 @@ import { LINGUE } from '../../lib/lingue.ts';
     async function caricaMie() {
       if (!me) return;
       const r = await api<Mine[]>('/v1/me/proposals');
-      if (r.ok) mie = r.data.filter((p) => p.project === 'archivio' && p.status === 'pending' && voci.some((v) => v.unitId === p.unitId));
+      if (r.ok) mie = r.data.filter((p) => p.project === (frase ? 'frasi' : 'archivio') && p.status === 'pending' && voci.some((v) => v.unitId === p.unitId));
     }
 
     async function ritira(p: Mine) {
@@ -472,14 +259,14 @@ import { LINGUE } from '../../lib/lingue.ts';
     type Sotto = 'invito' | 'accedi' | 'modulo' | 'grazie';
     function mostra(cosa: Sotto) {
       if (cosa !== 'modulo') voce.azzera();      // il microfono non resta acceso a modulo chiuso
-      chiudiSegnala();
+      segnalazione.chiudi();
       for (const id of ['invito', 'accedi', 'modulo', 'grazie']) $(id).hidden = id !== cosa;
     }
 
     function apri() {
       if (!me?.profileComplete) {
-        // Dopo l'accesso si torna a questa parola, col modulo aperto.
-        const qui = '/voce/?p=' + encodeURIComponent(parola) + '&aggiungi=1';
+        // Dopo l'accesso si torna a questa pagina, col modulo aperto.
+        const qui = indirizzo + '&aggiungi=1';
         $<HTMLAnchorElement>('entra').href = '/entra/?next=' + encodeURIComponent(qui);
         mostra('accedi');
         $('accedi').focus({ preventScroll: true });
@@ -606,7 +393,7 @@ import { LINGUE } from '../../lib/lingue.ts';
       if (sua && !voce.consenso()) manca = true;
       if (!lingua) { errore('err-lingua', 'Scegli la lingua.'); manca = true; }
       if (!testo) { errore('err-forma', 'Scrivi come si dice.'); manca = true; }
-      else if (checkWord(testo).length) { errore('err-forma', errorMessage(checkWord(testo)[0], parola, testo, true)); manca = true; }
+      else if (controlla(testo).length) { errore('err-forma', spiega(controlla(testo)[0], testo)); manca = true; }
       if (manca || !unitId) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); return; }
 
       let r;
@@ -632,68 +419,28 @@ import { LINGUE } from '../../lib/lingue.ts';
       }
       if (r.status === 401 || r.data?.error === 'profile_incomplete') { me = null; apri(); return; }
       if (r.data?.error === 'invalid_audio') errore('err-voce', AUDIO_NON_VA[r.data.reason] ?? AUDIO_NON_VA.unreadable);
-      else if (r.data?.error === 'voice_limit') errore('err-voce', 'Per questa parola ci sono già tre voci da questo paese: puoi mandare solo la parola scritta.');
+      else if (r.data?.error === 'voice_limit') errore('err-voce', `Per questa ${frase ? 'frase' : 'parola'} ci sono già tre voci da questo paese: puoi mandare solo il testo scritto.`);
       else if (r.data?.error === 'consent_changed') errore('err-invio', 'Il testo del consenso è cambiato: ricarica la pagina.');
       else if (r.status === 409) errore('err-invio', 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.');
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
-      else if (r.status === 422) errore('err-forma', errorMessage(r.data?.errors?.[0] ?? '', parola, testo, true));
+      else if (r.status === 422) errore('err-forma', spiega(r.data?.errors?.[0] ?? '', testo));
       else errore('err-invio', 'Non sono riuscito a mandarla. Riprova fra poco.');
     }
 
-    const AUDIO_NON_VA: Record<string, string> = {
-      too_short: 'La registrazione è troppo corta: rifalla.',
-      too_long: 'La registrazione dura più di 15 secondi: rifalla più breve.',
-      too_big: 'La registrazione pesa troppo: rifalla più breve.',
-      unsupported_type: 'Questo browser registra in un formato che non leggiamo. Puoi mandare la sola parola scritta.',
-      unreadable: 'Non riesco a leggere la registrazione: rifalla.',
-      missing: 'Manca la registrazione: rifalla.',
-    };
+    const spiega = (codice: string, testo: string) => (frase && codice === 'too_long'
+      ? `Troppo lunga: al massimo ${MAX_FRASE} caratteri.` : errorMessage(codice, parola, testo, true));
+
 
     // ---- segnalazione ---------------------------------------------------------------------------
-    function bersagli() {
-      return voci.flatMap((v) => v.forms.flatMap((f) => {
-        const forma = `«${f.text}» · ${f.languageName}`;
-        return [
-          { proposalId: f.id, recordingId: null as string | null, nome: forma + (f.place ? ` · ${f.place}` : '') },
-          ...f.voices.map((s) => ({ proposalId: f.id, recordingId: s.id as string | null, nome: `Voce da ${s.place} · ${forma}` })),
-        ];
-      }));
-    }
-    function chiudiSegnala() {
-      $('segnala').hidden = true;
-      $('segnalata').hidden = true;
-      $('segnala-apri').setAttribute('aria-expanded', 'false');
-    }
-    $('segnala-apri').addEventListener('click', () => {
-      const select = $<HTMLSelectElement>('sg-cosa');
-      $<HTMLFormElement>('segnala').reset();
-      select.textContent = '';
-      bersagli().forEach((b, i) => select.add(new Option(b.nome, String(i))));
-      errore('err-segnala', '');
-      $('segnalata').hidden = true;
-      $('segnala').hidden = false;
-      $('segnala-apri').setAttribute('aria-expanded', 'true');
-      $('segnala-t').focus({ preventScroll: true });
-      $('segnala').scrollIntoView({ block: 'start' });
-    });
-    $('sg-annulla').addEventListener('click', () => { chiudiSegnala(); $('segnala-apri').focus(); });
-    $('segnala').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const b = bersagli()[Number($<HTMLSelectElement>('sg-cosa').value)];
-      const reason = document.querySelector<HTMLInputElement>('input[name=motivo]:checked')?.value;
-      if (!b || !reason) return errore('err-segnala', 'Scegli che cosa segnali e perché.');
-      const r = await api('/v1/reports', { body: { proposalId: b.proposalId, recordingId: b.recordingId, reason, note: $<HTMLTextAreaElement>('sg-nota').value.trim() || null } });
-      if (!r.ok) return errore('err-segnala', r.status === 429 ? 'Hai mandato molte segnalazioni: riprova fra un po\'.' : 'Non sono riuscito a mandarla. Riprova fra poco.');
-      chiudiSegnala();
-      $('segnalata').hidden = false;
-      $('segnalata').focus();
-    });
+    const bersagli = () => bersagliDi(voci.flatMap((v) => v.forms));
+    const segnalazione = segnalazioni(bersagli);
 
     // ---- avvio ----------------------------------------------------------------------------------
     async function carica() {
-      const r = parola ? await api<{ results: Meaning[] }>('/v1/word?it=' + encodeURIComponent(parola)) : null;
+      const da = frase ? '/v1/phrases/daily/' + encodeURIComponent(frase) : parola ? '/v1/word?it=' + encodeURIComponent(parola) : '';
+      const r = da ? await api<{ results: Meaning[] }>(da) : null;
       if (!r || r.status === 400 || r.status === 404) {
-        $('stato').textContent = 'Questa parola non è nell\'archivio.';
+        $('stato').textContent = frase ? 'Questa frase non c\'è più nell\'elenco.' : 'Questa parola non è nell\'archivio.';
         return;
       }
       if (!r.ok || !r.data) {
@@ -704,16 +451,31 @@ import { LINGUE } from '../../lib/lingue.ts';
       document.title = `${voci[0].italian} · Limbas`;
       $('lemma').textContent = voci[0].italian;
       $('lemma').hidden = false;
+      if (frase) comeFrase(voci[0].category);
       elenco();                       // le forme approvate si vedono subito; ciò che è «mio» arriva dopo
       $('stato').hidden = true;
-      $('vai').hidden = false;
+      $('vai').hidden = !!frase;
 
       me = await initChrome();
       await caricaMie();
       elenco();
       mostra('invito');
       $('segnala-apri').hidden = !(me?.profileComplete && bersagli().length);
-      if (new URLSearchParams(location.search).has('aggiungi')) apri();
+      if (query.has('aggiungi')) apri();
+    }
+
+    /** Le parole in più e in meno di una frase: ritorno alla situazione, occhiello, testi del modulo. */
+    function comeFrase(situazione: string) {
+      document.querySelector('.voce')!.classList.add('frase');
+      const torna = $<HTMLAnchorElement>('torna');
+      torna.textContent = `← Frasi di tutti i giorni · ${situazione}`;
+      torna.href = '/frasi/?tipo=frasi&situazione=' + encodeURIComponent(situazione);
+      $('tipo-frase').textContent = `Frase di tutti i giorni · ${situazione}`;
+      $('tipo-frase').hidden = false;
+      forma.maxLength = MAX_FRASE;
+      $('accedi').querySelector('p')!.textContent = 'Per aggiungere come si dice entra con il tuo account. Ti mandiamo un link per email, niente password. Guardare e ascoltare resta libero per tutti.';
+      $('v-vuota').querySelector('.nota')!.textContent = 'Solo insieme al testo scritto: non si manda la voce da sola.';
+      $('v-pronta').querySelector('.reg-t')!.textContent = 'Tocca e di\' la frase una volta, con calma.';
     }
     carica();
   </script>

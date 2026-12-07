@@ -1,0 +1,288 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// «Aggiungi un proverbio o un modo di dire»: il modulo delle parole, con in più cos'è, significato e da dove viene.
+// Mockup: docs/Da fare/2026-12-07-frasari/mockup (6 e 7). Con ?come=<id> è «come si dice da te» di uno già pubblicato.
+// Da un libro, un giornale o un sito si manda solo se si sa di poterlo copiare: lo controlla anche il server.
+// Testi di licenza e consenso: BOZZA da approvare.
+import Base from '../../../layouts/Base.astro';
+import RigheVoce from '../../../components/RigheVoce.astro';
+import { LINGUE } from '../../../lib/lingue.ts';
+import '../../../styles/voce.css';
+
+const FONTI = [
+  ['heard', 'L\'ho sentito in famiglia o in paese', 'Quello che si dice a voce è di tutti: scrivilo come lo dici tu.'],
+  ['book', 'L\'ho letto in un libro, un giornale o un sito', 'Quello che è stampato ha un autore: ti chiediamo da dove viene.'],
+];
+const COPIARE = [
+  ['free', 'Sì, è libero', 'L\'autore è morto da più di 70 anni, oppure il libro dice che si può copiare (per esempio con una licenza Creative Commons).'],
+  ['permission', 'Sì, ho il permesso scritto', 'Di chi ha i diritti: l\'autore o l\'editore. Un curatore ti chiederà di mandarne una copia.'],
+  ['unknown', 'Non lo so', ''],
+];
+---
+<Base title="Aggiungi un proverbio o un modo di dire" active="frasi" demo={false}>
+  <div class="wrap voce aggiungi">
+    <a class="torna" id="torna" href="/frasi/">← Frasi e proverbi</a>
+    <h1>Aggiungi un proverbio o un modo di dire</h1>
+    <p class="sotto">Quello che si dice da te, scritto come lo dici. Se vuoi, con la voce.</p>
+    <p class="stato" id="stato" role="status">Carico…</p>
+    <p class="nota come" id="come" hidden></p>
+
+    <div class="invito" id="accedi" hidden>
+      <p>Per aggiungere un proverbio o un modo di dire entra con il tuo account. Ti mandiamo un link per email, niente password. Leggere e ascoltare resta libero per tutti.</p>
+      <a class="primario" id="entra">Entra per aggiungere →</a>
+    </div>
+
+    <form id="modulo" novalidate hidden>
+      <section class="modulo">
+        <div class="riga" role="radiogroup" aria-labelledby="et-cosa">
+          <div class="et" id="et-cosa">Cos'è</div>
+          <div class="ctl">
+            <div class="chips">
+              <label class="chip" style="--c:#3A362F"><input type="radio" name="tipo" value="proverb" checked /><span>Proverbio</span></label>
+              <label class="chip" style="--c:#3A362F"><input type="radio" name="tipo" value="idiom" /><span>Modo di dire</span></label>
+            </div>
+            <p class="nota">Un proverbio insegna qualcosa («chi va piano…»); un modo di dire è un'espressione che non si capisce parola per parola.</p>
+          </div>
+        </div>
+
+        <div class="riga">
+          <label class="et" for="paese">Paese</label>
+          <div class="ctl">
+            <div class="cerca" id="cerca-paese">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+              <input id="paese" role="combobox" aria-expanded="false" aria-controls="lista-paesi" aria-autocomplete="list" aria-describedby="nota-paese err-paese" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Cerca il comune" />
+            </div>
+            <ul class="cerca-lista" id="lista-paesi" role="listbox" aria-label="Comuni" hidden></ul>
+            <p class="errore" id="err-paese" role="alert" hidden></p>
+            <p class="nota" id="nota-paese">Dove si dice così. Scegli dall'elenco dei comuni: serve per la voce.</p>
+          </div>
+        </div>
+
+        <div class="riga" role="radiogroup" aria-labelledby="et-lingua">
+          <div class="et" id="et-lingua">Lingua</div>
+          <div class="ctl">
+            <div class="chips">
+              {LINGUE.map((l) => (
+                <label class="chip" style={`--c:${l.colore}`}><input type="radio" name="lingua" value={l.code} /><span>{l.nome}</span></label>
+              ))}
+            </div>
+            <p class="errore" id="err-lingua" role="alert" hidden></p>
+            <p class="nota" id="nota-lingua" aria-live="polite">Scegli la lingua in cui lo dici. Se scegli prima il paese, te la proponiamo noi.</p>
+          </div>
+        </div>
+
+        <div class="riga">
+          <label class="et" for="forma">Come si dice</label>
+          <div class="ctl">
+            <input class="forma" id="forma" maxlength="300" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="nota-forma err-forma" placeholder="scrivi come lo dici tu" />
+            <p class="errore" id="err-forma" role="alert" hidden></p>
+            <p class="nota" id="nota-forma">Scrivilo come lo dici tu: non serve l'ortografia ufficiale.</p>
+          </div>
+        </div>
+
+        <div class="riga">
+          <label class="et" for="lettera">Parola per parola <i>facoltativo</i></label>
+          <div class="ctl"><input class="riga-t" id="lettera" maxlength="300" autocomplete="off" placeholder="La traduzione letterale, in italiano" /></div>
+        </div>
+
+        <div class="riga">
+          <label class="et" for="significato">Cosa vuol dire</label>
+          <div class="ctl">
+            <textarea class="area-t" id="significato" maxlength="500" rows="3" aria-describedby="nota-significato err-significato"></textarea>
+            <p class="errore" id="err-significato" role="alert" hidden></p>
+            <p class="nota" id="nota-significato">Che cosa significa, e quando lo si dice.</p>
+          </div>
+        </div>
+
+        <div class="riga" role="group" aria-labelledby="et-fonte">
+          <div class="et" id="et-fonte">Da dove viene</div>
+          <div class="ctl">
+            <div class="sig" role="radiogroup" aria-labelledby="et-fonte">
+              {FONTI.map(([v, t, s], i) => (
+                <label><input type="radio" name="fonte" value={v} checked={i === 0} /><span>{t}<small>{s}</small></span></label>
+              ))}
+            </div>
+            <div id="libro" hidden>
+              <div class="libro">
+                <label>Titolo<input class="riga-t" id="l-titolo" maxlength="200" /></label>
+                <label>Autore<input class="riga-t" id="l-autore" maxlength="200" /></label>
+                <label>Anno<input class="riga-t" id="l-anno" maxlength="20" inputmode="numeric" /></label>
+                <label>Pagina<input class="riga-t" id="l-pagina" maxlength="20" /></label>
+              </div>
+              <p class="errore" id="err-libro" role="alert" hidden></p>
+              <p class="chiede" id="chiede">Si può copiare?</p>
+              <div class="sig" role="radiogroup" aria-labelledby="chiede">
+                {COPIARE.map(([v, t, s]) => (
+                  <label><input type="radio" name="copiare" value={v} /><span>{t}{s && <small>{s}</small>}</span></label>
+                ))}
+              </div>
+              <div class="attenzione" id="non-si-puo" role="alert" hidden>
+                Allora per ora non possiamo metterlo: copiare da un libro senza permesso non si può, nemmeno un proverbio.
+                Se lo hai sentito dire anche a voce, in famiglia o in paese, scegli la prima risposta qui sopra e scrivilo come lo dici tu.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <RigheVoce vuota="Solo insieme al testo scritto. Se lo sa dire un nonno o una nonna, registra la sua voce: chiedigli prima se è d'accordo." cosa="la frase" scritto="il testo scritto" />
+      </section>
+
+      <div class="invia">
+        <p class="errore" id="err-invio" role="alert" hidden></p>
+        <div class="bottoni">
+          <button type="submit" class="primario" id="manda" aria-describedby="perche-no">Manda la proposta</button>
+          <a class="neutro" id="annulla" href="/frasi/">Annulla</a>
+        </div>
+        <p class="nota" id="perche-no" hidden>Per mandarlo serve sapere se si può copiare.</p>
+        <p class="nota">Compare solo dopo che un curatore l'ha controllato. Licenza dei testi e delle voci aggiunti: CC BY-SA 4.0.</p>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    import { api, checkPhrase, initChrome, MAX_FRASE } from '../../../lib/traduci';
+    import { $ } from '../../../lib/staff';
+    import { registratore, AUDIO_NON_VA, VERSIONE_CONSENSO } from '../../../lib/registra';
+    import { campoComune, type Comune } from '../../../lib/comuni';
+    import { indirizzoDetto, type Detto } from '../../../lib/frasi';
+
+    const come = new URLSearchParams(location.search).get('come') ?? '';
+    const scelto = (nome: string) => document.querySelector<HTMLInputElement>(`input[name=${nome}]:checked`)?.value ?? '';
+    const valore = (id: string) => $<HTMLInputElement>(id).value.trim();
+    const radioLingua = [...document.querySelectorAll<HTMLInputElement>('input[name=lingua]')];
+    let daPaese = true;        // la lingua la propone il paese finché non la sceglie la persona
+    let stessoDi = '';
+
+    const errore = (id: string, testo: string) => {
+      $(id).textContent = testo;
+      $(id).hidden = !testo;
+      if (id === 'err-paese') { $('nota-paese').hidden = !!testo; $('cerca-paese').classList.toggle('err', !!testo); }
+    };
+
+    function proponiLingua() {
+      if (!daPaese) return;
+      const c = campoPaese.scritto();
+      for (const r of radioLingua) r.checked = r.value === c?.language;
+      $('nota-lingua').textContent = c?.language
+        ? `Proposta dal paese (${c.name}). Cambiala se da te si parla un'altra lingua.`
+        : 'Scegli la lingua in cui lo dici. Se scegli prima il paese, te la proponiamo noi.';
+    }
+    for (const r of radioLingua) r.addEventListener('change', () => { daPaese = false; $('nota-lingua').textContent = ''; errore('err-lingua', ''); });
+
+    const campoPaese = campoComune({
+      input: $<HTMLInputElement>('paese'),
+      lista: $('lista-paesi'),
+      cambiato: () => { errore('err-paese', ''); proponiLingua(); },
+      guasto: (t) => errore('err-paese', t),
+    });
+
+    /** Da uno scritto senza un «sì» a «si può copiare» il tasto resta spento. */
+    let invio = false;
+    function fonte() {
+      const libro = scelto('fonte') === 'book';
+      const copia = scelto('copiare');
+      const fermo = libro && copia !== 'free' && copia !== 'permission';
+      $('libro').hidden = !libro;
+      $('non-si-puo').hidden = !(libro && copia === 'unknown');
+      $('perche-no').hidden = !(fermo && copia !== 'unknown');
+      $<HTMLButtonElement>('manda').disabled = fermo || invio;
+    }
+    document.querySelectorAll('input[name=fonte], input[name=copiare]').forEach((r) => r.addEventListener('change', fonte));
+
+    const voce = registratore(() => errore('err-voce', ''));
+    for (const [campo, err] of [['forma', 'err-forma'], ['significato', 'err-significato'], ['l-titolo', 'err-libro']])
+      $(campo).addEventListener('input', () => errore(err, ''));
+
+    $('modulo').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (invio || $<HTMLButtonElement>('manda').disabled) return;
+      invio = true;
+      fonte();
+      try { await manda(); }
+      finally { invio = false; fonte(); }
+    });
+
+    async function manda() {
+      for (const id of ['err-paese', 'err-lingua', 'err-forma', 'err-significato', 'err-libro', 'err-voce', 'err-invio']) errore(id, '');
+      const lingua = scelto('lingua');
+      const testo = valore('forma');
+      const comune = await campoPaese.leggi();
+      const sua = voce.voce();
+      const libro = scelto('fonte') === 'book';
+      let manca = false;
+      const segna = (id: string, t: string) => { errore(id, t); manca = true; };
+      if (!comune) segna('err-paese', comune === null ? 'Scegli il paese.' : 'Scegli il paese dall\'elenco.');
+      if (!lingua) segna('err-lingua', 'Scegli la lingua.');
+      const guasto = checkPhrase(testo)[0];
+      if (guasto) segna('err-forma', guasto === 'empty' ? 'Scrivi come si dice.' : guasto === 'too_long' ? `Al massimo ${MAX_FRASE} caratteri.` : 'Non vanno i segni < > { } né gli a capo.');
+      if (!valore('significato')) segna('err-significato', 'Scrivi che cosa vuol dire.');
+      if (libro && !valore('l-titolo')) segna('err-libro', 'Scrivi almeno il titolo.');
+      if (voce.stato() === 'registra') segna('err-voce', 'Ferma la registrazione prima di mandare.');
+      if (sua && !voce.consenso()) manca = true;
+      if (manca) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); return; }
+
+      const dati = new FormData();
+      dati.set('kind', scelto('tipo'));
+      dati.set('comune', (comune as Comune).name);
+      dati.set('language', lingua);
+      dati.set('text', testo);
+      dati.set('literal', valore('lettera'));
+      dati.set('meaning', valore('significato'));
+      dati.set('source', scelto('fonte'));
+      if (libro) {
+        dati.set('copy', scelto('copiare'));
+        for (const [nome, id] of [['title', 'l-titolo'], ['author', 'l-autore'], ['year', 'l-anno'], ['page', 'l-pagina']]) dati.set(nome, valore(id));
+      }
+      if (stessoDi) dati.set('sameAs', stessoDi);
+      if (sua) {
+        dati.set('speaker', sua.chi);
+        dati.set('adult', 'true');
+        if (sua.chi === 'other') dati.set('agreed', 'true');
+        dati.set('consentVersion', VERSIONE_CONSENSO);
+        dati.set('audio', sua.blob, 'voce');
+      }
+      const r = await api<any>('/v1/sayings', { body: dati });
+      if (r.ok) { location.href = indirizzoDetto(r.data.id) + '&mandata=1'; return; }
+      if (r.status === 401 || r.data?.error === 'profile_incomplete') return accedi();
+      if (r.data?.error === 'invalid_audio') errore('err-voce', AUDIO_NON_VA[r.data.reason] ?? AUDIO_NON_VA.unreadable);
+      else if (r.data?.error === 'consent_changed') errore('err-invio', 'Il testo del consenso è cambiato: ricarica la pagina.');
+      else if (r.data?.error === 'already_proposed') errore('err-invio', 'Lo hai già mandato per questo paese: sta aspettando un curatore.');
+      else if (r.data?.error === 'language_closed') errore('err-lingua', 'Per questa lingua le proposte non sono aperte.');
+      else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
+      else if (r.status === 422) errore('err-invio', 'Qualcosa non va nei testi: non vanno i segni < >. Controlla e riprova.');
+      else errore('err-invio', 'Non sono riuscito a mandarlo. Riprova fra poco.');
+    }
+
+    function accedi() {
+      $<HTMLAnchorElement>('entra').href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search);
+      $('modulo').hidden = true;
+      $('accedi').hidden = false;
+    }
+
+    /** «Come si dice da te»: cos'è e significato arrivano da quello che si stava leggendo. */
+    async function daUnAltro() {
+      const r = await api<{ status: string; saying: Detto }>('/v1/phrases/saying/' + encodeURIComponent(come));
+      if (!r.ok || r.data.status !== 'approved') return;
+      const d = r.data.saying;
+      stessoDi = d.id;
+      document.querySelector<HTMLInputElement>(`input[name=tipo][value=${d.kind}]`)!.checked = true;
+      $<HTMLTextAreaElement>('significato').value = d.meaning;
+      $('come').textContent = `Stai aggiungendo come si dice da te «${d.meaning}». Se il curatore conferma che è lo stesso, comparirà accanto in «Lo stesso, altrove».`;
+      $('come').hidden = false;
+      for (const id of ['torna', 'annulla']) $<HTMLAnchorElement>(id).href = indirizzoDetto(d.id);
+    }
+
+    async function avvia() {
+      fonte();
+      const me = await initChrome();
+      if (!me?.profileComplete) accedi();
+      else {
+        if (come) await daUnAltro();
+        $('modulo').hidden = false;
+        void campoPaese.carica();
+      }
+      $('stato').hidden = true;
+    }
+    avvia();
+  </script>
+</Base>

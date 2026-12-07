@@ -1,0 +1,154 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Pagina di una parola e moduli a righe piatte (anche «Aggiungi un proverbio»). Mockup approvato «Aggiungi come si dice». */
+.voce { padding-top: 40px; padding-bottom: 90px; --serif: 'Bodoni Moda', Didot, Georgia, serif; }
+.voce .torna { font-size: 14px; color: #6B655C; display: inline-flex; align-items: center; min-height: 44px; }
+.voce .stato { font-size: 16px; color: #3A362F; }
+.voce h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(44px, 7vw, 72px); line-height: 1.05; margin: 18px 0 8px; overflow-wrap: anywhere; }
+.voce button { font-family: inherit; cursor: pointer; }
+.voce :focus-visible { outline: 2px solid #A9522C; outline-offset: 2px; }
+.voce [tabindex="-1"]:focus { outline: none; }
+
+/* --- elenco delle forme, per significato --- */
+.voce section > h2 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: #6B655C; margin: 22px 0 10px; }
+.voce section > h2.esempi { font-family: inherit; font-style: normal; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 26px 0 10px; }
+.voce .es { font-family: var(--serif); font-style: italic; font-size: 21px; color: #3A362F; }
+.voce .es em { font-synthesis: style; font-weight: 600; color: #1C1A17; background: linear-gradient(transparent 62%, #EAD9B8 62%); }
+.voce .cat { font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif; font-style: normal; font-size: 13px; color: #9A9184; letter-spacing: .02em; }
+.voce section ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid #DFD8CD; }
+.voce section li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 14px 0; border-bottom: 1px solid #DFD8CD; min-height: 67px; }
+.voce section li > b { font-family: var(--serif); font-weight: 600; font-size: 26px; color: var(--c); overflow-wrap: anywhere; min-width: 0; }
+.voce .paesi { font-size: 14px; color: #3A362F; margin-left: 10px; }
+.voce .dx { margin-left: auto; display: flex; align-items: center; }
+.voce .lng { display: inline-flex; align-items: center; gap: 7px; font-size: 14.5px; color: #3A362F; white-space: nowrap; }
+.voce .pal { width: 9px; height: 9px; border-radius: 50%; background: var(--l); flex-shrink: 0; }
+.voce li.mia > b, .voce li.mia .lng, .voce li.mia .paesi { color: #9A9184; }
+.voce .st { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+.voce .st + .dx { margin-left: 18px; }
+.voce .attesa { font-size: 13.5px; color: #9A9184; }
+.voce .ritira, .voce .rosso { background: none; border: 0; padding: 0 4px; min-height: 44px; font-size: 14px; color: #A2331E; }
+.voce .rosso { font-weight: 600; }
+.voce .conferma { font-size: 14px; color: #3A362F; display: inline-flex; gap: 4px 14px; align-items: center; flex-wrap: wrap; }
+.voce .manca { font-size: 15px; color: #6B655C; margin: 0; }
+.voce .vai { font-weight: 600; display: flex; width: fit-content; align-items: center; min-height: 44px; margin-top: 22px; }
+
+/* --- invito, accesso, grazie --- */
+.voce .invito { padding: 22px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.voce .invito p { flex: 1 1 420px; margin: 0; font-size: 15px; line-height: 1.55; color: #3A362F; max-width: 620px; }
+.voce .agg { font-size: 16px; font-weight: 600; color: #A9522C; background: none; border: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; }
+.voce .primario { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border: 0; border-radius: 8px; background: #A9522C; color: #F7F4EE; font-weight: 600; font-size: 14.5px; }
+.voce .primario:hover { background: #7E3B1E; color: #F7F4EE; }
+.voce .primario:disabled { opacity: .6; cursor: default; }
+.voce .neutro { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 6px; background: none; border: 0; color: #6B655C; font-size: 14.5px; }
+.voce .grazie { display: flex; gap: 14px; padding: 24px 0 0; max-width: 640px; }
+.voce .ok { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; background: #6E7331; color: #F7F4EE; display: flex; align-items: center; justify-content: center; margin-top: -3px; }
+.voce .grazie-t { font-size: 16px; font-weight: 600; }
+.voce .grazie p { font-size: 14.5px; line-height: 1.55; color: #3A362F; margin: 6px 0 4px; }
+.voce .grazie p.nota-cur { font-size: 13px; color: #6B655C; margin: 2px 0 6px; }
+
+/* --- modulo a righe piatte --- */
+.voce .modulo { margin-top: 34px; scroll-margin-top: 90px; }
+.voce .modulo > h2 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: #6B655C; margin: 0; padding-bottom: 10px; border-bottom: 1px solid #DFD8CD; }
+.voce .riga { display: grid; grid-template-columns: 200px minmax(0, 560px); gap: 8px 32px; margin: 0; padding: 18px 0; border: 0; border-bottom: 1px solid #E4DED4; min-width: 0; }
+/* Nei due campi di testo il fuoco si vede dalla riga sotto, che cambia colore (e si ispessisce). */
+.voce .cerca input:focus-visible, .voce .forma:focus-visible { outline: none; }
+.voce .forma:focus-visible { border-bottom-color: #A9522C; box-shadow: 0 1px 0 #A9522C; }
+.voce .et { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #6B655C; padding-top: 12px; align-self: start; }
+.voce .et i { font-style: normal; text-transform: none; letter-spacing: 0; color: #9A9184; font-size: 12px; display: block; margin-top: 3px; }
+.voce .ctl { min-width: 0; }
+.voce .nota { font-size: 12.5px; color: #9A9184; line-height: 1.5; margin: 8px 0 0; }
+.voce .errore { font-size: 13px; color: #A2331E; line-height: 1.5; margin: 8px 0 0; }
+.voce .sig { display: flex; flex-direction: column; border-top: 1px solid #E4DED4; }
+.voce .sig label { display: flex; gap: 12px; align-items: flex-start; padding: 12px 4px; border-bottom: 1px solid #E4DED4; cursor: pointer; }
+.voce .sig label:has(input:checked) { background: #EFE9DE; }
+.voce .sig input { appearance: none; margin: 6px 0 0; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #9A9184; flex-shrink: 0; background: #F7F4EE; cursor: pointer; }
+.voce .sig input:checked { border: 5px solid #6E7331; }
+.voce .sig label > span { display: flex; flex-direction: column; gap: 2px; }
+.voce .sig .es { font-size: 19px; }
+.voce .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.voce .chip { position: relative; display: inline-flex; cursor: pointer; }
+.voce .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.voce .chip span { display: inline-flex; align-items: center; padding: 9px 15px; min-height: 40px; border-radius: 999px; font-size: 13.5px; border: 1.5px solid var(--c); color: #3A362F; }
+.voce .chip input:checked + span { background: var(--c); color: #F7F4EE; }
+.voce .chip input:focus-visible + span { outline: 2px solid #1C1A17; outline-offset: 2px; }
+.voce .forma { width: 100%; border: none; border-bottom: 1.5px solid #1C1A17; border-radius: 0; background: transparent; font-family: var(--serif); font-style: italic; font-size: 24px; padding: 4px 0 10px; color: #1C1A17; }
+.voce .cerca { display: flex; align-items: center; gap: 10px; border-bottom: 1.5px solid #1C1A17; color: #6B655C; }
+.voce .cerca.err { border-bottom-color: #A2331E; }
+.voce .cerca:focus-within { border-bottom-color: #A9522C; box-shadow: 0 1px 0 #A9522C; }
+.voce .cerca input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit; font-size: 16px; padding: 10px 0; color: #1C1A17; }
+.voce .cerca-lista { list-style: none; margin: 0; padding: 0; }
+.voce .cerca-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 46px; padding: 4px; border-bottom: 1px solid #E4DED4; font-size: 15px; color: #3A362F; cursor: pointer; }
+.voce .cerca-lista li[aria-selected="true"], .voce .cerca-lista li:hover { background: #EFE9DE; }
+.voce .cerca-lista b { font-weight: 600; color: #1C1A17; }
+.voce .cerca-lista small { color: #9A9184; font-size: 12.5px; }
+.voce .cerca-lista .lng { font-size: 13px; color: #6B655C; }
+.voce .invia { padding: 22px 0 0; margin-left: 232px; max-width: 560px; }
+.voce .invia .errore { margin: 0 0 12px; }
+.voce .bottoni { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+
+/* --- voci e registrazione --- */
+.voce li.mia button.ascolta { color: #9A9184; }
+.voce .contorno { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1.5px solid #CFC7B9; background: transparent; color: #1C1A17; font-size: 14px; }
+.voce .neutro.piccolo { font-size: 13.5px; min-height: 40px; padding: 0; }
+.voce .reg { display: flex; align-items: center; gap: 18px; }
+.voce .reg > div { flex: 1; min-width: 0; }
+.voce .reg-t { font-size: 14.5px; color: #3A362F; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.voce .reg-t .mono { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #6B655C; margin-left: 2px; }
+.voce .rec { flex-shrink: 0; width: 60px; height: 60px; border-radius: 50%; background: #A9522C; border: none; display: flex; align-items: center; justify-content: center; padding: 0; }
+.voce .rec.in { box-shadow: 0 0 0 6px rgba(169, 82, 44, .16); }
+.voce .pallino { width: 18px; height: 18px; border-radius: 50%; background: #F7F4EE; }
+.voce .quadro { width: 17px; height: 17px; border-radius: 3px; background: #F7F4EE; }
+.voce .reg .play { flex-shrink: 0; width: 60px; height: 60px; border-radius: 50%; border: 1.5px solid #3A362F; background: transparent; color: #1C1A17; display: flex; align-items: center; justify-content: center; padding: 0 0 0 3px; }
+.voce .reg .play svg { width: 16px; height: 16px; }
+.voce .live { width: 8px; height: 8px; border-radius: 50%; background: #A9522C; }
+.voce .azioni-reg { display: flex; gap: 14px; margin-top: 6px; }
+.voce .spunta { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.5; color: #1C1A17; padding: 8px 0; cursor: pointer; }
+.voce .spunta input { margin: 4px 0 0; width: 17px; height: 17px; accent-color: #6E7331; flex-shrink: 0; }
+.voce .negato { display: flex; gap: 12px; color: #A2331E; }
+.voce .negato svg { flex-shrink: 0; margin-top: 3px; }
+.voce .neg-t { font-size: 15px; font-weight: 600; color: #1C1A17; margin-top: 1px; }
+.voce .negato p { font-size: 14px; line-height: 1.55; color: #3A362F; margin: 6px 0 12px; }
+
+/* --- segnalazione --- */
+.voce .segnala-apri { display: flex; margin-top: 6px; text-decoration: underline; text-underline-offset: 3px; }
+.voce .segnala select, .voce .segnala textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid #DFD8CD; border-radius: 8px; background: #FCFAF5; font: inherit; font-size: 16px; color: #1C1A17; }
+
+@media (max-width: 760px) {
+  .voce .voci { margin-left: 0; width: 100%; order: 3; }
+  .voce section li { gap: 2px 12px; }
+  .voce .dx { order: 2; }
+  .voce .paesi { order: 3; width: 100%; margin-left: 0; }
+  .voce .st { order: 4; width: 100%; margin-left: 0; justify-content: space-between; }
+  .voce .st + .dx { margin-left: auto; }
+  .voce .riga { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 16px 0; }
+  .voce .et { padding-top: 0; }
+  .voce .et i { display: inline; margin-left: 6px; }
+  .voce .invia { margin-left: 0; }
+  .voce .bottoni > * { width: 100%; }
+  .voce .invito p { flex-basis: 100%; }
+}
+
+/* --- una frase di tutti i giorni (mockup «Frasi e proverbi») --- */
+.voce .tipo-t { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #9A9184; margin-top: 18px; }
+.voce.frase h1 { font-size: clamp(40px, 5vw, 60px); margin: 12px 0 22px; }
+.voce.frase section li > b { font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-weight: 400; font-size: 17px; }
+/* la segnalazione dentro la pagina di un modo di dire, già dentro un .wrap */
+.voce.voce-dentro { padding: 0; }
+
+/* --- «Aggiungi un proverbio o un modo di dire» (mockup «Frasi e proverbi», 6 e 7) --- */
+.voce.aggiungi h1 { font-size: clamp(34px, 4vw, 46px); line-height: 1.05; margin: 8px 0 10px; }
+.voce.aggiungi .sotto { font-size: 16px; line-height: 1.6; color: #6B655C; margin: 0; max-width: 660px; }
+.voce.aggiungi .modulo { margin-top: 26px; }
+.voce.aggiungi .modulo > .riga:first-child { border-top: 1px solid #DFD8CD; }
+.voce .riga-t { width: 100%; border: 0; border-bottom: 1.5px solid #1C1A17; border-radius: 0; background: transparent; font: inherit; font-size: 16px; padding: 10px 0; color: #1C1A17; }
+.voce .riga-t::placeholder { color: #9A9184; }
+.voce .area-t { display: block; width: 100%; min-height: 92px; border: 1.5px solid #DFD8CD; border-radius: 8px; background: #FCFAF5; font: inherit; font-size: 16px; line-height: 1.55; padding: 12px 14px; color: #1C1A17; resize: vertical; }
+.voce .sig label > span > small { font-size: 13px; color: #6B655C; line-height: 1.5; }
+.voce.aggiungi .sig label > span { font-size: 15px; line-height: 1.45; color: #1C1A17; }
+.voce .libro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 24px; margin: 14px 0 16px; }
+.voce .libro label { display: flex; flex-direction: column; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #6B655C; }
+.voce .libro .riga-t { text-transform: none; letter-spacing: 0; }
+.voce .chiede { font-size: 15px; font-weight: 600; margin: 6px 0 8px; }
+.voce .attenzione { margin-top: 12px; padding: 12px 14px; border-left: 3px solid #8A6520; background: #FCFAF5; font-size: 14px; line-height: 1.55; color: #3A362F; }
+.voce.aggiungi .primario:disabled { opacity: 1; background: #DFD8CD; color: #9A9184; }
+.voce.aggiungi .nota.come { font-size: 14px; color: #3A362F; margin-top: 14px; max-width: 660px; }
+@media (max-width: 760px) { .voce .libro { grid-template-columns: minmax(0, 1fr); } }

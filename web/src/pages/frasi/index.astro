@@ -1,0 +1,336 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// «Frasi e proverbi»: modi di dire, proverbi e frasi di tutti i giorni. Mockup: docs/Da fare/2026-12-07-frasari/mockup.
+// Una lettura sola (GET /api/v1/phrases): schede, ricerca e filtri li fa la pagina, e stanno nell'indirizzo.
+// «Aggiungi una frase» e «Togli» li vedono solo curatori e amministratore: l'elenco delle frasi italiane è loro.
+import Base from '../../layouts/Base.astro';
+import '../../styles/frasi.css';
+---
+<Base title="Frasi e proverbi" active="frasi" demo={false}>
+  <div class="wrap frasi">
+    <h1 class="tit">Frasi e proverbi</h1>
+    <p class="sotto">Modi di dire, proverbi e frasi di tutti i giorni, paese per paese. Si leggono e si ascoltano dalla voce di chi li dice.</p>
+    <form class="cerca-f" role="search" id="cerca">
+      <input type="search" id="q" placeholder="Cerca, in sardo o in italiano" aria-label="Cerca" maxlength="60" autocomplete="off" />
+      <button type="submit" aria-label="Cerca"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    </form>
+    <nav class="schede" aria-label="Tipo" id="schede"></nav>
+    <div class="sit" id="sit" hidden></div>
+    <div class="filtri" id="filtri" hidden>
+      <span>Lingua <span class="scelta-f"><span class="pal" id="pal-lingua" hidden></span><select id="f-lingua" aria-label="Lingua"></select><button type="button" class="togli" id="x-lingua" aria-label="Togli la lingua" hidden>×</button></span></span>
+      <span>Paese <span class="scelta-f"><select id="f-paese" aria-label="Paese"></select><button type="button" class="togli" id="x-paese" aria-label="Togli il paese" hidden>×</button></span></span>
+      <label><input type="checkbox" id="f-voce" /> Solo con la voce</label>
+      <span class="conta" id="conta" role="status"></span>
+    </div>
+    <p class="stato" id="stato" role="status">Carico…</p>
+    <div id="elenco"></div>
+    <button type="button" class="altre" id="altre" hidden>Mostra altri 20</button>
+
+    <div class="invito" id="invito-detti" hidden>
+      <p id="invito-detti-t">Da te si dice un proverbio che qui non c'è? Aggiungilo, con il tuo paese. Se lo sa dire un nonno o una nonna, registra la sua voce.</p>
+      <a class="agg" href="/frasi/aggiungi/">+ Aggiungi un proverbio o un modo di dire</a>
+    </div>
+    <div class="invito" id="invito-frasi" hidden>
+      <p>Le frasi di tutti i giorni partono dall'italiano, come le parole: si aggiunge come si dicono da te, con la voce.</p>
+      <button type="button" class="agg" id="apri-frase" hidden aria-expanded="false" aria-controls="nuova-frase">+ Aggiungi una frase</button>
+    </div>
+    <form class="aggiungi-frase" id="nuova-frase" novalidate hidden>
+      <label>La frase in italiano<input id="n-frase" maxlength="300" autocomplete="off" /></label>
+      <label>Situazione<input id="n-situazione" maxlength="40" list="situazioni" autocomplete="off" /></label>
+      <datalist id="situazioni"></datalist>
+      <button type="submit" class="primario">Aggiungi</button>
+      <p class="errore" id="n-errore" role="alert" hidden></p>
+    </form>
+  </div>
+
+  <script>
+    import { api, getMe } from '../../lib/traduci';
+    import { $, mk, bottone, linguaTag, nomeLingua } from '../../lib/staff';
+    import { LINGUE } from '../../lib/lingue';
+    import { tastoVoce } from '../../lib/ascolta';
+    import {
+      TIPO, SITUAZIONI, colore, indirizzoDetto, indirizzoFrase, piega, voci, paesi,
+      type Detto, type Forma, type FraseGiorno,
+    } from '../../lib/frasi';
+
+    const PASSO = 20;
+    const SCHEDE = [['tutti', 'Tutti'], ['modi', 'Modi di dire'], ['proverbi', 'Proverbi'], ['frasi', 'Frasi di tutti i giorni']] as const;
+    type Scheda = (typeof SCHEDE)[number][0];
+
+    const url = new URLSearchParams(location.search);
+    const stato = {
+      tipo: (SCHEDE.some(([k]) => k === url.get('tipo')) ? url.get('tipo') : 'tutti') as Scheda,
+      q: url.get('q') ?? '',
+      lingua: url.get('lingua') ?? '',
+      paese: url.get('paese') ?? '',
+      voce: url.get('voce') === '1',
+      situazione: url.get('situazione') ?? '',
+    };
+    let detti: Detto[] = [];
+    let frasi: FraseGiorno[] = [];
+    let staff = false;
+    let quanti = PASSO;
+    let daTogliere: string | null = null;
+
+    const campo = $<HTMLInputElement>('q');
+    const selLingua = $<HTMLSelectElement>('f-lingua');
+    const selPaese = $<HTMLSelectElement>('f-paese');
+
+    function indirizzo(cambia: Partial<typeof stato> = {}) {
+      const s = { ...stato, ...cambia };
+      const p = new URLSearchParams();
+      if (s.tipo !== 'tutti') p.set('tipo', s.tipo);
+      for (const k of ['q', 'lingua', 'paese'] as const) if (s[k]) p.set(k, s[k]);
+      if (s.voce) p.set('voce', '1');
+      if (s.situazione && s.tipo === 'frasi') p.set('situazione', s.situazione);
+      return '/frasi/' + (p.size ? `?${p}` : '');
+    }
+
+    function situazioni() {
+      const mie = [...new Set(frasi.map((f) => f.situation))];
+      const posto = (s: string) => { const i = SITUAZIONI.indexOf(s); return i < 0 ? SITUAZIONI.length : i; };
+      return mie.sort((a, b) => posto(a) - posto(b) || a.localeCompare(b, 'it'));
+    }
+
+    // ---- che cosa si vede ------------------------------------------------------------------------
+    const dettiDi = (tipo: Scheda) => (tipo === 'frasi' ? [] : detti.filter((d) => tipo === 'tutti' || d.kind === (tipo === 'modi' ? 'idiom' : 'proverb')));
+    const frasiDi = (tipo: Scheda) => (tipo === 'tutti' || tipo === 'frasi' ? frasi : []);
+
+    /** Le forme di una frase nella lingua e nel paese scelti. */
+    const scelte = (f: Forma[]) => f.filter((x) => (!stato.lingua || x.language === stato.lingua) && (!stato.paese || x.place === stato.paese));
+
+    function dettiScelti() {
+      const q = piega(stato.q.trim());
+      return dettiDi(stato.tipo).filter((d) =>
+        (!q || piega(d.text).includes(q) || piega(d.meaning).includes(q))
+        && (!stato.lingua || d.language === stato.lingua)
+        && (!stato.paese || paesi(d.forms).includes(stato.paese))
+        && (!stato.voce || voci(d.forms).length > 0));
+    }
+
+    function frasiScelte() {
+      const q = piega(stato.q.trim());
+      // Nella scheda delle frasi lingua e paese non nascondono la riga: dove manca, si invita ad aggiungerla.
+      const stringi = stato.tipo !== 'frasi';
+      return frasiDi(stato.tipo).filter((f) =>
+        (!q || piega(f.italian).includes(q) || f.forms.some((x) => piega(x.text).includes(q)))
+        && (stato.tipo !== 'frasi' || !stato.situazione || f.situation === stato.situazione)
+        && (!stringi || (!stato.lingua && !stato.paese) || scelte(f.forms).length > 0)
+        && (!stato.voce || voci(scelte(f.forms)).length > 0));
+    }
+
+    // ---- righe -----------------------------------------------------------------------------------
+    function doveSiAscolta(forme: Forma[]) {
+      const v = voci(forme)[0];
+      if (v) return tastoVoce(v.id, v.place);
+      const p = paesi(forme)[0];
+      return mk('span', 'senza-voce', p ? `${p}, senza voce` : 'Senza voce');
+    }
+
+    function rigaDetto(d: Detto) {
+      const li = mk('li');
+      li.style.setProperty('--c', colore(d.language));
+      const a = mk('a', 'apri', mk('span', 'tipo', TIPO[d.kind]), mk('span', 'loc', d.text), mk('span', 'sig-f', `«${d.meaning}»`));
+      a.href = indirizzoDetto(d.id);
+      const dx = mk('span', 'dx', linguaTag(d.language), doveSiAscolta(d.forms));
+      // «anche a Sennori»: gli altri paesi dello stesso modo di dire, in qualunque forma.
+      const mio = voci(d.forms)[0]?.place ?? paesi(d.forms)[0];
+      const altri = paesi(detti.filter((x) => x.unitId === d.unitId).flatMap((x) => x.forms)).filter((p) => p !== mio);
+      if (altri.length) dx.append(mk('small', '', altri.length === 1 ? `anche a ${altri[0]}` : `e in altri ${altri.length} paesi`));
+      li.append(a, dx);
+      return li;
+    }
+
+    function rigaFrase(f: FraseGiorno) {
+      const li = mk('li');
+      const mie = scelte(f.forms);
+      // La forma da mostrare: prima una con la voce.
+      const forma = mie.find((x) => x.voices.length) ?? mie[0];
+      const titolo = mk('a', 'apri', mk('span', 'it', f.italian));
+      titolo.href = indirizzoFrase(f.id);
+      const sinistra = mk('div', '');
+      if (stato.tipo !== 'frasi') sinistra.append(mk('span', 'tipo', `Frase di tutti i giorni · ${f.situation}`));
+      sinistra.append(titolo);
+      const dx = mk('span', 'dx');
+      const altre = new Set(f.forms.filter((x) => x.language !== forma?.language).map((x) => x.language)).size;
+      if (forma) {
+        li.style.setProperty('--c', colore(forma.language));
+        titolo.append(mk('span', 'loc', forma.text));
+        const stessa = mie.filter((x) => x.text === forma.text && x.language === forma.language);
+        if (!stato.lingua) dx.append(linguaTag(forma.language));
+        dx.append(doveSiAscolta(stessa));
+        if (altre) dx.append(mk('small', '', altre === 1 ? 'e in un\'altra lingua' : `e in altre ${altre} lingue`));
+      } else {
+        const come = mk('a', '', 'Come si dice da te?');
+        come.href = indirizzoFrase(f.id, true);
+        const dove = stato.paese ? `A ${stato.paese} non c'è ancora.` : stato.lingua ? `In ${nomeLingua(stato.lingua).toLowerCase()} non c'è ancora.` : 'Non c\'è ancora.';
+        sinistra.append(mk('span', 'manca', `${dove} `, come));
+        if (altre) dx.append(mk('small', '', altre === 1 ? 'in un\'altra lingua' : `in altre ${altre} lingue`));
+      }
+      if (staff && stato.tipo === 'frasi') dx.append(togli(f));
+      li.append(sinistra, dx);
+      return li;
+    }
+
+    // Togliere una frase dall'elenco: solo curatori e amministratore, sempre con conferma.
+    function togli(f: FraseGiorno) {
+      const box = mk('span', 'conferma');
+      box.dataset.frase = f.id;
+      if (daTogliere !== f.id) {
+        box.append(bottone('neutro-t', 'Togli dall\'elenco', () => { daTogliere = f.id; disegna(); fuoco(f.id, '.neutro-t'); }));
+        return box;
+      }
+      box.append('Toglierla? Le sue traduzioni non si vedranno più.',
+        bottone('rosso-t', 'Togli', async () => {
+          const r = await api(`/v1/phrases/daily/${f.id}/remove`, { method: 'POST' });
+          daTogliere = null;
+          if (r.ok) frasi = frasi.filter((x) => x.id !== f.id);
+          else $('stato').textContent = 'Non sono riuscito a toglierla. Riprova fra poco.';
+          $('stato').hidden = r.ok;
+          disegna();
+        }),
+        bottone('neutro-t', 'No', () => { daTogliere = null; disegna(); fuoco(f.id, '.neutro-t'); }));
+      return box;
+    }
+    const fuoco = (id: string, cosa: string) => document.querySelector<HTMLElement>(`[data-frase="${id}"] ${cosa}:last-of-type`)?.focus();
+
+    // ---- pagina ----------------------------------------------------------------------------------
+    function disegnaTesta() {
+      $('schede').replaceChildren(...SCHEDE.map(([k, nome]) => {
+        const a = mk('a', '', nome, mk('b', '', String(dettiDi(k).length + frasiDi(k).length)));
+        a.href = indirizzo({ tipo: k, situazione: '' });
+        if (k === stato.tipo) a.setAttribute('aria-current', 'page');
+        return a;
+      }));
+      const sit = situazioni();
+      $('sit').hidden = stato.tipo !== 'frasi' || !sit.length;
+      $('sit').replaceChildren(...['', ...sit].map((s) => {
+        const a = mk('a', '', s || 'Tutte');
+        a.href = indirizzo({ situazione: s });
+        if (s === stato.situazione) a.setAttribute('aria-current', 'true');
+        return a;
+      }));
+
+      const base = [...dettiDi(stato.tipo).flatMap((d) => d.forms), ...frasiDi(stato.tipo).flatMap((f) => f.forms)];
+      const lingue = LINGUE.filter((l) => l.code === stato.lingua || base.some((f) => f.language === l.code));
+      selLingua.replaceChildren(new Option('Tutte', ''), ...lingue.map((l) => new Option(l.nome, l.code)));
+      selLingua.value = stato.lingua;
+      const dove = [...new Set([...paesi(base), ...(stato.paese ? [stato.paese] : [])])].sort((a, b) => a.localeCompare(b, 'it'));
+      selPaese.replaceChildren(new Option('Tutti', ''), ...dove.map((p) => new Option(p, p)));
+      selPaese.value = stato.paese;
+      for (const [sel, x] of [[selLingua, 'x-lingua'], [selPaese, 'x-paese']] as const) {
+        sel.parentElement!.classList.toggle('piena', !!sel.value);
+        $(x).hidden = !sel.value;
+      }
+      $('pal-lingua').hidden = !stato.lingua;
+      $('pal-lingua').style.setProperty('--l', colore(stato.lingua));
+      $<HTMLInputElement>('f-voce').checked = stato.voce;
+    }
+
+    function disegna() {
+      disegnaTesta();
+      const d = dettiScelti();
+      const f = frasiScelte();
+      const soloFrasi = stato.tipo === 'frasi';
+      const vuoto = !dettiDi(stato.tipo).length && !frasiDi(stato.tipo).length;
+      // Senza niente da filtrare non si mostrano i filtri: resta una frase e da dove partire.
+      $('filtri').hidden = vuoto;
+      const n = d.length + f.length;
+      $('conta').textContent = soloFrasi
+        ? `${n === 1 ? '1 frase' : `${n} frasi`}${stato.situazione ? ` · ${stato.situazione}` : ''}`
+        : `${n} · i più recenti prima`;
+
+      const box = $('elenco');
+      box.textContent = '';
+      const righe = [...d.map((x) => () => rigaDetto(x)), ...f.map((x) => () => rigaFrase(x))];
+      if (soloFrasi && !stato.situazione) {
+        // Tutte le situazioni insieme, ciascuna col suo titolo.
+        for (const s of situazioni()) {
+          const sue = f.filter((x) => x.situation === s);
+          if (sue.length) box.append(mk('h2', 'gruppo', s), mk('ul', 'el', ...sue.map(rigaFrase)));
+        }
+      } else if (righe.length) box.append(mk('ul', 'el', ...righe.slice(0, quanti).map((r) => r())));
+      $('altre').hidden = (soloFrasi && !stato.situazione) || righe.length <= quanti;
+
+      $('stato').hidden = n > 0;
+      if (!n) {
+        $('stato').textContent = vuoto
+          ? soloFrasi ? 'Le frasi di tutti i giorni non sono ancora state scritte: le preparano i curatori.'
+            : 'Qui non c\'è ancora niente. Il primo proverbio o modo di dire può essere il tuo.'
+          : 'Niente con queste parole o con questi filtri.';
+        if (!vuoto) box.append(bottone('altre', 'Togli ricerca e filtri', () => cambia({ q: '', lingua: '', paese: '', voce: false, situazione: '' })));
+      }
+      $('invito-detti').hidden = soloFrasi;
+      // Con l'archivio vuoto la domanda «un proverbio che qui non c'è» non ha senso.
+      $('invito-detti-t').hidden = vuoto;
+      $('invito-frasi').hidden = !soloFrasi || (vuoto && !staff);
+      $('apri-frase').hidden = !staff;
+      if (!soloFrasi) $('nuova-frase').hidden = true;
+      $('situazioni').replaceChildren(...[...new Set([...SITUAZIONI, ...situazioni()])].map((s) => new Option(s, s)));
+    }
+
+    function cambia(c: Partial<typeof stato>) {
+      Object.assign(stato, c);
+      quanti = PASSO;
+      campo.value = stato.q;
+      history.replaceState(null, '', indirizzo());
+      disegna();
+    }
+    $('cerca').addEventListener('submit', (e) => { e.preventDefault(); cambia({ q: campo.value }); });
+    campo.addEventListener('input', () => cambia({ q: campo.value }));
+    selLingua.addEventListener('change', () => cambia({ lingua: selLingua.value }));
+    selPaese.addEventListener('change', () => cambia({ paese: selPaese.value }));
+    $('x-lingua').addEventListener('click', () => { cambia({ lingua: '' }); selLingua.focus(); });
+    $('x-paese').addEventListener('click', () => { cambia({ paese: '' }); selPaese.focus(); });
+    $('f-voce').addEventListener('change', () => cambia({ voce: $<HTMLInputElement>('f-voce').checked }));
+    $('altre').addEventListener('click', () => { quanti += PASSO; disegna(); });
+
+    // Schede e situazioni sono collegamenti veri, ma si cambia senza rileggere.
+    for (const id of ['schede', 'sit']) $(id).addEventListener('click', (e) => {
+      const a = (e.target as HTMLElement).closest('a');
+      if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      const p = new URL(a.href).searchParams;
+      cambia({ tipo: (p.get('tipo') ?? 'tutti') as Scheda, situazione: p.get('situazione') ?? '' });
+      $(id).querySelector<HTMLElement>('[aria-current]')?.focus();
+    });
+
+    const errore = (t: string) => { $('n-errore').textContent = t; $('n-errore').hidden = !t; };
+    $('apri-frase').addEventListener('click', () => {
+      const chiuso = $('nuova-frase').hidden;
+      $('nuova-frase').hidden = !chiuso;
+      $('apri-frase').setAttribute('aria-expanded', String(chiuso));
+      errore('');
+      if (chiuso) { $<HTMLInputElement>('n-situazione').value ||= stato.situazione; $('n-frase').focus(); }
+    });
+    $('nuova-frase').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const italian = $<HTMLInputElement>('n-frase').value.trim();
+      const situation = $<HTMLInputElement>('n-situazione').value.trim();
+      if (!italian || !situation) return errore('Scrivi la frase e la situazione.');
+      const r = await api<{ id: string }>('/v1/phrases/daily', { body: { italian, situation } });
+      if (!r.ok) {
+        return errore(r.data?.error === 'duplicate_phrase' ? 'Questa frase c\'è già.'
+          : r.status === 422 ? 'Nella frase non vanno i segni < >.' : 'Non sono riuscito ad aggiungerla. Riprova fra poco.');
+      }
+      errore('');
+      $<HTMLInputElement>('n-frase').value = '';
+      frasi = [...frasi, { id: r.data.id, italian, situation, forms: [] }];
+      if (stato.situazione && stato.situazione !== situation) cambia({ situazione: situation }); else disegna();
+      $('n-frase').focus();
+    });
+
+    async function carica() {
+      campo.value = stato.q;
+      const r = await api<{ sayings: Detto[]; daily: FraseGiorno[] }>('/v1/phrases');
+      if (!r.ok || !r.data) { $('stato').textContent = 'Non riesco a caricare frasi e proverbi, riprova fra poco.'; return; }
+      detti = r.data.sayings;
+      frasi = r.data.daily;
+      disegna();
+      const me = await getMe();
+      staff = !!me?.profileComplete && (me.isAdmin || me.curatorLanguages.length > 0);
+      if (staff) disegna();
+    }
+    carica();
+  </script>
+</Base>

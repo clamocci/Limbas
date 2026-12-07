@@ -1,0 +1,143 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// La pagina di un modo di dire o di un proverbio: /frasi/modo/?id=… (GET /api/v1/phrases/saying/{id}).
+// Finché aspetta la vede solo chi l'ha mandato, in grigio; con &mandata=1 c'è il «grazie».
+import Base from '../../../layouts/Base.astro';
+import Segnala from '../../../components/Segnala.astro';
+import '../../../styles/voce.css';
+import '../../../styles/frasi.css';
+---
+<Base title="Modo di dire" active="frasi" demo={false}>
+  <div class="wrap frasi">
+    <a class="torna" href="/frasi/">← Frasi e proverbi</a>
+    <p class="stato" id="stato" role="status">Carico…</p>
+    <div id="pagina" hidden>
+      <div class="tipo-t" id="tipo"></div>
+      <h1 class="esp" id="testo"></h1>
+      <div class="meta" id="meta"></div>
+      <div class="stato-mio" id="mio" hidden></div>
+      <dl class="dati" id="dati"></dl>
+
+      <div class="grazie" id="grazie" role="status" hidden>
+        <span class="ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></span>
+        <div>
+          <div class="grazie-t">Grazie, la tua proposta è arrivata.</div>
+          <p id="grazie-p">Per gli altri comparirà dopo che un curatore l'avrà controllata. Finché aspetta puoi ritirarla.</p>
+          <p class="nota-cur">Ogni lingua ha i suoi curatori: se per una lingua non ce ne sono ancora, la proposta aspetta più a lungo.</p>
+          <a class="agg" href="/frasi/aggiungi/">+ Aggiungine un altro</a>
+        </div>
+      </div>
+
+      <section id="altrove" hidden><h2 class="sez">Lo stesso, altrove</h2><ul class="forme" id="forme"></ul></section>
+      <div class="invito" id="invito" hidden>
+        <p>Da te si dice in un altro modo? Aggiungi il tuo: comparirà qui, con il tuo paese.</p>
+        <a class="agg" id="come">+ Aggiungi come si dice da te</a>
+      </div>
+      <div class="voce voce-dentro" id="segnala-box" hidden><Segnala apri="Segnala un errore" /></div>
+    </div>
+  </div>
+
+  <script>
+    import { api, initChrome, type Me } from '../../../lib/traduci';
+    import { $, mk, bottone, linguaTag, entra } from '../../../lib/staff';
+    import { TIPO, colore, ascolti, indirizzoDetto, type Detto, type Fonte } from '../../../lib/frasi';
+    import { bersagliDi, segnalazioni } from '../../../lib/segnala';
+
+    type Risposta = { status: 'approved' | 'pending' | 'rejected'; reason?: string | null; saying: Detto; elsewhere: Detto[] };
+
+    const query = new URLSearchParams(location.search);
+    const id = query.get('id') ?? '';
+    let dati: Risposta;
+    let me: Me | null = null;
+
+    function daDove(f: Fonte) {
+      if (f.kind === 'heard') return f.place ? `Sentito in famiglia o in paese, a ${f.place}.` : 'Sentito in famiglia o in paese.';
+      const libro = [`«${f.bookTitle}»`, f.bookAuthor, f.bookPage ? `pagina ${f.bookPage}` : ''].filter(Boolean).join(', ');
+      return `Letto in ${libro}.`;
+    }
+
+    function riga(nome: string, testo: string, cls = '') {
+      return mk('div', '', mk('dt', '', nome), mk('dd', cls, testo));
+    }
+
+    function disegna() {
+      const d = dati.saying;
+      const mia = dati.status !== 'approved';
+      document.title = `${TIPO[d.kind]} · Limbas`;
+      $('tipo').textContent = TIPO[d.kind];
+      $('testo').textContent = d.text;
+      $('testo').classList.toggle('mia', mia);
+      $('testo').style.setProperty('--c', colore(d.language));
+      $('meta').replaceChildren(linguaTag(d.language), ...ascolti(d.forms));
+      $('meta').querySelectorAll<HTMLElement>('.ascolta').forEach((b) => b.style.setProperty('--c', colore(d.language)));
+
+      const righe = [];
+      if (d.literal) righe.push(riga('Parola per parola', `«${d.literal}»`, 'ser'));
+      righe.push(riga('Vuol dire', d.meaning));
+      if (d.usage) righe.push(riga('Quando si usa', d.usage));
+      const fonti = [...new Set(d.sources.map(daDove))];
+      const origine = riga('Da dove viene', fonti[0]);
+      for (const f of fonti.slice(1)) origine.querySelector('dd')!.append(mk('small', '', `Anche: ${f[0].toLowerCase()}${f.slice(1)}`));
+      righe.push(origine);
+      $('dati').replaceChildren(...righe);
+
+      $('altrove').hidden = mia || !dati.elsewhere.length;
+      $('forme').replaceChildren(...dati.elsewhere.map((x) => {
+        const testo = mk('a', 'f', x.text);
+        testo.href = indirizzoDetto(x.id);
+        const li = mk('li', '', testo, mk('span', 'voci', ...ascolti(x.forms)), mk('span', 'dx', linguaTag(x.language)));
+        li.style.setProperty('--c', colore(x.language));
+        return li;
+      }));
+      $('invito').hidden = mia;
+      $<HTMLAnchorElement>('come').href = '/frasi/aggiungi/?come=' + encodeURIComponent(d.id);
+      $('segnala-box').hidden = mia;
+      $('grazie').hidden = !(dati.status === 'pending' && query.has('mandata'));
+      if (d.forms.some((f) => f.voices.length)) $('grazie-p').textContent = 'Per gli altri comparirà dopo che un curatore l\'avrà controllata, insieme alla voce. Finché aspetta puoi ritirarla.';
+      statoMio(false);
+    }
+
+    /** La riga grigia di chi l'ha mandato: in attesa (con «Ritira», e conferma) o rifiutato. */
+    function statoMio(conferma: boolean, errore = '') {
+      const box = $('mio');
+      box.hidden = dati.status === 'approved';
+      if (box.hidden) return;
+      if (dati.status === 'rejected') {
+        box.replaceChildren(mk('span', '', `Il curatore non l'ha presa${dati.reason ? `: ${dati.reason}` : '.'}`));
+        return;
+      }
+      if (!conferma) {
+        const b = bottone('rosso-t', 'Ritira', () => { statoMio(true); box.querySelector<HTMLElement>('[data-no]')?.focus(); });
+        box.replaceChildren(mk('span', '', errore || 'In attesa di un curatore · la vedi solo tu'), b);
+        return;
+      }
+      const no = bottone('neutro-t', 'No', () => { statoMio(false); box.querySelector<HTMLElement>('.rosso-t')?.focus(); });
+      no.dataset.no = '';
+      box.replaceChildren(mk('span', 'conferma', dati.saying.forms[0].voices.length ? 'Ritirare la proposta? Voce compresa.' : 'Ritirare la proposta?',
+        bottone('rosso-t', 'Ritira', async () => {
+          const r = await api(`/v1/proposals/${dati.saying.id}/withdraw`, { method: 'POST' });
+          if (r.ok) location.href = '/frasi/';
+          else statoMio(false, 'Non sono riuscito a ritirarla: forse è già stata decisa. Ricarica la pagina.');
+        }), no));
+    }
+
+    segnalazioni(() => bersagliDi(dati.saying.forms), () => {
+      if (me?.profileComplete) return true;
+      entra();
+      return false;
+    });
+
+    async function carica() {
+      const r = id ? await api<Risposta>('/v1/phrases/saying/' + encodeURIComponent(id)) : null;
+      if (!r || r.status === 404) { $('stato').textContent = 'Questo modo di dire non c\'è, o non è ancora stato pubblicato.'; return; }
+      if (!r.ok || !r.data) { $('stato').textContent = 'Non riesco a caricare la pagina, riprova fra poco.'; return; }
+      dati = r.data;
+      disegna();
+      $('segnala-apri').hidden = false;
+      $('stato').hidden = true;
+      $('pagina').hidden = false;
+      me = await initChrome();
+    }
+    carica();
+  </script>
+</Base>

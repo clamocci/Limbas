@@ -63,6 +63,10 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     <div class="esiti" id="esiti" hidden>
       <p class="esiti-testa" id="esiti-testa" aria-live="polite"></p>
       <ul class="trovate" id="trovate"></ul>
+      <div id="trovati-detti" hidden>
+        <p class="esiti-testa detti-testa">Nei modi di dire e proverbi</p>
+        <ul class="trovate" id="detti"></ul>
+      </div>
     </div>
     <nav class="lettere" aria-label="Sfoglia per lettera">
       {lettere.map((c) => <button type="button" data-lettera={c} aria-pressed="false">{c}</button>)}
@@ -120,6 +124,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       <h2 class="wk" id="pt">Partecipa</h2>
       <div class="fai">
         <a href="/parole/"><b>Aggiungi una parola</b><span>Scrivila come la dici tu, senza badare all'ortografia.</span></a>
+        <a href="/frasi/aggiungi/"><b>Aggiungi un proverbio</b><span>O un modo di dire del tuo paese, con la voce di chi lo dice.</span></a>
         <a href="/traduci/"><b>Traduci Macondo</b><span>Una frase alla volta, anche dal telefono.</span></a>
         <a href="/entra/"><b>Entra</b><span>Ti mandiamo un link per email, senza password.</span></a>
       </div>
@@ -189,6 +194,9 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .esiti-testa { font-size: 14px; color: var(--grigio); margin: 0 0 4px; }
     .esiti-testa a { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
     .trovate { list-style: none; margin: 0; padding: 0; }
+    .detti-testa { margin-top: 18px; }
+    .trovate .detto b { font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-weight: 400; font-size: 17px; color: var(--c); }
+    .trovate .sig { font-family: var(--serif); font-style: italic; font-size: 16px; color: var(--testo); margin-top: 3px; }
     .trovate > li { padding: 14px 0; border-bottom: 1px solid var(--linea); }
     .trovate .ti { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
     .trovate .ti b { font-family: var(--serif); font-weight: 600; font-size: 22px; color: var(--inchiostro); }
@@ -233,7 +241,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .voci li { border-bottom: 1px solid var(--linea); } .voci a { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; min-height: 54px; padding: 13px 0; color: var(--inchiostro); } .voci a:hover { color: var(--inchiostro); } .voci a:hover b, .lemma a:hover, .trovate .ti a:hover b { text-decoration: underline; text-underline-offset: 4px; } .lemma a, .lemma a:hover { color: var(--inchiostro); }
     .voci b { font-family: var(--serif); font-weight: 600; font-size: 21px; } .voci em { font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--c); }
     .voci span { margin-left: auto; font-size: 14.5px; color: var(--grigio); text-align: right; }
-    .fai { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); } .fai a { display: block; padding: 2px 32px 4px; border-left: 1px solid var(--linea); } .fai a:first-child { border-left: 0; padding-left: 0; } .fai a:last-child { padding-right: 0; }
+    .fai { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); } .fai a { display: block; padding: 2px 28px 4px; border-left: 1px solid var(--linea); } .fai a:first-child { border-left: 0; padding-left: 0; } .fai a:last-child { padding-right: 0; }
     .fai b { display: block; font-size: 17px; font-weight: 600; color: var(--terra); } .fai span { display: block; font-size: 15px; line-height: 1.5; color: var(--grigio); margin-top: 3px; }
     /* --- classifica --- */
     .clas { margin: 72px 0; }
@@ -287,6 +295,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
     type Form = { text: string; language: string; languageName: string; place: string | null };
     type Entry = { italian: string; category: string; forms: Form[] };
+    type Detto = { id: string; kind: string; text: string; meaning: string; language: string; languageName: string; place: string | null };
     type Latest = { italian: string; text: string; language: string; languageName: string; place: string | null; approvedAt: string };
     type Leader = { name: string; approved: number; language: string; languageName: string };
     type Home = {
@@ -342,9 +351,22 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     const lettere = [...document.querySelectorAll<HTMLButtonElement>('.lettere button')];
     let turno = 0;
 
+    /** I modi di dire e i proverbi trovati insieme alle parole (nel testo o nel significato). */
+    function detti(trovati: Detto[]) {
+      $('detti').replaceChildren(...trovati.map((d) => {
+        const nome = el('a', {}, el('b', { text: d.text }));
+        nome.href = '/frasi/modo/?id=' + encodeURIComponent(d.id);
+        return el('li', { c: colore(d.language) },
+          el('div', { class: 'ti detto' }, nome, el('i', { text: `${d.kind === 'idiom' ? 'modo di dire' : 'proverbio'} · ${dove(d)}` })),
+          el('div', { class: 'sig', text: `«${d.meaning}»` }));
+      }));
+      $('trovati-detti').hidden = !trovati.length;
+    }
+
     function avviso(testo: string) {
       testa.textContent = testo;
       lista.textContent = '';
+      detti([]);
       esiti.hidden = false;
     }
 
@@ -378,11 +400,12 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     async function cerca(query: string, lettera: string | null, q: string) {
       const mio = ++turno;
       avviso('Cerco…');
-      const r = await api<{ results: Entry[]; total: number }>('/v1/search?' + query);
+      const r = await api<{ results: Entry[]; total: number; sayings?: Detto[] }>('/v1/search?' + query);
       if (mio !== turno) return;
       if (r.status === 400) return avviso('Scrivi almeno due lettere.');
       if (!r.ok || !r.data) return avviso("Non riesco a caricare l'archivio, riprova fra poco.");
       mostra(r.data.results ?? [], r.data.total ?? 0, lettera, q);
+      detti(r.data.sayings ?? []);
     }
 
     const segna = (c: string | null) => lettere.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lettera === c)));

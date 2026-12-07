@@ -8,6 +8,16 @@ export const MAX_SECONDI = 15;
 /** La versione del testo di consenso mostrato: il server rifiuta se è cambiata. Testo in bozza. */
 export const VERSIONE_CONSENSO = 'voce-2026-12-07-bozza';
 
+/** Perché il server non ha preso la registrazione. */
+export const AUDIO_NON_VA: Record<string, string> = {
+  too_short: 'La registrazione è troppo corta: rifalla.',
+  too_long: 'La registrazione dura più di 15 secondi: rifalla più breve.',
+  too_big: 'La registrazione pesa troppo: rifalla più breve.',
+  unsupported_type: 'Questo browser registra in un formato che non leggiamo. Puoi mandare il solo testo scritto.',
+  unreadable: 'Non riesco a leggere la registrazione: rifalla.',
+  missing: 'Manca la registrazione: rifalla.',
+};
+
 const FORMATI = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
