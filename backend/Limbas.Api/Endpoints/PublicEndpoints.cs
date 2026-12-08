@@ -107,7 +107,7 @@ public static class PublicEndpoints
                 .OrderBy(u => u.Context).Select(u => u.Id).ToListAsync(ct);
             if (ids.Count == 0) return Results.NotFound(new { error = "unknown_word" });
             Cache(ctx);
-            var entries = await Entries(db, ids, VoiceEndpoints.Published(config), ct);
+            var entries = await Entries(db, ids, VoiceEndpoints.Published(config), ct, withAuthors: true);
             return Results.Ok(new
             {
                 results = entries.Select((e, i) => new Meaning(ids[i], e.Italian, e.Category,
@@ -265,7 +265,7 @@ public static class PublicEndpoints
     }
 
     /// <summary>Le unità nell'ordine dato, ciascuna con tutte le sue forme approvate (anche nessuna).</summary>
-    private static async Task<List<Entry>> Entries(LimbasDb db, List<Guid> ids, bool publishVoices, CancellationToken ct)
+    private static async Task<List<Entry>> Entries(LimbasDb db, List<Guid> ids, bool publishVoices, CancellationToken ct, bool withAuthors = false)
     {
         var units = await db.Units.AsNoTracking().Where(u => ids.Contains(u.Id))
             .Select(u => new { u.Id, u.Text, u.Context }).ToDictionaryAsync(u => u.Id, ct);
@@ -280,7 +280,8 @@ public static class PublicEndpoints
                                                   orderby r.DecidedAt, r.Place
                                                   select new { r.ProposalId, r.Id, r.Place }).ToListAsync(ct);
         var byForm = voices.ToLookup(v => v.ProposalId, v => new Voice(v.Id, v.Place));
-        var authors = await Authors(db, forms.Select(f => f.Id).ToList(), ct);
+        // I nomi escono solo dalla pagina della parola, l'unica che li mostra.
+        var authors = withAuthors ? await Authors(db, forms.Select(f => f.Id).ToList(), ct) : [];
         var byUnit = forms.ToLookup(f => f.UnitId, f => new Form(f.Text, f.Code, f.Name, f.Place, f.Id, byForm[f.Id].ToList(),
             Credit.Of(f.License, f.Source, f.SourceUrl, f.CuratorId), authors.GetValueOrDefault(f.Id)));
         return ids.Select(id => new Entry(units[id].Text, units[id].Context, byUnit[id].ToList())).ToList();

@@ -160,6 +160,7 @@
 
 /* --- la parola in tutte le sue forme (mockup 2026-12-08) --- */
 .voce .fr-cat { font-family: var(--serif); font-style: italic; font-size: 15px; color: #6B655C; margin: 0; }
+.voce .fr-cat + .manca { margin-top: 22px; }
 .voce .fr-sotto { font-family: var(--serif); font-style: italic; font-size: 19px; color: #6B655C; margin: 26px 0 12px; }
 .voce section > h2.esempi + .fr-lingue { margin-top: 0; }
 .voce .fr-lingue { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid #DFD8CD; }

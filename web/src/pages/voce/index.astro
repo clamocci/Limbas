@@ -244,30 +244,41 @@ import '../../styles/voce.css';
     }
     const FRECCIA = ['m9 6 6 6-6 6'], GIU = ['m6 9 6 6 6-6'], PIU = ['M12 5v14M5 12h14'], MATITA = ['M4 20h4L19 9l-4-4L4 16z'];
 
-    const creditoDi = (r: Riga) => r.forme.map((f) => f.credit).find((c) => libera(c)) ?? r.forme.find((f) => f.credit)?.credit ?? null;
+    /** Tutti i crediti diversi di una riga (più fonti per la stessa forma si citano tutte). */
+    const crediti = (r: Riga) => [...new Map(r.forme.flatMap((f) => (f.credit ? [[JSON.stringify(f.credit), f.credit] as const] : []))).values()];
     // `libera` è un type guard: nel ramo opposto TypeScript non saprebbe più che è un credito.
     const ccBySa = (c: Credito) => c.license === LICENZA;
     const licenzaDetta = (c: Credito) => (c.license === 'riservata' ? 'proprietà riservata, non CC BY-SA' : c.license);
-    const delVolume = (c: Credito | null) => c?.license === 'riservata' && c.sources.some((s) => /standard ortografico/i.test(s.name));
+    const delVolume = (r: Riga) => crediti(r).some((c) => c.license === 'riservata' && c.sources.some((s) => /standard ortografico/i.test(s.name)));
     const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-    const autori = (r: Riga) => [...new Set(r.forme.map((f) => f.author).filter((a): a is string => !!a))];
-    const scrittaDa = (r: Riga) => (autori(r).length ? `Scritta da ${autori(r).join(', ')}` : 'Aggiunta su Limbas');
+    const nomi = (c: Credito) => maiuscola(c.sources.map((s) => s.name).join('; '));
 
-    function fonteBreve(r: Riga) {
-      const c = creditoDi(r);
-      if (!c) return `${scrittaDa(r)} · rivista da un curatore`;
-      const nomi = maiuscola(c.sources.map((s) => s.name).join('; '));
-      return `${nomi} · ${licenzaDetta(c)}`;
+    /** Chi l'ha scritta su Limbas, se nella riga c'è qualcosa scritto da persone; null se è tutta importata. */
+    function scrittaDa(r: Riga) {
+      const persone = r.forme.filter((f) => !f.credit);
+      if (!persone.length) return null;
+      const autori = [...new Set(persone.map((f) => f.author).filter((a): a is string => !!a))];
+      const anche = persone.length < r.forme.length;       // la stessa riga ha anche una fonte importata
+      if (autori.length) return `${anche ? 'Scritta anche da' : 'Scritta da'} ${autori.join(', ')}`;
+      return anche ? 'Aggiunta anche su Limbas' : 'Aggiunta su Limbas';
     }
 
-    /** La fonte per intero, nella forma aperta: con i collegamenti per ciò che è CC BY-SA. */
-    function fonteIntera(r: Riga) {
-      const c = creditoDi(r);
-      const p = el('p', 'fr-fonte-intera');
-      if (!c) p.textContent = `${scrittaDa(r)}. Rivista da un curatore.`;
-      else if (ccBySa(c)) p.append(rigaFonte(c, true));
-      else p.textContent = `Fonte: ${maiuscola(c.sources.map((s) => s.name).join('; '))} · ${licenzaDetta(c)}. ${c.reviewed ? 'Corretta da un curatore.' : 'Non ancora rivista da un curatore.'}`;
-      return p;
+    function fontiBrevi(r: Riga) {
+      const persone = scrittaDa(r);
+      return [...crediti(r).map((c) => `${nomi(c)} · ${licenzaDetta(c)}`), ...(persone ? [`${persone} · rivista da un curatore`] : [])];
+    }
+
+    /** Le fonti per intero, nella forma aperta: con i collegamenti per ciò che è CC BY-SA. */
+    function fontiIntere(r: Riga) {
+      const righe = crediti(r).map((c) => {
+        const p = el('p', 'fr-fonte-intera');
+        if (ccBySa(c)) p.append(rigaFonte(c, true));
+        else p.textContent = `Fonte: ${nomi(c)} · ${licenzaDetta(c)}. ${c.reviewed ? 'Corretta da un curatore.' : 'Non ancora rivista da un curatore.'}`;
+        return p;
+      });
+      const persone = scrittaDa(r);
+      if (persone) righe.push(el('p', 'fr-fonte-intera', `${persone}. Rivista da un curatore.`));
+      return righe;
     }
 
     function azione(cls: string, icona: string[] | null, testo: string, fn: () => void) {
@@ -286,11 +297,10 @@ import '../../styles/voce.css';
 
       const testa = el('div', 'fr-riga');
       const dove = el('span', 'fr-dove');
-      const c = creditoDi(r);
-      const standard = delVolume(c);
+      const standard = delVolume(r);
       const paesi = [...(standard ? ['Forma standard'] : []), ...r.paesi];
-      dove.append(el('span', paesi.length ? 'fr-paesi' : 'fr-paesi vuoto', paesi.length ? paesi.join(' · ') : c ? 'Paese non indicato dalla fonte' : 'Paese non indicato'));
-      if (!si) dove.append(el('span', 'fr-fonte', fonteBreve(r)));
+      dove.append(el('span', paesi.length ? 'fr-paesi' : 'fr-paesi vuoto', paesi.length ? paesi.join(' · ') : crediti(r).length ? 'Paese non indicato dalla fonte' : 'Paese non indicato'));
+      if (!si) for (const f of fontiBrevi(r)) dove.append(el('span', 'fr-fonte', f));
       if (r.voci.length) {
         const s = el('span', 'voci');
         for (const v of r.voci) s.append(tastoVoce(v.id, v.place));
@@ -311,7 +321,7 @@ import '../../styles/voce.css';
 
       if (si) {
         const dett = el('div', 'fr-dett');
-        dett.append(fonteIntera(r));
+        dett.append(...fontiIntere(r));
         if (modo === 'anche' && !$('modulo').hidden) dett.append(el('div', 'fr-posto'));
         else {
           const az = el('div', 'fr-azioni');
@@ -440,7 +450,7 @@ import '../../styles/voce.css';
       $('err-ritiro').textContent = r.ok ? '' : 'Non sono riuscito a ritirarla: forse è già stata decisa. Ricarica la pagina.';
       if (r.ok) {
         mie = mie.filter((x) => x.id !== p.id);
-        if (!$('grazie').hidden) mostra('invito');       // il «grazie» parlava di questa; un modulo aperto resta
+        if (!$('grazie').hidden) mostra(riposo);         // il «grazie» parlava di questa; un modulo aperto resta
       }
       elenco();
     }
@@ -487,12 +497,18 @@ import '../../styles/voce.css';
     }
 
     function chiudiModulo() {
-      const eraAnche = modo === 'anche';
+      const da = modo;
+      // Chi era partito da una forma torna lì, sullo stesso tasto.
+      if (da === 'altro' && partenza) {
+        const { unitId, forma: f } = partenza;
+        aperta = [unitId, f.language, f.text].join('\n');
+      }
       modo = 'nuovo';
       mostra(riposo);
       elenco();
-      if (eraAnche && aperta) document.querySelector<HTMLElement>(`[data-chiave="${CSS.escape(aperta)}"] .fr-az`)?.focus();
-      else $(riposo).querySelector<HTMLElement>('[data-apri]')!.focus();
+      const tasto = da !== 'nuovo' && aperta
+        ? document.querySelectorAll<HTMLElement>(`[data-chiave="${CSS.escape(aperta)}"] .fr-az`)[da === 'altro' ? 1 : 0] : null;
+      (tasto ?? $(riposo).querySelector<HTMLElement>('[data-apri]')!).focus();
     }
     document.querySelectorAll('[data-apri]').forEach((b) => b.addEventListener('click', () => apri()));
     document.querySelectorAll('[data-chiudi]').forEach((b) => b.addEventListener('click', chiudiModulo));
@@ -540,6 +556,7 @@ import '../../styles/voce.css';
       voce.azzera();
       pulisciErrori();
       campoPaese.chiudi();
+      $('paese-lingua').replaceChildren();      // il reset del modulo non lo svuota
       vesti();
       daPaese = modo === 'nuovo';
       notaLingua(null);

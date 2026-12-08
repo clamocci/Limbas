@@ -84,6 +84,9 @@ test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro
     await mia.getByRole('button', { name: 'Ritira' }).click();
     await mia.getByRole('button', { name: 'Ritira' }).click();
     await expect(campidanese.locator('li.mia')).toHaveCount(0);
+    // dopo il ritiro resta la riga in fondo, non il vecchio riquadro
+    await expect(page.locator('#piede')).toBeVisible();
+    await expect(page.locator('#invito')).toBeHidden();
 
     // ---- un altro modo: la lingua è quella della forma, e il paese non la cambia ----------------
     await domu.locator('b').click();
@@ -95,8 +98,12 @@ test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro
     await paese.press('Enter');
     await expect(page.getByRole('radio', { name: 'Sardo campidanese' })).toBeChecked();
     await expect(page.locator('li.fr.aperta')).toHaveCount(0);
+    await expect(page.locator('#paese-lingua')).toBeEmpty();      // niente di rimasto da «anche»
     await senzaScorrimento();
     await page.getByRole('button', { name: 'Annulla' }).click();
+    // si torna alla forma da cui si era partiti
+    await expect(domu.getByRole('button', { name: 'Da me si dice in un altro modo' })).toBeFocused();
+    await domu.locator('b').click();
 
     // ---- dalla riga in fondo: stesso modulo, nessuna lingua scelta ------------------------------
     await page.getByRole('button', { name: 'Aggiungi come lo dici tu' }).click();
@@ -113,4 +120,24 @@ test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro
     await ritiraTutto(ctx);
     await ctx.close();
   }
+});
+
+// Dati finti solo nel browser: niente di questo entra nell'archivio.
+test('parola: una riga che unisce fonte importata e persone cita entrambe; la pagina di una frase resta a righe', async ({ page }) => {
+  const forma = (extra: object) => ({ text: '[ESEMPIO]', language: 'sdc', languageName: 'Sassarese', place: null, id: crypto.randomUUID(), voices: [], credit: null, author: null, ...extra });
+  const credit = { license: 'CC BY-SA 4.0', sources: [{ name: '[ESEMPIO] fonte', url: 'https://example.org/' }], reviewed: false };
+  await page.route('**/api/v1/word?**', (r) => r.fulfill({ json: { results: [{ unitId: 'u1', italian: 'e2e-unita', category: 'nome m', example: null,
+    forms: [forma({ credit }), forma({ place: 'Sorso', author: '[ESEMPIO] Maria' })] }] } }));
+  await page.goto('/voce/?p=e2e-unita');
+  const riga = page.locator('li.fr');
+  await expect(riga).toHaveCount(1);
+  await expect(riga).toContainText('Sorso');
+  await expect(riga.locator('.fr-fonte')).toHaveText(['[ESEMPIO] fonte · CC BY-SA 4.0', 'Scritta anche da [ESEMPIO] Maria · rivista da un curatore']);
+
+  await page.route('**/api/v1/phrases/daily/**', (r) => r.fulfill({ json: { results: [{ unitId: 'f1', italian: '[ESEMPIO] frase', category: 'saluti', example: null,
+    forms: [forma({ place: 'Sorso' })] }] } }));
+  await page.goto('/voce/?frase=e2e');
+  await expect(page.locator('#categorie ul.righe > li')).toContainText(['Sorso']);
+  await expect(page.getByRole('button', { name: '+ Aggiungi come si dice' })).toBeVisible();
+  await expect(page.locator('#piede')).toBeHidden();
 });
