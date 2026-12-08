@@ -11,7 +11,9 @@ test.beforeAll(() => {
 
 test('pagina della parola, Archivio, Dati aperti e JSON pubblico portano l\'attribuzione', async ({ page, request }) => {
   await page.goto('/voce/?p=casa');
-  const riga = page.locator('#categorie li', { has: page.locator('b', { hasText: /^domu$/ }) });
+  const riga = page.locator('#categorie li.fr', { has: page.locator('b', { hasText: /^domu$/ }) });
+  await expect(riga.locator('.fr-fonte')).toContainText('· CC BY-SA 4.0');        // chiusa: fonte e licenza
+  await riga.getByRole('button', { name: /^Apri «domu»/ }).click();               // aperta: con i collegamenti
   await expect(riga.locator('.credito')).toContainText('CC BY-SA 4.0 · non ancora rivista');
   await expect(riga.getByRole('link', { name: 'Wikizionario sardo in Incubator' })).toHaveAttribute('href', /incubator\.wikimedia\.org\/w\/index\.php\?title=Wt\/sc\/domo/);
   await expect(riga.getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute('href', /creativecommons\.org\/licenses\/by-sa\/4\.0/);

@@ -32,11 +32,11 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     await expect(page.locator('#categorie h2')).toContainText(['«questo libro è mio»', '«preferisco questo»']);
     await expect(page.locator('#categorie h2').first()).toContainText('determinante · accompagna un nome');
     await expect(page.locator('#modulo')).toBeHidden();
-    await page.getByRole('button', { name: '+ Aggiungi come si dice' }).click();
+    await page.getByRole('button', { name: 'Aggiungi come lo dici tu' }).click();
     await expect(page.getByText(/Per aggiungere una parola entra con il tuo account/)).toBeVisible();
     await expect(page.locator('#accedi')).toContainText('Guardare e ascoltare resta libero per tutti.');
     await page.getByRole('button', { name: 'Non ora' }).click();
-    await page.getByRole('button', { name: '+ Aggiungi come si dice' }).click();
+    await page.getByRole('button', { name: 'Aggiungi come lo dici tu' }).click();
     await page.getByRole('link', { name: /Entra per aggiungere/ }).click();
 
     // ---- entra con il link e torna alla stessa parola, col modulo aperto --------------------------
@@ -91,7 +91,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();
     const riga = page.locator('li.mia', { hasText: run });
     await expect(riga).toContainText('Sorso');
-    await expect(riga).toContainText('Algherese');
+    await expect(page.locator('#categorie li.fr-gruppo[data-lingua=algherese] li.mia', { hasText: run })).toContainText('[ESEMPIO]');
     await expect(riga).toContainText('In attesa di un curatore · la vedi solo tu');
     // sta sotto il significato scelto
     await expect(page.locator('#categorie section').nth(1).locator('li.mia', { hasText: run })).toBeVisible();
@@ -100,7 +100,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     // gli altri non la vedono
     const altro = await (await browser.newContext(opt)).newPage();
     await altro.goto('/voce/?p=questo');
-    await expect(altro.getByRole('button', { name: '+ Aggiungi come si dice' })).toBeVisible();
+    await expect(altro.getByRole('button', { name: 'Aggiungi come lo dici tu' })).toBeVisible();
     await expect(altro.locator('main')).not.toContainText(run);
     await altro.context().close();
 
@@ -119,7 +119,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     expect((await mie(ctx)).find((p) => p.text.includes(run))?.status).toBe('withdrawn');
 
     // ---- revisione: il curatore di due lingue sceglie la lingua -----------------------------------
-    await page.getByRole('button', { name: '+ Aggiungi come si dice' }).click();
+    await page.getByRole('button', { name: 'Aggiungi come lo dici tu' }).click();
     await page.locator('#modulo').getByText('Tabarchino', { exact: true }).click();
     await page.getByLabel('Come si dice', { exact: true }).fill(`[ESEMPIO] rev ${run}`);
     await page.getByRole('button', { name: 'Manda la proposta' }).click();

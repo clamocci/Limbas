@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// La parola in tutte le sue forme: gruppi per lingua, forma che si apre, «Anche da me si dice così» (solo il paese)
+// e «Da me si dice in un altro modo» (lingua già scelta). Le proposte si ritirano: nell'archivio non resta niente.
+import { execSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { expect, test, type BrowserContext } from '@playwright/test';
+import { linkFromMail, uniqueEmail } from '../helpers';
+
+const BASE = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
+type Mine = { id: string; unitId: string; text: string; status: string; language: string; place: string | null };
+
+test.beforeAll(() => {
+  execSync('make -s parole forme-wikimedia', { cwd: resolve(__dirname, '../..'), stdio: 'pipe' });
+});
+
+async function ritiraTutto(ctx: BrowserContext) {
+  const r = await ctx.request.get(`${BASE}/api/v1/me/proposals`);
+  if (!r.ok()) return;
+  for (const p of (await r.json()) as Mine[])
+    if (p.status === 'pending') await ctx.request.post(`${BASE}/api/v1/proposals/${p.id}/withdraw`, { headers: { Origin: BASE } });
+}
+
+test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro modo', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext(test.info().project.use);
+  ctx.setDefaultTimeout(15_000);
+  const page = await ctx.newPage();
+  const senzaScorrimento = async () =>
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  try {
+    await page.goto('/voce/?p=casa');
+    await expect(page.locator('.fr-sotto')).toContainText(/Come si dice in Sardegna: \d+ form[ae] in \d+ lingu[ae]/);
+    const campidanese = page.locator('li.fr-gruppo[data-lingua=sro]');
+    await expect(campidanese).toContainText('Sardo campidanese');
+    const domu = campidanese.locator('li.fr', { has: page.locator('b', { hasText: /^domu$/ }) });
+    await expect(domu).toContainText('Paese non indicato dalla fonte');
+    await expect(page.locator('.fr-mancano')).toContainText('Non ancora nell\'archivio:');
+    await expect(page.locator('#modulo')).toBeHidden();
+    await senzaScorrimento();
+
+    // si tocca la forma; l'altra aperta si richiude
+    await domu.locator('b').click();
+    await expect(domu.getByRole('button', { name: 'Anche da me si dice così' })).toBeVisible();
+    await expect(domu.getByRole('button', { name: 'Da me si dice in un altro modo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Segnala un errore o una voce' })).toBeHidden();
+    await senzaScorrimento();
+
+    // senza account si invita ad entrare, e dopo l'accesso si torna sulla stessa forma
+    await domu.getByRole('button', { name: 'Anche da me si dice così' }).click();
+    await page.getByRole('link', { name: /Entra per aggiungere/ }).click();
+    const email = uniqueEmail('forme');
+    await page.getByLabel('La tua email').fill(email);
+    await page.getByRole('button', { name: /Mandami il link/ }).click();
+    await page.goto(await linkFromMail(email));
+    await page.getByRole('button', { name: /^Entra/ }).click();
+    await page.getByRole('textbox', { name: 'Soprannome' }).fill(`E2E forme ${Date.now().toString(36).slice(-4)}`);
+    await page.getByLabel(/Ho almeno 14 anni/).check();
+    await page.getByRole('button', { name: /Comincia a tradurre/ }).click();
+
+    // ---- solo il paese ------------------------------------------------------------------------
+    await expect(page).toHaveURL(/\/voce\/\?p=casa&aggiungi=1&forma=[0-9a-f-]+&modo=anche$/);
+    const dentro = domu.locator('#modulo');
+    await expect(dentro.getByRole('heading', { name: 'Anche da me si dice così' })).toBeVisible();
+    await expect(page.getByLabel('Come si dice', { exact: true })).toBeHidden();
+    await expect(page.locator('#r-lingua')).toBeHidden();
+    await dentro.getByRole('button', { name: 'Aggiungi il mio paese' }).click();
+    await expect(page.getByText('Scegli il paese.', { exact: true })).toBeVisible();
+    const paese = page.getByRole('combobox', { name: /Paese/ });
+    await paese.fill('Sorso');
+    await paese.press('Enter');
+    await expect(page.locator('#nota-paese')).toContainText('si parla di solito un\'altra lingua');
+    await paese.fill('Cagliari');
+    await paese.press('Enter');
+    await expect(page.locator('#nota-paese')).toContainText('coincide con quella della forma');
+    await senzaScorrimento();
+    await dentro.getByRole('button', { name: 'Aggiungi il mio paese' }).click();
+    await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();
+    const mia = campidanese.locator('li.mia');
+    await expect(mia).toContainText('domu');
+    await expect(mia).toContainText('Cagliari');
+    await expect(mia).toContainText('In attesa di un curatore · la vedi solo tu');
+    const mie = (await (await ctx.request.get(`${BASE}/api/v1/me/proposals`)).json()) as Mine[];
+    expect(mie.find((p) => p.status === 'pending')).toMatchObject({ text: 'domu', language: 'sro', place: 'Cagliari' });
+    await mia.getByRole('button', { name: 'Ritira' }).click();
+    await mia.getByRole('button', { name: 'Ritira' }).click();
+    await expect(campidanese.locator('li.mia')).toHaveCount(0);
+
+    // ---- un altro modo: la lingua è quella della forma, e il paese non la cambia ----------------
+    await domu.locator('b').click();
+    await domu.getByRole('button', { name: 'Da me si dice in un altro modo' }).click();
+    await expect(page.getByRole('heading', { name: 'Da me si dice in un altro modo' })).toBeVisible();
+    await expect(page.locator('#parti')).toHaveText('Parti da domu · Sardo campidanese');
+    await expect(page.getByRole('radio', { name: 'Sardo campidanese' })).toBeChecked();
+    await paese.fill('Sorso');
+    await paese.press('Enter');
+    await expect(page.getByRole('radio', { name: 'Sardo campidanese' })).toBeChecked();
+    await expect(page.locator('li.fr.aperta')).toHaveCount(0);
+    await senzaScorrimento();
+    await page.getByRole('button', { name: 'Annulla' }).click();
+
+    // ---- dalla riga in fondo: stesso modulo, nessuna lingua scelta ------------------------------
+    await page.getByRole('button', { name: 'Aggiungi come lo dici tu' }).click();
+    await expect(page.getByRole('heading', { name: 'Aggiungi come si dice' })).toBeVisible();
+    await expect(page.locator('input[name=lingua]:checked')).toHaveCount(0);
+    await expect(page.locator('#parti')).toBeHidden();
+    await page.getByRole('button', { name: 'Annulla' }).click();
+
+    // ---- «Segnala un errore» dalla forma: già puntato su di lei ---------------------------------
+    await domu.locator('b').click();
+    await domu.getByRole('button', { name: 'Segnala un errore' }).click();
+    await expect(page.getByLabel('Che cosa').locator('option:checked')).toContainText('«domu» · Sardo campidanese');
+  } finally {
+    await ritiraTutto(ctx);
+    await ctx.close();
+  }
+});

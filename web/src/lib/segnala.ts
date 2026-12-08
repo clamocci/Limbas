@@ -26,19 +26,21 @@ export function segnalazioni(bersagli: () => Bersaglio[], prima: () => boolean =
     $('segnalata').hidden = true;
     $('segnala-apri').setAttribute('aria-expanded', 'false');
   }
-  $('segnala-apri').addEventListener('click', () => {
+  function apri(indice = 0) {
     if (!prima()) return;
     const select = $<HTMLSelectElement>('sg-cosa');
     $<HTMLFormElement>('segnala').reset();
     select.textContent = '';
     bersagli().forEach((b, i) => select.add(new Option(b.nome, String(i))));
+    select.value = String(Math.max(0, indice));
     errore('');
     $('segnalata').hidden = true;
     $('segnala').hidden = false;
     $('segnala-apri').setAttribute('aria-expanded', 'true');
     $('segnala-t').focus({ preventScroll: true });
     $('segnala').scrollIntoView({ block: 'start' });
-  });
+  }
+  $('segnala-apri').addEventListener('click', () => apri());
   $('sg-annulla').addEventListener('click', () => { chiudi(); $('segnala-apri').focus(); });
   $('segnala').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -51,5 +53,5 @@ export function segnalazioni(bersagli: () => Bersaglio[], prima: () => boolean =
     $('segnalata').hidden = false;
     $('segnalata').focus();
   });
-  return { chiudi };
+  return { chiudi, apri };
 }

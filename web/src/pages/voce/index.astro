@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // La pagina di una parola dell'archivio: /voce/?p=cavallo (con &aggiungi=1 si apre il modulo).
 // Con /voce/?frase=<id> è la pagina di una frase di tutti i giorni: stesse righe e stesso modulo.
-// Mockup approvato: docs/Da fare/2026-12-07-aggiungi-parola-e-voce/mockup/ (scritta e voce).
+// Mockup approvati: docs/Da fare/2026-12-08-parola-in-tutte-le-forme/mockup/ (le forme della parola) e
+// docs/Da fare/2026-12-07-aggiungi-parola-e-voce/mockup/ (modulo e voce; la pagina delle frasi è rimasta quella).
+// Il modulo è uno solo, con tre modi: «nuovo», «altro» (parte da una forma) e «anche» (solo il paese; sta dentro la forma).
 // I dati arrivano dal server nel browser: GET /api/v1/word, /api/v1/me/proposals, /api/v1/comuni.
 // Non c'è nel mockup: «Segnala un errore», in fondo e solo per chi è entrato.
 // I testi del consenso sono una BOZZA da approvare (VERSIONE_CONSENSO in lib/registra.ts).
@@ -26,6 +28,11 @@ import '../../styles/voce.css';
       <button type="button" class="agg" data-apri>+ Aggiungi come si dice</button>
     </div>
 
+    <div class="fr-piede" id="piede" hidden>
+      <span id="piede-domanda">Da te si dice in un altro modo, o in un'altra lingua?</span>
+      <button type="button" class="fr-link" data-apri>Aggiungi come lo dici tu</button>
+    </div>
+
     <div class="invito" id="accedi" tabindex="-1" hidden>
       <p>Per aggiungere una parola entra con il tuo account. Ti mandiamo un link per email, niente password. Guardare e ascoltare resta libero per tutti.</p>
       <a class="primario" id="entra">Entra per aggiungere →</a>
@@ -34,6 +41,8 @@ import '../../styles/voce.css';
 
     <form class="modulo" id="modulo" aria-labelledby="modulo-t" novalidate hidden>
       <h2 id="modulo-t" tabindex="-1">Aggiungi come si dice</h2>
+      <p class="fr-intro" id="intro-anche" hidden>La parola resta com'è: aggiungi soltanto dove si dice. Puoi anche registrare come la dici tu.</p>
+      <p class="fr-parti" id="parti" hidden></p>
 
       <div class="riga" role="radiogroup" aria-labelledby="et-significato" id="r-significato" hidden>
         <div class="et" id="et-significato">Significato</div>
@@ -49,6 +58,7 @@ import '../../styles/voce.css';
           <div class="cerca" id="cerca-paese">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
             <input id="paese" role="combobox" aria-expanded="false" aria-controls="lista-paesi" aria-autocomplete="list" aria-describedby="nota-paese err-paese" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Cerca il comune" />
+            <span id="paese-lingua"></span>
           </div>
           <ul class="cerca-lista" id="lista-paesi" role="listbox" aria-label="Comuni" hidden></ul>
           <p class="errore" id="err-paese" role="alert" hidden></p>
@@ -56,7 +66,7 @@ import '../../styles/voce.css';
         </div>
       </div>
 
-      <div class="riga" role="radiogroup" aria-labelledby="et-lingua">
+      <div class="riga" role="radiogroup" aria-labelledby="et-lingua" id="r-lingua">
         <div class="et" id="et-lingua">Lingua</div>
         <div class="ctl">
           <div class="chips">
@@ -72,7 +82,7 @@ import '../../styles/voce.css';
         </div>
       </div>
 
-      <div class="riga">
+      <div class="riga" id="r-forma">
         <label class="et" for="forma">Come si dice</label>
         <div class="ctl">
           <input class="forma" id="forma" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="nota-forma err-forma" placeholder="scrivi come lo dici tu" />
@@ -89,7 +99,7 @@ import '../../styles/voce.css';
           <button type="submit" class="primario" id="manda">Manda la proposta</button>
           <button type="button" class="neutro" data-chiudi>Annulla</button>
         </div>
-        <p class="nota">Compare nella pagina solo dopo che un curatore l'ha controllata. Licenza delle voci e delle parole aggiunte: CC BY-SA 4.0.</p>
+        <p class="nota" id="nota-invio">Compare nella pagina solo dopo che un curatore l'ha controllata. Licenza delle voci e delle parole aggiunte: CC BY-SA 4.0.</p>
       </div>
     </form>
 
@@ -103,8 +113,6 @@ import '../../styles/voce.css';
       </div>
     </div>
 
-    <a class="vai" id="vai" href="/parole/" hidden>Traduci le parole →</a>
-
     <Segnala />
   </div>
 
@@ -112,13 +120,13 @@ import '../../styles/voce.css';
     import { api, checkPhrase, checkWord, errorMessage, initChrome, MAX_FRASE, type Me } from '../../lib/traduci';
     import { tastoVoce } from '../../lib/ascolta';
     import { registratore, AUDIO_NON_VA, VERSIONE_CONSENSO } from '../../lib/registra';
-    import { COLORE_LINGUA, NOME_LINGUA } from '../../lib/lingue';
+    import { COLORE_LINGUA, LINGUE, NOME_LINGUA } from '../../lib/lingue';
     import { bersagliDi, segnalazioni } from '../../lib/segnala';
     import { descriviCategoria, pezziEsempio } from '../../lib/categorie';
     import { campoComune, PAESE_DALL_ELENCO, type Comune } from '../../lib/comuni';
-    import { libera, rigaFonte, type Credito } from '../../lib/fonte';
+    import { libera, rigaFonte, LICENZA, type Credito } from '../../lib/fonte';
 
-    type Form = { text: string; language: string; languageName: string; place: string | null; id: string; voices: { id: string; place: string }[]; credit?: Credito | null };
+    type Form = { text: string; language: string; languageName: string; place: string | null; id: string; voices: { id: string; place: string }[]; credit?: Credito | null; author?: string | null };
     type Meaning = { unitId: string; italian: string; category: string; example: string | null; forms: Form[] };
     type Mine = { id: string; unitId: string; project: string; language: string; text: string; place: string | null; status: string; voice: { id: string; status: string } | null };
 
@@ -146,6 +154,26 @@ import '../../styles/voce.css';
     let mie: Mine[] = [];
     let me: Me | null = null;
     let conferma: string | null = null;       // la proposta di cui si sta chiedendo conferma del ritiro
+    let aperta: string | null = null;         // la forma aperta (chiave di gruppo)
+    type Modo = 'nuovo' | 'altro' | 'anche';
+    let modo: Modo = 'nuovo';
+    let partenza: { unitId: string; forma: Form } | null = null;     // la forma da cui partono «anche» e «altro»
+    const casaModulo = document.getElementById('modulo')!.parentElement!;
+
+    /** Le forme uguali nella stessa lingua stanno in una riga sola, con tutti i loro paesi e le loro voci. */
+    type Riga = { chiave: string; forme: Form[]; paesi: string[]; voci: Form['voices'] };
+    function righeDi(v: Meaning) {
+      const righe = new Map<string, Riga>();
+      for (const f of v.forms) {
+        const chiave = [v.unitId, f.language, f.text].join('\n');
+        const r = righe.get(chiave) ?? { chiave, forme: [], paesi: [], voci: [] };
+        r.forme.push(f);
+        r.voci.push(...(f.voices ?? []));
+        if (f.place && !r.paesi.includes(f.place)) r.paesi.push(f.place);
+        righe.set(chiave, r);
+      }
+      return [...righe.values()];
+    }
 
     // ---- elenco ---------------------------------------------------------------------------------
 
@@ -201,8 +229,178 @@ import '../../styles/voce.css';
     }
     const fuoco = (id: string, cosa: string) => document.querySelector<HTMLElement>(`[data-proposta="${id}"] ${cosa}`)?.focus();
 
+    // ---- le forme di una parola (mockup «La parola in tutte le sue forme») --------------------------
+    const SVG = 'http://www.w3.org/2000/svg';
+    function disegno(percorsi: string[], lato = 18, spessore = 1.8) {
+      const s = document.createElementNS(SVG, 'svg');
+      for (const [k, val] of Object.entries({ width: String(lato), height: String(lato), viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+        'stroke-width': String(spessore), 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, val);
+      for (const d of percorsi) {
+        const p = document.createElementNS(SVG, 'path');
+        p.setAttribute('d', d);
+        s.append(p);
+      }
+      return s;
+    }
+    const FRECCIA = ['m9 6 6 6-6 6'], GIU = ['m6 9 6 6 6-6'], PIU = ['M12 5v14M5 12h14'], MATITA = ['M4 20h4L19 9l-4-4L4 16z'];
+
+    const creditoDi = (r: Riga) => r.forme.map((f) => f.credit).find((c) => libera(c)) ?? r.forme.find((f) => f.credit)?.credit ?? null;
+    // `libera` è un type guard: nel ramo opposto TypeScript non saprebbe più che è un credito.
+    const ccBySa = (c: Credito) => c.license === LICENZA;
+    const licenzaDetta = (c: Credito) => (c.license === 'riservata' ? 'proprietà riservata, non CC BY-SA' : c.license);
+    const delVolume = (c: Credito | null) => c?.license === 'riservata' && c.sources.some((s) => /standard ortografico/i.test(s.name));
+    const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+    const autori = (r: Riga) => [...new Set(r.forme.map((f) => f.author).filter((a): a is string => !!a))];
+    const scrittaDa = (r: Riga) => (autori(r).length ? `Scritta da ${autori(r).join(', ')}` : 'Aggiunta su Limbas');
+
+    function fonteBreve(r: Riga) {
+      const c = creditoDi(r);
+      if (!c) return `${scrittaDa(r)} · rivista da un curatore`;
+      const nomi = maiuscola(c.sources.map((s) => s.name).join('; '));
+      return `${nomi} · ${licenzaDetta(c)}`;
+    }
+
+    /** La fonte per intero, nella forma aperta: con i collegamenti per ciò che è CC BY-SA. */
+    function fonteIntera(r: Riga) {
+      const c = creditoDi(r);
+      const p = el('p', 'fr-fonte-intera');
+      if (!c) p.textContent = `${scrittaDa(r)}. Rivista da un curatore.`;
+      else if (ccBySa(c)) p.append(rigaFonte(c, true));
+      else p.textContent = `Fonte: ${maiuscola(c.sources.map((s) => s.name).join('; '))} · ${licenzaDetta(c)}. ${c.reviewed ? 'Corretta da un curatore.' : 'Non ancora rivista da un curatore.'}`;
+      return p;
+    }
+
+    function azione(cls: string, icona: string[] | null, testo: string, fn: () => void) {
+      const b = bottone(cls, '', fn);
+      if (icona) b.append(disegno(icona, 14, 2));
+      b.append(testo);
+      return b;
+    }
+
+    function rigaForma(unitId: string, r: Riga) {
+      const prima = r.forme[0];
+      const si = aperta === r.chiave;
+      const li = el('li', si ? 'fr aperta' : 'fr');
+      li.dataset.chiave = r.chiave;
+      li.style.setProperty('--c', COLORE_LINGUA[prima.language] ?? '#6B655C');
+
+      const testa = el('div', 'fr-riga');
+      const dove = el('span', 'fr-dove');
+      const c = creditoDi(r);
+      const standard = delVolume(c);
+      const paesi = [...(standard ? ['Forma standard'] : []), ...r.paesi];
+      dove.append(el('span', paesi.length ? 'fr-paesi' : 'fr-paesi vuoto', paesi.length ? paesi.join(' · ') : c ? 'Paese non indicato dalla fonte' : 'Paese non indicato'));
+      if (!si) dove.append(el('span', 'fr-fonte', fonteBreve(r)));
+      if (r.voci.length) {
+        const s = el('span', 'voci');
+        for (const v of r.voci) s.append(tastoVoce(v.id, v.place));
+        dove.append(s);
+      }
+      const tasto = el('button', 'fr-apri');
+      tasto.type = 'button';
+      tasto.setAttribute('aria-expanded', String(si));
+      tasto.setAttribute('aria-label', `${si ? 'Chiudi' : 'Apri'} «${prima.text}», ${prima.languageName}`);
+      tasto.append(disegno(si ? GIU : FRECCIA));
+      testa.append(el('b', '', prima.text), dove, tasto);
+      // Si tocca tutta la riga; le voci si ascoltano senza aprirla.
+      testa.addEventListener('click', (e) => {
+        if ((e.target as Element).closest('a, .ascolta')) return;
+        apriForma(si ? null : r.chiave, e.detail === 0);        // detail 0: da tastiera
+      });
+      li.append(testa);
+
+      if (si) {
+        const dett = el('div', 'fr-dett');
+        dett.append(fonteIntera(r));
+        if (modo === 'anche' && !$('modulo').hidden) dett.append(el('div', 'fr-posto'));
+        else {
+          const az = el('div', 'fr-azioni');
+          az.append(
+            azione('fr-az', PIU, 'Anche da me si dice così', () => apri('anche', { unitId, forma: prima })),
+            azione('fr-az', MATITA, 'Da me si dice in un altro modo', () => apri('altro', { unitId, forma: prima })),
+            azione('fr-az quieto', null, 'Segnala un errore', () => segnalaForma(prima.id)),
+          );
+          dett.append(az);
+        }
+        li.append(dett);
+      }
+      return li;
+    }
+
+    function rigaMia(p: Mine) {
+      const li = el('li', 'fr mia');
+      li.dataset.lingua = p.language;
+      const testa = el('div', 'fr-riga');
+      const dove = el('span', 'fr-dove');
+      dove.append(el('span', p.place ? 'fr-paesi' : 'fr-paesi vuoto', p.place ?? 'Paese non indicato'), statoMia(p));
+      if (p.voice?.status === 'pending' && p.place) {
+        const s = el('span', 'voci');
+        s.append(tastoVoce(p.voice.id, p.place));
+        dove.append(s);
+      }
+      testa.append(el('b', '', p.text), dove);
+      li.append(testa);
+      return li;
+    }
+
+    function formeParola(sez: HTMLElement, v: Meaning, solo: boolean) {
+      const righe = righeDi(v);
+      const attese = mie.filter((p) => p.unitId === v.unitId);
+      const quante = (n: number, uno: string, tante: string) => `${n} ${n === 1 ? uno : tante}`;
+      const approvate = new Set(v.forms.map((f) => f.language));
+      if (solo) {
+        sez.append(el('p', 'fr-cat', v.category));
+        if (righe.length) sez.append(el('p', 'fr-sotto', `Come si dice in Sardegna: ${quante(righe.length, 'forma', 'forme')} in ${quante(approvate.size, 'lingua', 'lingue')}`));
+      }
+      if (!righe.length && !attese.length) { sez.append(el('p', 'manca', 'Non ancora tradotta.')); return; }
+
+      const gruppi = el('ul', 'fr-lingue');
+      const presenti = new Set([...approvate, ...attese.map((p) => p.language)]);
+      const ordine = [...LINGUE.map((l) => l.code as string), ...[...presenti].filter((c) => !LINGUE.some((l) => l.code === c))];
+      for (const code of ordine.filter((c) => presenti.has(c))) {
+        const gruppo = el('li', 'fr-gruppo');
+        gruppo.dataset.lingua = code;
+        const elenco = el('ul', 'fr-elenco');
+        for (const r of righe.filter((r) => r.forme[0].language === code)) elenco.append(rigaForma(v.unitId, r));
+        for (const p of attese.filter((p) => p.language === code)) elenco.append(rigaMia(p));
+        gruppo.append(linguaTag(code, NOME_LINGUA[code] ?? code), elenco);
+        gruppi.append(gruppo);
+      }
+      sez.append(gruppi);
+
+      const resto = LINGUE.filter((l) => !presenti.has(l.code));
+      if (righe.length && resto.length) {
+        const m = el('div', 'fr-mancano');
+        m.append(el('span', '', 'Non ancora nell\'archivio:'), ...resto.map((l) => linguaTag(l.code, l.nome)));
+        sez.append(m);
+      }
+    }
+
+    function formeFrase(sez: HTMLElement, v: Meaning) {
+      // La stessa forma nella stessa lingua da più paesi sta in una riga sola.
+      const righe = righeDi(v);
+      const attese = mie.filter((p) => p.unitId === v.unitId);
+      if (!righe.length && !attese.length) { sez.append(el('p', 'manca', 'Non ancora tradotta.')); return; }
+      const ul = el('ul', 'righe');
+      for (const r of righe) {
+        const f = r.forme[0];
+        const credito = r.forme.map((x) => x.credit).find((c) => libera(c)) ?? null;
+        ul.append(riga(f.text, f.language, f.languageName, r.paesi, r.voci, undefined, credito));
+      }
+      for (const p of attese) {
+        const sua = p.voice?.status === 'pending' && p.place ? [{ id: p.voice.id, place: p.place }] : [];
+        const nuova = riga(p.text, p.language, NOME_LINGUA[p.language] ?? p.language, p.place ? [p.place] : [], sua, p);
+        // La proposta in attesa sta subito sotto le righe della sua lingua.
+        const vicina = [...ul.querySelectorAll(`:scope > li[data-lingua="${CSS.escape(p.language)}"]`)].pop();
+        if (vicina) vicina.after(nuova); else ul.append(nuova);
+      }
+      sez.append(ul);
+    }
+
     function elenco() {
       const box = $('categorie');
+      const modulo = $('modulo');
+      if (box.contains(modulo)) casaModulo.insertBefore(modulo, $('grazie'));       // non si butta col resto
       box.textContent = '';
       for (const v of voci) {
         const sez = el('section');
@@ -211,33 +409,22 @@ import '../../styles/voce.css';
           if (v.example) h.append(esempio(v.example));
           h.append(categoria(v));
           sez.append(h);
-        } else if (!frase) sez.append(el('h2', '', v.category));
-
-        // La stessa forma nella stessa lingua da più paesi sta in una riga sola.
-        const righe = new Map<string, { f: Form; paesi: string[]; voci: Form['voices']; credito: Credito | null }>();
-        for (const f of v.forms) {
-          const k = f.language + '\n' + f.text;
-          const r = righe.get(k) ?? { f, paesi: [], voci: [], credito: null };
-          if (libera(f.credit)) r.credito = f.credit;
-          r.voci.push(...(f.voices ?? []));
-          if (f.place && !r.paesi.includes(f.place)) r.paesi.push(f.place);
-          righe.set(k, r);
         }
-        const attese = mie.filter((p) => p.unitId === v.unitId);
-        if (righe.size || attese.length) {
-          const ul = el('ul');
-          for (const { f, paesi, voci, credito } of righe.values()) ul.append(riga(f.text, f.language, f.languageName, paesi, voci, undefined, credito));
-          for (const p of attese) {
-            const sua = p.voice?.status === 'pending' && p.place ? [{ id: p.voice.id, place: p.place }] : [];
-            const nuova = riga(p.text, p.language, NOME_LINGUA[p.language] ?? p.language, p.place ? [p.place] : [], sua, p);
-            // La proposta in attesa sta subito sotto le righe della sua lingua.
-            const vicina = [...ul.querySelectorAll(`:scope > li[data-lingua="${CSS.escape(p.language)}"]`)].pop();
-            if (vicina) vicina.after(nuova); else ul.append(nuova);
-          }
-          sez.append(ul);
-        } else sez.append(el('p', 'manca', 'Non ancora tradotta.'));
+        if (frase) formeFrase(sez, v);
+        else formeParola(sez, v, voci.length === 1);
         box.append(sez);
       }
+      const posto = box.querySelector('.fr-posto');
+      if (posto) posto.replaceWith(modulo);
+    }
+
+    /** Apre o chiude una forma: se c'era un modulo dentro, si chiude. */
+    function apriForma(chiave: string | null, tastiera: boolean) {
+      aperta = chiave;
+      modo = 'nuovo';
+      mostra(riposo);
+      elenco();
+      if (chiave && tastiera) document.querySelector<HTMLElement>(`[data-chiave="${CSS.escape(chiave)}"] .fr-apri`)?.focus({ preventScroll: true });
     }
 
     async function caricaMie() {
@@ -259,34 +446,56 @@ import '../../styles/voce.css';
     }
 
     // ---- cosa c'è sotto l'elenco ----------------------------------------------------------------
-    type Sotto = 'invito' | 'accedi' | 'modulo' | 'grazie';
+    type Sotto = 'invito' | 'piede' | 'accedi' | 'modulo' | 'grazie';
+    const riposo: Sotto = frase ? 'invito' : 'piede';       // le frasi tengono l'invito, le parole la riga in fondo
     function mostra(cosa: Sotto) {
       if (cosa !== 'modulo') voce.azzera();      // il microfono non resta acceso a modulo chiuso
       segnalazione.chiudi();
-      for (const id of ['invito', 'accedi', 'modulo', 'grazie']) $(id).hidden = id !== cosa;
+      for (const id of ['invito', 'piede', 'accedi', 'modulo', 'grazie']) $(id).hidden = id !== cosa;
+      // Con una forma aperta «Segnala un errore» sta lì dentro.
+      if (!frase) $('segnala-apri').hidden = cosa !== 'piede' || aperta !== null || !bersagli().length;
     }
 
-    function apri() {
+    /** Dopo l'accesso si torna a questa pagina, allo stesso punto. */
+    function chiediAccesso(testo: string, ritorno: string) {
+      $<HTMLAnchorElement>('entra').href = '/entra/?next=' + encodeURIComponent(ritorno);
+      $('accedi').querySelector('p')!.textContent = testo;
+      mostra('accedi');
+      $('accedi').focus({ preventScroll: true });
+      $('accedi').scrollIntoView({ block: 'nearest' });
+    }
+    const PER_AGGIUNGERE = `Per aggiungere ${frase ? 'come si dice' : 'una parola'} entra con il tuo account. Ti mandiamo un link per email, niente password. Guardare e ascoltare resta libero per tutti.`;
+    const PER_SEGNALARE = 'Per segnalare un errore entra con il tuo account. Ti mandiamo un link per email, niente password. Guardare e ascoltare resta libero per tutti.';
+
+    function apri(come: Modo = 'nuovo', da: typeof partenza = null) {
+      if (modo === 'anche' && $('categorie').contains($('modulo'))) casaModulo.insertBefore($('modulo'), $('grazie'));
+      modo = come;
+      partenza = come === 'nuovo' ? null : da;
       if (!me?.profileComplete) {
-        // Dopo l'accesso si torna a questa pagina, col modulo aperto.
-        const qui = indirizzo + '&aggiungi=1';
-        $<HTMLAnchorElement>('entra').href = '/entra/?next=' + encodeURIComponent(qui);
-        mostra('accedi');
-        $('accedi').focus({ preventScroll: true });
-        $('accedi').scrollIntoView({ block: 'nearest' });
+        modo = 'nuovo';
+        chiediAccesso(PER_AGGIUNGERE, indirizzo + '&aggiungi=1' + (da && come !== 'nuovo' ? `&forma=${da.forma.id}&modo=${come}` : ''));
+        elenco();
         return;
       }
+      if (come !== 'anche') aperta = null;       // solo «anche» resta dentro la forma
       preparaModulo();
       mostra('modulo');
+      elenco();                                   // con «anche» il modulo entra nella forma aperta
       void campoPaese.carica();
       $('modulo-t').focus({ preventScroll: true });
-      $('modulo').scrollIntoView({ block: 'start' });
+      $('modulo').scrollIntoView({ block: come === 'anche' ? 'nearest' : 'start' });
     }
-    document.querySelectorAll('[data-apri]').forEach((b) => b.addEventListener('click', apri));
-    document.querySelectorAll('[data-chiudi]').forEach((b) => b.addEventListener('click', () => {
-      mostra('invito');
-      $('invito').querySelector<HTMLElement>('[data-apri]')!.focus();
-    }));
+
+    function chiudiModulo() {
+      const eraAnche = modo === 'anche';
+      modo = 'nuovo';
+      mostra(riposo);
+      elenco();
+      if (eraAnche && aperta) document.querySelector<HTMLElement>(`[data-chiave="${CSS.escape(aperta)}"] .fr-az`)?.focus();
+      else $(riposo).querySelector<HTMLElement>('[data-apri]')!.focus();
+    }
+    document.querySelectorAll('[data-apri]').forEach((b) => b.addEventListener('click', () => apri()));
+    document.querySelectorAll('[data-chiudi]').forEach((b) => b.addEventListener('click', chiudiModulo));
 
     // ---- modulo ---------------------------------------------------------------------------------
     const paese = $<HTMLInputElement>('paese');
@@ -305,22 +514,49 @@ import '../../styles/voce.css';
       $('cerca-paese').classList.remove('err');
     }
 
+    /** I campi, i titoli e le note secondo il modo del modulo. */
+    function vesti() {
+      const anche = modo === 'anche';
+      $('modulo').classList.toggle('anche', anche);
+      $('modulo-t').textContent = anche ? 'Anche da me si dice così' : modo === 'altro' ? 'Da me si dice in un altro modo' : 'Aggiungi come si dice';
+      $('intro-anche').hidden = !anche;
+      $('r-lingua').hidden = anche;
+      $('r-forma').hidden = anche;
+      $('manda').textContent = anche ? 'Aggiungi il mio paese' : 'Manda la proposta';
+      $('nota-invio').textContent = anche ? 'Compare dopo che un curatore l\'ha controllata.'
+        : 'Compare nella pagina solo dopo che un curatore l\'ha controllata. Licenza delle voci e delle parole aggiunte: CC BY-SA 4.0.';
+      $('v-vuota').querySelector<HTMLElement>('.nota')!.hidden = anche;
+      const parti = $('parti');
+      parti.hidden = modo !== 'altro' || !partenza;
+      if (modo === 'altro' && partenza) {
+        const b = el('b', '', partenza.forma.text);
+        b.style.color = COLORE_LINGUA[partenza.forma.language] ?? '#6B655C';
+        parti.replaceChildren('Parti da ', b, ` · ${partenza.forma.languageName}`);
+      }
+    }
+
     function preparaModulo() {
       $<HTMLFormElement>('modulo').reset();
       voce.azzera();
       pulisciErrori();
       campoPaese.chiudi();
-      daPaese = true;
+      vesti();
+      daPaese = modo === 'nuovo';
       notaLingua(null);
+      if (modo === 'altro' && partenza) {
+        for (const r of radioLingua) r.checked = r.value === partenza.forma.language;
+        $('nota-lingua').textContent = 'Già scelta: è la lingua della forma da cui parti. Cambiala se da te si parla un\'altra lingua.';
+      }
+      paeseObbligatorio(false);
       const box = $('significati');
       box.textContent = '';
-      $('r-significato').hidden = voci.length < 2;
+      $('r-significato').hidden = voci.length < 2 || modo === 'anche';
       voci.forEach((v, i) => {
         const input = el('input');
         input.type = 'radio';
         input.name = 'significato';
         input.value = v.unitId;
-        input.checked = i === 0;
+        input.checked = partenza ? v.unitId === partenza.unitId : i === 0;
         const testo = el('span');
         if (v.example) testo.append(esempio(v.example));
         testo.append(categoria(v));
@@ -337,6 +573,19 @@ import '../../styles/voce.css';
         : 'Scegli la lingua in cui lo dici. Se scegli prima il paese, te la proponiamo noi.';
     }
 
+    /** In «anche» la lingua è quella della forma: il paese dice solo se coincide. */
+    function paeseDiAnche() {
+      const c = campoPaese.scritto();
+      const spazio = $('paese-lingua');
+      spazio.replaceChildren();
+      if (modo !== 'anche' || !partenza) return;
+      if (c?.language) spazio.append(linguaTag(c.language, NOME_LINGUA[c.language] ?? c.language));
+      $('nota-paese').textContent = !c ? 'Il paese in cui si dice così. Scegli dall\'elenco dei comuni.'
+        : !c.language ? 'Per questo paese l\'elenco non indica una lingua sola.'
+        : c.language === partenza.forma.language ? 'Il paese propone la lingua: qui coincide con quella della forma.'
+        : `A ${c.name} si parla di solito un'altra lingua. Se da te la parola cambia, usa «Da me si dice in un altro modo».`;
+    }
+
     /** Il paese propone la sua lingua solo se l'elenco ne dà una, e mai sopra una scelta fatta a mano. */
     function proponiLingua() {
       if (!daPaese) return;
@@ -349,7 +598,7 @@ import '../../styles/voce.css';
     const campoPaese = campoComune({
       input: paese,
       lista,
-      cambiato: () => { errore('err-paese', ''); $('cerca-paese').classList.remove('err'); proponiLingua(); },
+      cambiato: () => { errore('err-paese', ''); $('cerca-paese').classList.remove('err'); proponiLingua(); paeseDiAnche(); },
       guasto: (t) => errore('err-paese', t),
     });
     forma.addEventListener('input', () => errore('err-forma', ''));
@@ -359,7 +608,8 @@ import '../../styles/voce.css';
     /** Con la voce il paese diventa obbligatorio. */
     function paeseObbligatorio(si: boolean) {
       const et = document.querySelector('label[for=paese]')!;
-      et.querySelector('i')!.hidden = si;
+      et.querySelector('i')!.hidden = si || modo === 'anche';
+      if (modo === 'anche') return paeseDiAnche();
       $('nota-paese').textContent = si ? 'Obbligatorio quando c\'è la voce. Scegli dall\'elenco dei comuni.'
         : 'Dove si dice così. Facoltativo se scrivi soltanto; serve se registri la voce.';
     }
@@ -381,14 +631,15 @@ import '../../styles/voce.css';
     });
 
     async function manda() {
-      const unitId = voci.length > 1 ? document.querySelector<HTMLInputElement>('input[name=significato]:checked')?.value : voci[0].unitId;
-      const lingua = radioLingua.find((r) => r.checked)?.value;
-      const testo = forma.value.trim();
+      const anche = modo === 'anche' && partenza ? partenza : null;
+      const unitId = anche ? anche.unitId : voci.length > 1 ? document.querySelector<HTMLInputElement>('input[name=significato]:checked')?.value : voci[0].unitId;
+      const lingua = anche ? anche.forma.language : radioLingua.find((r) => r.checked)?.value;
+      const testo = anche ? anche.forma.text : forma.value.trim();
       const comune = await campoPaese.leggi();
       let manca = false;
       const sua = voce.voce();
-      if (comune === false || (sua && !comune)) {
-        errore('err-paese', sua ? PAESE_CON_VOCE : PAESE_DALL_ELENCO);
+      if (comune === false || ((sua || anche) && !comune)) {
+        errore('err-paese', sua ? PAESE_CON_VOCE : comune === false ? PAESE_DALL_ELENCO : 'Scegli il paese.');
         $('cerca-paese').classList.add('err');
         manca = true;
       }
@@ -396,7 +647,7 @@ import '../../styles/voce.css';
       if (sua && !voce.consenso()) manca = true;
       if (!lingua) { errore('err-lingua', 'Scegli la lingua.'); manca = true; }
       if (!testo) { errore('err-forma', 'Scrivi come si dice.'); manca = true; }
-      else if (controlla(testo).length) { errore('err-forma', spiega(controlla(testo)[0], testo)); manca = true; }
+      else if (!anche && controlla(testo).length) { errore('err-forma', spiega(controlla(testo)[0], testo)); manca = true; }
       if (manca || !unitId) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); return; }
 
       let r;
@@ -414,20 +665,22 @@ import '../../styles/voce.css';
       } else r = await api(`/v1/units/${unitId}/proposals`, { body: { language: lingua, text: testo, comune: comune ? comune.name : null } });
       if (r.ok) {
         await caricaMie();
-        elenco();
+        modo = 'nuovo';
+        aperta = null;
         mostra('grazie');
+        elenco();
         $('grazie').focus({ preventScroll: true });
         $('grazie').scrollIntoView({ block: 'nearest' });
         return;
       }
-      if (r.status === 401 || r.data?.error === 'profile_incomplete') { me = null; apri(); return; }
+      if (r.status === 401 || r.data?.error === 'profile_incomplete') { me = null; apri(modo, partenza); return; }
       if (r.data?.error === 'invalid_audio') errore('err-voce', AUDIO_NON_VA[r.data.reason] ?? AUDIO_NON_VA.unreadable);
       else if (r.data?.error === 'voice_limit') errore('err-voce', `Per questa ${frase ? 'frase' : 'parola'} ci sono già tre voci da questo paese: puoi mandare solo il testo scritto.`);
       else if (r.data?.error === 'consent_changed') errore('err-invio', 'Il testo del consenso è cambiato: ricarica la pagina.');
-      else if (r.status === 409) errore('err-invio', 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.');
+      else if (r.status === 409) errore('err-invio', anche ? 'Questo paese c\'è già per questa forma, o è in attesa di un curatore.' : 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.');
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
       else if (r.data?.error === 'busy') errore('err-invio', 'Stiamo ricevendo molte voci insieme: riprova fra un minuto.');
-      else if (r.status === 422) errore('err-forma', spiega(r.data?.errors?.[0] ?? '', testo));
+      else if (r.status === 422) errore(anche ? 'err-invio' : 'err-forma', spiega(r.data?.errors?.[0] ?? '', testo));
       else errore('err-invio', 'Non sono riuscito a mandarla. Riprova fra poco.');
     }
 
@@ -437,7 +690,16 @@ import '../../styles/voce.css';
 
     // ---- segnalazione ---------------------------------------------------------------------------
     const bersagli = () => bersagliDi(voci.flatMap((v) => v.forms));
-    const segnalazione = segnalazioni(bersagli);
+    const segnalazione = segnalazioni(bersagli, () => {
+      if (me?.profileComplete) return true;
+      chiediAccesso(PER_SEGNALARE, indirizzo);
+      return false;
+    });
+    /** Dalla forma aperta: il modulo di segnalazione, già puntato su di lei. */
+    function segnalaForma(id: string) {
+      if (me?.profileComplete) mostra(riposo);
+      segnalazione.apri(bersagli().findIndex((b) => b.proposalId === id && !b.recordingId));
+    }
 
     // ---- avvio ----------------------------------------------------------------------------------
     async function carica() {
@@ -456,16 +718,34 @@ import '../../styles/voce.css';
       $('lemma').textContent = voci[0].italian;
       $('lemma').hidden = false;
       if (frase) comeFrase(voci[0].category);
+      else {
+        $('piede').append($('segnala-apri'));
+        if (!voci.some((v) => v.forms.length)) $('piede-domanda').textContent = 'Da te come si dice?';
+      }
       elenco();                       // le forme approvate si vedono subito; ciò che è «mio» arriva dopo
       $('stato').hidden = true;
-      $('vai').hidden = !!frase;
 
       me = await initChrome();
       await caricaMie();
       elenco();
-      mostra('invito');
-      $('segnala-apri').hidden = !(me?.profileComplete && bersagli().length);
-      if (query.has('aggiungi')) apri();
+      mostra(riposo);
+      if (frase) $('segnala-apri').hidden = !(me?.profileComplete && bersagli().length);
+      if (query.has('aggiungi')) riprendi();
+    }
+
+    /** Si arriva da «Aggiungi» (o si torna dall'accesso): si riapre il modulo, sulla forma se ce n'era una. */
+    function riprendi() {
+      const come = query.get('modo');
+      for (const v of voci) {
+        for (const r of righeDi(v)) {
+          const f = r.forme.find((x) => x.id === query.get('forma'));
+          if (f && (come === 'anche' || come === 'altro')) {
+            aperta = r.chiave;
+            return apri(come, { unitId: v.unitId, forma: f });
+          }
+        }
+      }
+      apri();
     }
 
     /** Le parole in più e in meno di una frase: ritorno alla situazione, occhiello, testi del modulo. */
@@ -482,7 +762,6 @@ import '../../styles/voce.css';
       $('tipo-frase').textContent = `Frase di tutti i giorni · ${situazione}`;
       $('tipo-frase').hidden = false;
       forma.maxLength = MAX_FRASE;
-      $('accedi').querySelector('p')!.textContent = 'Per aggiungere come si dice entra con il tuo account. Ti mandiamo un link per email, niente password. Guardare e ascoltare resta libero per tutti.';
       $('v-vuota').querySelector('.nota')!.textContent = 'Solo insieme al testo scritto: non si manda la voce da sola.';
       $('v-pronta').querySelector('.reg-t')!.textContent = 'Tocca e di\' la frase una volta, con calma.';
     }

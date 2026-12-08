@@ -16,16 +16,16 @@
 .voce .es { font-family: var(--serif); font-style: italic; font-size: 21px; color: #3A362F; }
 .voce .es em { font-synthesis: style; font-weight: 600; color: #1C1A17; background: linear-gradient(transparent 62%, #EAD9B8 62%); }
 .voce .cat { font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif; font-style: normal; font-size: 13px; color: #9A9184; letter-spacing: .02em; }
-.voce section ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid #DFD8CD; }
-.voce section li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 14px 0; border-bottom: 1px solid #DFD8CD; min-height: 67px; }
-.voce section li > b { font-family: var(--serif); font-weight: 600; font-size: 26px; color: var(--c); overflow-wrap: anywhere; min-width: 0; }
+.voce section ul.righe { list-style: none; margin: 0; padding: 0; border-top: 1px solid #DFD8CD; }
+.voce section ul.righe > li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 14px 0; border-bottom: 1px solid #DFD8CD; min-height: 67px; }
+.voce section ul.righe > li > b { font-family: var(--serif); font-weight: 600; font-size: 26px; color: var(--c); overflow-wrap: anywhere; min-width: 0; }
 .voce .paesi { font-size: 14px; color: #3A362F; margin-left: 10px; }
 .voce .credito { flex-basis: 100%; font-size: 13px; line-height: 1.5; color: #6B655C; overflow-wrap: anywhere; }
 .voce .credito a { text-decoration: underline; text-underline-offset: 2px; }
 .voce .dx { margin-left: auto; display: flex; align-items: center; }
 .voce .lng { display: inline-flex; align-items: center; gap: 7px; font-size: 14.5px; color: #3A362F; white-space: nowrap; }
 .voce .pal { width: 9px; height: 9px; border-radius: 50%; background: var(--l); flex-shrink: 0; }
-.voce li.mia > b, .voce li.mia .lng, .voce li.mia .paesi { color: #9A9184; }
+.voce li.mia > b, .voce li.mia .lng, .voce li.mia .paesi, .voce li.mia .fr-riga > b, .voce li.mia .fr-paesi { color: #9A9184; }
 .voce .st { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
 .voce .st + .dx { margin-left: 18px; }
 .voce .attesa { font-size: 13.5px; color: #9A9184; }
@@ -118,7 +118,7 @@
 
 @media (max-width: 760px) {
   .voce .voci { margin-left: 0; width: 100%; order: 3; }
-  .voce section li { gap: 2px 12px; }
+  .voce section ul.righe > li { gap: 2px 12px; }
   .voce .dx { order: 2; }
   .voce .paesi { order: 3; width: 100%; margin-left: 0; }
   .voce .st { order: 4; width: 100%; margin-left: 0; justify-content: space-between; }
@@ -134,7 +134,7 @@
 /* --- una frase di tutti i giorni (mockup «Frasi e proverbi») --- */
 .voce .tipo-t { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #9A9184; margin-top: 18px; }
 .voce.frase h1 { font-size: clamp(40px, 5vw, 60px); margin: 12px 0 22px; }
-.voce.frase section li > b { font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-weight: 400; font-size: 17px; }
+.voce.frase section ul.righe > li > b { font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-weight: 400; font-size: 17px; }
 /* la segnalazione dentro la pagina di un modo di dire, già dentro un .wrap */
 .voce.voce-dentro { padding: 0; }
 .voce.voce-dentro .segnala-apri { text-decoration: none; font-size: 14px; min-height: 44px; color: #6B655C; }
@@ -157,3 +157,63 @@
 .voce.aggiungi .primario:disabled { opacity: 1; background: #DFD8CD; color: #9A9184; }
 .voce.aggiungi .nota.come { font-size: 14px; color: #3A362F; margin-top: 14px; max-width: 660px; }
 @media (max-width: 760px) { .voce .libro { grid-template-columns: minmax(0, 1fr); } }
+
+/* --- la parola in tutte le sue forme (mockup 2026-12-08) --- */
+.voce .fr-cat { font-family: var(--serif); font-style: italic; font-size: 15px; color: #6B655C; margin: 0; }
+.voce .fr-sotto { font-family: var(--serif); font-style: italic; font-size: 19px; color: #6B655C; margin: 26px 0 12px; }
+.voce section > h2.esempi + .fr-lingue { margin-top: 0; }
+.voce .fr-lingue { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid #DFD8CD; }
+.voce .fr-sotto + .fr-lingue { margin-top: 0; }
+.voce .fr-gruppo { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px 32px; border-bottom: 1px solid #DFD8CD; }
+.voce .fr-gruppo > .lng { padding-top: 26px; align-self: start; }
+.voce .fr-elenco { list-style: none; margin: 0; padding: 0; }
+.voce .fr-elenco > li { border-top: 1px solid #EAE4DA; }
+.voce .fr-elenco > li:first-child { border-top: 0; }
+.voce .fr-riga { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; padding: 16px 8px 16px 0; min-height: 84px; cursor: pointer; }
+.voce .fr-riga:hover { background: #F1ECE3; }
+.voce li.mia > .fr-riga { cursor: default; }
+.voce li.mia > .fr-riga:hover { background: none; }
+.voce .fr-riga > b { font-family: var(--serif); font-weight: 600; font-size: 38px; line-height: 1.1; color: var(--c); min-width: 240px; max-width: 100%; overflow-wrap: anywhere; }
+.voce li.mia .fr-riga > b { font-size: 28px; }
+.voce .fr-dove { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1 1 280px; }
+.voce .fr-paesi { font-size: 14.5px; color: #1C1A17; }
+.voce .fr-paesi.vuoto { color: #6B655C; }
+.voce .fr-fonte { font-size: 12.5px; color: #9A9184; line-height: 1.45; overflow-wrap: anywhere; }
+.voce .fr-dove .voci { margin: 4px 0 0; width: auto; order: 0; }
+.voce .fr-dove .st { margin-left: 0; width: auto; }
+.voce .fr-apri { margin-left: auto; align-self: center; flex-shrink: 0; background: none; border: 0; padding: 0; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: flex-end; color: #9A9184; }
+.voce .fr.aperta { background: #F1ECE3; }
+.voce .fr.aperta > .fr-riga { padding-left: 14px; }
+.voce .fr-dett { padding: 0 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+.voce .fr-fonte-intera { margin: 0; font-size: 13px; line-height: 1.5; color: #6B655C; overflow-wrap: anywhere; }
+.voce .fr-azioni { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; padding-top: 10px; border-top: 1px solid #E4DCCF; }
+.voce .fr-az { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 14.5px; font-weight: 600; color: #A9522C; background: none; border: 0; padding: 0; text-align: left; }
+.voce .fr-az.quieto { font-weight: 400; color: #6B655C; }
+.voce .fr-mancano { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; padding-top: 18px; font-size: 14px; color: #6B655C; }
+.voce .fr-mancano .lng { font-size: 14px; color: #9A9184; }
+.voce .fr-mancano .pal { opacity: .55; }
+.voce .fr-piede { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; margin-top: 30px; padding-top: 16px; border-top: 1px solid #E4DED4; font-size: 14px; color: #6B655C; }
+.voce .fr-link, .voce .fr-piede .segnala-apri { display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0; background: none; border: 0; font-size: 14px; color: #6B655C; text-decoration: underline; text-underline-offset: 3px; }
+.voce .fr-parti { font-size: 14px; color: #3A362F; margin: 10px 0 0; }
+.voce .fr-parti b { font-family: var(--serif); font-size: 17px; }
+.voce .fr-intro { font-size: 13.5px; line-height: 1.5; color: #3A362F; margin: 2px 0 6px; }
+.voce #paese-lingua:empty { display: none; }
+/* «Anche da me si dice così»: lo stesso modulo, in piccolo, dentro la forma */
+.voce .modulo.anche { margin: 0; padding-top: 14px; border-top: 1px solid #E4DCCF; }
+.voce .modulo.anche > h2 { font-family: inherit; font-style: normal; font-weight: 600; font-size: 15px; color: #1C1A17; border: 0; padding: 0; }
+.voce .modulo.anche .riga { grid-template-columns: 150px minmax(0, 460px); padding: 14px 0; border-bottom-color: #E4DCCF; }
+.voce .modulo.anche .cerca > svg { display: none; }
+.voce .modulo.anche .invia { margin-left: 0; padding-top: 14px; }
+@media (max-width: 760px) {
+  .voce .fr-gruppo { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .voce .fr-gruppo > .lng { padding-top: 18px; }
+  .voce .fr-riga { min-height: 72px; padding: 12px 0; gap: 4px 14px; }
+  .voce .fr-riga > b { font-size: 32px; min-width: 0; flex: 1 1 0; }
+  .voce .fr-dove { order: 3; flex-basis: 100%; }
+  .voce .fr-apri { order: 2; }
+  .voce .fr.aperta { margin: 0 -20px; padding: 0 20px; }
+  .voce .fr.aperta > .fr-riga, .voce .fr-dett { padding-left: 0; padding-right: 0; }
+  .voce .fr-azioni { flex-direction: column; align-items: flex-start; gap: 0; }
+  .voce .modulo.anche .riga { grid-template-columns: minmax(0, 1fr); }
+  .voce .fr-piede > span { flex-basis: 100%; }
+}

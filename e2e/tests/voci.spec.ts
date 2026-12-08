@@ -126,10 +126,13 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     // ---- la voce approvata si ascolta sulla pagina, anche senza account ----------------------------
     const ospite = await (await browser.newContext(opt)).newPage();
     await ospite.goto('/voce/?p=questo');
-    const riga = ospite.locator('#categorie li', { hasText: `una ${run}` });
+    const riga = ospite.locator('#categorie li.fr', { hasText: `una ${run}` });
     await expect(riga.getByRole('button', { name: 'Ascolta la voce da Sorso' })).toBeVisible();
-    await expect(ospite.locator('#categorie li', { hasText: `due ${run}` }).getByRole('button')).toHaveCount(0);
-    await expect(ospite.getByRole('button', { name: 'Segnala un errore o una voce' })).toBeHidden();
+    await expect(ospite.locator('#categorie li.fr', { hasText: `due ${run}` }).locator('.ascolta')).toHaveCount(0);
+    // senza account «Segnala» chiede di entrare
+    await ospite.getByRole('button', { name: 'Segnala un errore o una voce' }).click();
+    await expect(ospite.getByText(/Per segnalare un errore entra con il tuo account/)).toBeVisible();
+    await expect(ospite.locator('#segnala')).toBeHidden();
     const audio = await ospite.context().request.get(`${BASE}/api/v1/voices/${prima.voice!.id}/audio`);
     expect(audio.status()).toBe(200);
     await senzaScorrimento(ospite);

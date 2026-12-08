@@ -30,7 +30,7 @@ public static class PublicEndpoints
     public record Voice(Guid Id, string Place);
     /// <summary>`Id` è quello della forma (serve per «Segnala»); le voci ci sono solo se la pubblicazione è accesa.
     /// `Credit` c'è solo per le forme importate: fonte, indirizzo della voce e licenza.</summary>
-    public record Form(string Text, string Language, string LanguageName, string? Place, Guid Id, IReadOnlyList<Voice> Voices, Credit? Credit = null);
+    public record Form(string Text, string Language, string LanguageName, string? Place, Guid Id, IReadOnlyList<Voice> Voices, Credit? Credit = null, string? Author = null);
     public record Entry(string Italian, string Category, IReadOnlyList<Form> Forms);
     /// <summary>
     /// Un significato nella pagina di una parola: serve l'id della frase per proporre.
@@ -280,10 +280,31 @@ public static class PublicEndpoints
                                                   orderby r.DecidedAt, r.Place
                                                   select new { r.ProposalId, r.Id, r.Place }).ToListAsync(ct);
         var byForm = voices.ToLookup(v => v.ProposalId, v => new Voice(v.Id, v.Place));
+        var authors = await Authors(db, forms.Select(f => f.Id).ToList(), ct);
         var byUnit = forms.ToLookup(f => f.UnitId, f => new Form(f.Text, f.Code, f.Name, f.Place, f.Id, byForm[f.Id].ToList(),
-            Credit.Of(f.License, f.Source, f.SourceUrl, f.CuratorId)));
+            Credit.Of(f.License, f.Source, f.SourceUrl, f.CuratorId), authors.GetValueOrDefault(f.Id)));
         return ids.Select(id => new Entry(units[id].Text, units[id].Context, byUnit[id].ToList())).ToList();
     }
+
+    /// <summary>
+    /// Il soprannome di chi ha scritto ciascuna forma, solo se si può mostrare: stessa regola della classifica
+    /// (una correzione vale per l'autore dell'originale; nome nascosto, persona non mostrabile o sospesa: niente).
+    /// </summary>
+    private static async Task<Dictionary<Guid, string>> Authors(LimbasDb db, List<Guid> proposalIds, CancellationToken ct) =>
+        await (from p in db.Proposals.AsNoTracking()
+               where proposalIds.Contains(p.Id)
+               join o0 in db.Proposals on p.OriginalProposalId equals (Guid?)o0.Id into og
+               from o in og.DefaultIfEmpty()
+               select new
+               {
+                   p.Id,
+                   AuthorId = o != null ? o.AuthorId : p.AuthorId,
+                   Hidden = o != null ? o.AuthorNameHidden : p.AuthorNameHidden,
+               } into c
+               where !c.Hidden
+               join u in db.Users on c.AuthorId equals (Guid?)u.Id
+               where u.ShowName && u.Nickname != null && u.ConsentAt != null && !u.IsSuspended
+               select new { c.Id, u.Nickname }).ToDictionaryAsync(r => r.Id, r => r.Nickname!, ct);
 
     /// <summary>
     /// Chi ha scritto più proposte approvate (su entrambi i progetti), dentro [start, end) se dato.

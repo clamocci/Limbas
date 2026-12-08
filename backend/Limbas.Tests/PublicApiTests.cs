@@ -221,6 +221,24 @@ public class PublicApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Parola_il_nome_di_chi_ha_scritto_esce_solo_se_si_puo_mostrare()
+    {
+        var unit = Unit("e2e-nomi", "nome m");
+        var anna = User("Anna");
+        var originale = Form(unit, "[ESEMPIO] originale", ProposalStatus.Superseded, anna);
+        Form(unit, "[ESEMPIO] a", author: anna, decided: Now.AddHours(-6));
+        Form(unit, "[ESEMPIO] b nome tolto", author: anna, nameHidden: true, decided: Now.AddHours(-5));
+        Form(unit, "[ESEMPIO] c non vuole", author: User("Segreta", showName: false), decided: Now.AddHours(-4));
+        Form(unit, "[ESEMPIO] d sospesa", author: User("Sospesa", suspended: true), decided: Now.AddHours(-3));
+        Form(unit, "[ESEMPIO] e corretta", author: User("Curatore"), original: originale, decided: Now.AddHours(-2));
+        Form(unit, "[ESEMPIO] f importata", decided: Now.AddHours(-1));
+
+        var forme = (await Get("/v1/word?it=e2e-nomi")).Json.GetProperty("results")[0].GetProperty("forms");
+        Assert.Equal(["Anna", null, null, null, "Anna", null],
+            forme.EnumerateArray().Select(f => f.GetProperty("author").GetString()));
+    }
+
+    [Fact]
     public async Task Home_anonima_con_cache_pubblica_di_60_secondi()
     {
         var (res, json, _) = await Home();
