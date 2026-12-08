@@ -29,6 +29,8 @@ const navItems = [
   <link rel="stylesheet" href="/fonts/fonts.css" />
   <style is:global>
     * { box-sizing: border-box; }
+    /* Il posto della barra di scorrimento resta anche nelle pagine corte: la testata non si sposta di lato. */
+    html { scrollbar-gutter: stable; }
     /* An inline display:flex/grid on an element otherwise wins over the
        UA stylesheet's [hidden]{display:none}, so JS toggling .hidden alone
        silently fails on any such element. Force it here instead of chasing
@@ -95,7 +97,8 @@ const navItems = [
             href={item.href}
             style={active === item.key
               ? 'color:#1C1A17; border-bottom:1.5px solid #A9522C; padding-bottom:4px;'
-              : 'color:#6B655C;'}
+              // la riga trasparente tiene tutte le voci alla stessa altezza di quella attiva
+              : 'color:#6B655C; border-bottom:1.5px solid transparent; padding-bottom:4px;'}
           >{item.label}</a>
         ))}
         </span>
@@ -112,6 +115,36 @@ const navItems = [
       </div>
     </div>
   </div>
+
+  <!-- La testata nasce già com'era nella pagina di prima (nome e «Revisione»), senza aspettare il server: se no il
+       menù salta a ogni cambio di scheda. La corregge initChrome (lib/traduci.ts), che scrive anche questo ricordo. -->
+  <script is:inline>
+    try {
+      const t = JSON.parse(localStorage.getItem('limbas.testata'));
+      if (t) {
+        const slot = document.getElementById('user-slot');
+        const tondo = document.createElement('span');
+        tondo.className = 'utente-tondo';
+        tondo.textContent = t.iniziale;
+        const nome = document.createElement('span');
+        nome.className = 'utente-nome';
+        nome.textContent = t.nome;
+        slot.replaceChildren(tondo, nome);
+        slot.setAttribute('href', '/traduci/contributi/');
+        if (t.revisione) {
+          const href = '/revisione/?lingua=' + encodeURIComponent(t.revisione);
+          for (const box of [document.querySelector('.nav-voci'), document.querySelector('#menu-pannello .wrap')]) {
+            const a = document.createElement('a');
+            a.textContent = 'Revisione';
+            a.href = href;
+            a.dataset.extra = href;
+            if (box.classList.contains('nav-voci')) a.setAttribute('style', 'color:inherit; text-decoration:none; border-bottom:1.5px solid transparent; padding-bottom:4px;');
+            box.append(a);
+          }
+        }
+      }
+    } catch { /* senza memoria del browser la testata si riempie dopo, come sempre */ }
+  </script>
 
   <main>
     <slot />

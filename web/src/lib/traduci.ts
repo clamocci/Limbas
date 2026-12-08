@@ -162,6 +162,18 @@ export function initChrome(): Promise<Me | null> {
     // D10: «Revisione» per i curatori (nel menu da computer e da telefono). L'amministrazione sta in «I miei contributi».
     const extra: [string, string][] = [];
     if (me?.curatorLanguages?.length) extra.push(['Revisione', `/revisione/?lingua=${encodeURIComponent(me.curatorLanguages[0])}`]);
+    // Un «Revisione» disegnato a memoria che non vale più (altro account, curatore tolto) se ne va.
+    document.querySelectorAll<HTMLAnchorElement>('a[data-extra]').forEach((a) => {
+      if (!extra.some(([, href]) => href === a.dataset.extra)) a.remove();
+    });
+    try {
+      if (me) {
+        localStorage.setItem('limbas.testata', JSON.stringify({
+          iniziale: (me.nickname ?? me.email).charAt(0).toUpperCase(), nome: me.nickname ?? 'Il mio profilo',
+          revisione: me.curatorLanguages?.[0] ?? null,
+        }));
+      } else localStorage.removeItem('limbas.testata');
+    } catch { /* memoria del browser spenta */ }
     for (const [label, href] of extra) {
       const where = [document.querySelector('.nav-voci'), document.querySelector('#menu-pannello .wrap')];
       where.forEach((box, i) => {
@@ -170,7 +182,7 @@ export function initChrome(): Promise<Me | null> {
         a.textContent = label;
         a.href = href;
         a.dataset.extra = href;
-        if (i === 0) a.setAttribute('style', 'color:inherit; text-decoration:none;');
+        if (i === 0) a.setAttribute('style', 'color:inherit; text-decoration:none; border-bottom:1.5px solid transparent; padding-bottom:4px;');
         box.append(a);
       });
     }
