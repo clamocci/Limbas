@@ -93,6 +93,12 @@ function numeri(code: string, cosa: Cosa) {
   return [p ? quanti(p, 'parola', 'parole') : '', d ? quanti(d, 'modo di dire', 'modi di dire') : ''].filter(Boolean).join(' · ');
 }
 
+/** La lingua ha qualcosa di ciò che il filtro «Cosa» chiede. */
+const haCosa = (code: string, cosa: Cosa) => !!numeri(code, cosa);
+/** Cosa scrivere accanto a una lingua: i numeri; «ancora niente» solo se non ha né parole né modi di dire. */
+const quantoHa = (code: string, cosa: Cosa) =>
+  numeri(code, cosa) || (!numeri(code, '') ? 'ancora niente' : cosa === 'detti' ? 'nessun modo di dire' : 'nessuna parola');
+
 /** Ciò che è scritto, trovato all'inizio di una parola del testo («casa» trova «a casa», non «incasato»). */
 function contiene(testo: string, q: string) {
   const t = piega(testo);
@@ -142,7 +148,8 @@ function notaPagina(p: HTMLElement) {
   if (riservate.length) {
     const lingue = new Set(forme.filter((f) => f.credit && riservata(f.credit)).map((f) => f.language));
     const sassaresi = lingue.size === 1 && lingue.has('sdc');
-    p.append(sassaresi ? 'Le forme e i modi di dire sassaresi vengono da ' : 'Alcune forme e modi di dire vengono da ',
+    const tutte = forme.filter((f) => f.language === 'sdc').every((f) => f.credit && riservata(f.credit));
+    p.append(!sassaresi ? 'Alcune forme e modi di dire vengono da ' : `${tutte ? 'Le' : 'Alcune'} forme e ${tutte ? 'i ' : ''}modi di dire sassaresi vengono da `,
       ...volume(riservate), ' · proprietà riservata, non CC BY-SA. ');
   }
   p.append(libere && !riservate.length ? 'La voce originale è nella pagina di ogni parola; fonti' : 'Fonti', ' e licenze in ', a('', '/dati-aperti/', 'Dati aperti'), '.');
@@ -188,7 +195,7 @@ function azzeraVista() {
 
 function scriviIndirizzo(nuova: boolean) {
   const q = new URLSearchParams(Object.entries(stato).filter(([, v]) => v));
-  history[nuova ? 'pushState' : 'replaceState'](null, '', location.pathname + (q.size ? '?' + q : ''));
+  history[nuova ? 'pushState' : 'replaceState']({ tel: vista.tel }, '', location.pathname + (q.size ? '?' + q : ''));
 }
 
 /** Cambia lo stato: un paese o una lingua sono un passo nella cronologia, il resto no. */
@@ -390,13 +397,15 @@ function elencoLingue(lingue: string[]) {
   const peso = (code: string) => paroleIn(code).length + dettiIn(code).length;
   const ul = mk('ul', 'ling');
   for (const code of [...lingue].sort((x, y) => peso(y) - peso(x))) {
-    const n = numeri(code, stato.cosa);
+    const n = haCosa(code, stato.cosa);
     const b = segna(bottone('', '', () => apriLingua(code)), 'lingua:' + code);
     b.append(pal(code), mk('span', 'pn', mk('b', '', nomeLingua(code)), mk('small', '', quanti(comuniDi(code).length, 'comune', 'comuni'))),
-      mk('span', n ? 'ln' : 'ln niente', n || 'ancora niente'), frecciaRiga());
+      mk('span', n ? 'ln' : 'ln niente', quantoHa(code, stato.cosa)), frecciaRiga());
     ul.append(mk('li', n ? '' : 'zero', b));
   }
-  return mk('section', 'lingue', mk('div', 'paesi-t', mk('h2', '', quanti(lingue.length, 'lingua', 'lingue'))), ul,
+  const titolo = mk('h2', '', quanti(lingue.length, 'lingua', 'lingue'));
+  titolo.tabIndex = -1;
+  return mk('section', 'lingue', mk('div', 'paesi-t', titolo), ul,
     mk('p', 'nota', 'Tocca una lingua qui o una zona sulla mappa. Ogni lingua mostra quanti comuni il sito le assegna oggi.'));
 }
 
@@ -422,12 +431,15 @@ function trovaPaese() {
     campo.box);
 }
 
+/** Dopo «Mostra altri» il bottone non c'è più: il fuoco va alla prima riga appena comparsa. */
+const fuocoSu = (box: Element, riga: number) => box.querySelectorAll('li')[riga]?.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
+
 // ---- la zona di una lingua ---------------------------------------------------------------------
 
 function testataZona(code: string) {
   const sez = mk('section', 'zona');
   sez.style.setProperty('--l', colore(code));
-  const torna = segna(bottone('torna', '', () => { vista.tel = 'elenco'; vai({ lingua: '' }); }), 'torna');
+  const torna = segna(bottone('torna', '', () => { vista.tel = 'elenco'; vai({ lingua: '' }); alTitolo(); }), 'torna');
   torna.append(icona('indietro'), 'Tutte le lingue');
   const titolo = mk('h2', '', nomeLingua(code));
   titolo.tabIndex = -1;
@@ -465,7 +477,7 @@ function pannelloLingua(code: string) {
   const sez = testataZona(code);
   const parole = paroleIn(code), suoi = dettiIn(code);
   if (!parole.length && !suoi.length) {
-    const agg = a('vai', '/parole/', 'Aggiungi la prima parola ', icona('freccia'));
+    const agg = a('', '/parole/', 'Aggiungi la prima parola ', icona('freccia'));
     sez.append(mk('p', 'avv', `${maiuscola(del(code))} non c'è ancora nessuna parola né nessun modo di dire. Le fonti scritte usate finora non lo contengono.`),
       mk('p', 'ponte-l', 'Lo parli? ', agg));
     return sez;
@@ -495,10 +507,6 @@ function pannelloLingua(code: string) {
 
   const detto = tab === 'detti';
   const tutti = detto ? suoi.length : parole.length;
-  if (!tutti) {
-    sez.append(mk('p', 'avv', `${maiuscola(del(code))} non c'è ancora nessun${detto ? ' modo di dire' : 'a parola'}.`));
-    return sez;
-  }
   const corpo = mk('div');
   const riempi = () => {
     corpo.textContent = '';
@@ -530,7 +538,7 @@ function pannelloLingua(code: string) {
     }
     if (!n) corpo.append(mk('p', 'nota', `Niente ${del(code)} somiglia a «${vista.cercaZona.trim()}».`));
     if (!vista.tutto && n > pagina)
-      corpo.append(segna(bottone('altri', `Mostra ${detto ? 'altri' : 'altre'} ${quanti(n - pagina, detto ? 'modo di dire' : 'parola', detto ? 'modi di dire' : 'parole')}`, () => { vista.tutto = true; riempi(); }), 'altri-zona'));
+      corpo.append(segna(bottone('altri', `Mostra ${detto ? 'altri' : 'altre'} ${quanti(n - pagina, detto ? 'modo di dire' : 'parola', detto ? 'modi di dire' : 'parole')}`, () => { vista.tutto = true; riempi(); fuocoSu(corpo, pagina); }), 'altri-zona'));
     const fonte = fonteElenco(forme, detto);
     if (fonte) corpo.append(fonte);
   };
@@ -572,12 +580,12 @@ function pannelloRicerca(r: ReturnType<typeof trova>) {
     }
     sez.append(mk('h3', 'sez-t', 'Parole'), ul);
     if (!vista.tutteTrovate && r.parole.length > PAGINA)
-      sez.append(segna(bottone('altri', `Mostra altre ${quanti(r.parole.length - PAGINA, 'parola', 'parole')}`, () => { vista.tutteTrovate = true; tenendoIlFuoco(disegna); }), 'altre-trovate'));
+      sez.append(segna(bottone('altri', `Mostra altre ${quanti(r.parole.length - PAGINA, 'parola', 'parole')}`, () => { vista.tutteTrovate = true; disegna(); fuocoSu($('dx').querySelector('.ris .parole')!, PAGINA); }), 'altre-trovate'));
   }
   if (r.detti.length) {
     sez.append(mk('h3', 'sez-t', 'Modi di dire'), mk('ul', 'detti', ...(vista.tuttiDetti ? r.detti : r.detti.slice(0, PAGINA_DETTI)).map((d) => rigaDetto(d, true))));
     if (!vista.tuttiDetti && r.detti.length > PAGINA_DETTI)
-      sez.append(segna(bottone('altri', `Mostra altri ${quanti(r.detti.length - PAGINA_DETTI, 'modo di dire', 'modi di dire')}`, () => { vista.tuttiDetti = true; tenendoIlFuoco(disegna); }), 'altri-trovati'));
+      sez.append(segna(bottone('altri', `Mostra altri ${quanti(r.detti.length - PAGINA_DETTI, 'modo di dire', 'modi di dire')}`, () => { vista.tuttiDetti = true; disegna(); fuocoSu($('dx').querySelector('.ris .detti')!, PAGINA_DETTI); }), 'altri-trovati'));
   }
 
   const trovate = new Set([...r.parole.flatMap((x) => x.forme.map((f) => f.language)), ...r.detti.map((d) => d.language)]);
@@ -592,7 +600,8 @@ function pannelloRicerca(r: ReturnType<typeof trova>) {
     const libere = crediti.filter(libera), riservate = crediti.filter(riservata);
     if (!libere.length && !riservate.length) continue;
     p.append(`${titolo}: `);
-    if (libere.length) p.append(`${nomiFonti({ license: LICENZA, reviewed: false, sources: libere.flatMap((c) => c.sources) })}, ${LICENZA}${riservate.length ? '; ' : '. '}`);
+    const fonti = libere.flatMap((c) => c.sources), intere = [...new Set(fonti.map((x) => x.name.replace(/, campo .*$/, '')))];
+    if (libere.length) p.append(`${intere.length <= 3 ? intere.join('; ') : nomiFonti({ license: LICENZA, reviewed: false, sources: fonti })}, ${LICENZA}${riservate.length ? '; ' : '. '}`);
     if (riservate.length) p.append(...volume(riservate), ' · proprietà riservata, non CC BY-SA. ');
   }
   if ([...forme, ...diDetti].every((f) => !f.place)) p.append('Nessuno ha un paese: la fonte non lo indica.');
@@ -806,7 +815,7 @@ function disegnaFoglio() {
 function perche() {
   const dove = stato.provincia ? `In provincia di ${stato.provincia}` : 'In Sardegna';
   const lingua = stato.lingua ? ` in ${minuscolo(stato.lingua)}` : '';
-  if (!stato.q) return `${dove} non c'è ancora nessuna parola${lingua}.`;
+  if (!stato.q) return `${dove} non c'è ancora ${stato.cosa === 'detti' ? 'nessun modo di dire' : 'nessuna parola'}${lingua}.`;
   const cosa = stato.cosa === 'parole' ? 'nessuna parola' : stato.cosa === 'detti' ? 'nessun modo di dire' : 'niente';
   return `${dove} non c'è ${cosa}${lingua} per «${stato.q}».`;
 }
@@ -819,7 +828,7 @@ function suggerimenti() {
     const qui = lingueIn(s.provincia);
     let n: number;
     if (s.q) { const r = trova(s); n = r.parole.length + r.detti.length; }
-    else n = s.lingua ? Number(qui.includes(s.lingua)) : qui.length;
+    else n = s.lingua ? Number(qui.includes(s.lingua) && (haCosa(s.lingua, s.cosa) || !haCosa(s.lingua, ''))) : qui.length;
     if (n) out.push({ testo, quanto: s.q ? quanti(n, 'risultato', 'risultati') : s.lingua ? nomeLingua(s.lingua) : quanti(n, 'lingua', 'lingue'), fai: () => vai(senza) });
   };
   if (stato.lingua) prova(nomeLingua(stato.lingua), { lingua: '' });
@@ -838,7 +847,8 @@ function disegna() {
   const risultati = stato.q && !stato.paese ? trova(stato) : null;
   const nessuno = !stato.paese && (risultati
     ? !risultati.parole.length && !risultati.detti.length
-    : stato.lingua ? !qui.includes(stato.lingua) : !qui.length);
+    // Una lingua senza niente ha la sua pagina; una che ha altro, ma non ciò che il filtro chiede, è un filtro senza risultato.
+    : stato.lingua ? !qui.includes(stato.lingua) || (!haCosa(stato.lingua, stato.cosa) && haCosa(stato.lingua, '')) : !qui.length);
   const quale = stato.paese ? 'paese' : nessuno ? 'nessuno' : risultati ? 'ricerca' : stato.lingua ? 'lingua' : 'lista';
   $('pieno').dataset.stato = quale;
 
@@ -880,14 +890,14 @@ function disegna() {
       disegnaMappa({ paesi: paesiDi(forme), scelte: new Set([...forme.map((v) => v.f.language), ...risultati!.detti.map((d) => d.language)]) });
     } else if (quale === 'lingua') {
       disegnaMappa({ paesi: tutti, scelte: new Set([stato.lingua]), etichetta: stato.lingua });
-    } else disegnaMappa({ paesi: tutti, scelte: stato.provincia ? new Set(qui) : undefined });
+    } else disegnaMappa({ paesi: tutti, scelte: stato.provincia || stato.cosa ? new Set(qui.filter((l) => !stato.cosa || haCosa(l, stato.cosa))) : undefined });
   };
   mappaCorrente();
 
   const striscia = $('striscia');
   striscia.hidden = quale !== 'lingua';
   if (quale === 'lingua')
-    striscia.replaceChildren(linguaTag(stato.lingua), mk('p', '', numeri(stato.lingua, stato.cosa) || 'ancora niente'), mk('p', 'nota-s', 'Della lingua, non di un paese preciso.'));
+    striscia.replaceChildren(linguaTag(stato.lingua), mk('p', '', quantoHa(stato.lingua, stato.cosa)), mk('p', 'nota-s', 'Della lingua, non di un paese preciso.'));
 
   const nome = stato.paese || (quale === 'ricerca' ? 'Risultati' : stato.lingua ? nomeLingua(stato.lingua) : 'Lingue');
   $('seg-elenco').lastChild!.textContent = nome;
@@ -901,6 +911,8 @@ function disegna() {
 }
 
 function segmento() {
+  // La vista resta scritta nel passo della cronologia: «indietro» dalla mappa torna alla mappa.
+  history.replaceState({ tel: vista.tel }, '');
   $('pieno').dataset.vista = vista.tel;
   $('seg-mappa').setAttribute('aria-pressed', String(vista.tel === 'mappa'));
   $('seg-elenco').setAttribute('aria-pressed', String(vista.tel === 'elenco'));
@@ -929,7 +941,7 @@ export async function avviaAtlante() {
   $('seg-elenco').addEventListener('click', () => { vista.tel = 'elenco'; segmento(); });
   $('vedi-elenco').addEventListener('click', () => { vista.tel = 'elenco'; segmento(); inCima(); });
   for (const m of [telefono, medio]) m.addEventListener('change', () => { if (!telefono.matches) $<HTMLDialogElement>('foglio').close(); mappaCorrente(); });
-  addEventListener('popstate', () => { leggiIndirizzo(); campoParola.imposta(stato.q); disegna(); });
+  addEventListener('popstate', (e) => { leggiIndirizzo(); vista.tel = e.state?.tel ?? vista.tel; campoParola.imposta(stato.q); disegna(); });
   leggiIndirizzo();
   $('pieno').hidden = false;
   disegna();

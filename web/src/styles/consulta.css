@@ -224,7 +224,7 @@
 .atl .ponte-l { font-size: 14.5px; color: #3A362F; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid #E4DED4; }
 .atl .ponte-l a, .atl .vai-l { font-weight: 600; }
 .atl .ponte-l a svg, .atl .vai-l svg { vertical-align: -3px; }
-.atl .vai-l { border: 0; background: none; padding: 0; min-height: 40px; font-size: 14.5px; color: inherit; }
+.atl .vai-l { border: 0; background: none; padding: 0; font-size: 14.5px; color: #A9522C; }
 .atl .ris .sez-t { margin-top: 26px; }
 .atl .forme-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .atl .fr-r { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
@@ -273,7 +273,6 @@
   .atl .zona { margin-top: 18px; }
   .atl .zona h2 { font-size: 34px; }
   .atl .tab { gap: 20px; }
-  .atl .ris { margin-top: 18px; }
   .atl .leg { justify-content: center; font-size: 12.5px; gap: 4px 12px; }
   .atl #vedi-elenco { display: flex; width: 100%; justify-content: center; margin-top: 10px; border: 0; border-top: 1px solid #E4DED4; background: none; color: #A9522C; }
   .atl .paese { margin-top: 18px; }

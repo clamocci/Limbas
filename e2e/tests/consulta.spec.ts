@@ -174,6 +174,30 @@ test('atlante: toccare una zona sul telefono lascia sulla mappa, con la riga del
   await expect(page.getByRole('heading', { name: 'Sassarese', level: 2 })).toBeVisible();
 });
 
+test('atlante: il filtro «Cosa» non dice «ancora niente» di una lingua che ha parole', async ({ page }) => {
+  await finto(page, PIENO, DETTI);
+  await page.goto('/atlante/?cosa=detti');
+  await vaiAllElenco(page);
+  await expect(page.locator('.ling li').filter({ hasText: 'Sardo logudorese' })).toContainText('nessun modo di dire');
+  await expect(page.locator('.ling li').filter({ hasText: 'Gallurese' })).toContainText('ancora niente');
+  await page.goto('/atlante/?cosa=detti&lingua=src');
+  await expect(page.getByRole('heading', { name: 'Niente con questi filtri' })).toBeVisible();
+  await expect(page.getByText('In Sardegna non c\'è ancora nessun modo di dire in sardo logudorese.')).toBeVisible();
+  await page.getByRole('button', { name: 'Togli «Modi di dire»' }).click();
+  await expect(page.getByRole('heading', { name: 'Sardo logudorese', level: 2 })).toBeVisible();
+});
+
+test('atlante: sul telefono «indietro» dalla mappa torna alla mappa', async ({ page }) => {
+  test.skip(!telefono(page), 'mappa ed elenco sono due viste solo sul telefono');
+  await finto(page, SOLO_VOLUME, DETTI);
+  await page.goto('/atlante/');
+  await page.locator('.zona-m[data-lingua="sdc"]').first().dispatchEvent('click');
+  await page.locator('.zona-m[data-lingua="sdn"]').first().dispatchEvent('click');
+  await page.goBack();
+  await expect(page).toHaveURL(/lingua=sdc/);
+  await expect(page.locator('.striscia')).toContainText('2 parole');
+});
+
 test('atlante: filtri senza risultato, con la via d’uscita', async ({ page }) => {
   await finto(page, PIENO);
   await page.goto('/atlante/?lingua=tabarchino&provincia=Sassari');
