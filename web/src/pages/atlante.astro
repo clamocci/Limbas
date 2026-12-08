@@ -1,7 +1,7 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Atlante = dove si dice. Mockup approvato: docs/Da fare/2026-12-07-atlante-dati-veri/mockup/.
-// I dati arrivano dal server nel browser (GET /api/v1/archive e /api/v1/comuni); il codice è in lib/atlante.ts.
+// Atlante = dove si dice. Mockup approvato: docs/Da fare/2026-12-08-atlante-per-lingua/mockup/.
+// I dati arrivano dal server nel browser (GET /api/v1/archive, /api/v1/comuni e /api/v1/phrases); il codice è in lib/atlante.ts.
 import Base from '../layouts/Base.astro';
 import '../styles/consulta.css';
 ---
@@ -9,7 +9,7 @@ import '../styles/consulta.css';
   <div class="wrap atl">
     <div class="ey">Atlante · dove si dice</div>
     <h1>Le parole, paese per paese</h1>
-    <p class="sotto" id="sotto"></p>
+    <p class="sotto sempre">Le zone colorate sono le lingue: toccane una per le sue parole e i suoi modi di dire. Quando una parola ha il suo paese, il paese compare sulla mappa come punto.</p>
     <p class="nota-fonti" id="nota-fonti" hidden></p>
     <p class="stato" id="stato" role="status">Carico…</p>
 
@@ -25,7 +25,7 @@ import '../styles/consulta.css';
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span>Mappa</span>
           </button>
           <button type="button" id="seg-elenco">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Paesi</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Lingue</span>
           </button>
         </div>
       </div>
@@ -33,23 +33,14 @@ import '../styles/consulta.css';
       <div class="griglia">
         <div class="sx">
           <div class="mappa-box" id="mappa"></div>
+          <div class="striscia" id="striscia" hidden></div>
           <ul class="leg" id="legenda"></ul>
-          <p class="leg-n">Più grande il punto, più parole ha il paese.</p>
+          <p class="copertura" id="copertura"></p>
           <button type="button" class="vai" id="vedi-elenco"></button>
         </div>
         <div class="dx" id="dx"></div>
       </div>
       <dialog class="foglio" id="foglio" aria-label="Filtri"></dialog>
-    </div>
-
-    <div class="griglia vuota" id="oggi" hidden>
-      <div class="sx"><div class="mappa-box" id="mappa-oggi"></div></div>
-      <div class="dx">
-        <div class="et-s" aria-hidden="true">Trova il tuo paese</div>
-        <div id="campo-oggi"></div>
-        <div id="scelto" aria-live="polite"></div>
-        <p class="sp" id="senza-paese" hidden></p>
-      </div>
     </div>
   </div>
 

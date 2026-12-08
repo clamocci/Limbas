@@ -30,7 +30,16 @@ const SOLO_VOLUME = {
   ],
 };
 
-async function finto(page: Page, archivio: object | number) {
+/** Un modo di dire come lo manda il server, dal volume riservato. */
+const detto = (text: string, meaning: string, pagina = '73') => ({
+  id: `00000000-0000-0000-0000-0000000000${pagina}`, text, language: 'sdc', meaning,
+  forms: [{ ...volume(text), credit: { license: 'riservata', sources: [{ name: `e2e-volume, pagina ${pagina}`, url: null }], reviewed: false } }],
+  sources: [{ bookTitle: 'e2e-titolo del volume', bookAuthor: 'e2e-autori' }],
+});
+const DETTI = [detto('e2e-fà la casa', 'e2e Mettere la casa a soqquadro', '73'), detto('e2e-dà l\'intradda', 'e2e Concedere l\'ingresso', '74')];
+
+async function finto(page: Page, archivio: object | number, sayings: object[] = []) {
+  await page.route('**/api/v1/phrases', (r) => r.fulfill({ json: { sayings, daily: [] } }));
   await page.route('**/api/v1/me', (r) => r.fulfill({ status: 401, json: {} }));
   await page.route('**/api/v1/comuni', (r) => r.fulfill({ json: COMUNI }));
   await page.route('**/api/v1/archive', (r) => (typeof archivio === 'number' ? r.fulfill({ status: archivio, json: {} }) : r.fulfill({ json: archivio })));
@@ -38,8 +47,8 @@ async function finto(page: Page, archivio: object | number) {
 
 const telefono = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 760;
 const senzaScorrimentoLaterale = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-async function vaiAiPaesi(page: Page) {
-  if (telefono(page)) await page.getByRole('button', { name: 'Paesi', exact: true }).click();
+async function vaiAllElenco(page: Page) {
+  if (telefono(page)) await page.getByRole('button', { name: 'Lingue', exact: true }).click();
 }
 
 test('atlante: mappa, elenco dei paesi, un paese con il confronto, ritorno', async ({ page }) => {
@@ -49,7 +58,7 @@ test('atlante: mappa, elenco dei paesi, un paese con il confronto, ritorno', asy
   await expect(page.locator('.mappa .pt')).toHaveCount(4);
   await expect(page.locator('.mappa .pt[data-paese="Sassari"]')).toHaveAttribute('fill', '#6E7331');
   await expect(page.getByText(/voce|voci/i)).toHaveCount(0);
-  await vaiAiPaesi(page);
+  await vaiAllElenco(page);
   await expect(page.getByRole('heading', { name: '4 paesi' })).toBeVisible();
   await page.locator('.pl').getByRole('button', { name: 'Sassari, 36 parole' }).click();
   await expect(page).toHaveURL(/paese=Sassari/);
@@ -73,34 +82,106 @@ test('atlante: mappa, elenco dei paesi, un paese con il confronto, ritorno', asy
 test('atlante: un comune senza parole invita a mettere la prima', async ({ page }) => {
   await finto(page, PIENO);
   await page.goto('/atlante/');
-  await vaiAiPaesi(page);
+  await vaiAllElenco(page);
   await page.getByRole('searchbox', { name: 'Trova un paese' }).fill('Orosei');
   await page.getByRole('button', { name: /Orosei.*nessuna parola/ }).click();
   await expect(page.getByRole('link', { name: '+ Aggiungi la prima parola' })).toHaveAttribute('href', '/parole/');
 });
 
-test('atlante: la ricerca di una parola mostra le forme e i loro paesi', async ({ page }) => {
-  await finto(page, PIENO);
+test('atlante: una ricerca sola fra parole e modi di dire, anche nel significato', async ({ page }) => {
+  await finto(page, PIENO, DETTI);
   await page.goto('/atlante/');
-  await page.getByRole('combobox', { name: 'Una parola, per vedere dove si dice' }).fill('e2e-arbu');
-  await page.getByRole('option', { name: /e2e-albero/ }).click();
-  await expect(page).toHaveURL(/parola=e2e-albero/);
-  await expect(page.getByRole('heading', { name: 'e2e-albero', level: 2 })).toBeVisible();
-  await expect(page.getByText('3 lingue · 4 paesi')).toBeVisible();
-  await expect(page.locator('.gruppi li')).toHaveCount(3);
-  await expect(page.locator('.gruppi li').first()).toContainText('Sassari, Sorso');
-  await expect(page.getByRole('link', { name: /Apri la pagina di «e2e-albero»/ })).toHaveAttribute('href', '/voce/?p=e2e-albero');
+  const cerca = page.getByRole('searchbox', { name: 'Cerca una parola o un modo di dire' });
+  await cerca.fill('e2e-arbu');
+  await expect(page).toHaveURL(/q=e2e-arbu/);
+  await expect(page.getByRole('status').filter({ hasText: '1 risultato per «e2e-arbu»: 1 parola' })).toBeVisible();
+  await expect(page.locator('.ris .fr-r')).toHaveCount(2);
+  await expect(page.locator('.ris').getByRole('button', { name: 'Sorso' })).toBeVisible();
+  await expect(page.locator('.mappa .pt')).toHaveCount(3);
+  await expect(cerca).toBeFocused();
+  await cerca.fill('soqquadro');
+  await expect(page.locator('.ris .detti li')).toHaveCount(1);
+  await expect(page.locator('.mappa .pt')).toHaveCount(0);
+  await expect(page.getByText(/Nessun risultato in Algherese, .* e Sardo campidanese/)).toBeVisible();
   await senzaScorrimentoLaterale(page);
+});
+
+test('atlante: il collegamento «parola» dell’Archivio apre la ricerca', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.goto('/atlante/?parola=e2e-albero');
+  await expect(page.locator('.ris .parole .it')).toHaveText(/e2e-albero/);
+  await expect(page.locator('.ris .parole .it')).toHaveAttribute('href', '/voce/?p=e2e-albero');
+});
+
+test('atlante senza paesi: le sette lingue, le zone e il proprio paese da trovare', async ({ page }) => {
+  await finto(page, SOLO_VOLUME, DETTI);
+  await page.goto('/atlante/');
+  await expect(page.locator('.mappa .pt')).toHaveCount(0);
+  await expect(page.locator('.mappa .zona-m')).toHaveCount(COMUNI.filter((c) => c.language).length);
+  await expect(page.getByText('Zone indicative.')).toBeAttached();
+  await vaiAllElenco(page);
+  await expect(page.getByRole('heading', { name: '7 lingue' })).toBeVisible();
+  await expect(page.locator('.ling li')).toHaveCount(7);
+  await expect(page.locator('.ling li').first()).toContainText('2 parole · 2 modi di dire');
+  await expect(page.getByText('ancora niente')).toHaveCount(6);
+  await expect(page.getByText(/le 2 forme e i 2 modi di dire vengono da fonti scritte/)).toBeVisible();
+  await page.getByRole('combobox', { name: 'Trova il tuo paese' }).fill('sorso');
+  await page.getByRole('option', { name: /Sorso/ }).click();
+  await expect(page.getByRole('heading', { name: 'Sorso', level: 2 })).toBeVisible();
+  await expect(page.getByRole('link', { name: '+ Aggiungi la prima parola' })).toBeVisible();
+  // Le parole senza paese non finiscono nel paese: solo un rimando alla sua lingua.
+  await expect(page.locator('.paese .parole')).toHaveCount(0);
+  await expect(page.getByText('Il sassarese ha anche 2 parole e 2 modi di dire senza paese.')).toBeVisible();
+  await senzaScorrimentoLaterale(page);
+});
+
+test('atlante: la zona di una lingua, con parole, modi di dire e fonte detta una volta', async ({ page }) => {
+  await finto(page, SOLO_VOLUME, DETTI);
+  await page.goto('/atlante/');
+  await vaiAllElenco(page);
+  await page.locator('.ling').getByRole('button', { name: /Sassarese/ }).click();
+  await expect(page).toHaveURL(/lingua=sdc/);
+  await expect(page.getByRole('heading', { name: 'Sassarese', level: 2 })).toBeFocused();
+  await expect(page.getByText(/non di un paese: la fonte dice la lingua/)).toBeVisible();
+  await expect(page.locator('.zona .parole li')).toHaveCount(2);
+  await expect(page.getByText(/Fonte di tutte: e2e-titolo del volume, e2e-autori · proprietà riservata/)).toBeVisible();
+  await page.getByRole('button', { name: /^Modi di dire/ }).click();
+  await expect(page.locator('.detti li')).toHaveCount(2);
+  await expect(page.locator('.detti .az').first()).toHaveText(/p\. 7[34]/);
+  await expect(page.locator('.detti a').first()).toHaveAttribute('href', /\/frasi\/modo\/\?id=/);
+  await page.getByRole('searchbox', { name: /Cerca fra i 2 modi di dire/ }).fill('ingresso');
+  await expect(page.locator('.detti li')).toHaveCount(1);
+  await senzaScorrimentoLaterale(page);
+  await page.getByRole('button', { name: 'Tutte le lingue' }).click();
+  await expect(page.getByRole('heading', { name: '7 lingue' })).toBeVisible();
+});
+
+test('atlante: una lingua senza niente lo dice e invita ad aggiungere', async ({ page }) => {
+  await finto(page, SOLO_VOLUME);
+  await page.goto('/atlante/?lingua=sdn');
+  await expect(page.getByText('Del gallurese non c\'è ancora nessuna parola né nessun modo di dire.')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Aggiungi la prima parola/ })).toHaveAttribute('href', '/parole/');
+  await expect(page.locator('.tab, .zona .parole, .detti')).toHaveCount(0);
+});
+
+test('atlante: toccare una zona sul telefono lascia sulla mappa, con la riga della lingua', async ({ page }) => {
+  test.skip(!telefono(page), 'la riga sotto la mappa esiste solo sul telefono');
+  await finto(page, SOLO_VOLUME, DETTI);
+  await page.goto('/atlante/');
+  await page.locator('.zona-m[data-lingua="sdc"]').first().dispatchEvent('click');
+  await expect(page.locator('.striscia')).toContainText('2 parole · 2 modi di dire');
+  await page.getByRole('button', { name: 'Vedi le parole del sassarese' }).click();
+  await expect(page.getByRole('heading', { name: 'Sassarese', level: 2 })).toBeVisible();
 });
 
 test('atlante: filtri senza risultato, con la via d’uscita', async ({ page }) => {
   await finto(page, PIENO);
   await page.goto('/atlante/?lingua=tabarchino&provincia=Sassari');
-  await expect(page.getByRole('heading', { name: 'Nessun paese con questi filtri' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Niente con questi filtri' })).toBeVisible();
   await expect(page.getByText('In provincia di Sassari non c\'è ancora nessuna parola in tabarchino.')).toBeVisible();
   await page.getByRole('button', { name: 'Togli «Tabarchino»' }).click();
   await expect(page).not.toHaveURL(/lingua=/);
-  await expect(page.getByRole('heading', { name: 'Nessun paese con questi filtri' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Niente con questi filtri' })).toHaveCount(0);
 });
 
 test('atlante: filtri sul telefono nel foglio', async ({ page }) => {
@@ -110,20 +191,9 @@ test('atlante: filtri sul telefono nel foglio', async ({ page }) => {
   await page.getByRole('button', { name: 'Filtri', exact: true }).click();
   const foglio = page.getByRole('dialog', { name: 'Filtri' });
   await foglio.getByRole('button', { name: 'Sardo campidanese' }).click();
-  await foglio.getByRole('button', { name: 'Mostra 1 paese' }).click();
-  await expect(page.locator('.mappa .pt')).toHaveCount(1);
+  await foglio.getByRole('button', { name: 'Mostra il sardo campidanese' }).click();
+  await expect(page.getByRole('heading', { name: 'Sardo campidanese', level: 2 })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Filtri\s*1$/ })).toBeVisible();
-});
-
-test('atlante: finché nessuna forma ha un paese si parte dal proprio', async ({ page }) => {
-  await finto(page, SOLO_VOLUME);
-  await page.goto('/atlante/');
-  await expect(page.getByText(/Intanto ci sono 2 forme in\s+Sassarese prese da un volume, senza paese/)).toBeVisible();
-  await expect(page.locator('.mappa .pt')).toHaveCount(0);
-  await page.getByRole('combobox', { name: 'Trova il tuo paese' }).fill('sorso');
-  await page.getByRole('option', { name: /Sorso/ }).click();
-  await expect(page.getByRole('link', { name: '+ Aggiungi la prima parola' })).toBeVisible();
-  await senzaScorrimentoLaterale(page);
 });
 
 test('archivio: ricerca, filtri, paginazione e collegamenti', async ({ page }) => {
