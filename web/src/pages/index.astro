@@ -6,7 +6,7 @@
 import Base from '../layouts/Base.astro';
 import { SARDEGNA_PATH } from '../lib/sardegna-path.ts';
 import { projectSardegna } from '../lib/sardegna-projection.ts';
-import { COLORE_LINGUA, NOME_LINGUA } from '../lib/lingue.ts';
+import { COLORE_LINGUA, NOME_BREVE, NOME_LINGUA } from '../lib/lingue.ts';
 
 // Scena della mappa: le stesse misure del mockup.
 const W = 1120, H = 476, S = 0.7;
@@ -14,23 +14,25 @@ const OX = (W - 360 * S) / 2, OY = (H - 664.5 * S) / 2;
 
 // chiave (quella del server), come si chiama da sé, luoghi, lon, lat, lato, y dell'etichetta. Nome e colore: lib/lingue.ts.
 const lingue = [
-  { k: 'sdc', da: 'sassaresu', luoghi: 'Sassari, Porto Torres, Sorso', lon: 8.50, lat: 40.78, lato: 'l', y: 84 },
-  { k: 'algherese', da: 'alguerés', luoghi: 'Alghero', lon: 8.32, lat: 40.565, lato: 'l', y: 190 },
-  { k: 'src', da: 'sardu logudoresu', luoghi: 'Ozieri, Bonorva, Macomer, Bosa', lon: 8.90, lat: 40.45, lato: 'l', y: 296 },
-  { k: 'tabarchino', da: 'tabarchin', luoghi: 'Carloforte, Calasetta', lon: 8.31, lat: 39.15, lato: 'l', y: 400 },
-  { k: 'sdn', da: 'gadduresu', luoghi: 'Tempio, La Maddalena, Arzachena', lon: 9.20, lat: 40.95, lato: 'r', y: 66 },
-  { k: 'nuorese', da: 'sardu nugoresu', luoghi: 'Nuoro, Orgosolo, Orune, Barbagia', lon: 9.30, lat: 40.30, lato: 'r', y: 200 },
-  { k: 'sro', da: 'sardu campidanesu', luoghi: 'Cagliari, Oristano, Campidano, Ogliastra', lon: 8.95, lat: 39.55, lato: 'r', y: 400 },
+  { k: 'sdc', da: 'sassaresu', luoghi: 'Sassari, Porto Torres, Sorso', lon: 8.50, lat: 40.78, lato: 'l', y: 84, tel: 'sx' },
+  { k: 'algherese', da: 'alguerés', luoghi: 'Alghero', lon: 8.32, lat: 40.565, lato: 'l', y: 190, tel: 'sx' },
+  { k: 'src', da: 'sardu logudoresu', luoghi: 'Ozieri, Bonorva, Macomer, Bosa', lon: 8.90, lat: 40.45, lato: 'l', y: 296, tel: 'giu' },
+  { k: 'tabarchino', da: 'tabarchin', luoghi: 'Carloforte, Calasetta', lon: 8.31, lat: 39.15, lato: 'l', y: 400, tel: 'dx' },
+  { k: 'sdn', da: 'gadduresu', luoghi: 'Tempio, La Maddalena, Arzachena', lon: 9.20, lat: 40.95, lato: 'r', y: 66, tel: 'dx' },
+  { k: 'nuorese', da: 'sardu nugoresu', luoghi: 'Nuoro, Orgosolo, Orune, Barbagia', lon: 9.30, lat: 40.30, lato: 'r', y: 200, tel: 'dx' },
+  { k: 'sro', da: 'sardu campidanesu', luoghi: 'Cagliari, Oristano, Campidano, Ogliastra', lon: 8.95, lat: 39.55, lato: 'r', y: 400, tel: 'dx' },
 ].map((l) => {
   const p = projectSardegna(l.lon, l.lat);
   const X = (OX + p.x * S).toFixed(1), Y = (OY + p.y * S).toFixed(1);
   const lx = l.lato === 'l' ? 318 : W - 318;
   const mid = lx + (l.lato === 'l' ? 46 : -46);
-  return { ...l, nome: NOME_LINGUA[l.k], c: COLORE_LINGUA[l.k], X, Y, punti: `${lx},${l.y} ${mid},${l.y} ${X},${Y}`, top: ((l.y / H) * 100).toFixed(2) };
+  // Sul telefono il nome corto (senza «Sardo») sta accanto al punto: a sinistra, a destra o sotto.
+  const [tx, ty, ancora] = l.tel === 'sx' ? [-14, 6, 'end'] : l.tel === 'giu' ? [8, 30, 'end'] : [14, 6, 'start'];
+  return { ...l, nome: NOME_LINGUA[l.k], breve: NOME_BREVE[l.k], tx: (+X + tx).toFixed(1), ty: (+Y + ty).toFixed(1), ancora, c: COLORE_LINGUA[l.k], X, Y, punti: `${lx},${l.y} ${mid},${l.y} ${X},${Y}`, top: ((l.y / H) * 100).toFixed(2) };
 });
 const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 ---
-<Base title="Home" active="cerca">
+<Base title="Home" active="">
   <section class="wrap apre">
     <h1>Benvenuti su Limbas</h1>
     <p class="sotto">L'archivio libero delle lingue di Sardegna, scritto da chi le parla.</p>
@@ -44,6 +46,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
           <g data-l={l.k} style={`--c:${l.c}`}>
             <circle class="alone" cx={l.X} cy={l.Y} r="13"></circle>
             <circle class="punto" cx={l.X} cy={l.Y} r="5.5"></circle>
+            <text class="nome-tel" x={l.tx} y={l.ty} text-anchor={l.ancora}>{l.breve}</text>
           </g>
         ))}
       </svg>
@@ -101,24 +104,22 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     </div>
 
     <div class="due clas" id="clas">
-      <section aria-labelledby="clt">
+      <section aria-labelledby="clt" id="classifica-sez" hidden>
         <h2 class="wk" id="clt">Chi ha tradotto di più</h2>
-        <div id="cl-piena" hidden>
-          <div class="schede" role="tablist" aria-label="Periodo">
-            <button type="button" role="tab" id="t-mese" aria-controls="p-mese" aria-selected="true">Questo mese</button>
-            <button type="button" role="tab" id="t-sempre" aria-controls="p-sempre" aria-selected="false" tabindex="-1">Sempre</button>
-          </div>
-          <div role="tabpanel" id="p-mese" aria-labelledby="t-mese" tabindex="0"></div>
-          <div role="tabpanel" id="p-sempre" aria-labelledby="t-sempre" tabindex="0" hidden></div>
-          <p class="nota">Contano solo le frasi approvate. Compare solo chi ha scelto di mostrare il proprio soprannome.</p>
+        <div class="schede" role="tablist" aria-label="Periodo">
+          <button type="button" role="tab" id="t-mese" aria-controls="p-mese" aria-selected="true">Questo mese</button>
+          <button type="button" role="tab" id="t-sempre" aria-controls="p-sempre" aria-selected="false" tabindex="-1">Sempre</button>
         </div>
-        <p class="invito" id="cl-vuota" hidden>Ancora nessuna frase approvata: il primo nome qui può essere il tuo.</p>
+        <div role="tabpanel" id="p-mese" aria-labelledby="t-mese" tabindex="0"></div>
+        <div role="tabpanel" id="p-sempre" aria-labelledby="t-sempre" tabindex="0" hidden></div>
+        <p class="nota">Contano solo le frasi approvate. Compare solo chi ha scelto di mostrare il proprio soprannome.</p>
       </section>
       <section aria-labelledby="uv" id="voci-sez">
-        <h2 class="wk" id="uv">Ultime voci</h2>
+        <h2 class="wk" id="uv">Ultime parole</h2>
         <ul class="voci" id="voci" hidden></ul>
         <p class="nota-fonti" id="nota-ultime" hidden></p>
-        <p class="invito" id="voci-vuote" hidden>Le voci approvate compariranno qui.</p>
+        <p class="invito" id="voci-vuote" hidden>Le parole approvate compariranno qui.</p>
+        <a class="tutte" id="tutte-parole" href="/archivio/" hidden>Tutte le parole →</a>
       </section>
     </div>
 
@@ -253,6 +254,12 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .fai b { display: block; font-size: 17px; font-weight: 600; color: var(--terra); } .fai span { display: block; font-size: 15px; line-height: 1.5; color: var(--grigio); margin-top: 3px; }
     /* --- classifica --- */
     .clas { margin: 72px 0; }
+    /* senza classifica «Ultime parole» prende la riga intera, su due colonne */
+    .clas:has(> #classifica-sez[hidden]) { grid-template-columns: minmax(0,1fr); }
+    .clas:has(> #classifica-sez[hidden]) .voci:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; }
+    .voci .sg { margin-left: 6px; }
+    .corpo .tutte { display: inline-block; margin-top: 16px; font-weight: 600; }
+    .nome-tel { display: none; }
     .schede { display: flex; gap: 28px; margin: -8px 0 6px; border-bottom: 1px solid var(--linea); }
     .schede button { font: inherit; font-size: 15.5px; font-weight: 600; color: var(--grigio); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 0; min-height: 44px; cursor: pointer; }
     .schede button:hover { color: var(--inchiostro); } .schede button[aria-selected=true] { color: var(--inchiostro); border-bottom-color: var(--terra); }
@@ -287,12 +294,25 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       .fai { grid-template-columns: minmax(0,1fr); } .fai a, .fai a:first-child, .fai a:last-child { padding: 0 0 18px; margin-bottom: 18px; border-left: 0; border-bottom: 1px solid var(--linea); } .fai a:last-child { border: 0; margin: 0; padding: 0; }
       .mac { grid-template-columns: minmax(0,1fr); gap: 36px; padding: 36px 20px; margin: 52px -20px 0; } .foglio { padding: 24px 20px; }
       .clas { margin: 52px 0; }
+      /* telefono: i nomi accanto ai punti della mappa e niente griglia sotto */
+      .scena > .lng { display: none !important; }
+      .scena > svg { height: 360px; margin-bottom: 0; }
+      .nome-tel { display: inline; font-family: var(--serif); font-weight: 600; font-size: 21px; fill: var(--inchiostro); paint-order: stroke; stroke: var(--carta); stroke-width: 5px; }
+      .clas:has(> #classifica-sez[hidden]) .voci:not([hidden]) { display: block; }
     }
     @media (min-width: 641px) and (max-width: 900px) { .mac { margin-left: 0; margin-right: 0; padding: 36px; } }
     @media (max-width: 640px) {
       .cl .p { width: 44px; } .cl .n { width: 72px; } .cl td { height: 56px; }
       .cl .l { display: none; } .cl .s small { display: block; font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; font-size: 14px; color: var(--testo); margin-top: 2px; }
-      .lettere button { min-width: 32px; min-height: 40px; }
+      .lettere button { min-width: 32px; min-height: 40px; flex-shrink: 0; }
+      /* l'alfabeto su una riga che scorre, con la sfumatura a destra che dice che continua */
+      .lettere { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; max-width: none; margin-left: -20px; margin-right: -20px; padding: 0 20px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+      .lettere::-webkit-scrollbar { display: none; }
+      /* cinque ultime parole, «Partecipa» senza descrizioni */
+      .voci li:nth-child(n+6) { display: none; }
+      .fai span { display: none; }
+      .fai a, .fai a:first-child, .fai a:last-child { padding: 0 0 12px; margin-bottom: 12px; }
+      .fai a:last-child { margin: 0; padding: 0 0 4px; }
     }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
@@ -300,6 +320,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   <script>
     import { api } from '../lib/traduci';
     import { COLORE_LINGUA } from '../lib/lingue';
+    import { sigla } from '../lib/sigla';
     import { libera, notaFonti, rigaFonte, testoRiservato, type Credito } from '../lib/fonte';
 
     type Form = { text: string; language: string; languageName: string; place: string | null; credit?: Credito | null };
@@ -552,24 +573,26 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       }
 
       // classifica
+      // Senza nessuno la sezione non c'è: torna da sola con il primo nome.
       const lb = h.leaderboard;
       if (lb && (lb.month.length || lb.all.length)) {
         const mese = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date());
         $('p-mese').append(tabella(lb.month, `${mese[0].toUpperCase()}${mese.slice(1)}, frasi approvate dai curatori`, 'Questo mese ancora nessuno.'));
         $('p-sempre').append(tabella(lb.all, 'Dall’inizio, frasi approvate dai curatori', 'Ancora nessuno.'));
-        $('cl-piena').hidden = false;
-      } else $('cl-vuota').hidden = false;
+        $('classifica-sez').hidden = false;
+      }
 
       // ultime voci
       const voci = h.latest ?? [];
       if (voci.length) {
         const ul = $('voci');
         for (const v of voci) {
-          const a = el('a', {}, el('b', { text: v.italian }), el('em', { text: v.text, c: colore(v.language) }), el('span', { text: dove(v) }));
+          const a = el('a', {}, el('b', { text: v.italian }), el('em', { text: v.text, c: colore(v.language) }), el('span', {}, dove(v), ' ', sigla(v.language)));
           a.href = pagina(v.italian);
           ul.append(el('li', {}, a));
         }
         ul.hidden = false;
+        $('tutte-parole').hidden = false;
         // Il rimando una volta sola: se c'è già sotto la parola in vetrina, qui non si ripete.
         if ($('nota-vetrina').hidden) notaFonti($('nota-ultime'), voci);
       } else $('voci-vuote').hidden = false;

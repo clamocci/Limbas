@@ -14,7 +14,7 @@ import RigheVoce from '../../components/RigheVoce.astro';
 import Segnala from '../../components/Segnala.astro';
 import '../../styles/voce.css';
 ---
-<Base title="Parola" active="cerca">
+<Base title="Parola" active="parole">
   <div class="wrap voce">
     <a class="torna" id="torna" href="/">← Torna alla ricerca</a>
     <p class="stato" id="stato" role="status">Carico…</p>
@@ -769,7 +769,7 @@ import '../../styles/voce.css';
     function comeFrase(situazione: string) {
       document.querySelector('.voce')!.classList.add('frase');
       // La pagina è quella della parola, ma nel menu si è in «Frasi e proverbi».
-      const [cercaVoce, frasiVoce] = ['/', '/frasi/'].map((h) => document.querySelector<HTMLElement>(`.nav-voci a[href="${h}"]`)!);
+      const [cercaVoce, frasiVoce] = ['/archivio/', '/frasi/'].map((h) => document.querySelector<HTMLElement>(`.nav-voci a[href="${h}"]`)!);
       const [acceso, spento] = [cercaVoce.getAttribute('style')!, frasiVoce.getAttribute('style')!];
       cercaVoce.setAttribute('style', spento);
       frasiVoce.setAttribute('style', acceso);

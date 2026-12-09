@@ -57,7 +57,7 @@ test('atlante: mappa, elenco dei paesi, un paese con il confronto, ritorno', asy
   await expect(page.getByRole('group', { name: /Mappa della Sardegna/ })).toBeVisible();
   await expect(page.locator('.mappa .pt')).toHaveCount(4);
   await expect(page.locator('.mappa .pt[data-paese="Sassari"]')).toHaveAttribute('fill', '#1B7055');
-  await expect(page.getByText(/voce|voci/i)).toHaveCount(0);
+  await expect(page.locator('main').getByText(/voce|voci/i)).toHaveCount(0);
   await vaiAllElenco(page);
   await expect(page.getByRole('heading', { name: '4 paesi' })).toBeVisible();
   await page.locator('.pl').getByRole('button', { name: /^Sassari, .*37 parole e modi di dire/ }).click();
@@ -399,7 +399,7 @@ test('archivio: ricerca, filtri, paginazione e collegamenti', async ({ page }) =
   await page.goto('/archivio/');
   await expect(page.getByRole('status').filter({ hasText: '37 parole' })).toBeVisible();
   await expect(page.locator('.arc li')).toHaveCount(30);
-  await expect(page.getByText(/voce|voci/i)).toHaveCount(0);
+  await expect(page.locator('main').getByText(/voce|voci/i)).toHaveCount(0);
   await page.getByRole('button', { name: 'Mostra altre 7 · 30 di 37' }).click();
   await expect(page.locator('.arc li')).toHaveCount(37);
   const cerca = page.getByRole('searchbox', { name: 'Cerca una parola, in italiano o in sardo' });
@@ -495,9 +495,83 @@ test('archivio con 3000 parole: numeri col punto, ricerca, e un luogo che non è
   await expect(page.getByText('e2e-non-un-comune')).toHaveCount(0);
 });
 
-test('menu: le voci nell\'ordine, con Frasi e proverbi', async ({ page }) => {
+test('menu: tre voci per leggere e «Contribuisci» con tre azioni', async ({ page }, info) => {
   await finto(page, PIENO);
   await page.goto('/archivio/');
-  const voci = await page.locator('.nav-voci a').allTextContents();
-  expect(voci.map((v) => v.trim())).toEqual(['Cerca', 'Atlante', 'Frasi e proverbi', 'Archivio', 'Traduci le parole', 'Traduci Macondo', 'Dati aperti']);
+  const voci = await page.locator('.nav-voci > a').allTextContents();
+  expect(voci.map((v) => v.trim())).toEqual(['Parole', 'Frasi e proverbi', 'Atlante']);
+  await expect(page.locator('.nav-voci > a', { hasText: 'Cerca' })).toHaveCount(0);
+  // «Aggiungi una parola» e «Dati aperti» non sono nella barra
+  const nomi = ['Traduci le parole', 'Traduci Macondo', 'Aggiungi un proverbio', 'Tutti i modi di contribuire'];
+  const tutte = await page.locator('#contrib-menu [role=menuitem] b, #contrib-menu a.tutti').allTextContents();
+  expect(tutte.map((v) => v.trim())).toEqual(nomi);
+  await expect(page.locator('.nav-voci').getByText('Dati aperti')).toHaveCount(0);
+  await expect(page.locator('footer').getByRole('link', { name: 'Dati aperti' })).toHaveAttribute('href', '/dati-aperti/');
+  // la voce attiva è «Parole»
+  await expect(page.locator('.nav-voci > a[style*="color:#1C1A17"]')).toHaveText('Parole');
+  if (info.project.name !== 'telefono') return;
+  // telefono: il pannello ha le tre voci e, sotto «Contribuisci», le azioni senza descrizioni
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const pannello = page.locator('#pannello-voci');
+  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Atlante', 'Traduci le parole', 'Traduci Macondo', 'Aggiungi un proverbio']);
+  await expect(pannello.locator('.mp-et')).toHaveText('Contribuisci');
+});
+
+test('menu Contribuisci: mouse, clic, tastiera ed Esc', async ({ page }, info) => {
+  test.skip(info.project.name !== 'computer', 'sul telefono le azioni stanno nel pannello ☰');
+  await finto(page, PIENO);
+  await page.goto('/archivio/');
+  const btn = page.locator('#contrib-btn'), menu = page.locator('#contrib-menu');
+  await expect(menu).toBeHidden();
+  await expect(btn).toHaveAttribute('aria-expanded', 'false');
+  // mouse: si apre al passaggio, si chiude quando il mouse se ne va
+  await btn.hover();
+  await expect(menu).toBeVisible();
+  await expect(btn).toHaveAttribute('aria-expanded', 'true');
+  await page.mouse.move(300, 500);
+  await expect(menu).toBeHidden();
+  // clic: apre, un secondo clic chiude
+  await btn.click();
+  await expect(menu).toBeVisible();
+  await page.mouse.move(300, 500);
+  await expect(menu).toBeVisible();                       // aperto da un clic resta
+  await btn.click();
+  await expect(menu).toBeHidden();
+  // tastiera: Invio apre sulla prima voce, frecce, Esc chiude e il fuoco torna al bottone
+  await btn.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu.getByRole('menuitem', { name: /Traduci le parole/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: /Traduci Macondo/ })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(menu.getByRole('menuitem', { name: 'Tutti i modi di contribuire' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(btn).toBeFocused();
+  // Tab fuori dal menu lo chiude (il mouse non è più sopra la tendina)
+  await page.mouse.move(300, 500);
+  await page.keyboard.press('ArrowUp');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(menu).toBeHidden();
+  // l'ultima voce porta alla pagina
+  await btn.click();
+  await menu.getByRole('menuitem', { name: 'Tutti i modi di contribuire' }).click();
+  await expect(page).toHaveURL(/\/contribuisci\/$/);
+  await expect(btn).toHaveClass(/attiva/);
+});
+
+test('sigle: ogni forma dell\'elenco porta quella della sua lingua e la parola lunga non si spezza', async ({ page }) => {
+  await finto(page, { words: [{ italian: 'accompagnare', category: 'verbo', forms: [f('accumpagnare', 'src', null), f('accompagnà', 'sdc', null)] }] });
+  await page.goto('/archivio/');
+  await expect(page.locator('.arc li')).toHaveCount(1);
+  await expect(page.locator('.arc li .sg')).toHaveText(['SAS', 'LOG']);
+  await expect(page.locator('.arc li .sg').first()).toHaveAttribute('title', 'Sassarese');
+  if (!telefono(page)) await expect(page.locator('#colonna .cb .sg').first()).toBeVisible();
+  // «accompagnare» sta su una riga sola (170 px di colonna, mai spezzato dentro la parola)
+  const lem = page.locator('.arc .lem');
+  const alt = await lem.evaluate((e) => (e as HTMLElement).getBoundingClientRect().height);
+  const riga = await lem.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight) || 24);
+  expect(alt).toBeLessThanOrEqual(riga * 1.5);
+  expect(await lem.evaluate((e) => getComputedStyle(e).overflowWrap)).not.toBe('anywhere');
 });

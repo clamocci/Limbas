@@ -2,8 +2,8 @@
 // Archivio = tutte le parole: ricerca, lettere, filtri con i conteggi. Mockup: docs/Da fare/2026-12-07-atlante-dati-veri/.
 // La voce non c'è ancora: niente colonna «Voci», niente filtro «Voce», niente bottoni per ascoltare.
 import {
-  $, GUASTO, LINGUE, a, alfabetico, apriFoglio, bloccoFoglio, bottone, bottoneFiltri, campoCerca, caricaDati, etichette, forma, icona,
-  intestazioneFoglio, mk, nomeLingua, notaFonti, numero, pal, pastiglia, perLingua, piega, quanti, segna, senzaRisultati, tendina, tenendoIlFuoco,
+  $, GUASTO, LINGUE, a, alfabetico, apriFoglio, bloccoFoglio, bottone, bottoneFiltri, campoCerca, caricaDati, etichette, formaSigla, icona,
+  intestazioneFoglio, mk, nomeLingua, notaFonti, numero, pal, pastiglia, perLingua, piega, quanti, segna, senzaRisultati, sigla, tendina, tenendoIlFuoco,
   type Dati, type Etichetta, type Forma, type Parola, type Suggerimento,
 } from './consulta';
 
@@ -134,7 +134,7 @@ function casella(testo: string, n: number, on: boolean, fai: () => void, lingua?
   input.addEventListener('change', fai);
   const l = mk('label', on ? 'cb on' : 'cb', input);
   if (lingua) l.append(pal(lingua));
-  l.append(mk('span', 'cbt', testo), mk('span', 'n', numero(n)));
+  l.append(mk('span', 'cbt', testo, ...(lingua ? [sigla(lingua)] : [])), mk('span', 'n', numero(n)));
   return l;
 }
 
@@ -228,8 +228,8 @@ function riga(p: Parola, f: Forma[], dove: boolean, quasiVuoto: boolean) {
   const u = uniche(f);
   const celle = mk('span', 'forme');
   for (const v of u.slice(0, 3)) {
-    if (!dove) celle.append(forma(v.language, v.text));
-    else celle.append(mk('span', 'fd', forma(v.language, v.text),
+    if (!dove) celle.append(formaSigla(v.language, v.text));
+    else celle.append(mk('span', 'fd', formaSigla(v.language, v.text),
       mk('span', 'dove', v.paesi.slice(0, 4).join(', ') + (v.paesi.length > 4 ? ` e altri ${v.paesi.length - 4}` : ''))));
   }
   if (u.length > 3) celle.append(mk('span', 'piu', `+${u.length - 3}`));

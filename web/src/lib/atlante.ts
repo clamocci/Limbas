@@ -6,7 +6,7 @@
 // Mockup: docs/Da fare/2026-12-09-atlante-paesi-di-riferimento/.
 // La voce non c'è ancora: niente bottoni per ascoltare, niente «solo con la voce», niente conteggi delle voci.
 import {
-  $, GUASTO, LINGUE, a, alfabetico, apriFoglio, bloccoFoglio, bottone, bottoneFiltri, campoCerca, caricaDati, chiave, colore, etichette, forma, icona,
+  $, GUASTO, LINGUE, a, alfabetico, apriFoglio, bloccoFoglio, bottone, bottoneFiltri, campoCerca, caricaDati, chiave, colore, etichette, forma, formaSigla, icona,
   intestazioneFoglio, linguaTag, mk, nomeLingua, numero, pal, pastiglia, perLingua, piega, quanti, segna, senzaRisultati, svg, tendina, tenendoIlFuoco,
   type Comune, type Dati, type Forma, type Parola,
 } from './consulta';
@@ -179,7 +179,7 @@ function notaPagina(p: HTMLElement) {
     p.append(!sassaresi ? 'Alcune forme e modi di dire vengono da ' : `${tutte ? 'Le' : 'Alcune'} forme e ${tutte ? 'i ' : ''}modi di dire sassaresi vengono da `,
       ...volume(riservate), ' · proprietà riservata, non CC BY-SA. ');
   }
-  p.append(libere && !riservate.length ? 'La voce originale è nella pagina di ogni parola; fonti' : 'Fonti', ' e licenze in ', a('', '/dati-aperti/', 'Dati aperti'), '.');
+  p.append(libere && !riservate.length ? 'La fonte di ognuna è nella pagina della parola. Fonti' : 'Fonti', ' e licenze in ', a('', '/dati-aperti/', 'Dati aperti'), '.');
 }
 
 /** La fonte sotto un elenco della zona. */
@@ -194,7 +194,7 @@ function fonteElenco(forme: Forma[], detto: boolean) {
     p.append(tutte ? `Fonte di ${detto ? 'tutti' : 'tutte'}: ` : `Fonte di ${detto ? 'alcuni' : 'alcune'}: `, ...volume(riservate), ' · proprietà riservata, non CC BY-SA. ');
   }
   if (libere.length)
-    p.append(`${riservate.length ? 'Altre forme' : 'Forme'} da ${nomiFonti({ license: LICENZA, reviewed: false, sources: libere.flatMap((c) => c.sources) })}, ${LICENZA}: la voce originale è nella pagina di ogni parola. `);
+    p.append(`${riservate.length ? 'Altre forme' : 'Forme'} da ${nomiFonti({ license: LICENZA, reviewed: false, sources: libere.flatMap((c) => c.sources) })}, ${LICENZA}: la pagina originale è nella pagina di ogni parola. `);
   if (tutte && nonRiviste) p.append(detto ? 'Non ancora rivisti da un curatore. ' : 'Non ancora riviste da un curatore. ');
   if (detto) p.append('Ogni modo di dire si apre nella sua pagina in Frasi e proverbi.');
   else if (riservate.length) p.append('Accanto a ogni parola la pagina del volume.');
@@ -689,7 +689,7 @@ function pannelloRicerca(r: ReturnType<typeof trova>) {
         (per.get(k) ?? per.set(k, []).get(k)!).push(f);
       }
       const righe = [...per.values()].map((ff) => {
-        const riga = mk('span', 'fr-r', forma(ff[0].language, ff[0].text), linguaTag(ff[0].language));
+        const riga = mk('span', 'fr-r', formaSigla(ff[0].language, ff[0].text), linguaTag(ff[0].language));
         for (const nome of dovePaesi(ff)) riga.append(segna(bottone('paese-r', nome, () => apriPaese(nome)), 'paese-r:' + nome));
         return riga;
       });
@@ -820,7 +820,7 @@ function confronto(riga: Riga, qui: string, aggiorna: () => void) {
   const colonna = (paese: string) => {
     const f = formeDi(k, paese);
     return mk('div', 'col', mk('div', 'col-p', paese),
-      ...f.map((v) => mk('div', 'col-f', forma(v.f.language, v.f.text, true), linguaTag(v.f.language))));
+      ...f.map((v) => mk('div', 'col-f', formaSigla(v.f.language, v.f.text, true), linguaTag(v.f.language))));
   };
   const li = mk('li', 'confronto-li',
     mk('div', 'conf-t', `Confronta «${riga.p.italian}» con un altro paese · ${altri.length === 1 ? '1 lo ha' : `${numero(altri.length)} lo hanno`}`),
@@ -893,7 +893,7 @@ function paroleDelPaese(nome: string, righe: Riga[]): Node[] {
         b.setAttribute('aria-label', `Confronta «${r.p.italian}»`);
         az.append(b);
       }
-      ul.append(mk('li', aperta ? 'aperta' : '', it, mk('span', 'forme-p', ...r.forme.map((v) => forma(v.f.language, v.f.text))), az));
+      ul.append(mk('li', aperta ? 'aperta' : '', it, mk('span', 'forme-p', ...r.forme.map((v) => formaSigla(v.f.language, v.f.text))), az));
       if (aperta) ul.append(confronto(r, nome, aggiorna));
     }
     corpo.append(ul);

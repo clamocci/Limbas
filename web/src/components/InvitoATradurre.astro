@@ -9,7 +9,7 @@ const parole = progetto === 'archivio';
 // Prima che lo script legga lingua e sessione, «Inizia» porta già alla pagina giusta (lingua predefinita).
 const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/parola/' : '/traduci/frase/'}?lingua=sdc`);
 ---
-<Base title={parole ? 'Traduci le parole' : 'Traduci Macondo'} active={parole ? 'parole' : 'traduci'}>
+<Base title={parole ? 'Traduci le parole' : 'Traduci Macondo'} active="contribuisci">
   <div class="wrap p-home" id="invito" data-progetto={progetto} style="padding-top:52px;">
     <div class="griglia">
       <div>

@@ -4,10 +4,12 @@
 import { api } from './traduci';
 import { bottone, mk } from './staff';
 import { COLORE_LINGUA, LINGUE, NOME_LINGUA } from './lingue';
+import { sigla } from './sigla';
 import { notaFonti, type Credito } from './fonte';
 
 export { bottone, mk, notaFonti };
 export { $, linguaTag } from './staff';
+export { sigla };
 export { COLORE_LINGUA, LINGUE, NOME_LINGUA };
 
 export type Forma = { text: string; language: string; place: string | null; imported: boolean; credit?: Credito | null };
@@ -78,6 +80,11 @@ export function forma(code: string, testo: string, grande = false) {
   b.style.setProperty('--l', colore(code));
   b.title = nomeLingua(code);
   return b;
+}
+
+/** La forma con la sigla della sua lingua davanti (stessa riga, stessa linea di base). */
+export function formaSigla(code: string, testo: string, grande = false) {
+  return mk('span', 'fs', sigla(code), forma(code, testo, grande));
 }
 
 export function a(cls: string, href: string, ...figli: (Node | string)[]) {
@@ -163,7 +170,7 @@ export function senzaRisultati(titolo: string, perche: string, suggerimenti: Sug
 /** La pastiglia scelta o no, nel foglio dei filtri e nel confronto. */
 export function pastiglia(testo: string, scelta: boolean, fai: () => void, lingua?: string) {
   const b = segna(bottone(lingua ? 'chip-l' : 'chip-n', testo, fai), 'pastiglia:' + testo);
-  if (lingua) b.style.setProperty('--l', colore(lingua));
+  if (lingua) { b.style.setProperty('--l', colore(lingua)); b.append(sigla(lingua)); }
   b.setAttribute('aria-pressed', String(scelta));
   return b;
 }

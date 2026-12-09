@@ -42,8 +42,12 @@ test('home: si carica dal server, con mappa, ricerca e Partecipa', async ({ page
   await home;
   await expect(page.getByRole('heading', { name: 'Benvenuti su Limbas', level: 1 })).toBeVisible();
   await expect(page.getByRole('img', { name: /Mappa della Sardegna/ })).toBeVisible();
-  for (const l of ['Sassarese', 'Algherese', 'Sardo logudorese', 'Tabarchino', 'Gallurese', 'Sardo nuorese', 'Sardo campidanese'])
-    await expect(page.locator('.lng b', { hasText: new RegExp(`^${l}$`) })).toBeVisible();
+  // computer: nome per esteso con i luoghi; telefono: il nome corto accanto al punto
+  const nomi = test.info().project.name === 'telefono'
+    ? ['Sassarese', 'Algherese', 'Logudorese', 'Tabarchino', 'Gallurese', 'Nuorese', 'Campidanese']
+    : ['Sassarese', 'Algherese', 'Sardo logudorese', 'Tabarchino', 'Gallurese', 'Sardo nuorese', 'Sardo campidanese'];
+  for (const l of nomi)
+    await expect(page.locator(test.info().project.name === 'telefono' ? '.nome-tel' : '.lng b', { hasText: new RegExp(`^${l}$`) })).toBeVisible();
   await expect(page.getByRole('searchbox', { name: 'Cerca una parola in italiano' })).toBeVisible();
   // vetrina o invito: una delle due, mai tutte e due
   await expect(page.locator('#vetrina:visible, #vetrina-vuota:visible')).toHaveCount(1);
@@ -96,9 +100,11 @@ test('home vuota: inviti brevi al posto delle sezioni', async ({ page }) => {
   await expect(page.locator('#detto-sez')).toBeHidden();
   const [riga, parola] = await Promise.all(['.vetrine', '#vetrina-sez'].map(async (s) => (await page.locator(s).boundingBox())!.width));
   expect(parola).toBeCloseTo(riga, 0);
-  await expect(page.getByText(/Ancora nessuna frase approvata/)).toBeVisible();
+  // senza nessuno la classifica non c'è, e «Ultime parole» prende la riga intera
+  await expect(page.locator('#classifica-sez')).toBeHidden();
+  await expect(page.locator('#clt')).toBeHidden();
   await expect(page.getByRole('tablist')).toBeHidden();
-  await expect(page.getByText('Le voci approvate compariranno qui.')).toBeVisible();
+  await expect(page.getByText('Le parole approvate compariranno qui.')).toBeVisible();
   await expect(page.locator('#mac-pronte')).toHaveText('0 frasi pronte');
   await expect(page.locator('#mac-tot')).toHaveText('su 38');
 });
@@ -137,7 +143,7 @@ test('home senza server: una riga sola, nessuno stato vuoto', async ({ page }) =
   await page.route('**/api/v1/search?*', (r) => r.fulfill({ status: 500, json: { error: 'e2e' } }));
   await page.goto('/');
   await expect(page.getByText("Non riesco a caricare l'archivio, riprova fra poco.")).toBeVisible();
-  for (const id of ['#vetrina', '#vetrina-vuota', '#macondo', '#cl-vuota', '#voci-vuote', '#clas'])
+  for (const id of ['#vetrina', '#vetrina-vuota', '#macondo', '#classifica-sez', '#voci-vuote', '#clas'])
     await expect(page.locator(id)).toBeHidden();
   await expect(page.getByText(/Nessuna parola è ancora tradotta/)).toBeHidden();
 
@@ -186,4 +192,33 @@ test('A–Z: tutte le lettere, e una senza parole tradotte dice cosa fare', asyn
   await page.getByRole('navigation', { name: 'Sfoglia per lettera' }).getByRole('button', { name: 'Z', exact: true }).click();
   await expect(page.locator('#esiti-testa')).toContainText('Nessuna parola con la Z è ancora tradotta.');
   await expect(page.locator('#esiti-testa').getByRole('link', { name: /Traduci le parole/ })).toHaveAttribute('href', '/parole/');
+});
+
+test('home da telefono: nomi sulla mappa, alfabeto su una riga, cinque ultime parole', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'solo telefono');
+  const latest = Array.from({ length: 8 }, (_, i) => ({ italian: `e2e-ultima${i}`, text: `e2e-forma${i}`, language: i % 2 ? 'src' : 'sro', languageName: i % 2 ? 'Sardo logudorese' : 'Sardo campidanese', place: null, approvedAt: '2026-12-01T10:00:00Z' }));
+  await page.route('**/api/v1/home', (r) => r.fulfill({ json: { ...VUOTA, latest } }));
+  await page.goto('/');
+  await expect(page.locator('#voci')).toBeVisible();
+  await expect(page.locator('.nome-tel:visible')).toHaveText(['Sassarese', 'Algherese', 'Logudorese', 'Tabarchino', 'Gallurese', 'Nuorese', 'Campidanese']);
+  await expect(page.locator('.scena > .lng:visible')).toHaveCount(0);       // niente griglia sotto la mappa
+  expect(await page.locator('.lettere').evaluate((e) => getComputedStyle(e).flexWrap)).toBe('nowrap');
+  await expect(page.locator('#voci li:visible')).toHaveCount(5);
+  await expect(page.locator('#voci li .sg').first()).toBeVisible();
+  await expect(page.locator('.fai span:visible')).toHaveCount(0);           // «Partecipa» senza descrizioni
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('home da computer con ultime parole e senza classifica: due colonne sulla riga intera', async ({ page }, info) => {
+  test.skip(info.project.name !== 'computer', 'solo computer');
+  const latest = Array.from({ length: 4 }, (_, i) => ({ italian: `e2e-ultima${i}`, text: `e2e-forma${i}`, language: 'sro', languageName: 'Sardo campidanese', place: null, approvedAt: '2026-12-01T10:00:00Z' }));
+  await page.route('**/api/v1/home', (r) => r.fulfill({ json: { ...VUOTA, latest } }));
+  await page.goto('/');
+  await expect(page.locator('#voci li')).toHaveCount(4);
+  await expect(page.locator('#classifica-sez')).toBeHidden();
+  const [riga, elenco] = await Promise.all(['#clas', '#voci-sez'].map(async (s) => (await page.locator(s).boundingBox())!.width));
+  expect(elenco).toBeCloseTo(riga, 0);
+  const x = await page.locator('#voci li').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().x)));
+  expect(new Set(x).size).toBe(2);                                           // due colonne
+  await expect(page.getByRole('link', { name: 'Tutte le parole →' })).toHaveAttribute('href', '/archivio/');
 });

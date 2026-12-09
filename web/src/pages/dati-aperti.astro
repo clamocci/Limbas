@@ -5,14 +5,14 @@
 import Base from '../layouts/Base.astro';
 
 const indirizzi = [
-  { via: '/api/v1/archive', href: '/api/v1/archive', desc: 'Le parole che hanno almeno una forma approvata, con lingua e paese; per le forme importate anche fonte, indirizzo della voce originale, licenza e se è stata rivista.' },
+  { via: '/api/v1/archive', href: '/api/v1/archive', desc: 'Le parole che hanno almeno una forma approvata, con lingua e paese; per le forme importate anche fonte, indirizzo della pagina originale, licenza e se è stata rivista.' },
   { via: '/api/v1/phrases', href: '/api/v1/phrases', desc: 'Modi di dire, proverbi e frasi di tutti i giorni, con le loro fonti. Quelli presi da un volume di proprietà riservata portano la licenza «riservata»: non sono CC BY-SA e non si possono riusare.' },
   { via: '/api/v1/languages', href: '/api/v1/languages', desc: 'Le lingue, con il codice ISO 639-3 dove esiste.' },
   { via: '/api/v1/comuni', href: '/api/v1/comuni', desc: 'I comuni della Sardegna con provincia, lingua e coordinate.' },
   { via: '/api/v1/catalogs/macondo/{lingua}/latest', href: '/api/v1/catalogs/macondo/sdc/latest', desc: 'Le frasi di Macondo approvate in una lingua (il collegamento apre il sassarese, sdc).' },
 ];
 ---
-<Base title="Dati aperti" active="dati-aperti">
+<Base title="Dati aperti" active="">
   <div class="wrap dati">
     <h1>Cosa si può prendere, e da dove viene.</h1>
     <p class="intro">
@@ -44,7 +44,7 @@ const indirizzi = [
       </div>
 
       <div class="seconda">
-        <h2>Licenze</h2>
+        <h2 id="licenze" style="scroll-margin-top:96px;">Licenze</h2>
         <p><b>Software</b>: AGPL-3.0-or-later.</p>
         <p><b>Corpus e registrazioni</b>: la licenza dichiarata è CC BY-SA 4.0. Non copre le forme e i modi di dire presi da un volume di proprietà riservata, indicati qui sotto.</p>
         <p><b>Frasi tradotte per Macondo</b>: per queste è proposto il dominio pubblico (CC0), da confermare.</p>
@@ -65,7 +65,7 @@ const indirizzi = [
         <p>
           Modifiche: estratti solo gli abbinamenti fra le parole italiane dell'archivio e le forme di cui la fonte dichiara la lingua,
           scartate quelle non pulite (dall'Incubator solo la prima forma del campo), unite le righe uguali. Nessuna grafia corretta e
-          nessuna ancora rivista da un parlante. La pagina di ogni parola rimanda alla voce originale, la cui cronologia elenca gli autori.
+          nessuna ancora rivista da un parlante. La pagina di ogni parola rimanda alla pagina originale di Wikizionario, la cui cronologia elenca gli autori.
           Una forma corretta qui da un curatore lo dice, e resta CC BY-SA 4.0.
         </p>
         <p>

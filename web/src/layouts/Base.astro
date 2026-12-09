@@ -4,18 +4,20 @@ import Logo from '../components/Logo.astro';
 
 interface Props {
   title: string;
-  active?: 'cerca' | 'atlante' | 'frasi' | 'parole' | 'traduci' | 'archivio' | 'dati-aperti' | '';
+  active?: 'parole' | 'frasi' | 'atlante' | 'contribuisci' | '';
 }
 const { title, active = '' } = Astro.props;
 
+// Tre voci per leggere e un menu per contribuire (mockup 01 e 02 della revisione della UI). «Parole» sta ancora su /archivio/.
 const navItems = [
-  { key: 'cerca', href: '/', label: 'Cerca' },
-  { key: 'atlante', href: '/atlante/', label: 'Atlante' },
+  { key: 'parole', href: '/archivio/', label: 'Parole' },
   { key: 'frasi', href: '/frasi/', label: 'Frasi e proverbi' },
-  { key: 'archivio', href: '/archivio/', label: 'Archivio' },
-  { key: 'parole', href: '/parole/', label: 'Traduci le parole' },
-  { key: 'traduci', href: '/traduci/', label: 'Traduci Macondo' },
-  { key: 'dati-aperti', href: '/dati-aperti/', label: 'Dati aperti' },
+  { key: 'atlante', href: '/atlante/', label: 'Atlante' },
+];
+const contribuisci = [
+  { href: '/parole/', label: 'Traduci le parole', desc: 'Una parola alla volta, nella tua lingua.' },
+  { href: '/traduci/', label: 'Traduci Macondo', desc: "Le frasi di un'app, una alla volta, anche dal telefono." },
+  { href: '/frasi/aggiungi/', label: 'Aggiungi un proverbio', desc: 'O un modo di dire del tuo paese, con la voce di chi lo dice.' },
 ];
 ---
 <!doctype html>
@@ -29,6 +31,9 @@ const navItems = [
   <link rel="stylesheet" href="/fonts/fonts.css" />
   <style is:global>
     * { box-sizing: border-box; }
+    .wrap.piede { padding-top:22px; padding-bottom:22px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 24px; font-size:12.5px; color:#9A9184; }
+    .piede-dx { display:flex; flex-wrap:wrap; gap:8px 24px; }
+    @media (max-width: 640px) { .wrap.piede { flex-direction:column; } }
     /* Il posto della barra di scorrimento resta anche nelle pagine corte: la testata non si sposta di lato. */
     html { scrollbar-gutter: stable; }
     /* An inline display:flex/grid on an element otherwise wins over the
@@ -64,7 +69,29 @@ const navItems = [
     #menu-tel[aria-expanded="false"] .menu-chiudi, #menu-tel[aria-expanded="true"] .menu-apri { display:none; }
     #menu-pannello { border-top:1px solid #DFD8CD; background:#F7F4EE; }
     #menu-pannello a { display:flex; align-items:center; min-height:48px; font-size:15px; color:#1C1A17; border-bottom:1px solid #E4DED4; }
-    #menu-pannello a.nuova::after { content:'nuova'; margin-left:10px; font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:#A9522C; }
+    /* Sigla della lingua (SAS, LOG…): cornice sottile nel colore della lingua, accanto a ogni forma (lib/sigla.ts). */
+    .sg { display:inline-block; font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace; font-weight:400; font-style:normal; font-size:10.5px; line-height:1; letter-spacing:.05em; color:var(--l, #6B655C); border:1px solid currentColor; border-radius:3px; padding:2px 3px 1px; vertical-align:2px; white-space:nowrap; }
+    .fs { display:inline-flex; align-items:baseline; gap:6px; min-width:0; }
+    .fs .sg { align-self:center; vertical-align:baseline; }
+    /* «Contribuisci»: il bottone sta in fila con le voci e apre una tendina come il menu dell'utente */
+    .contrib { position:relative; display:inline-flex; }
+    .nav-btn { display:inline-flex; align-items:center; gap:4px; font:inherit; font-size:13.5px; color:#6B655C; background:none; border:0; border-bottom:1.5px solid transparent; padding:0 0 4px; cursor:pointer; white-space:nowrap; }
+    .nav-btn:hover, .contrib.aperto .nav-btn { color:#1C1A17; }
+    .nav-btn.attiva { color:#1C1A17; border-bottom-color:#A9522C; }
+    .nav-btn svg { color:#9A9184; transition:transform .15s; }
+    .contrib.aperto .nav-btn svg { transform:rotate(180deg); }
+    .menu-contrib { position:absolute; right:-14px; top:calc(100% + 14px); width:330px; background:#FCFAF5; border:1px solid #DFD8CD; border-radius:8px; box-shadow:0 10px 30px rgba(28,26,23,.10); padding:6px 0; z-index:30; }
+    .menu-contrib::before { content:''; position:absolute; left:0; right:0; top:-16px; height:16px; }
+    .menu-contrib [role=menuitem] { display:block; padding:10px 16px; color:#1C1A17; border-bottom:0; }
+    .menu-contrib [role=menuitem]:hover, .menu-contrib [role=menuitem]:focus { background:#EFEAE1; outline:none; color:#1C1A17; }
+    .menu-contrib [role=menuitem]:focus-visible { box-shadow:inset 3px 0 0 #A9522C; }
+    .menu-contrib b { display:block; font-weight:600; font-size:14.5px; }
+    .menu-contrib small { display:block; font-size:12.5px; color:#6B655C; margin-top:2px; line-height:1.4; }
+    .menu-contrib .mu-linea { border-top:1px solid #E4DED4; margin:6px 0; }
+    .menu-contrib a.tutti { font-size:13.5px; color:#A9522C; }
+    /* Il pannello del telefono: le tre voci e, sotto l'etichetta «Contribuisci», le azioni */
+    #menu-pannello .mp-et { font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#9A9184; padding:18px 0 6px; border-bottom:1px solid #E4DED4; }
+    #menu-pannello a.mp-sub { padding-left:14px; }
     /* Il bottone dell'utente e il suo menu (si apre al passaggio del mouse, al clic e da tastiera) */
     .utente-menu { position:relative; display:flex; align-items:center; }
     button.utente { font:inherit; font-size:13.5px; background:none; border:none; border-left:1px solid #DFD8CD; cursor:pointer; color:#1C1A17; padding-right:0; }
@@ -129,6 +156,16 @@ const navItems = [
               : 'color:#6B655C; border-bottom:1.5px solid transparent; padding-bottom:4px;'}
           >{item.label}</a>
         ))}
+        <span id="contrib-box" class="contrib">
+          <button id="contrib-btn" class={`nav-btn${active === 'contribuisci' ? ' attiva' : ''}`} type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="contrib-menu">Contribuisci
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+          </button>
+          <div id="contrib-menu" class="menu-contrib" role="menu" aria-label="Contribuisci" hidden>
+            {contribuisci.map((c) => <a role="menuitem" tabindex="-1" href={c.href}><b>{c.label}</b><small>{c.desc}</small></a>)}
+            <div class="mu-linea" role="separator"></div>
+            <a role="menuitem" class="tutti" tabindex="-1" href="/contribuisci/">Tutti i modi di contribuire</a>
+          </div>
+        </span>
         </span>
         <div id="user-slot" class="utente-menu">
           <a id="user-entra" class="utente" href="/entra/">Entra</a>
@@ -154,7 +191,9 @@ const navItems = [
     <div id="menu-pannello" hidden>
       <div class="wrap" style="padding-top:4px; padding-bottom:8px;">
         <div id="pannello-voci">
-          {navItems.map((item) => <a href={item.href} class={item.key === 'frasi' ? 'nuova' : undefined}>{item.label}</a>)}
+          {navItems.map((item) => <a href={item.href}>{item.label}</a>)}
+          <div class="mp-et">Contribuisci</div>
+          {contribuisci.map((c) => <a class="mp-sub" href={c.href}>{c.label}</a>)}
         </div>
         <div id="mp-utente" class="mp-utente" hidden>
           <div class="mp-chi"><span id="mp-tondo" class="utente-tondo"></span><span><b id="mp-nome"></b><small id="mp-email"></small></span></div>
@@ -224,15 +263,9 @@ const navItems = [
   </script>
 
   <footer style="border-top:1px solid #DFD8CD; margin-top:64px;">
-    <div class="wrap" style="padding:28px 32px; display:flex; flex-wrap:wrap; gap:8px 32px; font-size:12px; color:#9A9184;">
+    <div class="wrap piede">
       <span>Limbas — archivio delle lingue di Sardegna</span>
-      <span>Software AGPL-3.0-or-later</span>
-      <span>Corpus e registrazioni CC BY-SA 4.0</span>
-      <span>Parole anche dai contributori di Wikizionario, CC BY-SA 4.0</span>
-      <span>Confini della Sardegna: ISTAT via openpolis/geojson-italy, CC BY 4.0</span>
-      <span>Posizione dei comuni: ISTAT, CC BY 4.0</span>
-      <a href="/dati-aperti/">Fonti e licenze</a>
-      <a href="/privacy/">Privacy (bozza)</a>
+      <span class="piede-dx"><a href="/dati-aperti/">Dati aperti</a><a href="/dati-aperti/#licenze">Fonti e licenze</a><a href="/privacy/">Privacy (bozza)</a></span>
     </div>
   </footer>
 </body>

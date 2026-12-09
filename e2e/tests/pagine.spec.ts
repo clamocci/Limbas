@@ -24,10 +24,21 @@ test('privacy: segnata come bozza, raggiungibile dal piè di pagina, con le due 
   await expect(page.locator('main')).toContainText('DA COMPLETARE');
 });
 
+test('/contribuisci/ è una pagina vera, non un rinvio con la pagina bianca', async ({ page }) => {
+  const risposta = await page.goto('/contribuisci/');
+  expect(risposta!.status()).toBe(200);
+  await expect(page).toHaveURL(/\/contribuisci\/$/);
+  await expect(page.getByRole('heading', { name: 'Come puoi aiutare' })).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('Redirecting');
+  const righe = page.locator('.contrib-p .riga');
+  await expect(righe).toHaveText([/Traduci le parole/, /Traduci Macondo/, /Aggiungi un proverbio/]);
+  await expect(righe.nth(0)).toHaveAttribute('href', '/parole/');
+  await expect(righe.nth(1)).toHaveAttribute('href', '/traduci/');
+  await expect(righe.nth(2)).toHaveAttribute('href', '/frasi/aggiungi/');
+  await expect(page.getByText('Aggiungi una parola')).toHaveCount(0);
+});
+
 test('vecchi indirizzi: portano ai percorsi veri', async ({ page }) => {
-  await page.goto('/contribuisci/');
-  await expect(page).toHaveURL(/\/#pt$/);
-  await expect(page.getByRole('heading', { name: 'Partecipa' })).toBeVisible();
   await page.goto('/parola/pane/');
   await expect(page).toHaveURL(/\/voce\/\?p=pane$/);
 });

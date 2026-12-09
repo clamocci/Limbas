@@ -22,7 +22,10 @@ test('pagina della parola, Archivio, Dati aperti e JSON pubblico portano l\'attr
   await expect(page.locator('#nota-fonti')).toContainText('non sono ancora riviste');
   await page.locator('#nota-fonti').getByRole('link', { name: 'Dati aperti' }).click();
   await expect(page.getByText('i contributori del Wikizionario sardo')).toBeVisible();
-  await expect(page.locator('footer')).toContainText('contributori di Wikizionario');
+  // il piè di pagina è una riga sola: «Fonti e licenze» porta alla sezione delle licenze, dove sta l'attribuzione
+  await page.locator('footer').getByRole('link', { name: 'Fonti e licenze' }).click();
+  await expect(page).toHaveURL(/\/dati-aperti\/#licenze$/);
+  await expect(page.getByRole('heading', { name: 'Licenze' })).toBeInViewport();
 
   const { words } = await (await request.get('/api/v1/archive')).json();
   const forme = words.flatMap((w: any) => w.forms).filter((f: any) => f.credit?.license === 'CC BY-SA 4.0');

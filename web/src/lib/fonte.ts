@@ -42,7 +42,7 @@ export function notaFonti(p: HTMLElement, forme: { credit?: Credito | null }[]) 
   const ci = forme.some((f) => libera(f.credit));
   p.hidden = !ci;
   if (!ci) return;
-  p.replaceChildren(`Diverse forme vengono da Wikizionario (${LICENZA}) e non sono ancora riviste. La voce originale è nella pagina di ogni parola; fonti e licenze in `,
+  p.replaceChildren(`Diverse forme vengono da Wikizionario (${LICENZA}) e non sono ancora riviste: la fonte di ognuna è nella pagina della parola. Fonti e licenze in `,
     collegamento('Dati aperti', '/dati-aperti/'), '.');
 }
 

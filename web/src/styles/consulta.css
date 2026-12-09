@@ -156,11 +156,11 @@
 .atl .attivi + .ris-t { margin-top: 10px; }
 .atl .nris { font-size: 15px; color: #3A362F; }
 .atl .nris b { font-family: var(--serif); font-size: 24px; font-weight: 600; color: #1C1A17; margin-right: 2px; }
-.atl .th-a, .atl .arc li { display: grid; grid-template-columns: 130px 90px minmax(0, 1fr) 150px 36px; align-items: center; gap: 0 14px; }
+.atl .th-a, .atl .arc li { display: grid; grid-template-columns: 170px 90px minmax(0, 1fr) 150px 36px; align-items: center; gap: 0 14px; }
 .atl .th-a { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #9A9184; padding: 10px 0 8px; border-bottom: 1px solid #1C1A17; }
 .atl .arc { list-style: none; margin: 0; padding: 0; }
 .atl .arc li { min-height: 56px; padding: 6px 0; border-bottom: 1px solid #E4DED4; }
-.atl .arc .lem { font-family: var(--serif); font-weight: 600; font-size: 19px; color: #1C1A17; overflow-wrap: anywhere; }
+.atl .arc .lem { font-family: var(--serif); font-weight: 600; font-size: 19px; color: #1C1A17; overflow-wrap: normal; hyphens: none; }
 .atl .arc .lem:hover { text-decoration: underline; text-underline-offset: 4px; }
 .atl .arc .forme { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 16px; min-width: 0; }
 .atl .arc .fm { font-size: 19px; }
@@ -249,7 +249,7 @@
   .atl #campo-parola { flex-basis: 100%; }
   .atl .parole > li { grid-template-columns: 110px minmax(0, 1fr) auto; }
   .atl .arc-g { grid-template-columns: 200px minmax(0, 1fr); gap: 28px; }
-  .atl .th-a, .atl .arc li { grid-template-columns: 120px minmax(0, 1fr) 110px 36px; }
+  .atl .th-a, .atl .arc li { grid-template-columns: 150px minmax(0, 1fr) 110px 36px; }
   .atl .th-a span:nth-child(2), .atl .arc .cat { display: none; }
   .atl .arc li > .map { grid-column: 4; }
 }
@@ -318,3 +318,9 @@
 @media (min-width: 761px) {
   .atl dialog.foglio { display: none; }
 }
+
+/* Sigla della lingua accanto alle forme (SAS, LOG…): lo stile base `.sg` sta in layouts/Base.astro. */
+.atl .cbt .sg { margin-left: 6px; vertical-align: 1px; }
+.atl .chip-l .sg { margin-left: 6px; }
+.atl .chip-l[aria-pressed=true] .sg { color: #F7F4EE; }
+.atl .fr-r .fs, .atl .col-f .fs { align-items: baseline; }

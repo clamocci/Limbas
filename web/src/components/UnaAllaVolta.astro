@@ -9,7 +9,7 @@ const { progetto } = Astro.props;
 const parole = progetto === 'archivio';
 const inizio = parole ? '/parole/' : '/traduci/';
 ---
-<Base title={parole ? 'Una parola alla volta' : 'Una frase alla volta'} active={parole ? 'parole' : 'traduci'}>
+<Base title={parole ? 'Una parola alla volta' : 'Una frase alla volta'} active="contribuisci">
   <div class="wrap p-frase" id="una" data-progetto={progetto}>
     <div id="v-lavoro" hidden>
       <div class="giro">
