@@ -56,6 +56,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         </div>
       ))}
     </div>
+    <p class="attr-mappa">Confini e comuni: ISTAT (via openpolis), CC BY 4.0</p>
     <form class="cerca" role="search" id="cerca">
       <input id="q" type="search" autocomplete="off" aria-label="Cerca una parola in italiano" placeholder="Cerca una parola in italiano" maxlength="60" />
       <button type="submit" aria-label="Cerca">
@@ -135,7 +136,6 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     <section aria-labelledby="pt">
       <h2 class="wk" id="pt">Partecipa</h2>
       <div class="fai">
-        <a href="/parole/"><b>Aggiungi una parola</b><span>Scrivila come la dici tu, senza badare all'ortografia.</span></a>
         <a href="/frasi/aggiungi/"><b>Aggiungi un proverbio</b><span>O un modo di dire del tuo paese, con la voce di chi lo dice.</span></a>
         <a href="/traduci/"><b>Traduci Macondo</b><span>Una frase alla volta, anche dal telefono.</span></a>
         <a href="/entra/"><b>Entra</b><span>Ti mandiamo un link per email, senza password.</span></a>
@@ -255,8 +255,9 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .foglio .av { height: 5px; background: #E4DED4; margin: 28px 0 10px; } .foglio .av span { display: block; height: 100%; width: 0; background: var(--sassarese); }
     .foglio .n { font-size: 14px; color: var(--grigio); display: flex; justify-content: space-between; gap: 12px; }
     /* --- elenchi --- */
-    .voci { list-style: none; margin: 0; padding: 0; }
-    .voci li { border-bottom: 1px solid var(--linea); } .voci a { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; min-height: 54px; padding: 13px 0; color: var(--inchiostro); } .voci a:hover { color: var(--inchiostro); } .voci a:hover b, .lemma a:hover, .trovate .ti a:hover b { text-decoration: underline; text-underline-offset: 4px; } .lemma a, .lemma a:hover { color: var(--inchiostro); }
+    /* ascolta.css (caricato per i tasti «Ascolta») dà a .voci un flex per le voci di una riga: qui è un elenco */
+    ul.voci { display: block; list-style: none; margin: 0; padding: 0; }
+    .voci li { border-bottom: 1px solid var(--linea); } .voci a { width: 100%; box-sizing: border-box; display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; min-height: 54px; padding: 13px 0; color: var(--inchiostro); } .voci a:hover { color: var(--inchiostro); } .voci a:hover b, .lemma a:hover, .trovate .ti a:hover b { text-decoration: underline; text-underline-offset: 4px; } .lemma a, .lemma a:hover { color: var(--inchiostro); }
     .voci b { font-family: var(--serif); font-weight: 600; font-size: 21px; } .voci em { font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--c); }
     .voci span { margin-left: auto; font-size: 14.5px; color: var(--grigio); text-align: right; }
     .fai { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); } .fai a { display: block; padding: 2px 28px 4px; border-left: 1px solid var(--linea); } .fai a:first-child { border-left: 0; padding-left: 0; } .fai a:last-child { padding-right: 0; }
@@ -266,6 +267,8 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     /* senza classifica «Ultime parole» prende la riga intera, su due colonne */
     .clas:has(> #classifica-sez[hidden]):has(> #ascolta-sez[hidden]) { grid-template-columns: minmax(0,1fr); }
     .clas:has(> #classifica-sez[hidden]):has(> #ascolta-sez[hidden]) .voci:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; }
+    .apre .attr-mappa { order: 3; }
+    .attr-mappa { margin: 8px 0 0; text-align: center; font-size: 12px; color: var(--grigio-chiaro, #9A9184); }
     .azioni-v { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; }
     .vai.senza-bordo { background: none; border: 0; padding: 0; font-family: inherit; color: var(--terra, #A9522C); cursor: pointer; }
     .ascolta-el { list-style: none; margin: 0; padding: 0; }
@@ -539,6 +542,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       $('home-errore').hidden = false;
     }
 
+    let libereDette = false;      // il rimando a Wikizionario si dice una volta sola: se c'è sotto la vetrina, sotto «Ultime parole» no
     function riempi(h: Home) {
       // vetrina: senza una parola tradotta, l'invito a tradurre
       const f = h.featured;
@@ -555,6 +559,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
             el('td', { class: 'f', text: x.text }),
             el('td', { class: 'd', text: dove(x) })));
         notaFonti($('nota-vetrina'), f.forms);
+        libereDette = f.forms.some((x) => libera(x.credit));
         $('v-condividi').addEventListener('click', () => void apriCondividi({ parola: f.italian, categoria: f.category, forme: f.forms }, location.origin + pagina(f.italian), $('v-condividi')));
         $('vetrina').hidden = false;
       } else $('vetrina-vuota').hidden = false;
@@ -624,7 +629,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         ul.hidden = false;
         $('tutte-parole').hidden = false;
         // Il rimando una volta sola: se c'è già sotto la parola in vetrina, qui non si ripete.
-        if ($('nota-vetrina').hidden) notaFonti($('nota-ultime'), voci);
+        notaFonti($('nota-ultime'), voci.map((v) => ({ credit: v.credit })), { libere: !libereDette });
       } else $('voci-vuote').hidden = false;
     }
 

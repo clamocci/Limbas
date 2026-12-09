@@ -54,7 +54,7 @@ test('home: si carica dal server, con mappa, ricerca e Partecipa', async ({ page
   await expect(page.locator('#macondo')).toBeVisible();
   await expect(page.locator('#macondo').getByRole('link', { name: /Traduci una frase/ })).toHaveAttribute('href', '/traduci/');
   const partecipa = page.locator('section', { has: page.getByRole('heading', { name: 'Partecipa' }) });
-  for (const href of ['/parole/', '/traduci/', '/entra/']) await expect(partecipa.locator(`a[href="${href}"]`)).toBeVisible();
+  for (const href of ['/traduci/', '/entra/']) await expect(partecipa.locator(`a[href="${href}"]`)).toBeVisible();
   // niente fascia «Dimostrazione» sulla home
   await expect(page.getByText(/Dimostrazione \(F0\)/)).toHaveCount(0);
 });

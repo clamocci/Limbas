@@ -63,7 +63,7 @@ test('/parola/: «Registrala tu» da non entrato mostra il modulo spento con «E
   await riga.getByRole('button', { name: /^Registrala tu/ }).click();
   const modulo = page.locator('#modulo');
   await expect(modulo).toBeVisible();
-  await expect(modulo.locator('#entra-modulo')).toContainText('Per mandare la proposta entra con il tuo account');
+  await expect(modulo.locator('#entra-modulo')).toContainText('Per mandarla entra con il tuo account');
   await expect(modulo.locator('#rec-prepara')).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Manda la proposta' })).toBeHidden();
   const entra = modulo.getByRole('link', { name: 'Entra per mandarlo →' });
@@ -186,4 +186,73 @@ test('/parola/: «Condividi» accanto al titolo apre la stessa finestra', async 
   const finestra = page.getByRole('dialog', { name: /Condividi «casa»/ });
   await expect(finestra.locator('canvas')).toBeVisible();
   expect(await finestra.locator('canvas').evaluate((c: HTMLCanvasElement) => [c.width, c.height])).toEqual([1080, 1350]);
+});
+
+const RISERVATA = { license: 'riservata', sources: [{ name: 'standard ortografico del sassarese, pagina 13', url: null }], reviewed: false };
+const conTesti = (page: import('@playwright/test').Page) => page.addInitScript(() => {
+  const w = window as unknown as { __testi: string[] };
+  w.__testi = [];
+  const f = CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText = function (t: string, ...r: [number, number]) { w.__testi.push(t); return f.call(this, t, ...r); };
+});
+
+test('immagine di una parola a licenza riservata: né «CC BY-SA» né un\'opera protetta dichiarata libera, con fonte e pagina', async ({ page }) => {
+  await conTesti(page);
+  const forms = [{ text: 'fazzu', language: 'sdc', languageName: 'Sassarese', place: null, id: 'f1', voices: [], credit: RISERVATA }];
+  await page.route('**/api/v1/home', (r) => r.fulfill({ json: { ...HOME, featured: { italian: 'falso', category: 'aggettivo', forms } } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Condividi come immagine' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const testi = await page.evaluate(() => (window as unknown as { __testi: string[] }).__testi);
+  expect(testi.join('|')).not.toContain('CC BY-SA');
+  expect(testi).toContain('standard ortografico del sassarese, pagina 13, © Istituto Bellieni · proprietà riservata');
+  expect(testi).toContain('fazzu');
+  expect(testi.join('|')).not.toContain('limbas.localhost');                    // niente indirizzo del sito
+});
+
+test('immagine con forme libere e riservate: una riga di fonte per ciascuna licenza', async ({ page }) => {
+  await conTesti(page);
+  await page.route('**/api/v1/home', (r) => r.fulfill({ json: { ...HOME, featured: { italian: 'mista', category: 'nome f', forms: [
+    ...HOME.featured.forms, { text: 'fazzu', language: 'sdc', languageName: 'Sassarese', place: null, id: 'f3', voices: [], credit: RISERVATA }] } } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Condividi come immagine' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const testi = await page.evaluate(() => (window as unknown as { __testi: string[] }).__testi);
+  expect(testi).toContain('Wikizionario italiano, CC BY-SA 4.0');
+  expect(testi).toContain('standard ortografico del sassarese, pagina 13, © Istituto Bellieni · proprietà riservata');
+});
+
+test('doppio clic su «Condividi come immagine»: una finestra sola', async ({ page }) => {
+  await page.route('**/api/v1/home', (r) => r.fulfill({ json: HOME }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Condividi come immagine' }).dblclick();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+});
+
+test('home: la fonte riservata sta sotto la vetrina, e «Partecipa» non ha «Aggiungi una parola»', async ({ page }) => {
+  const forms = [{ text: 'fazzu', language: 'sdc', languageName: 'Sassarese', place: null, id: 'f1', voices: [], credit: RISERVATA }];
+  await page.route('**/api/v1/home', (r) => r.fulfill({ json: { ...HOME, featured: { italian: 'falso', category: 'aggettivo', forms },
+    latest: [{ italian: 'falso', text: 'fazzu', language: 'sdc', languageName: 'Sassarese', place: null, approvedAt: '2026-12-07T10:00:00Z', credit: RISERVATA }] } }));
+  await page.goto('/');
+  await expect(page.locator('#nota-vetrina .fonte-r')).toContainText('standard ortografico del sassarese, pagina 13 · proprietà riservata, non CC BY-SA');
+  await expect(page.locator('#nota-ultime .fonte-r')).toContainText('proprietà riservata');
+  await expect(page.getByText('Aggiungi una parola')).toHaveCount(0);
+  await expect(page.locator('.attr-mappa')).toContainText('ISTAT (via openpolis), CC BY 4.0');
+  await expect(page.locator('footer')).toContainText('Testi CC BY-SA 4.0 · Software AGPL');
+});
+
+test('/parola/: i detti riservati hanno la fonte anche su ogni riga; senza voci il tasto dice «Segnala un errore»', async ({ page }) => {
+  await page.goto('/parola/?p=casa');
+  await expect(page.locator('[data-detti] .dd-elenco li').first().locator('.fonte-r')).toContainText('proprietà riservata, non CC BY-SA');
+  await expect(page.locator('[data-dove]')).toContainText('ISTAT (via openpolis), CC BY 4.0');
+  await expect(page.getByRole('button', { name: 'Segnala un errore', exact: true })).toBeAttached();
+});
+
+test('telefono: la freccia di ogni forma sta sulla stessa riga di «Registrala tu»', async ({ page }) => {
+  test.skip(test.info().project.name !== 'telefono', 'solo telefono');   // il confronto di posizione vale solo sul telefono
+  await page.goto('/parola/?p=casa');
+  const riga = page.locator('#categorie li.fr').first();
+  const a = await riga.getByRole('button', { name: /^Registrala tu/ }).boundingBox();
+  const b = await riga.locator('.fr-apri').boundingBox();
+  expect(Math.abs(a!.y + a!.height / 2 - (b!.y + b!.height / 2))).toBeLessThan(20);
 });

@@ -15,4 +15,5 @@
 .registrala { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: inherit; font-size: 13.5px; color: #A9522C; border: 1px solid #E2CDBF; border-radius: 999px; padding: 6px 12px 6px 10px; background: #FCFAF5; cursor: pointer; min-height: 32px; text-decoration: none; }
 .registrala:hover { border-color: #A9522C; }
 .non-rivista { font-size: 12.5px; color: #9A9184; line-height: 1.45; }
+.nota-fonti .fonte-r { display: block; margin-top: 2px; }
 .cluster-az { display: inline-flex; align-items: center; gap: 14px; }

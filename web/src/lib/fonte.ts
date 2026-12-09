@@ -39,12 +39,15 @@ export function rigaFonte(c: Credito, estesa = false) {
 }
 
 /** Dove non c'è spazio per una riga a forma: un rimando solo, e solo se ci sono forme da Wikimedia. */
-export function notaFonti(p: HTMLElement, forme: { credit?: Credito | null }[]) {
-  const ci = forme.some((f) => libera(f.credit));
-  p.hidden = !ci;
-  if (!ci) return;
-  p.replaceChildren(`Diverse forme vengono da Wikizionario (${LICENZA}) e non sono ancora riviste: la fonte di ognuna è nella pagina della parola. Fonti e licenze in `,
-    collegamento('Dati aperti', '/dati-aperti/'), '.');
+export function notaFonti(p: HTMLElement, forme: { credit?: Credito | null }[], opts: { libere?: boolean } = {}) {
+  const ci = (opts.libere ?? true) && forme.some((f) => libera(f.credit));
+  // Le forme del volume a licenza riservata si citano sempre, una riga per fonte (tre al massimo; oltre, il volume una volta sola).
+  const testi = [...new Set(forme.flatMap((f) => (f.credit?.license === 'riservata' ? [testoRiservato(f.credit)] : [])))];
+  const righe = testi.length > 3 ? [...new Set(forme.flatMap((f) => (f.credit?.license === 'riservata' ? [testoRiservato({ ...f.credit, sources: f.credit.sources.map((s) => ({ ...s, name: senzaPagina(s.name) })) })] : [])))] : testi;
+  p.hidden = !ci && !righe.length;
+  if (p.hidden) return;
+  p.replaceChildren(...(ci ? [`Diverse forme vengono da Wikizionario (${LICENZA}) e non sono ancora riviste: la fonte di ognuna è nella pagina della parola. Fonti e licenze in `,
+    collegamento('Dati aperti', '/dati-aperti/'), '.'] : []), ...righe.map((t) => elemento('span', 'fonte-r', t)));
 }
 
 /** Materiale di un volume di proprietà riservata: si dice da dove viene e che non è sotto CC BY-SA. */

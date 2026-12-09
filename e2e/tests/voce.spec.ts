@@ -34,8 +34,8 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     await expect(page.locator('#modulo')).toBeHidden();
     await page.getByRole('button', { name: 'Aggiungi come lo dici tu' }).click();
     // da non entrato il modulo c'è intero, spento e in sola lettura, con l'invito a entrare in alto
-    await expect(page.locator('#entra-modulo')).toContainText('Per mandare la proposta entra con il tuo account');
-    await expect(page.locator('#entra-modulo')).toContainText('guardare e ascoltare resta libero per tutti');
+    await expect(page.locator('#entra-modulo')).toContainText('Per mandarla entra con il tuo account');
+    await expect(page.locator('#entra-modulo')).toContainText('Intanto puoi vedere cosa ti chiediamo');
     await expect(page.locator('#forma')).toBeDisabled();
     await expect(page.getByRole('link', { name: 'Entra per mandarlo →' })).toBeVisible();
     await page.locator('#modulo').getByRole('button', { name: 'Annulla' }).click();

@@ -488,7 +488,7 @@ function copertura() {
     mk('b', '', 'I punti'), ' sono un\'altra cosa: ogni punto è un paese con almeno una parola o un modo di dire. Una parola sta nel paese in cui è stata raccolta; se la fonte dice solo la lingua, sta nel ',
     mk('b', '', 'paese di riferimento'), ` della lingua (${conRif.map((l) => `${l.riferimento} per ${il(l.code)}`).join(', ')}).`,
     proprio ? '' : ` Oggi nessuna parola ha un paese suo: i ${numero(paesiPezzi(pezzi).length)} punti sono tutti paesi di riferimento.`,
-    mk('span', 'attr', 'Zone delle lingue: Dch, «Sardinia Language Map», Wikimedia Commons, CC BY-SA 3.0 · confini comunali ISTAT, CC BY 4.0.'));
+    mk('span', 'attr', 'Zone delle lingue: Dch, «Sardinia Language Map», Wikimedia Commons, CC BY-SA 3.0 · confini comunali ISTAT (via openpolis), CC BY 4.0.'));
 }
 
 // ---- le sette lingue ---------------------------------------------------------------------------

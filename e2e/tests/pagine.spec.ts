@@ -44,6 +44,7 @@ test('vecchi indirizzi: rinvii del server (301, con la query), mai una pagina «
     expect(r.status()).toBe(301);
     return r.headers()['location'];
   };
+  expect(await rinvio('/voce/')).toBe('/parola/');                                  // senza query niente punto interrogativo
   expect(await rinvio('/voce/?p=casa')).toBe('/parola/?p=casa');
   expect(await rinvio('/voce/?p=casa&aggiungi=1&forma=abc&modo=anche')).toBe('/parola/?p=casa&aggiungi=1&forma=abc&modo=anche');
   expect(await rinvio('/voce/?frase=abc-123')).toBe('/frase/?id=abc-123');

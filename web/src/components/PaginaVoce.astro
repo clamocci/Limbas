@@ -59,7 +59,7 @@ const { tipo } = Astro.props;
 
     <form class="modulo" id="modulo" aria-labelledby="modulo-t" novalidate hidden>
       <div class="invito" id="entra-modulo" hidden>
-        <p>Per mandare la proposta entra con il tuo account. Ti mandiamo un link per email, niente password. Intanto puoi guardare il modulo: guardare e ascoltare resta libero per tutti.</p>
+        <p>Per mandarla entra con il tuo account: ti mandiamo un link per email, niente password. Intanto puoi vedere cosa ti chiediamo.</p>
         <a class="primario" id="entra-su">Entra per aggiungere →</a>
       </div>
       <h2 id="modulo-t" tabindex="-1">Aggiungi come si dice</h2>
@@ -790,6 +790,8 @@ const { tipo } = Astro.props;
       document.title = `${voci[0].italian} · Limbas`;
       $('lemma').textContent = voci[0].italian;
       $('lemma').hidden = false;
+      // Senza registrazioni non c'è nessuna voce da segnalare: il tasto dice solo «Segnala un errore».
+      if (!voci.some((v) => v.forms.some((f) => f.voices?.length))) { $('segnala-apri').textContent = 'Segnala un errore'; $('segnala-t').textContent = 'Segnala un errore'; }
       if (!frase) {
         $('condividi').hidden = false;
         $('condividi').addEventListener('click', () => {

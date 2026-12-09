@@ -20,6 +20,11 @@
 			redir {uri} 301
 		}
 		# /voce/?p=casa → /parola/?p=casa
+		@voceSenza {
+			path /voce /voce/
+			expression `{http.request.uri.query} == ""`
+		}
+		redir @voceSenza /parola/ 301
 		@voce path /voce /voce/
 		redir @voce /parola/?{query} 301
 		# Le cinque pagine delle prime prove: /parola/pane/ → /parola/?p=pane

@@ -32,8 +32,9 @@ const contribuisci = [
   <style is:global>
     * { box-sizing: border-box; }
     .wrap.piede { padding-top:22px; padding-bottom:22px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 24px; font-size:12.5px; color:#9A9184; }
+    .piede-lic { font-size:11.5px; margin-left:10px; }
     .piede-dx { display:flex; flex-wrap:wrap; gap:8px 24px; }
-    @media (max-width: 640px) { .wrap.piede { flex-direction:column; } }
+    @media (max-width: 640px) { .wrap.piede { flex-direction:column; } .piede-lic { display:block; margin:2px 0 0; } }
     /* Il posto della barra di scorrimento resta anche nelle pagine corte: la testata non si sposta di lato. */
     html { scrollbar-gutter: stable; }
     /* An inline display:flex/grid on an element otherwise wins over the
@@ -264,7 +265,7 @@ const contribuisci = [
 
   <footer style="border-top:1px solid #DFD8CD; margin-top:64px;">
     <div class="wrap piede">
-      <span>Limbas — archivio delle lingue di Sardegna</span>
+      <span>Limbas — archivio delle lingue di Sardegna <small class="piede-lic">Testi CC BY-SA 4.0 · Software AGPL</small></span>
       <span class="piede-dx"><a href="/dati-aperti/">Dati aperti</a><a href="/dati-aperti/#licenze">Fonti e licenze</a><a href="/privacy/">Privacy (bozza)</a></span>
     </div>
   </footer>

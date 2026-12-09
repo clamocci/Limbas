@@ -241,6 +241,8 @@
 .voce .dd-tipo { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #9A9184; }
 .voce .dd-testo b { font-family: var(--mono); font-weight: 400; font-size: 17px; color: #1B7055; overflow-wrap: anywhere; }
 .voce .dd-testo i { font-family: var(--serif); font-size: 16px; color: #3A362F; }
+.voce .dd-testo .fonte-r { display: block; font-size: 13px; line-height: 1.5; color: #6B655C; margin-top: 4px; overflow-wrap: anywhere; }
+.voce .attr-dove { font-size: 12px; color: #9A9184; }
 .voce .dd-dx { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .voce .dd-tutte { display: inline-block; margin-top: 14px; font-weight: 600; }
 .voce form.spento .riga, .voce form.spento .nota { opacity: .62; }
@@ -250,6 +252,11 @@
   .voce .sotto-parola { grid-template-columns: minmax(0, 1fr); }
   .voce .dove-mappa { max-width: 280px; margin: 0 auto; }
   .voce .dd-elenco li { flex-direction: column; }
-  .voce .cluster-az { margin-left: 0; width: 100%; justify-content: space-between; order: 2; }
+  .voce .cluster-az { margin-left: auto; order: 2; }
   .voce .fr-apri { order: 2; }
 }
+
+/* L'invito a entrare sopra il modulo spento: riquadro con la riga terra a sinistra (mockup 12) */
+.voce #accedi.invito, .voce #entra-modulo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 28px; background: #FCFAF5; border: 1px solid #DFD8CD; border-left: 4px solid #A9522C; padding: 16px 20px; margin: 22px 0 8px; }
+.voce #accedi.invito[hidden], .voce #entra-modulo[hidden] { display: none; }
+.voce #accedi.invito p, .voce #entra-modulo p { margin: 0; max-width: 620px; font-size: 15px; line-height: 1.55; color: #3A362F; }

@@ -5,7 +5,7 @@
 // la chiede, e la fonte in piccolo se la forma ne ha una. I testi si disegnano solo con fillText: mai HTML.
 import '../styles/condividi.css';
 import { COLORE_LINGUA, NOME_LINGUA, SIGLA_LINGUA } from './lingue';
-import { LICENZA, libera, nomiFonti, type Credito } from './fonte';
+import { LICENZA, nomiFonti, type Credito } from './fonte';
 
 export const LARGHEZZA = 1080;
 export const ALTEZZA = 1350;
@@ -27,13 +27,27 @@ function adatta(ctx: CanvasRenderingContext2D, testo: string, famiglia: string, 
   return c;
 }
 
-/** Le forme in ordine, al massimo tre, e la fonte di quelle importate (una riga, in piccolo). */
+/**
+ * Le forme in ordine (al massimo tre) e ciò che il piede deve dire: la licenza si ricava dalle forme disegnate, mai una fissa.
+ * Una forma importata dal volume a licenza riservata non porta «CC BY-SA»: si cita la fonte con la pagina e si dice che è riservata.
+ * `licenza` (a destra, in grande) c'è solo se almeno una forma è sotto CC BY-SA (importata libera o scritta da una persona).
+ */
 export function formeDaDisegnare(forme: FormaImmagine[]) {
   const viste = new Set<string>();
   const uniche = forme.filter((f) => !viste.has(`${f.language}\n${f.text}`) && !!viste.add(`${f.language}\n${f.text}`));
   const scelte = uniche.slice(0, MAX_FORME);
-  const fonti = [...new Set(scelte.flatMap((f) => (libera(f.credit) ? [nomiFonti(f.credit)] : [])))];
-  return { scelte, fonte: fonti.length ? `${fonti.join(', ')}, ${LICENZA}` : null };
+  const fonti = new Set<string>();
+  for (const f of scelte) {
+    const c = f.credit;
+    if (!c) continue;
+    if (c.license === LICENZA) fonti.add(`${nomiFonti(c)}, ${LICENZA}`);
+    else {
+      const nome = c.sources.map((x) => x.name).join('; ');
+      fonti.add(c.license === 'riservata' ? `${nome}${/standard ortografico/i.test(nome) ? ', © Istituto Bellieni' : ''} · proprietà riservata` : `${nome}, ${c.license}`);
+    }
+  }
+  const licenza = scelte.some((f) => !f.credit || f.credit.license === LICENZA) ? LICENZA : null;
+  return { scelte, fonti: [...fonti], licenza };
 }
 
 export async function disegnaImmagine(d: DatiImmagine): Promise<HTMLCanvasElement> {
@@ -50,78 +64,80 @@ export async function disegnaImmagine(d: DatiImmagine): Promise<HTMLCanvasElemen
 
   // testata
   ctx.fillStyle = INCHIOSTRO;
-  ctx.font = `600 34px ${SERIF}`;
-  ctx.letterSpacing = '10px';
+  ctx.font = `600 40px ${SERIF}`;
+  ctx.letterSpacing = '12px';
   ctx.textAlign = 'left';
   ctx.fillText('LIMBAS', M, 130);
   ctx.fillStyle = GRIGIO;
-  ctx.font = `400 24px ${MONO}`;
+  ctx.font = `400 28px ${MONO}`;
   ctx.letterSpacing = '3px';
   ctx.textAlign = 'right';
   ctx.fillText('PAROLA IN VETRINA', LARGHEZZA - M + 3, 130);
   ctx.letterSpacing = '0px';
 
-  const { scelte, fonte } = formeDaDisegnare(d.forme);
-  const passo = 150, formeY = 1130 - scelte.length * passo;     // le forme stanno sopra il piede, tutte della stessa altezza
+  const { scelte, fonti, licenza } = formeDaDisegnare(d.forme);
 
-  // parola e categoria
+  // la parola subito sotto la testata, poi la categoria
   ctx.textAlign = 'left';
   ctx.fillStyle = INCHIOSTRO;
-  const corpo = adatta(ctx, d.parola, SERIF, '600', 230, W, 80);
-  const yParola = formeY - 150;
-  ctx.fillText(d.parola, M, yParola);
+  adatta(ctx, d.parola, SERIF, '600', 250, W, 90);
+  ctx.fillText(d.parola, M, 400);
   ctx.fillStyle = '#6B655C';
-  ctx.font = `italic 400 46px ${SERIF}`;
-  ctx.fillText(d.categoria, M, yParola + 30 + Math.round(corpo * 0.12) + 22);
+  ctx.font = `italic 400 58px ${SERIF}`;
+  ctx.fillText(d.categoria, M, 480);
 
-  // forme
+  // forme: una riga ciascuna, sotto la parola
+  const passo = 170, formeY = 560;
   ctx.strokeStyle = LINEA;
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(M, formeY - 36); ctx.lineTo(M + W, formeY - 36); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(M, formeY); ctx.lineTo(M + W, formeY); ctx.stroke();
   scelte.forEach((f, i) => {
-    const y = formeY + i * passo + 70;
+    const y = formeY + i * passo + 105;
     const colore = COLORE_LINGUA[f.language] ?? '#6B655C';
-    // la lingua a destra: pallino, nome, sigla
     const nome = NOME_LINGUA[f.language] ?? f.language;
+    // la lingua a destra: sigla in cornice, nome, pallino
     const sg = SIGLA_LINGUA[f.language] ?? f.language.slice(0, 3).toUpperCase();
-    ctx.font = `400 24px ${MONO}`;
-    const largSigla = ctx.measureText(sg).width + 14;
-    ctx.fillStyle = colore;
+    ctx.font = `400 30px ${MONO}`;
+    const largSigla = ctx.measureText(sg).width + 18;
     ctx.strokeStyle = colore;
+    ctx.fillStyle = colore;
     ctx.lineWidth = 2;
-    ctx.strokeRect(M + W - largSigla, y - 28, largSigla, 36);
+    ctx.strokeRect(M + W - largSigla, y - 36, largSigla, 46);
     ctx.textAlign = 'center';
     ctx.fillText(sg, M + W - largSigla / 2, y - 2);
     ctx.textAlign = 'right';
     ctx.fillStyle = TESTO;
-    ctx.font = `400 32px ${SANS}`;
-    ctx.fillText(nome, M + W - largSigla - 16, y - 2);
-    const xNome = M + W - largSigla - 16 - ctx.measureText(nome).width;
+    ctx.font = `400 40px ${SANS}`;
+    ctx.fillText(nome, M + W - largSigla - 18, y - 2);
+    const xNome = M + W - largSigla - 18 - ctx.measureText(nome).width;
     ctx.fillStyle = colore;
-    ctx.beginPath(); ctx.arc(xNome - 22, y - 12, 9, 0, 2 * Math.PI); ctx.fill();
+    ctx.beginPath(); ctx.arc(xNome - 26, y - 14, 11, 0, 2 * Math.PI); ctx.fill();
     // la forma a sinistra, nel colore della lingua
     ctx.textAlign = 'left';
-    adatta(ctx, f.text, SERIF, '600', 92, xNome - 60 - M, 44);
+    adatta(ctx, f.text, SERIF, '600', 110, xNome - 80 - M, 48);
     ctx.fillStyle = colore;
     ctx.fillText(f.text, M, y + 18);
     ctx.strokeStyle = LINEA;
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(M, formeY + (i + 1) * passo - 36 + 30); ctx.lineTo(M + W, formeY + (i + 1) * passo - 36 + 30); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(M, formeY + (i + 1) * passo); ctx.lineTo(M + W, formeY + (i + 1) * passo); ctx.stroke();
   });
 
-  // piede: archivio e licenza, e la fonte in piccolo
+  // piede: archivio e, se vale, la licenza; sotto, la fonte di ogni forma (una riga per licenza)
+  const righe = fonti.slice(0, 3);
+  const yPiede = ALTEZZA - 70 - righe.length * 40 - 50;
   ctx.fillStyle = GRIGIO;
-  ctx.font = `400 28px ${SANS}`;
+  ctx.font = `400 36px ${SANS}`;
   ctx.textAlign = 'left';
-  ctx.fillText('Archivio delle lingue di Sardegna', M, ALTEZZA - 90);
-  ctx.textAlign = 'right';
-  ctx.fillText(LICENZA, LARGHEZZA - M, ALTEZZA - 90);
-  if (fonte) {
-    ctx.textAlign = 'left';
-    ctx.font = `400 22px ${SANS}`;
-    adatta(ctx, fonte, SANS, '400', 22, W, 14);
-    ctx.fillText(fonte, M, ALTEZZA - 50);
+  ctx.fillText('Archivio delle lingue di Sardegna', M, yPiede);
+  if (licenza) {
+    ctx.textAlign = 'right';
+    ctx.fillText(licenza, LARGHEZZA - M, yPiede);
   }
+  ctx.textAlign = 'left';
+  righe.forEach((r, i) => {
+    adatta(ctx, r, SANS, '400', 27, W, 16);
+    ctx.fillText(r, M, yPiede + 56 + i * 40);
+  });
   return canvas;
 }
 
@@ -135,8 +151,25 @@ function mk<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', testo = '')
   return e;
 }
 
-/** La finestra con l'immagine già pronta e i tre gesti. Si chiude con Esc, con × o fuori (è un <dialog> modale). */
+let inApertura = false;
+
+function iconaCondividi() {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({ width: '18', height: '18', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6');
+  s.append(p);
+  return s;
+}
+
+/** La finestra con l'immagine già pronta e i tre gesti. Si chiude con Esc, con × o fuori (è un <dialog> modale). Un doppio clic ne apre una sola. */
 export async function apriCondividi(d: DatiImmagine, link: string, da: HTMLElement) {
+  if (inApertura || document.querySelector('.cond-dialogo')) return;
+  inApertura = true;
+  try { return await costruisci(d, link, da); } finally { inApertura = false; }
+}
+
+async function costruisci(d: DatiImmagine, link: string, da: HTMLElement) {
   const dialogo = mk('dialog', 'cond-dialogo');
   dialogo.setAttribute('aria-labelledby', 'cond-t');
   const corpo = mk('div', 'cond-corpo');
@@ -157,7 +190,8 @@ export async function apriCondividi(d: DatiImmagine, link: string, da: HTMLEleme
   const file = new File([blob], nomeFile(d.parola), { type: 'image/png' });
   const bottoni: HTMLElement[] = [];
   if (navigator.canShare?.({ files: [file] })) {
-    const b = mk('button', 'cond-b pieno', 'Condividi…');
+    const b = mk('button', 'cond-b pieno');
+    b.append(iconaCondividi(), 'Condividi…');
     b.type = 'button';
     b.dataset.gesto = 'condividi';
     b.addEventListener('click', async () => {
