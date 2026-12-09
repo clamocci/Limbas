@@ -20,7 +20,7 @@ compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
 mkdir -p "$BACKUP_DIR"
 out="$BACKUP_DIR/limbas-$(date -u +%Y%m%d-%H%M%S).dump"
 tmp="$out.partial"
-trap 'rm -f "$tmp" "${out%.dump}-voci.tar.partial"' EXIT
+trap 'rm -f "$tmp" "${out%.dump}-voci.tar.partial" "${out%.dump}-immagini.tar.partial"' EXIT
 
 # Utente e database sono quelli del contenitore: stessi nomi del compose.
 compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$tmp"
@@ -45,10 +45,23 @@ else
   echo "ATTENZIONE: l'API non è in funzione, le voci NON sono state copiate." >&2
 fi
 
-find "$BACKUP_DIR" \( -name 'limbas-*.dump' -o -name 'limbas-*.dump.partial' -o -name 'limbas-*-voci.tar' -o -name 'limbas-*-voci.tar.partial' \) -mtime "+$KEEP_DAYS" -print -delete | sed 's/^/Tolta la vecchia: /'
+# Le immagini di profilo, nello stesso modo.
+avatars="${out%.dump}-immagini.tar"
+if [ -n "$(compose ps -q --status running api 2>/dev/null)" ]; then
+  compose exec -T api tar -C /var/limbas/avatars -cf - . > "$avatars.partial"
+  tar -tf "$avatars.partial" > /dev/null
+  mv "$avatars.partial" "$avatars"
+  chmod 600 "$avatars"
+  echo "Immagini copiate: $avatars ($(wc -c < "$avatars") byte)"
+else
+  echo "ATTENZIONE: l'API non è in funzione, le immagini di profilo NON sono state copiate." >&2
+fi
+
+find "$BACKUP_DIR" \( -name 'limbas-*.dump' -o -name 'limbas-*.dump.partial' -o -name 'limbas-*-voci.tar' -o -name 'limbas-*-voci.tar.partial' -o -name 'limbas-*-immagini.tar' -o -name 'limbas-*-immagini.tar.partial' \) -mtime "+$KEEP_DAYS" -print -delete | sed 's/^/Tolta la vecchia: /'
 
 if [ -n "${BACKUP_RSYNC:-}" ]; then
   rsync -a "$out" "$BACKUP_RSYNC"
   [ -f "$audio" ] && rsync -a "$audio" "$BACKUP_RSYNC"
+  [ -f "$avatars" ] && rsync -a "$avatars" "$BACKUP_RSYNC"
   echo "Copiata anche su $BACKUP_RSYNC"
 fi

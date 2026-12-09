@@ -9,10 +9,10 @@ COPY data/archivio/esempi-significati.tsv data/archivio/
 RUN dotnet publish backend/Limbas.Api/Limbas.Api.csproj -c Release -o /out
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
-# ffmpeg riscrive ogni voce in MP3 (vedi AudioConverter).
+# ffmpeg riscrive ogni voce in MP3 (vedi AudioConverter) e ogni immagine di profilo in JPEG 256 px (vedi AvatarConverter).
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
-# La cartella delle voci nasce nell'immagine con il proprietario giusto: il volume nuovo (o vuoto) lo eredita.
-RUN mkdir -p /var/limbas/audio && chown $APP_UID /var/limbas/audio
+# Le cartelle delle voci e delle immagini di profilo nascono nell'immagine con il proprietario giusto: il volume nuovo (o vuoto) lo eredita.
+RUN mkdir -p /var/limbas/audio /var/limbas/avatars && chown $APP_UID /var/limbas/audio /var/limbas/avatars
 WORKDIR /app
 COPY --from=build /out .
 ENV ASPNETCORE_HTTP_PORTS=8080

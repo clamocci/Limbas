@@ -49,6 +49,7 @@ public static class TranslateEndpoints
                     total = units.Count, approved = approved.Count, pending = pending.Except(approved).Count(),
                     sections,
                     contributors = l.OpenIn(project) ? await catalog.ContributorsAsync(project.Id, l.Code, ct) : [],
+                    people = l.OpenIn(project) ? (await catalog.ContributorPeopleAsync(project.Id, l.Code, ct)).Select(p => new { name = p.Name, avatar = p.Avatar }).ToList() : [],
                 });
             }
             return Results.Ok(new { project = project.Slug, languages = result });

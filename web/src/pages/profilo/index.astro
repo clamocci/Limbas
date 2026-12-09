@@ -1,0 +1,332 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Il mio profilo: mockup approvato, schermate 3-4 e 14-18 (docs/Da fare/2026-12-09-contributi-profilo-e-accesso/mockup/).
+import Base from '../../layouts/Base.astro';
+import '../../styles/traduci.css';
+---
+<Base title="Il mio profilo" active="">
+  <div class="wrap p-profilo" style="padding-top:52px;">
+    <div class="occhiello">Il tuo spazio</div>
+    <h1 class="titolo">Il mio profilo</h1>
+    <p class="intro">Come ti vedono gli altri su Limbas, e il tuo account.</p>
+    <p class="errore" id="errore" role="alert" style="max-width:760px;" hidden></p>
+
+    <div id="pagina" hidden>
+      <section class="pr-sez" aria-labelledby="t-nome">
+        <h2 class="etichetta" id="t-nome">Come ti vedono gli altri</h2>
+
+        <div class="pr-riga pr-avatar" id="r-avatar" data-stato="vuoto">
+          <div class="pr-av"><span class="pr-av-tondo" id="av-tondo"></span><span class="pr-av-giro" id="av-giro" aria-hidden="true" hidden></span></div>
+          <div class="pr-cosa">
+            <span class="piccolo">Immagine</span>
+            <span class="pr-av-nota" id="av-nota"></span>
+            <span class="piccolo" id="av-limiti">JPG, PNG o WebP, fino a 2 MB.</span>
+            <span class="pr-av-barra" id="av-barra" hidden><span id="av-barra-v"></span></span>
+          </div>
+          <div class="pr-azioni" id="av-azioni">
+            <button class="pr-az" id="av-scegli" type="button">Scegli un'immagine</button>
+            <button class="pr-az" id="av-cambia" type="button" hidden>Cambia</button>
+            <button class="pr-az rosso" id="av-togli" type="button" aria-label="Togli l'immagine" hidden>Togli</button>
+          </div>
+          <p class="pr-av-err" id="av-err" role="alert" hidden></p>
+          <div class="pr-conf" id="av-conf" role="group" hidden>
+            <span>Togliere l'immagine? Torna il tondo con l'iniziale.</span>
+            <button type="button" class="rosso si" id="av-togli-si">Togli</button><button type="button" class="no" id="av-togli-no">No</button>
+          </div>
+          <div class="pr-ritaglio" id="av-ritaglio" hidden>
+            <div class="rt-area" id="rt-area" tabindex="0" role="group" aria-roledescription="ritaglio" aria-label="Ritaglio dell'immagine: trascina per spostare, frecce per spostare da tastiera, più e meno per ingrandire" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + -">
+              <img class="rt-img" id="rt-img" alt="" draggable="false" /><span class="rt-maschera" aria-hidden="true"></span>
+            </div>
+            <div class="rt-lato">
+              <b>Ritaglia l'immagine</b>
+              <span class="piccolo">Trascina per spostarla, usa il cursore per ingrandire. Si vede quello che sta nel tondo.</span>
+              <label class="rt-zoom"><span class="piccolo">Zoom</span><input id="rt-zoom" type="range" min="100" max="300" value="100" aria-label="Zoom" /></label>
+              <div class="pr-bottoni"><button class="btn btn-pieno" id="rt-usa" type="button">Usa questa</button><button class="btn btn-vuoto" id="rt-annulla" type="button">Annulla</button></div>
+              <span class="piccolo">Il ritaglio si fa qui, nel tuo browser; poi l'immagine va solo a Limbas, a nessun altro servizio.</span>
+            </div>
+          </div>
+          <input type="file" id="av-file" accept="image/jpeg,image/png,image/webp" hidden />
+        </div>
+
+        <div class="pr-riga" id="r-nick">
+          <div class="pr-cosa"><span class="piccolo">Soprannome</span><b class="pr-val" id="p-nick"></b></div>
+          <div class="pr-azioni"><button class="pr-az" id="cambia" type="button">Cambia</button></div>
+          <form class="pr-modifica" id="f-nick" hidden>
+            <label class="piccolo" for="nuovo-nick">Soprannome</label>
+            <input class="campo" id="nuovo-nick" type="text" minlength="2" maxlength="40" autocomplete="nickname" />
+            <p class="pr-err" id="nick-err" role="alert" hidden></p>
+            <div class="pr-bottoni"><button class="btn btn-pieno" type="submit">Salva</button><button class="btn btn-vuoto" type="button" id="annulla-nick">Annulla</button></div>
+            <span class="piccolo">Da 2 a 40 caratteri, senza simboli.</span>
+          </form>
+        </div>
+
+        <div class="pr-riga">
+          <label class="spunta">
+            <input type="checkbox" id="p-mostra" />
+            <span>Mostra il mio soprannome fra chi ha aiutato<br /><span class="piccolo" id="p-mostra-nota"></span></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="pr-sez" aria-labelledby="t-ruoli" id="s-ruoli" hidden>
+        <h2 class="etichetta" id="t-ruoli">I tuoi ruoli</h2>
+        <div id="ruoli"></div>
+      </section>
+
+      <section class="pr-sez" aria-labelledby="t-acc">
+        <h2 class="etichetta" id="t-acc">Il tuo account</h2>
+        <div class="pr-riga">
+          <div class="pr-cosa">
+            <span class="piccolo">Email</span><b class="pr-val pr-email" id="p-email"></b>
+            <span class="piccolo">Serve per entrare. La vede solo chi amministra il sito.</span>
+          </div>
+          <div class="pr-azioni"><button class="pr-az neutro" id="esci" type="button">Esci</button></div>
+        </div>
+        <div class="pr-riga" id="r-cancella">
+          <div class="pr-cosa">
+            <button class="pr-az rosso" id="cancella" type="button">Cancella il mio account</button>
+            <span class="piccolo">Le frasi e le voci approvate restano, senza il tuo nome. Le proposte in attesa vengono ritirate, l'immagine sparisce.</span>
+          </div>
+          <div class="pr-conf" id="cancella-conf" role="group" hidden>
+            <span>Vuoi cancellare il tuo account? Anche l'immagine sparisce. Non si può annullare.</span>
+            <button type="button" class="rosso si" id="cancella-si">Cancella l'account</button><button type="button" class="no" id="cancella-no">No</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    import { api, avatarUrl, initChrome, paintChrome, type Me } from '../../lib/traduci';
+    import { delParlato } from '../../lib/staff';
+    import { carica, controllaFile, inDataUrl, dentro, messaggioErrore, PASSO, ritaglia, baseScala, type Ritaglio } from '../../lib/immagine';
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    };
+    const fail = (m: string) => { $('errore').textContent = m; $('errore').hidden = !m; };
+    let me: Me;
+
+    // ---- il tondo e la nota dell'immagine --------------------------------------------------
+
+    function tondo(src: string | null = me.avatar ? avatarUrl(me.avatar) : null) {
+      const t = $('av-tondo');
+      t.className = 'pr-av-tondo' + (src ? ' con-img' : '');
+      if (!src) { t.textContent = (me.nickname ?? me.email).charAt(0).toUpperCase(); return; }
+      const img = mk('img');
+      img.alt = '';
+      img.src = src;
+      img.addEventListener('error', () => { t.className = 'pr-av-tondo'; t.textContent = (me.nickname ?? me.email).charAt(0).toUpperCase(); });
+      t.replaceChildren(img);
+    }
+
+    function disegnaProfilo() {
+      $('p-nick').textContent = me.nickname;
+      $('p-email').textContent = me.email;
+      ($('p-mostra') as HTMLInputElement).checked = me.showName;
+      $('p-mostra-nota').textContent = me.showName ? 'Puoi cambiare idea quando vuoi.' : 'Oggi non compare. Puoi cambiare idea quando vuoi.';
+      $('av-nota').textContent = me.showName
+        ? "L'immagine si vede solo dove compare il tuo soprannome. Puoi toglierla quando vuoi."
+        : "Il tuo soprannome oggi non è mostrato: l'immagine la vedi solo tu. Puoi toglierla quando vuoi.";
+      tondo();
+      const con = !!me.avatar;
+      $('av-scegli').hidden = con;
+      $('av-cambia').hidden = !con;
+      $('av-togli').hidden = !con;
+      $('r-avatar').dataset.stato = con ? 'immagine' : 'vuoto';
+      disegnaRuoli();
+    }
+
+    /** Tutto il profilo cambia insieme alla testata: il tondo in alto è lo stesso di qui. */
+    const aggiorna = (m: Me) => { me = m; paintChrome(m); disegnaProfilo(); };
+
+    // ---- soprannome e spunta -----------------------------------------------------------------
+
+    async function salva(body: { nickname: string; showName: boolean }): Promise<boolean> {
+      const r = await api('/v1/me', { method: 'PUT', body: { ...body, acceptTerms: true, over14: true } });
+      if (r.ok) { aggiorna(r.data); fail(''); }
+      return r.ok;
+    }
+
+    const form = $('f-nick');
+    function modifica(si: boolean) {
+      form.hidden = !si;
+      $('r-nick').querySelector<HTMLElement>('.pr-cosa')!.hidden = si;
+      $('r-nick').querySelector<HTMLElement>('.pr-azioni')!.hidden = si;
+      $('nick-err').hidden = true;
+      if (si) { const i = $('nuovo-nick') as HTMLInputElement; i.value = me.nickname ?? ''; i.focus(); i.select(); } else $('cambia').focus();
+    }
+    $('cambia').addEventListener('click', () => modifica(true));
+    $('annulla-nick').addEventListener('click', () => modifica(false));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nick = ($('nuovo-nick') as HTMLInputElement).value.trim();
+      if (nick === me.nickname) { modifica(false); return; }
+      if (await salva({ nickname: nick, showName: me.showName })) modifica(false);
+      else { $('nick-err').textContent = 'Non sono riuscito a salvare. Controlla il soprannome (da 2 a 40 caratteri, senza simboli).'; $('nick-err').hidden = false; }
+    });
+    $('p-mostra').addEventListener('change', async (e) => {
+      const box = e.target as HTMLInputElement;
+      if (!(await salva({ nickname: me.nickname!, showName: box.checked }))) { box.checked = me.showName; fail('Non sono riuscito a salvare. Riprova.'); }
+    });
+
+    // ---- ruoli ---------------------------------------------------------------------------------
+
+    function disegnaRuoli() {
+      const box = $('ruoli');
+      box.textContent = '';
+      for (const code of me.curatorLanguages ?? []) {
+        const riga = mk('div', 'pr-riga');
+        const cosa = mk('div', 'pr-cosa');
+        cosa.append(mk('b', undefined, `Curatore ${delParlato(code)}`), mk('span', 'piccolo', 'Decidi le proposte di questa lingua: forme scritte e voci.'));
+        const az = mk('div', 'pr-azioni');
+        const vai = mk('a', 'pr-az', 'Vai alla revisione');
+        vai.href = `/revisione/?lingua=${encodeURIComponent(code)}`;
+        const lascia = mk('button', 'pr-az rosso', 'Lascia il ruolo');
+        lascia.type = 'button';
+        lascia.setAttribute('aria-label', `Lascia il ruolo di curatore ${delParlato(code)}`);
+        az.append(vai, lascia);
+        // La conferma si chiede sul posto, sotto la riga.
+        const conf = mk('div', 'pr-conf');
+        conf.setAttribute('role', 'group');
+        conf.hidden = true;
+        const si = mk('button', 'rosso si', 'Lascia');
+        const no = mk('button', 'no', 'No');
+        si.type = no.type = 'button';
+        conf.append(mk('span', undefined, `Lasciare il ruolo di curatore ${delParlato(code)}? Per tornare servirà un nuovo invito.`), si, no);
+        lascia.addEventListener('click', () => { conf.hidden = false; no.focus(); });
+        no.addEventListener('click', () => { conf.hidden = true; lascia.focus(); });
+        si.addEventListener('click', async () => {
+          si.disabled = true;
+          const r = await api(`/v1/me/curator/${encodeURIComponent(code)}`, { method: 'DELETE' });
+          if (r.ok) { me.curatorLanguages = me.curatorLanguages.filter((c) => c !== code); aggiorna(me); fail(''); }
+          else { si.disabled = false; fail('Non sono riuscito a toglierti il ruolo. Riprova.'); }
+        });
+        riga.append(cosa, az, conf);
+        box.append(riga);
+      }
+      if (me.isAdmin) {
+        const riga = mk('div', 'pr-riga');
+        const cosa = mk('div', 'pr-cosa');
+        cosa.append(mk('b', undefined, 'Amministratore'), mk('span', 'piccolo', 'Inviti, curatori e fonti.'));
+        const az = mk('div', 'pr-azioni');
+        const a = mk('a', 'pr-az', 'Amministrazione');
+        a.href = '/amministrazione/';
+        az.append(a);
+        riga.append(cosa, az);
+        box.append(riga);
+      }
+      $('s-ruoli').hidden = box.childElementCount === 0;
+    }
+
+    // ---- account -------------------------------------------------------------------------------
+
+    $('esci').addEventListener('click', async () => {
+      await api('/v1/auth/logout', { method: 'POST' });
+      try { localStorage.removeItem('limbas.testata'); } catch { /* niente memoria */ }
+      location.href = '/traduci/';
+    });
+    $('cancella').addEventListener('click', () => { $('cancella-conf').hidden = false; $('cancella-no').focus(); });
+    $('cancella-no').addEventListener('click', () => { $('cancella-conf').hidden = true; $('cancella').focus(); });
+    $('cancella-si').addEventListener('click', async () => {
+      const r = await api('/v1/me', { method: 'DELETE' });
+      if (r.ok) { try { localStorage.removeItem('limbas.testata'); } catch { /* niente memoria */ } location.href = '/traduci/'; }
+      else fail('Non sono riuscito a cancellare l\'account. Riprova.');
+    });
+
+    // ---- immagine: scelta, ritaglio, caricamento, «Togli» -----------------------------------------
+
+    const file = $('av-file') as HTMLInputElement;
+    const area = $('rt-area');
+    const img = $('rt-img') as HTMLImageElement;
+    const zoom = $('rt-zoom') as HTMLInputElement;
+    let r: Ritaglio = { x: 0, y: 0, zoom: 1 };
+    const erroreImmagine = (t: string) => { $('av-err').textContent = t; $('av-err').hidden = !t; };
+
+    function disegnaRitaglio() {
+      r = dentro({ ...r, zoom: Number(zoom.value) / 100 }, img.naturalWidth, img.naturalHeight);
+      const s = baseScala(img.naturalWidth, img.naturalHeight) * r.zoom;
+      img.style.width = img.naturalWidth * s + 'px';
+      img.style.height = img.naturalHeight * s + 'px';
+      img.style.transform = `translate(calc(-50% + ${r.x}px), calc(-50% + ${r.y}px))`;
+    }
+    function chiudiRitaglio() {
+      $('av-ritaglio').hidden = true;
+      file.value = '';
+    }
+
+    $('av-scegli').addEventListener('click', () => file.click());
+    $('av-cambia').addEventListener('click', () => file.click());
+    file.addEventListener('change', async () => {
+      const f = file.files?.[0];
+      if (!f) return;
+      erroreImmagine('');
+      const no = await controllaFile(f);
+      if (no) { erroreImmagine(no); file.value = ''; return; }
+      img.onload = () => { ($('rt-usa') as HTMLButtonElement).disabled = false; r = { x: 0, y: 0, zoom: 1 }; zoom.value = '100'; disegnaRitaglio(); $('av-ritaglio').hidden = false; area.focus(); };
+      img.onerror = () => { erroreImmagine('Non riesco ad aprire questo file come immagine. Prova con un altro in JPG, PNG o WebP.'); chiudiRitaglio(); };
+      try { img.src = await inDataUrl(f); } catch { img.onerror?.(new Event('error')); }
+    });
+    zoom.addEventListener('input', disegnaRitaglio);
+    let giu: [number, number] | null = null;
+    area.addEventListener('pointerdown', (e) => { giu = [e.clientX - r.x, e.clientY - r.y]; area.setPointerCapture(e.pointerId); });
+    area.addEventListener('pointermove', (e) => { if (giu) { r = { ...r, x: e.clientX - giu[0], y: e.clientY - giu[1] }; disegnaRitaglio(); } });
+    area.addEventListener('pointerup', () => { giu = null; });
+    area.addEventListener('pointercancel', () => { giu = null; });
+    area.addEventListener('keydown', (e) => {
+      const d = ({ ArrowLeft: [-PASSO, 0], ArrowRight: [PASSO, 0], ArrowUp: [0, -PASSO], ArrowDown: [0, PASSO] } as Record<string, [number, number]>)[e.key];
+      if (d) { e.preventDefault(); r = { ...r, x: r.x + d[0], y: r.y + d[1] }; disegnaRitaglio(); }
+      else if (e.key === '+' || e.key === '=') { zoom.value = String(Math.min(300, Number(zoom.value) + 10)); disegnaRitaglio(); }
+      else if (e.key === '-') { zoom.value = String(Math.max(100, Number(zoom.value) - 10)); disegnaRitaglio(); }
+    });
+    $('rt-annulla').addEventListener('click', () => { chiudiRitaglio(); $('av-scegli').hidden ? $('av-cambia').focus() : $('av-scegli').focus(); });
+
+    $('rt-usa').addEventListener('click', async () => {
+      const usa = $('rt-usa') as HTMLButtonElement;
+      if (usa.disabled) return;
+      usa.disabled = true;                       // un solo invio alla volta
+      const blob = await ritaglia(img, r);
+      if (!blob) { usa.disabled = false; erroreImmagine('Non sono riuscito a preparare l\'immagine. Riprova con un altro file.'); return; }
+      // Mentre va al server il tondo mostra già il ritaglio, schiarito, con un giro attorno.
+      const anteprima = await inDataUrl(blob);
+      chiudiRitaglio();
+      $('r-avatar').dataset.stato = 'carica';
+      tondo(anteprima);
+      $('av-giro').hidden = false;
+      $('av-azioni').hidden = true;
+      $('av-limiti').hidden = true;
+      $('av-barra').hidden = false;
+      const progresso = (p: number) => { $('av-nota').textContent = `Sto caricando l'immagine… ${p}%`; $('av-nota').setAttribute('role', 'status'); $('av-barra-v').style.width = p + '%'; };
+      progresso(0);
+      const res = await carica(blob, progresso);
+      $('av-giro').hidden = true;
+      $('av-azioni').hidden = false;
+      $('av-limiti').hidden = false;
+      $('av-barra').hidden = true;
+      $('av-nota').removeAttribute('role');
+      if (res.status === 200) { aggiorna(res.data); fail(''); $('av-cambia').focus(); }
+      else { disegnaProfilo(); erroreImmagine(messaggioErrore(res.status)); }
+    });
+
+    $('av-togli').addEventListener('click', () => { $('av-conf').hidden = false; $('av-togli-no').focus(); });
+    $('av-togli-no').addEventListener('click', () => { $('av-conf').hidden = true; $('av-togli').focus(); });
+    $('av-togli-si').addEventListener('click', async () => {
+      const res = await api('/v1/me/avatar', { method: 'DELETE' });
+      $('av-conf').hidden = true;
+      if (res.ok) { aggiorna({ ...me, avatar: null }); erroreImmagine(''); $('av-scegli').focus(); }
+      else erroreImmagine('Non sono riuscito a togliere l\'immagine. Riprova.');
+    });
+
+    (async () => {
+      const m = await initChrome();
+      if (!m || !m.profileComplete) { location.href = '/entra/?next=' + encodeURIComponent('/profilo/'); return; }
+      me = m;
+      disegnaProfilo();
+      $('pagina').hidden = false;
+    })();
+  </script>
+</Base>

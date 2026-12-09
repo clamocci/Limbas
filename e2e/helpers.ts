@@ -43,7 +43,7 @@ export async function signUp(page: Page, tag: string, opts: { nickname?: string;
   await page.getByRole('textbox', { name: 'Soprannome' }).fill(opts.nickname ?? `E2E ${tag} ${Date.now().toString(36).slice(-4)}`);
   if (opts.showName === false) await page.getByLabel(/Mostra il mio soprannome/).uncheck();
   await page.getByLabel(/Ho almeno 14 anni/).check();
-  await page.getByRole('button', { name: /Comincia a tradurre/ }).click();
+  await page.getByRole('button', { name: /Comincia/ }).click();
   // il link dell'email porta con sé la pagina di partenza: dopo il profilo si torna lì
   await expect(page).toHaveURL(/\/traduci\/frase\/\?lingua=sdc$/);
   return { email };
@@ -79,9 +79,9 @@ export async function signIn(page: Page, email: string, nickname = 'E2E ' + Math
   if (nuovo) {
     await page.getByRole('textbox', { name: 'Soprannome' }).fill(nickname);
     await page.getByLabel(/Ho almeno 14 anni/).check();
-    await page.getByRole('button', { name: /Comincia a tradurre/ }).click();
+    await page.getByRole('button', { name: /Comincia/ }).click();
   }
-  await expect(page.locator('#user-slot')).not.toHaveText('Entra');
+  await expect(page.locator('#user-btn')).toBeVisible();
 }
 
 /** Solo in locale: azzera i link già mandati a un indirizzo, per non toccare il limite orario (5 all'ora) fra una prova e l'altra. */

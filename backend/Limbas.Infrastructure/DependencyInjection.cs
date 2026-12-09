@@ -33,6 +33,8 @@ public static class DependencyInjection
         services.AddHostedService<CleanupService>();
         services.AddSingleton<AudioStore>();
         services.AddSingleton<AudioConverter>();
+        services.AddSingleton<Images.AvatarStore>();
+        services.AddSingleton<Images.AvatarConverter>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         return services;
     }

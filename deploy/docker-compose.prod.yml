@@ -48,6 +48,7 @@ services:
       Database__MigrateOnStartup: "true"
       # Le voci stanno su un volume proprio e si leggono solo attraverso l'API. La pubblicazione è spenta finché non si decide.
       Audio__StoragePath: /var/limbas/audio
+      Avatars__StoragePath: /var/limbas/avatars     # le immagini di profilo: volume proprio, mai una cartella pubblica
       Voices__Publish: "${VOICES_PUBLISH:-false}"
       # Forme di un volume di proprietà riservata: `true` solo con il permesso scritto (PRODUZIONE.md).
       Publication__AllowReservedForms: "${ALLOW_RESERVED_FORMS:-false}"
@@ -73,6 +74,7 @@ services:
       Auth__Macondo__Authority: "${AUTH_MACONDO_AUTHORITY:-}"     # https obbligatorio; mai BackchannelBase
     volumes:
       - audio:/var/limbas/audio     # le registrazioni: da non perdere
+      - avatars:/var/limbas/avatars     # le immagini di profilo: da non perdere
     depends_on:
       db: { condition: service_healthy }
     networks: [limbas]
@@ -107,6 +109,7 @@ services:
 volumes:
   db_data:
   audio:
+  avatars:
   caddy_data:
   caddy_config:
 

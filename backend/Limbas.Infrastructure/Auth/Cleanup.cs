@@ -15,8 +15,14 @@ public static class Cleanup
     /// <summary>Il file di una voce rifiutata resta il tempo di poter annullare la decisione, poi si cancella.</summary>
     public static readonly TimeSpan RejectedVoiceGrace = TimeSpan.FromMinutes(10);
 
-    public static async Task RunOnceAsync(LimbasDb db, DateTimeOffset now, CancellationToken ct, AudioStore? audio = null)
+    public static async Task RunOnceAsync(LimbasDb db, DateTimeOffset now, CancellationToken ct, AudioStore? audio = null, Images.AvatarStore? avatars = null)
     {
+        if (avatars is not null)
+        {
+            // I file delle immagini senza una riga che li indichi (un invio perso per strada) si tolgono, dopo un po' di tolleranza.
+            var known = (await db.Users.AsNoTracking().Where(u => u.AvatarFile != null).Select(u => u.AvatarFile!).ToListAsync(ct)).ToHashSet();
+            foreach (var key in avatars.Orphans(known, now - RejectedVoiceGrace)) avatars.Delete(key);
+        }
         if (audio is not null)
         {
             // Tutto ciò che non è più in attesa né approvato non tiene file (le righe restano).
@@ -54,7 +60,7 @@ public class CleanupService(IServiceScopeFactory scopes, TimeProvider clock, ILo
             {
                 using var scope = scopes.CreateScope();
                 await Cleanup.RunOnceAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), clock.GetUtcNow(), stop,
-                    scope.ServiceProvider.GetRequiredService<AudioStore>());
+                    scope.ServiceProvider.GetRequiredService<AudioStore>(), scope.ServiceProvider.GetRequiredService<Images.AvatarStore>());
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

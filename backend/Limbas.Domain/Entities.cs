@@ -33,6 +33,8 @@ public class User
     public string? NormalizedEmail { get; private set; }
     public string? Nickname { get; set; }
     public bool ShowName { get; set; }
+    /// <summary>L'immagine di profilo, facoltativa: la chiave del file sul volume `avatars` (32 cifre esadecimali, nuova a ogni immagine). Mai un percorso.</summary>
+    public string? AvatarFile { get; set; }
     public bool IsAdmin { get; set; }
     public bool IsSuspended { get; set; }
     /// <summary>Da quando è sospeso; null se non lo è, o se lo era prima del registro dello staff.</summary>

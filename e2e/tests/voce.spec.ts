@@ -47,7 +47,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     await page.getByRole('button', { name: /^Entra/ }).click();
     await page.getByRole('textbox', { name: 'Soprannome' }).fill(`E2E voce ${run.slice(-4)}`);
     await page.getByLabel(/Ho almeno 14 anni/).check();
-    await page.getByRole('button', { name: /Comincia a tradurre/ }).click();
+    await page.getByRole('button', { name: /Comincia/ }).click();
     await expect(page).toHaveURL(/\/voce\/\?p=questo&aggiungi=1$/);
     await expect(page.getByRole('heading', { name: 'Aggiungi come si dice' })).toBeVisible();
 

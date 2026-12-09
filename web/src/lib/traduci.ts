@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Codice comune delle pagine di traduzione. Parla con l'API su /api (D8: stesso host, nessun CORS).
+import { initUserMenu } from './menu-utente';
 
 export type Me = {
   email: string;
   nickname: string | null;
   showName: boolean;
+  /** La chiave dell'immagine di profilo (se c'è): l'indirizzo è `avatarUrl(chiave)`. */
+  avatar: string | null;
   profileComplete: boolean;
   isAdmin: boolean;
   curatorLanguages: string[];
@@ -144,11 +147,37 @@ export function errorMessage(code: string, source: string, translation: string, 
   }
 }
 
-// ---- intestazione: utente e menu da telefono (D14) -----------------------------------------------
+// ---- intestazione: utente e menu (D14) ----------------------------------------------------------
+
+/** Cosa ricorda il browser della testata (`limbas.testata`) e cosa le serve per disegnarsi: mai l'email né altro che non si veda. */
+export type Testata = { iniziale: string; nome: string; admin: boolean; avatar: string | null; revisione: string | null };
+declare global { interface Window { limbasUtente?: (t: (Testata & { email?: string }) | null) => void } }
+
+/** L'indirizzo dell'immagine di profilo: la vede chiunque se la persona mostra il soprannome, se no solo lei. */
+export const avatarUrl = (key: string) => '/api/v1/avatars/' + encodeURIComponent(key);
+
+/** Riscrive la testata (bottone, menu, pannello del telefono) e il ricordo per la pagina dopo. `me` null = nessuno è entrato. */
+export function paintChrome(entrato: Me | null): void {
+  // Un profilo da completare non è ancora «entrato»: la testata dice «Entra», come prima del profilo.
+  const me = entrato?.profileComplete ? entrato : null;
+  try {
+    if (me) {
+      const t: Testata = {
+        iniziale: (me.nickname ?? me.email).charAt(0).toUpperCase(), nome: me.nickname ?? 'Il mio profilo',
+        admin: !!me.isAdmin, avatar: me.avatar ?? null, revisione: me.curatorLanguages?.[0] ?? null,
+      };
+      localStorage.setItem('limbas.testata', JSON.stringify(t));
+    } else localStorage.removeItem('limbas.testata');
+  } catch { /* memoria del browser spenta */ }
+  window.limbasUtente?.(me ? {
+    iniziale: (me.nickname ?? me.email).charAt(0).toUpperCase(), nome: me.nickname ?? 'Il mio profilo', email: me.email,
+    admin: !!me.isAdmin, avatar: me.avatar ?? null, revisione: me.curatorLanguages?.[0] ?? null,
+  } : null);
+}
 
 let chrome: Promise<Me | null> | null = null;
 
-/** Prepara l'intestazione (utente, menu da telefono). Si può chiamare più volte: lavora una volta sola. */
+/** Prepara l'intestazione (utente, menu, menu da telefono). Si può chiamare più volte: lavora una volta sola. */
 export function initChrome(): Promise<Me | null> {
   chrome ??= (async () => {
     const btn = document.getElementById('menu-tel');
@@ -158,51 +187,9 @@ export function initChrome(): Promise<Me | null> {
       panel!.hidden = !open;
       btn.setAttribute('aria-expanded', String(open));
     });
+    initUserMenu(panel);
     const me = await getMe();
-    // D10: «Revisione» per i curatori (nel menu da computer e da telefono). L'amministrazione sta in «I miei contributi».
-    const extra: [string, string][] = [];
-    if (me?.curatorLanguages?.length) extra.push(['Revisione', `/revisione/?lingua=${encodeURIComponent(me.curatorLanguages[0])}`]);
-    // Un «Revisione» disegnato a memoria che non vale più (altro account, curatore tolto) se ne va.
-    document.querySelectorAll<HTMLAnchorElement>('a[data-extra]').forEach((a) => {
-      if (!extra.some(([, href]) => href === a.dataset.extra)) a.remove();
-    });
-    try {
-      if (me) {
-        localStorage.setItem('limbas.testata', JSON.stringify({
-          iniziale: (me.nickname ?? me.email).charAt(0).toUpperCase(), nome: me.nickname ?? 'Il mio profilo',
-          revisione: me.curatorLanguages?.[0] ?? null,
-        }));
-      } else localStorage.removeItem('limbas.testata');
-    } catch { /* memoria del browser spenta */ }
-    for (const [label, href] of extra) {
-      const where = [document.querySelector('.nav-voci'), document.querySelector('#menu-pannello .wrap')];
-      where.forEach((box, i) => {
-        if (!box || box.querySelector(`a[data-extra="${href}"]`)) return;
-        const a = document.createElement('a');
-        a.textContent = label;
-        a.href = href;
-        a.dataset.extra = href;
-        if (i === 0) a.setAttribute('style', 'color:inherit; text-decoration:none; border-bottom:1.5px solid transparent; padding-bottom:4px;');
-        box.append(a);
-      });
-    }
-    const slot = document.getElementById('user-slot');
-    if (slot) {
-      slot.textContent = '';
-      if (me) {
-        slot.setAttribute('href', '/traduci/contributi/');
-        const dot = document.createElement('span');
-        dot.className = 'utente-tondo';
-        dot.textContent = (me.nickname ?? me.email).charAt(0).toUpperCase();
-        const name = document.createElement('span');
-        name.className = 'utente-nome';
-        name.textContent = me.nickname ?? 'Il mio profilo';
-        slot.append(dot, name);
-      } else {
-        slot.setAttribute('href', '/entra/');
-        slot.textContent = 'Entra';
-      }
-    }
+    paintChrome(me);
     return me;
   })();
   return chrome;

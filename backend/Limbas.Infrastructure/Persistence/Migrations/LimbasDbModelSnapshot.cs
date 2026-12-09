@@ -929,6 +929,10 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AvatarFile")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<DateTimeOffset?>("ConsentAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -968,6 +972,10 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AvatarFile")
+                        .IsUnique()
+                        .HasFilter("\"AvatarFile\" IS NOT NULL");
 
                     b.HasIndex("NormalizedEmail")
                         .IsUnique();

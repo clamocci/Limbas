@@ -47,6 +47,24 @@ public class CatalogBuilder(LimbasDb db)
     /// <summary>Ringraziamenti: chi ha proposto (e, se corretta, l'autore dell'originale), solo con il consenso.</summary>
     public async Task<List<string>> ContributorsAsync(Guid projectId, string language, CancellationToken ct)
     {
+        var contributors = (await ContributorUsersAsync(projectId, language, ct)).Select(u => u.Nickname!).Distinct().ToList();
+        contributors.Sort(StringComparer.Ordinal);
+        return contributors;
+    }
+
+    /// <summary>
+    /// Le stesse persone dei ringraziamenti, con la chiave dell'immagine di profilo (se l'hanno messa): compaiono col soprannome,
+    /// quindi anche l'immagine è pubblica, e non c'è nessun altro posto dove lo sia. Una persona per soprannome.
+    /// </summary>
+    public async Task<List<(string Name, string? Avatar)>> ContributorPeopleAsync(Guid projectId, string language, CancellationToken ct)
+    {
+        var users = await ContributorUsersAsync(projectId, language, ct);
+        return users.GroupBy(u => u.Nickname!).Select(g => (Name: g.Key, Avatar: g.Select(u => u.AvatarFile).FirstOrDefault(a => a != null)))
+            .OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
+    }
+
+    private async Task<List<User>> ContributorUsersAsync(Guid projectId, string language, CancellationToken ct)
+    {
         var approved = await (
             from p in db.Proposals
             join u in db.Units on p.UnitId equals u.Id
@@ -59,10 +77,8 @@ public class CatalogBuilder(LimbasDb db)
         var authorIds = approved.Where(a => a.AuthorId != null && !a.AuthorNameHidden).Select(a => a.AuthorId!.Value)
             .Concat(originals.Where(o => o.AuthorId != null && !o.AuthorNameHidden).Select(o => o.AuthorId!.Value))
             .Distinct().ToList();
-        var contributors = await db.Users.AsNoTracking()
+        return await db.Users.AsNoTracking()
             .Where(u => authorIds.Contains(u.Id) && u.ShowName && u.ConsentAt != null && u.Nickname != null && !u.IsSuspended)
-            .Select(u => u.Nickname!).Distinct().ToListAsync(ct);
-        contributors.Sort(StringComparer.Ordinal);
-        return contributors;
+            .OrderBy(u => u.Id).ToListAsync(ct);
     }
 }

@@ -3,16 +3,21 @@
 import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
 ---
-<Base title="Entra" active="traduci">
+<Base title="Entra" active="">
   <div class="wrap p-entra">
-    <div class="griglia">
 
-      <form class="passo" id="s-email" hidden>
-        <div class="occhiello">Entra</div>
-        <h1 class="titolo">Entra per tradurre</h1>
-        <p class="intro" id="intro-email">Scrivi la tua email: ti mandiamo un link per entrare. Niente password da ricordare. Se è la prima volta, ti registri così.</p>
-        <p class="errore" id="err-social" role="alert" hidden></p>
-        <div class="social" id="social" hidden>
+    <form class="passo" id="s-email" hidden>
+      <div class="occhiello" id="email-occhiello">Entra</div>
+      <h1 class="titolo" id="email-titolo">Entra in Limbas</h1>
+      <p class="intro" id="intro-email">Ti mandiamo un link per email: niente password da ricordare. Se è la prima volta, ti registri così.</p>
+      <p class="errore" id="err-social" role="alert" hidden></p>
+      <label class="etichetta" for="email">La tua email</label>
+      <input id="email" class="campo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="nome@esempio.it" required aria-describedby="err-email" />
+      <p class="m-err" id="err-email" role="alert" hidden></p>
+      <button class="btn btn-pieno btn-largo" id="invia-email" type="submit">Mandami il link →</button>
+      <div id="social" hidden>
+        <div class="oppure"><span>oppure</span></div>
+        <div class="social">
           <!-- Compaiono solo gli accessi configurati sul server. -->
           <a class="btn btn-social btn-largo" id="accedi-google" data-testid="accedi-google" hidden>
             <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
@@ -26,78 +31,64 @@ import '../../styles/traduci.css';
             <img src="/macondo-logo.svg" alt="" width="24" height="24" />
             Continua con Macondo
           </a>
-          <div class="oppure"><span>oppure con l'email</span></div>
         </div>
-        <div class="campo-gruppo">
-          <label class="etichetta" for="email">La tua email</label>
-          <input id="email" class="campo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="nome@esempio.it" required />
-        </div>
-        <p class="errore" id="err-email" role="alert" hidden></p>
-        <button class="btn btn-pieno btn-largo" id="invia-email" type="submit">Mandami il link →</button>
-      </form>
-
-      <div class="passo" id="s-posta" hidden>
-        <div class="tondo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F7F4EE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg></div>
-        <h1 class="titolo">Controlla la posta</h1>
-        <p class="intro" style="margin-bottom:20px;">
-          Abbiamo mandato un link a <span class="email-scritta" id="email-scritta"></span>.
-          Apri l'email e tocca il link: vale 30 minuti e funziona una volta sola.
-        </p>
-        <div class="riquadro" style="font-size:14px; line-height:1.6; color:var(--testo);">
-          <strong style="font-weight:600;">Non arriva?</strong> Guarda nella posta indesiderata (spam).
-          Se l'indirizzo è sbagliato, <button class="link-btn" id="riscrivi" type="button">scrivilo di nuovo</button>.
-        </div>
-        <button class="btn btn-vuoto btn-largo" id="rimanda" type="button" style="margin-top:20px;">Mandamelo di nuovo</button>
-        <p class="piccolo" id="rimanda-nota" style="margin:8px 0 0; text-align:center;">Puoi chiederlo di nuovo fra un minuto.</p>
       </div>
+      <p class="m-priv">L'email serve solo per entrare: non la vedono gli altri volontari né i curatori, solo chi amministra il sito. In pubblico compare il soprannome, e solo se vuoi. Niente pubblicità. <a href="/privacy/">Come trattiamo i dati</a></p>
+    </form>
 
-      <!-- Pagina aperta dal link: serve un tocco, così i programmi di posta non consumano il link da soli. -->
-      <div class="passo" id="s-link" hidden>
-        <div class="occhiello">Entra</div>
-        <h1 class="titolo">Eccoti!</h1>
-        <p class="intro">Tocca il bottone per entrare su Limbas.</p>
-        <button class="btn btn-pieno btn-largo" id="entra-btn" type="button">Entra →</button>
-      </div>
+    <div class="passo" id="s-posta" hidden>
+      <div class="occhiello">Entra</div>
+      <h1 class="titolo">Controlla la posta</h1>
+      <p class="intro">
+        Abbiamo mandato un link a <span class="email-scritta" id="email-scritta"></span>.
+        Apri l'email e tocca il link: vale 30 minuti e funziona una volta sola.
+      </p>
+      <ul class="m-righe">
+        <li><b>Non arriva?</b> Guarda nella posta indesiderata.</li>
+        <li><b>Indirizzo sbagliato?</b> <button class="link-btn" id="riscrivi" type="button">Scrivilo di nuovo</button></li>
+      </ul>
+      <button class="btn btn-vuoto btn-largo" id="rimanda" type="button">Mandamelo di nuovo</button>
+      <p class="piccolo m-centro" id="rimanda-nota">Puoi chiederlo di nuovo fra un minuto.</p>
+    </div>
 
-      <div class="passo" id="s-scaduto" hidden>
-        <div class="occhiello">Entra</div>
-        <h1 class="titolo">Questo link non vale più</h1>
-        <p class="intro">I link valgono 30 minuti e una volta sola. Nessun problema: te ne mandiamo un altro.</p>
-        <button class="btn btn-pieno btn-largo" id="nuovo-link" type="button">Chiedi un link nuovo →</button>
-      </div>
+    <!-- Pagina aperta dal link: serve un tocco, così i programmi di posta non consumano il link da soli. -->
+    <div class="passo" id="s-link" hidden>
+      <div class="occhiello">Entra</div>
+      <h1 class="titolo">Eccoti!</h1>
+      <p class="intro">Tocca il bottone per entrare su Limbas.</p>
+      <button class="btn btn-pieno btn-largo" id="entra-btn" type="button">Entra →</button>
+    </div>
 
-      <form class="passo" id="s-primo" hidden>
-        <div class="occhiello">Prima volta</div>
-        <h1 class="titolo">Come vuoi farti chiamare?</h1>
-        <p class="intro">Bastano un nome o un soprannome. L'email non la vedono gli altri volontari né i curatori.</p>
-        <div class="campo-gruppo">
-          <label class="etichetta" for="sopr">Soprannome</label>
-          <input id="sopr" class="campo" type="text" autocomplete="nickname" minlength="2" maxlength="40" placeholder="es. Maria S." required />
-        </div>
-        <div class="riquadro" style="display:flex; flex-direction:column; gap:16px; margin-bottom:28px;">
+    <div class="passo" id="s-scaduto" hidden>
+      <div class="occhiello">Entra</div>
+      <h1 class="titolo">Questo link non vale più</h1>
+      <p class="intro">I link valgono 30 minuti e una volta sola. Nessun problema: te ne mandiamo un altro.</p>
+      <button class="btn btn-pieno btn-largo" id="nuovo-link" type="button">Chiedi un link nuovo →</button>
+    </div>
+
+    <form class="passo" id="s-primo" hidden>
+      <div class="occhiello">Prima volta</div>
+      <h1 class="titolo">Come vuoi farti chiamare?</h1>
+      <p class="intro">Bastano un nome o un soprannome. L'email non la vedono gli altri volontari né i curatori.</p>
+      <label class="etichetta" for="sopr">Soprannome</label>
+      <input id="sopr" class="campo" type="text" autocomplete="nickname" minlength="2" maxlength="40" placeholder="es. Maria S." required />
+      <ul class="m-righe">
+        <li>
           <label class="spunta">
             <input type="checkbox" id="mostra" checked />
-            <span>Mostra il mio soprannome fra chi ha aiutato a tradurre.<br /><span class="piccolo">Puoi cambiare idea quando vuoi.</span></span>
+            <span>Mostra il mio soprannome fra chi ha aiutato.<br /><span class="piccolo">Puoi cambiare idea quando vuoi, dal tuo profilo.</span></span>
           </label>
+        </li>
+        <li>
           <label class="spunta">
             <input type="checkbox" id="eta" required />
             <span>Ho almeno 14 anni e ho letto <a href="/privacy/" target="_blank" rel="noopener" id="informativa">come trattiamo i miei dati</a>.</span>
           </label>
-        </div>
-        <p class="errore" id="err-primo" role="alert" hidden></p>
-        <button class="btn btn-pieno btn-largo" type="submit">Comincia a tradurre →</button>
-      </form>
-
-      <aside class="perche">
-        <span class="etichetta">Cosa facciamo con la tua email</span>
-        <ul>
-          <li>Ti serve per entrare. Non la vedono gli altri volontari né i curatori: solo chi amministra il sito.</li>
-          <li>Non ti mandiamo pubblicità né newsletter.</li>
-          <li>In pubblico compare solo il soprannome, e solo se lo vuoi tu.</li>
-          <li>Puoi cancellare l'account quando vuoi: le frasi già approvate restano, ma senza il tuo nome.</li>
-        </ul>
-      </aside>
-    </div>
+        </li>
+      </ul>
+      <p class="errore" id="err-primo" role="alert" hidden></p>
+      <button class="btn btn-pieno btn-largo" type="submit">Comincia →</button>
+    </form>
   </div>
 
   <script>
@@ -113,7 +104,19 @@ import '../../styles/traduci.css';
     const next = safeNext(rawNext, '/');
 
     let email = '';
-    const err = (id: string, msg: string) => { const e = $(id); e.textContent = msg; e.hidden = !msg; };
+    // L'errore dell'email sta sotto il campo, che si sottolinea in terra: si legge dove si corregge.
+    const err = (id: string, msg: string) => {
+      const e = $(id);
+      e.textContent = msg;
+      e.hidden = !msg;
+      if (id === 'err-email') { const c = $('email'); c.classList.toggle('sbagliato', !!msg); if (msg) c.setAttribute('aria-invalid', 'true'); else c.removeAttribute('aria-invalid'); }
+    };
+    // Chi arriva da un invito sa perché deve entrare.
+    if (next.startsWith('/invito/')) {
+      $('email-occhiello').textContent = 'Invito';
+      $('email-titolo').textContent = 'Entra per accettare l\'invito';
+      $('intro-email').textContent = 'Usa l\'email a cui è arrivato l\'invito: ti mandiamo un link per entrare, e dopo torni all\'invito.';
+    }
 
     async function sendLink(): Promise<boolean> {
       // `next` va nel link dell'email, così chi lo apre dalla posta torna dov'era.
@@ -121,6 +124,7 @@ import '../../styles/traduci.css';
       if (r.status === 400) { err('err-email', 'Questo indirizzo non sembra giusto. Controlla e riprova.'); return false; }
       if (r.status === 429) { err('err-email', 'Troppi tentativi. Riprova fra un po\'.'); return false; }
       if (!r.ok) { err('err-email', 'Non riesco a mandare il link. Riprova fra poco.'); return false; }
+      err('err-email', '');
       return true;
     }
 

@@ -175,6 +175,6 @@ test('chi entra da /parole/ con il link dell\'email torna alla parola, non alla 
   await expect(page.getByRole('heading', { name: 'Come vuoi farti chiamare?' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Soprannome' }).fill(`E2E pn ${Date.now().toString(36).slice(-4)}`);
   await page.getByLabel(/Ho almeno 14 anni/).check();
-  await page.getByRole('button', { name: /Comincia a tradurre/ }).click();
+  await page.getByRole('button', { name: /Comincia/ }).click();
   await expect(page).toHaveURL(/\/parole\/parola\/\?lingua=sdc$/);
 });

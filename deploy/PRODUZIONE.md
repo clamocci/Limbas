@@ -62,7 +62,9 @@ Per averla ogni notte alle 03:15 (`crontab -e`):
 - Le **voci registrate** stanno nel volume `audio`, non nel database: `backup.sh` le copia accanto al dump
   (`limbas-…-voci.tar`) solo se l'API è in funzione. Una voce tolta o rifiutata resta nelle copie vecchie fino a quando
   scadono (14 giorni).
-- Le copie contengono email, frasi e voci degli utenti: cartella accessibile solo a chi amministra (`chmod 700`), mai in un posto pubblico.
+- Le **immagini di profilo** (facoltative) stanno nel volume `avatars`, anche questo fuori dal database e fuori da ogni cartella pubblica:
+  `backup.sh` le copia in `limbas-…-immagini.tar`. Chi cancella l'account perde il file subito; nelle copie vecchie resta fino a 14 giorni.
+- Le copie contengono email, frasi, voci e immagini degli utenti: cartella accessibile solo a chi amministra (`chmod 700`), mai in un posto pubblico.
 
 ### Ripristino vero (database perso)
 
@@ -72,6 +74,7 @@ docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'dropdb -U "$P
 docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner' < "$BACKUP_DIR"/limbas-….dump
 docker compose -f deploy/docker-compose.prod.yml start api
 docker compose -f deploy/docker-compose.prod.yml exec -T api tar -C /var/limbas/audio -xf - < "$BACKUP_DIR"/limbas-…-voci.tar   # le voci
+docker compose -f deploy/docker-compose.prod.yml exec -T api tar -C /var/limbas/avatars -xf - < "$BACKUP_DIR"/limbas-…-immagini.tar   # le immagini di profilo
 ```
 
 Si cancella il database in uso: farlo solo dopo aver provato la copia con `restore-test.sh`.

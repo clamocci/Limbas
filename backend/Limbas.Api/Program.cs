@@ -11,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMemoryCache();     // home e indice della ricerca pubblica, 60 s
 builder.Services.AddSingleton<VoiceUploadLimit>();
+builder.Services.AddSingleton<AvatarUploadLimit>();
 
 // Dietro Caddy: l'IP vero e lo schema arrivano dalle intestazioni X-Forwarded-*.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -55,6 +56,9 @@ builder.Services.AddRateLimiter(o =>
         }));
     // L'ascolto delle voci: il browser ne chiede i pezzi uno alla volta.
     o.AddPolicy(VoiceEndpoints.AudioPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy(AvatarEndpoints.ReadPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("auth-link", ctx => RateLimitPartition.GetFixedWindowLimiter(
@@ -185,6 +189,7 @@ app.MapGet("/health", async (LimbasDb db, CancellationToken ct) =>
 
 app.MapMacondo();
 app.MapAuth();
+app.MapAvatars();
 app.MapSocial();
 app.MapTranslate();
 app.MapReview();

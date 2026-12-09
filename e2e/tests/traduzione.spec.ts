@@ -88,8 +88,9 @@ test('si può ritirare una proposta in attesa e cancellare l\'account', async ({
   await riga.getByRole('button', { name: 'Ritira la proposta' }).click();
   await expect(riga).toContainText('Ritirata da te');
 
-  page.on('dialog', (d) => d.accept());
+  await page.goto('/profilo/');
   await page.getByRole('button', { name: 'Cancella il mio account' }).click();
+  await page.getByRole('button', { name: "Cancella l'account" }).click();
   await expect(page).toHaveURL(/\/traduci\/$/);
   await page.goto('/traduci/contributi/');
   await expect(page).toHaveURL(/\/entra\//);           // la sessione non c'è più
@@ -103,7 +104,7 @@ test('un link usato o inventato non fa entrare', async ({ page }) => {
 
 test('da telefono e da computer la pagina non scorre in orizzontale, anche con un soprannome lunghissimo', async ({ page }) => {
   await signUp(page, 'w', { nickname: 'SoprannomeLunghissimoSenzaSpazi1234567890' });
-  for (const url of ['/traduci/', '/traduci/frase/?lingua=sdc', '/traduci/contributi/']) {
+  for (const url of ['/traduci/', '/traduci/frase/?lingua=sdc', '/traduci/contributi/', '/profilo/']) {
     await page.goto(url);
     await page.waitForLoadState('networkidle');
     const larghi = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);

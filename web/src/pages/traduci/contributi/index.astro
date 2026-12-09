@@ -3,49 +3,27 @@
 import Base from '../../../layouts/Base.astro';
 import '../../../styles/traduci.css';
 ---
-<Base title="I miei contributi" active="traduci">
+<Base title="I miei contributi" active="">
   <div class="wrap p-contrib" style="padding-top:52px;">
     <div class="occhiello">Il tuo spazio</div>
     <h1 class="titolo">I miei contributi</h1>
-    <p class="intro" style="max-width:640px;">Qui vedi cosa è successo a ogni frase o parola che hai proposto. Quando il curatore decide, lo trovi scritto qui.</p>
+    <p class="intro" style="max-width:640px;">Qui vedi cosa è successo a ogni frase, parola o voce che hai proposto. Quando il curatore decide, lo trovi scritto qui.</p>
 
-    <div class="filtri" id="filtri" role="group" aria-label="Mostra"></div>
-    <div class="testa" aria-hidden="true"><div>Italiano</div><div>La tua proposta</div><div>Com'è andata</div><div></div></div>
-    <div id="righe"></div>
-    <p class="piccolo" id="vuoto" style="margin:24px 0 0;" hidden>Non hai ancora proposto nessuna frase. <a href="/traduci/">Comincia da qui</a>.</p>
-    <p class="piccolo" style="margin:16px 0 0;">Quello che è approvato resta, fra le frasi di Macondo o nell'archivio. Puoi togliere il tuo nome, ma non il testo né la voce.</p>
+    <div class="filtri" id="filtri" role="group" aria-label="Mostra" hidden></div>
+    <div id="elenco" hidden>
+      <div class="testa" aria-hidden="true"><div>Italiano</div><div>La tua proposta</div><div>Com'è andata</div><div></div></div>
+      <div id="righe"></div>
+      <p class="piccolo" style="margin:16px 0 0;">Quello che è approvato resta, fra le frasi di Macondo o nell'archivio. Puoi togliere il tuo nome, ma non il testo né la voce.</p>
+    </div>
+    <div class="m-vuoto" id="vuoto" hidden>
+      <p><b>Non hai ancora proposto niente.</b></p>
+      <p>Puoi cominciare da <a href="/parole/">Traduci le parole</a>, da <a href="/frasi/">Frasi e proverbi</a> o da <a href="/traduci/">Traduci Macondo</a>.</p>
+    </div>
     <p class="errore" id="errore" style="margin-top:16px;" hidden></p>
-
-    <section style="margin-top:64px;" aria-labelledby="t-profilo">
-      <span class="etichetta" id="t-profilo">Il tuo profilo</span>
-      <div class="profilo">
-        <div>
-          <div class="piccolo" style="margin-bottom:6px;">Soprannome</div>
-          <div style="font-size:17px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-            <span id="p-nick"></span> <button class="azione" id="cambia" type="button">Cambia</button>
-          </div>
-        </div>
-        <div>
-          <label class="spunta" style="min-height:44px; align-items:center;">
-            <input type="checkbox" id="p-mostra" />
-            <span>Mostra il mio soprannome fra chi ha aiutato</span>
-          </label>
-        </div>
-        <div style="display:flex; flex-direction:column; align-items:flex-start;">
-          <a class="azione" id="amministrazione" href="/amministrazione/" style="color:var(--testo);" hidden>Amministrazione</a>
-          <a class="azione" id="revisione" href="/revisione/" style="color:var(--testo);" hidden>Revisione</a>
-          <div id="ruoli" style="display:flex; flex-direction:column; align-items:flex-start;"></div>
-          <button class="azione" id="esci" type="button" style="color:var(--testo);">Esci</button>
-          <button class="azione" id="cancella" type="button">Cancella il mio account</button>
-          <span class="piccolo">Le frasi e le voci approvate restano, senza il tuo nome.</span>
-        </div>
-      </div>
-    </section>
   </div>
 
   <script>
     import { api, initChrome, renderRich } from '../../../lib/traduci';
-    import { delParlato } from '../../../lib/staff';
     import { tastoVoce, durata } from '../../../lib/ascolta';
 
     type P = { id: string; unitId: string; project: string; place: string | null; unitText: string; context: string; language: string; text: string; status: string;
@@ -55,7 +33,7 @@ import '../../../styles/traduci.css';
     const FILTRI: [string, string][] = [['tutte', 'Tutte'], ['pending', 'In attesa'], ['approved', 'Approvate'], ['rejected', 'Non accettate'], ['withdrawn', 'Ritirate'], ['removed', 'Tolte']];
     let items: P[] = [];
     let filtro = 'tutte';
-    let me: any = null;
+    let letto = false;      // finché non si sa cosa ha proposto, né l'elenco né «Non hai ancora proposto niente»
 
     const group = (s: string) => (s === 'approved_corrected' ? 'approved' : s === 'superseded' ? 'rejected' : s);
     const date = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
@@ -71,8 +49,13 @@ import '../../../styles/traduci.css';
     function renderFiltri() {
       const box = $('filtri');
       box.textContent = '';
+      // Un filtro a zero non compare; se quello scelto si svuota (si ritira l'ultima in attesa) si torna a «Tutte».
+      const conto = (k: string) => (k === 'tutte' ? items.length : items.filter((p) => group(p.status) === k).length);
+      if (conto(filtro) === 0) filtro = 'tutte';
+      box.hidden = items.length === 0;
       for (const [k, label] of FILTRI) {
-        const n = k === 'tutte' ? items.length : items.filter((p) => group(p.status) === k).length;
+        const n = conto(k);
+        if (n === 0) continue;
         const b = mk('button', 'filtro', label + ' ');
         b.type = 'button';
         b.setAttribute('aria-pressed', String(filtro === k));
@@ -149,7 +132,8 @@ import '../../../styles/traduci.css';
       const box = $('righe');
       box.textContent = '';
       const list = items.filter((p) => filtro === 'tutte' || group(p.status) === filtro);
-      $('vuoto').hidden = items.length > 0;
+      $('vuoto').hidden = items.length > 0 || !letto;
+      $('elenco').hidden = items.length === 0;
       for (const p of list) {
         const row = mk('div', 'riga');
         const it = mk('div', 'it');
@@ -180,71 +164,11 @@ import '../../../styles/traduci.css';
       }
     }
 
-    // Il ruolo di curatore si lascia da qui, una lingua alla volta.
-    let daLasciare: string | null = null;
-    function ruoli() {
-      const box = $('ruoli');
-      box.textContent = '';
-      const lingue: string[] = me.curatorLanguages ?? [];
-      $('revisione').hidden = lingue.length === 0;
-      for (const code of lingue) {
-        // La conferma si chiede in pagina, al posto del bottone.
-        if (daLasciare === code) {
-          const si = mk('button', 'rosso', 'Lascia');
-          const no = mk('button', 'no', 'No');
-          si.type = no.type = 'button';
-          si.addEventListener('click', async () => {
-            si.disabled = true;
-            const r = await api(`/v1/me/curator/${encodeURIComponent(code)}`, { method: 'DELETE' });
-            daLasciare = null;
-            if (r.ok) { me.curatorLanguages = lingue.filter((c) => c !== code); fail(''); }
-            else fail('Non sono riuscito a toglierti il ruolo. Riprova.');
-            ruoli();
-          });
-          no.addEventListener('click', () => { daLasciare = null; ruoli(); });
-          const riga = mk('div', 'conf-riga');
-          riga.setAttribute('role', 'group');
-          riga.append(mk('span', undefined, `Lasciare il ruolo di curatore ${delParlato(code)}? Per tornare servirà un nuovo invito.`), si, no);
-          box.append(riga);
-          no.focus();
-          continue;
-        }
-        const b = mk('button', 'azione', `Lascia il ruolo di curatore ${delParlato(code)}`);
-        b.type = 'button';
-        b.style.color = 'var(--testo)';
-        b.addEventListener('click', () => { daLasciare = code; ruoli(); });
-        box.append(b);
-      }
-    }
-
-    async function saveProfile(body: { nickname: string; showName: boolean }) {
-      const r = await api('/v1/me', { method: 'PUT', body: { ...body, acceptTerms: true, over14: true } });
-      if (r.ok) { me = r.data; $('p-nick').textContent = me.nickname; ($('p-mostra') as HTMLInputElement).checked = me.showName; fail(''); }
-      else fail('Non sono riuscito a salvare. Controlla il soprannome (da 2 a 40 caratteri, senza simboli).');
-    }
-
-    $('cambia').addEventListener('click', async () => {
-      const n = window.prompt('Come vuoi farti chiamare?', me.nickname ?? '');
-      if (n !== null && n.trim()) await saveProfile({ nickname: n.trim(), showName: me.showName });
-    });
-    $('p-mostra').addEventListener('change', (e) => saveProfile({ nickname: me.nickname, showName: (e.target as HTMLInputElement).checked }));
-    $('esci').addEventListener('click', async () => { await api('/v1/auth/logout', { method: 'POST' }); location.href = '/traduci/'; });
-    $('cancella').addEventListener('click', async () => {
-      if (!window.confirm('Vuoi cancellare il tuo account? Le frasi e le voci già approvate restano, ma senza il tuo nome. Le proposte in attesa vengono ritirate. Non si può annullare.')) return;
-      const r = await api('/v1/me', { method: 'DELETE' });
-      if (r.ok) location.href = '/traduci/'; else fail('Non sono riuscito a cancellare l\'account. Riprova.');
-    });
-
     (async () => {
-      me = await initChrome();
-      if (!me) { location.href = '/entra/?next=' + encodeURIComponent('/traduci/contributi/'); return; }
-      if (!me.profileComplete) { location.href = '/entra/?next=' + encodeURIComponent('/traduci/contributi/'); return; }
-      $('p-nick').textContent = me.nickname;
-      $('amministrazione').hidden = !me.isAdmin;
-      ruoli();
-      ($('p-mostra') as HTMLInputElement).checked = me.showName;
+      const me = await initChrome();
+      if (!me || !me.profileComplete) { location.href = '/entra/?next=' + encodeURIComponent('/traduci/contributi/'); return; }
       const r = await api<P[]>('/v1/me/proposals');
-      if (r.ok) items = r.data; else fail('Non riesco a leggere i tuoi contributi. Riprova fra poco.');
+      if (r.ok) { items = r.data; letto = true; } else fail('Non riesco a leggere i tuoi contributi. Riprova fra poco.');
       renderFiltri();
       renderRighe();
     })();

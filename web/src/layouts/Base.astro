@@ -65,6 +65,31 @@ const navItems = [
     #menu-pannello { border-top:1px solid #DFD8CD; background:#F7F4EE; }
     #menu-pannello a { display:flex; align-items:center; min-height:48px; font-size:15px; color:#1C1A17; border-bottom:1px solid #E4DED4; }
     #menu-pannello a.nuova::after { content:'nuova'; margin-left:10px; font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:#A9522C; }
+    /* Il bottone dell'utente e il suo menu (si apre al passaggio del mouse, al clic e da tastiera) */
+    .utente-menu { position:relative; display:flex; align-items:center; }
+    button.utente { font:inherit; font-size:13.5px; background:none; border:none; border-left:1px solid #DFD8CD; cursor:pointer; color:#1C1A17; padding-right:0; }
+    button.utente:hover .utente-nome, button.utente[aria-expanded="true"] .utente-nome { color:#A9522C; }
+    .utente-giu { color:#9A9184; flex-shrink:0; transition:transform .15s; }
+    button.utente[aria-expanded="true"] .utente-giu { transform:rotate(180deg); }
+    .menu-utente { position:absolute; right:0; top:calc(100% + 10px); min-width:260px; background:#FCFAF5; border:1px solid #DFD8CD; border-radius:8px; box-shadow:0 10px 30px rgba(28,26,23,.10); padding:6px 0; z-index:20; }
+    .menu-utente::before { content:''; position:absolute; left:0; right:0; top:-12px; height:12px; }
+    .menu-utente .mu-chi { display:flex; flex-direction:column; gap:2px; padding:10px 16px 12px; border-bottom:1px solid #E4DED4; margin-bottom:6px; }
+    .menu-utente .mu-chi b { font-weight:600; font-size:14.5px; color:#1C1A17; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .menu-utente .mu-chi span { font-size:12.5px; color:#9A9184; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .menu-utente [role=menuitem] { display:flex; align-items:center; width:100%; min-height:44px; padding:0 16px; font:inherit; font-size:14.5px; color:#1C1A17; background:none; border:none; text-align:left; cursor:pointer; border-radius:0; }
+    .menu-utente [role=menuitem]:hover, .menu-utente [role=menuitem]:focus { background:#EFEAE1; outline:none; color:#1C1A17; }
+    .menu-utente [role=menuitem]:focus-visible { box-shadow:inset 3px 0 0 #A9522C; }
+    .menu-utente .mu-linea { border-top:1px solid #E4DED4; margin:6px 0; }
+    .menu-utente .mu-esci { color:#3A362F; }
+    .utente-tondo.con-img { background:#DFD8CD; overflow:hidden; padding:0; }
+    .utente-tondo img { width:100%; height:100%; object-fit:cover; display:block; border-radius:50%; }
+    /* Telefono: la persona in fondo al pannello */
+    #menu-pannello .mp-utente { margin-top:-1px; border-top:1px solid #1C1A17; }
+    #menu-pannello .mp-chi { display:flex; align-items:center; gap:12px; min-height:64px; border-bottom:1px solid #E4DED4; }
+    #menu-pannello .mp-chi b { display:block; font-weight:600; font-size:15px; }
+    #menu-pannello .mp-chi small { display:block; font-size:12.5px; color:#9A9184; }
+    #menu-pannello .mp-chi .utente-tondo { width:32px; height:32px; font-size:14px; }
+    #menu-pannello .mp-esci { display:flex; align-items:center; width:100%; min-height:48px; font:inherit; font-size:15px; color:#3A362F; background:none; border:none; padding:0; cursor:pointer; text-align:left; }
     /* Sotto i 1200 px il nome lascia il posto al solo tondo: le voci restano su una riga. */
     @media (max-width: 1200px) { .utente-nome { display:none; } .nav-voci, nav[aria-label="Sezioni"] { gap:20px !important; } }
     @media (max-width: 1100px) { .testata-sotto { display:none; } .nav-voci, nav[aria-label="Sezioni"] { gap:14px !important; } .utente { padding-left:14px; } }
@@ -74,6 +99,9 @@ const navItems = [
       .nav-voci { display:none !important; }
       #menu-tel { display:flex; }
       .utente { border-left:none; padding-left:0; min-width:0; }
+      .utente-giu { display:none; }
+      button.utente { border-left:none; }
+      .menu-utente { display:none !important; }
       .utente-nome { display:none; }
       .testata-sotto { display:none; }
       .testata-wrap { padding-top:14px !important; padding-bottom:14px !important; }
@@ -102,7 +130,21 @@ const navItems = [
           >{item.label}</a>
         ))}
         </span>
-        <a id="user-slot" class="utente" href="/entra/">Entra</a>
+        <div id="user-slot" class="utente-menu">
+          <a id="user-entra" class="utente" href="/entra/">Entra</a>
+          <button id="user-btn" class="utente" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" hidden>
+            <span id="user-tondo" class="utente-tondo"></span><span id="user-nome" class="utente-nome"></span>
+            <svg class="utente-giu" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+          </button>
+          <div id="user-menu" class="menu-utente" role="menu" aria-label="Il tuo spazio" hidden>
+            <div class="mu-chi" role="none"><b id="mu-nome"></b><span id="mu-email"></span></div>
+            <a role="menuitem" tabindex="-1" href="/traduci/contributi/">I miei contributi</a>
+            <a role="menuitem" tabindex="-1" href="/profilo/">Il mio profilo</a>
+            <a id="mu-admin" role="menuitem" tabindex="-1" href="/amministrazione/" hidden>Amministrazione</a>
+            <div class="mu-linea" role="separator"></div>
+            <button role="menuitem" tabindex="-1" type="button" class="mu-esci">Esci</button>
+          </div>
+        </div>
         <button id="menu-tel" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu-pannello">
           <svg class="menu-apri" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1A17" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
           <svg class="menu-chiudi" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1A17" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
@@ -111,29 +153,52 @@ const navItems = [
     </div>
     <div id="menu-pannello" hidden>
       <div class="wrap" style="padding-top:4px; padding-bottom:8px;">
-        {navItems.map((item) => <a href={item.href} class={item.key === 'frasi' ? 'nuova' : undefined}>{item.label}</a>)}
+        <div id="pannello-voci">
+          {navItems.map((item) => <a href={item.href} class={item.key === 'frasi' ? 'nuova' : undefined}>{item.label}</a>)}
+        </div>
+        <div id="mp-utente" class="mp-utente" hidden>
+          <div class="mp-chi"><span id="mp-tondo" class="utente-tondo"></span><span><b id="mp-nome"></b><small id="mp-email"></small></span></div>
+          <a href="/traduci/contributi/">I miei contributi</a>
+          <a href="/profilo/">Il mio profilo</a>
+          <a id="mp-admin" href="/amministrazione/" hidden>Amministrazione</a>
+          <button type="button" class="mp-esci">Esci</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- La testata nasce già com'era nella pagina di prima (nome e «Revisione»), senza aspettare il server: se no il
-       menù salta a ogni cambio di scheda. La corregge initChrome (lib/traduci.ts), che scrive anche questo ricordo. -->
+  <!-- La testata nasce già com'era nella pagina di prima (nome, immagine, «Revisione», «Amministrazione»), senza aspettare il server: se no il
+       menù salta a ogni cambio di scheda. La corregge initChrome (lib/traduci.ts), che riscrive anche questo ricordo.
+       Il disegno del bottone e del menu è uno solo, qui: lo usa anche initChrome (window.limbasUtente). -->
   <script is:inline>
-    try {
-      const t = JSON.parse(localStorage.getItem('limbas.testata'));
-      if (t) {
-        const slot = document.getElementById('user-slot');
-        const tondo = document.createElement('span');
-        tondo.className = 'utente-tondo';
-        tondo.textContent = t.iniziale;
-        const nome = document.createElement('span');
-        nome.className = 'utente-nome';
-        nome.textContent = t.nome;
-        slot.replaceChildren(tondo, nome);
-        slot.setAttribute('href', '/traduci/contributi/');
-        if (t.revisione) {
-          const href = '/revisione/?lingua=' + encodeURIComponent(t.revisione);
-          for (const box of [document.querySelector('.nav-voci'), document.querySelector('#menu-pannello .wrap')]) {
+    (function () {
+      const q = (id) => document.getElementById(id);
+      function tondo(el, t) {
+        el.className = 'utente-tondo' + (t.avatar ? ' con-img' : '');
+        if (!t.avatar) { el.textContent = t.iniziale; return; }
+        const img = document.createElement('img');
+        img.alt = '';
+        img.src = '/api/v1/avatars/' + t.avatar;
+        img.addEventListener('error', () => { el.className = 'utente-tondo'; el.textContent = t.iniziale; });
+        el.replaceChildren(img);
+      }
+      // t = { iniziale, nome, email?, admin, avatar, revisione } oppure null (nessuno è entrato)
+      window.limbasUtente = function (t) {
+        q('user-entra').hidden = !!t;
+        q('user-btn').hidden = !t;
+        q('mp-utente').hidden = !t;
+        if (!t) { q('user-menu').hidden = true; document.querySelectorAll('a[data-extra]').forEach((a) => a.remove()); return; }
+        tondo(q('user-tondo'), t);
+        tondo(q('mp-tondo'), t);
+        for (const id of ['user-nome', 'mu-nome', 'mp-nome']) q(id).textContent = t.nome;
+        if (t.email !== undefined) for (const id of ['mu-email', 'mp-email']) q(id).textContent = t.email;
+        q('user-btn').setAttribute('aria-label', t.nome + ', il tuo spazio');
+        q('mu-admin').hidden = q('mp-admin').hidden = !t.admin;
+        const href = t.revisione ? '/revisione/?lingua=' + encodeURIComponent(t.revisione) : null;
+        for (const a of document.querySelectorAll('a[data-extra]')) if (a.dataset.extra !== href) a.remove();
+        if (href) {
+          for (const box of [document.querySelector('.nav-voci'), q('pannello-voci')]) {
+            if (box.querySelector('a[data-extra]')) continue;
             const a = document.createElement('a');
             a.textContent = 'Revisione';
             a.href = href;
@@ -142,8 +207,12 @@ const navItems = [
             box.append(a);
           }
         }
-      }
-    } catch { /* senza memoria del browser la testata si riempie dopo, come sempre */ }
+      };
+      try {
+        const t = JSON.parse(localStorage.getItem('limbas.testata'));
+        if (t) window.limbasUtente(t);
+      } catch { /* senza memoria del browser la testata si riempie dopo, come sempre */ }
+    })();
   </script>
 
   <main>

@@ -70,11 +70,13 @@ public static class AuthEndpoints
         });
 
         // Chi cancella l'account diventa anonimo; le frasi approvate restano.
-        app.MapDelete("/v1/me", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, Limbas.Infrastructure.Audio.AudioStore store, CancellationToken ct) =>
+        app.MapDelete("/v1/me", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, Limbas.Infrastructure.Audio.AudioStore store, Limbas.Infrastructure.Images.AvatarStore avatars, CancellationToken ct) =>
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            // La riga si blocca subito: un invio di immagine in corso aspetta e poi trova l'account già anonimo.
+            var avatarFile = (await AvatarEndpoints.LockAsync(db, user.Id, ct))?.AvatarFile;
             await db.ExternalLogins.Where(l => l.UserId == user.Id).ExecuteDeleteAsync(ct);
             await db.Sessions.Where(s => s.UserId == user.Id).ExecuteDeleteAsync(ct);
             await db.LoginTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(ct);
@@ -111,9 +113,11 @@ public static class AuthEndpoints
                 .SetProperty(u => u.Email, $"anonimo-{user.Id:N}@anonimo.invalid")
                 .SetProperty(u => u.Nickname, (string?)null)
                 .SetProperty(u => u.ShowName, false)
+                .SetProperty(u => u.AvatarFile, (string?)null)
                 .SetProperty(u => u.IsAdmin, false), ct);
             await tx.CommitAsync(ct);
             foreach (var file in files) store.Delete(file);
+            avatars.Delete(avatarFile);
             SessionCookie.Clear(ctx);
             return Results.NoContent();
         });
@@ -127,6 +131,7 @@ public static class AuthEndpoints
         email = u.Email,
         nickname = u.Nickname,
         showName = u.ShowName,
+        avatar = u.AvatarFile,
         profileComplete = u.ConsentAt != null && !string.IsNullOrEmpty(u.Nickname),
         isAdmin = u.IsAdmin,
         curatorLanguages,

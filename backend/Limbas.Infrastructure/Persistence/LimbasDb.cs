@@ -60,6 +60,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasIndex(x => x.NormalizedEmail).IsUnique();
             e.Property(x => x.Email).HasMaxLength(320);
             e.Property(x => x.Nickname).HasMaxLength(60);
+            e.Property(x => x.AvatarFile).HasMaxLength(32);
+            e.HasIndex(x => x.AvatarFile).IsUnique().HasFilter("\"AvatarFile\" IS NOT NULL");
         });
 
         b.Entity<Curator>(e =>

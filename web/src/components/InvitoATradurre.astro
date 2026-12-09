@@ -42,7 +42,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
         <span class="etichetta">Grazie a chi ha tradotto</span>
         <ul class="grazie" id="grazie"></ul>
         <p class="piccolo" id="grazie-nota" style="margin:0 0 40px;">
-          Qui compare solo il soprannome di chi ha scelto di farsi vedere.
+          Qui compaiono solo il soprannome e l'immagine di chi ha scelto di farsi vedere.
         </p>
 
         <details>
@@ -54,10 +54,11 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
   </div>
 
   <script>
-    import { api, initChrome, LANG_COLOR } from '../lib/traduci';
+    import { api, avatarUrl, initChrome, LANG_COLOR } from '../lib/traduci';
 
     type Lang = { code: string; name: string; open: boolean; total: number; approved: number; pending: number;
-      sections: { name: string; total: number; approved: number }[]; contributors: string[] };
+      sections: { name: string; total: number; approved: number }[]; contributors: string[];
+      people?: { name: string; avatar: string | null }[] };
 
     const progetto = document.getElementById('invito')!.dataset.progetto!;
     const parole = progetto === 'archivio';
@@ -123,7 +124,20 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
       const l = langs.find((x) => x.code === current);
       const g = $('grazie');
       g.textContent = '';
-      for (const c of l?.contributors ?? []) g.append(el('li', undefined, c));
+      // Chi compare col soprannome compare anche con l'immagine, se l'ha messa: il tondo c'è per tutti, con l'iniziale se manca.
+      for (const c of l?.people ?? (l?.contributors ?? []).map((name) => ({ name, avatar: null }))) {
+        const li = el('li', 'gz');
+        const tondo = el('span', 'gz-tondo');
+        if (c.avatar) {
+          const img = document.createElement('img');
+          img.alt = '';
+          img.src = avatarUrl(c.avatar);
+          img.addEventListener('error', () => { tondo.textContent = c.name.charAt(0).toUpperCase(); });
+          tondo.append(img);
+        } else tondo.textContent = c.name.charAt(0).toUpperCase();
+        li.append(tondo, document.createTextNode(c.name));
+        g.append(li);
+      }
       $('grazie-nota').hidden = false;
       const t = $('sezioni');
       t.textContent = '';

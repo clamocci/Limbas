@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signUp } from '../helpers';
 
-const posizioni = (page: Page) => page.$$eval('.nav-voci a, #user-slot', (a) => a.map((e) => {
+const posizioni = (page: Page) => page.$$eval('.nav-voci a, #user-slot .utente:not([hidden])', (a) => a.map((e) => {
   const r = e.getBoundingClientRect();
   return `${e.textContent!.trim()} ${Math.round(r.x)},${Math.round(r.y)}`;
 }));

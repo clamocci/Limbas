@@ -55,7 +55,7 @@ test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro
     await page.getByRole('button', { name: /^Entra/ }).click();
     await page.getByRole('textbox', { name: 'Soprannome' }).fill(`E2E forme ${Date.now().toString(36).slice(-4)}`);
     await page.getByLabel(/Ho almeno 14 anni/).check();
-    await page.getByRole('button', { name: /Comincia a tradurre/ }).click();
+    await page.getByRole('button', { name: /Comincia/ }).click();
 
     // ---- solo il paese ------------------------------------------------------------------------
     await expect(page).toHaveURL(/\/voce\/\?p=casa&aggiungi=1&forma=[0-9a-f-]+&modo=anche$/);

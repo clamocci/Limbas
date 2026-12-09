@@ -21,7 +21,7 @@ async function completaProfilo(page: Page) {
   await expect(page.getByRole('heading', { name: 'Come vuoi farti chiamare?' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Soprannome' }).fill(nickname());
   await page.getByLabel(/Ho almeno 14 anni/).check();
-  await page.getByRole('button', { name: /Comincia a tradurre/ }).click();
+  await page.getByRole('button', { name: /Comincia/ }).click();
   await expect(page).toHaveURL(HOME);
 }
 
