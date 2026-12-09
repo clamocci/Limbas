@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Atlante = dove si dice: le zone delle lingue, le loro parole e i modi di dire, la ricerca, i paesi.
 // Mockup: docs/Da fare/2026-12-08-atlante-per-lingua/ (per la scheda del paese anche 2026-12-07-atlante-dati-veri/).
-// Una parola senza paese è della lingua: non finisce mai in un paese.
+// Una parola o un modo di dire senza paese sta nel paese di riferimento della sua lingua (lib/lingue.ts, `riferimento`): è la regola
+// dei punti della mappa e dell'elenco dei paesi, e sta solo in `luogo`. Con il paese indicato sta in quel paese. Sempre anche nella sua lingua.
+// Mockup: docs/Da fare/2026-12-09-atlante-paesi-di-riferimento/.
 // La voce non c'è ancora: niente bottoni per ascoltare, niente «solo con la voce», niente conteggi delle voci.
 import {
   $, GUASTO, LINGUE, a, alfabetico, apriFoglio, bloccoFoglio, bottone, bottoneFiltri, campoCerca, caricaDati, chiave, colore, etichette, forma, icona,
@@ -10,13 +12,17 @@ import {
 } from './consulta';
 import { LICENZA, libera, nomiFonti, type Credito } from './fonte';
 import { api } from './traduci';
-import { cella, tinta } from './atlante-zone';
+import { ZONE_LINGUE, bordoZona, mescola } from './atlante-zone';
+import { RIFERIMENTO_LINGUA, ZONA_LINGUA } from './lingue';
 import { projectSardegna } from './sardegna-projection';
 import { SARDEGNA_PATH } from './sardegna-path';
 
 /** Una forma con la sua parola e, se il paese è un comune dell'elenco, il comune. */
 type Voce = { p: Parola; f: Forma; c: Comune | null };
-type Paese = { c: Comune; n: number; lingua: string };
+/** Una parola o un modo di dire in un paese: quello indicato o, se manca, il paese di riferimento della sua lingua (`rif`). */
+type Pezzo = { key: string; lingua: string; c: Comune; rif: boolean };
+/** `rif`: la lingua di cui è paese di riferimento, se ha pezzi senza paese. */
+type Paese = { c: Comune; n: number; lingua: string; rif: string };
 /** Un modo di dire (o un proverbio) come lo manda GET /api/v1/phrases. */
 type Detto = {
   id: string; text: string; language: string; meaning: string; forms: Forma[];
@@ -31,6 +37,7 @@ const medio = matchMedia('(max-width: 1080px)');
 let dati: Dati;
 let voci: Voce[] = [];
 let detti: Detto[] = [];
+let pezzi: Pezzo[] = [];
 const stato = { q: '', paese: '', lingua: '', cosa: '' as Cosa, provincia: '' };
 // Cose della sola vista: non stanno nell'indirizzo.
 const vista = {
@@ -51,7 +58,6 @@ const minuscolo = (code: string) => nomeLingua(code).toLowerCase();
 const vocale = (code: string) => /^[aeiou]/.test(minuscolo(code));
 const il = (code: string) => (vocale(code) ? 'l\'' : 'il ') + minuscolo(code);
 const del = (code: string) => (vocale(code) ? 'dell\'' : 'del ') + minuscolo(code);
-const al = (code: string) => (vocale(code) ? 'all\'' : 'al ') + minuscolo(code);
 const eElenco = (v: string[]) => (v.length < 2 ? v.join('') : `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}`);
 const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -67,22 +73,42 @@ function lingueIn(provincia: string): string[] {
   return LINGUE.map((l) => l.code as string).filter((l) => qui.has(l));
 }
 
-/** Le forme che hanno un paese (o no) e passano i filtri: da qui vengono i punti e l'elenco dei paesi. */
-const filtra = (lingua: string, provincia: string) =>
-  voci.filter((v) => (!lingua || v.f.language === lingua) && (!provincia || v.c?.province === provincia));
+/** Il paese di una forma: quello indicato, se è un comune dell'elenco; se no il paese di riferimento della sua lingua. */
+const luogo = (f: Forma) => (f.place && dati.comuni.get(f.place)) || dati.comuni.get(RIFERIMENTO_LINGUA[f.language]) || null;
+const inPezzi = (key: string, forme: Forma[]): Pezzo[] => forme.flatMap((f) => {
+  const c = luogo(f);
+  return c ? [{ key, lingua: f.language, c, rif: !(f.place && dati.comuni.has(f.place)) }] : [];
+});
 
-/** La lingua con più forme; a parità quella del paese nell'elenco, poi l'ordine delle lingue. */
-function linguaPrevalente(lista: Voce[], c: Comune) {
+/** I pezzi (parole e modi di dire) che passano i filtri: da qui vengono i punti e l'elenco dei paesi. */
+const filtra = (lingua: string, provincia: string, cosa: Cosa = '') =>
+  pezzi.filter((x) => (!lingua || x.lingua === lingua) && (!provincia || x.c.province === provincia) && (!cosa || x.key.startsWith(cosa === 'detti' ? 'd:' : 'p:')));
+
+/** La lingua con più pezzi; a parità quella del paese nell'elenco, poi l'ordine delle lingue. */
+function linguaPrevalente(lista: { lingua: string }[], c: Comune) {
   const n = new Map<string, number>();
-  for (const v of lista) n.set(v.f.language, (n.get(v.f.language) ?? 0) + 1);
+  for (const v of lista) n.set(v.lingua, (n.get(v.lingua) ?? 0) + 1);
   return [...n].sort((x, y) => y[1] - x[1] || Number(y[0] === c.language) - Number(x[0] === c.language) || perLingua(x[0], y[0]))[0]?.[0] ?? '';
 }
 
+function paesiPezzi(lista: Pezzo[]): Paese[] {
+  const per = new Map<string, Pezzo[]>();
+  for (const x of lista) (per.get(x.c.name) ?? per.set(x.c.name, []).get(x.c.name)!).push(x);
+  return [...per.values()].map((xs) => ({
+    c: xs[0].c, n: new Set(xs.map((x) => x.key)).size,
+    lingua: linguaPrevalente(xs.map((x) => ({ lingua: x.lingua })), xs[0].c),
+    rif: xs.filter((x) => x.rif).map((x) => x.lingua).sort(perLingua)[0] ?? '',
+  })).sort((x, y) => y.n - x.n || alfabetico(x.c.name, y.c.name));
+}
+
+/** Per il confronto fra paesi: solo le parole che hanno un paese vero (mai quelle che stanno in un paese di riferimento). */
 function paesiDi(lista: Voce[]): Paese[] {
   const per = new Map<string, Voce[]>();
   for (const v of lista) if (v.c) (per.get(v.c.name) ?? per.set(v.c.name, []).get(v.c.name)!).push(v);
-  return [...per.values()].map((vs) => ({ c: vs[0].c!, n: new Set(vs.map((v) => chiave(v.p))).size, lingua: linguaPrevalente(vs, vs[0].c!) }))
-    .sort((x, y) => y.n - x.n || alfabetico(x.c.name, y.c.name));
+  return [...per.values()].map((vs) => ({
+    c: vs[0].c!, n: new Set(vs.map((v) => chiave(v.p))).size,
+    lingua: linguaPrevalente(vs.map((v) => ({ lingua: v.f.language })), vs[0].c!), rif: '',
+  })).sort((x, y) => y.n - x.n || alfabetico(x.c.name, y.c.name));
 }
 
 const paroleIn = (code: string) => dati.parole.filter((p) => p.forms.some((f) => f.language === code));
@@ -288,51 +314,109 @@ function conSuggerimenti(opts: {
 
 // ---- mappa -----------------------------------------------------------------------------------
 
-type Punti = { paesi: Paese[]; scelte?: Set<string>; evidenza?: Set<string>; scelti?: string[]; vuoto?: Comune; etichetta?: string };
+type Punti = { paesi: Paese[]; scelte?: Set<string>; accesi?: Set<string>; evidenza?: Set<string>; scelti?: string[]; vuoto?: Comune; etichetta?: string };
 
-/** scelte: le lingue in evidenza (tutte se manca). paesi: i punti, cioè i paesi con parole proprie. */
+const nomePunto = (p: Paese) => p.rif
+  ? `${p.c.name}, paese di riferimento ${del(p.rif)}: ${quanti(p.n, 'parola o modo di dire', 'parole e modi di dire')}`
+  : `${p.c.name}, ${quanti(p.n, 'parola', 'parole')}`;
+
+/**
+ * Dove sta il nome di ogni punto acceso: in ordine, prima il paese aperto e poi chi ha più parole. A destra del punto, a sinistra
+ * nella parte est dell'isola; se tocca un nome o un punto già messo prova l'altro lato; se tocca ancora si nasconde (compare al
+ * passaggio del mouse o al fuoco sul punto). Il paese aperto ha sempre il nome.
+ */
+function postiNomi(punti: { p: Paese; x: number; y: number; r: number }[], scelti: string[]) {
+  type Scatola = [number, number, number, number, string];
+  const occupati: Scatola[] = punti.map(({ p, x, y, r }) => [x - r - 1, y - r - 1, x + r + 1, y + r + 1, p.c.name]);
+  const tocca = (a: Scatola, b: Scatola) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const posti = new Map<string, { sinistra: boolean; nascosto: boolean }>();
+  const ordine = [...punti].sort((u, v) => Number(!scelti.includes(u.p.c.name)) - Number(!scelti.includes(v.p.c.name)) || v.p.n - u.p.n);
+  for (const { p, x, y } of ordine) {
+    const nome = p.c.name, w = nome.length * 9.6;
+    const destra: Scatola = [x + 11, y - 12, x + 11 + w, y + 6, nome], sinistra: Scatola = [x - 11 - w, y - 12, x - 11, y + 6, nome];
+    const lato = (x > 230 ? [true, false] : [false, true]).find((s) => {
+      const box = s ? sinistra : destra;
+      return box[0] > -6 && box[2] < 366 && !occupati.some((o) => o[4] !== nome && tocca(box, o));
+    });
+    if (lato === undefined) posti.set(nome, { sinistra: x > 230, nascosto: !scelti.includes(nome) });
+    else { posti.set(nome, { sinistra: lato, nascosto: false }); occupati.push(lato ? sinistra : destra); }
+  }
+  return posti;
+}
+
+/**
+ * scelte: le lingue in evidenza (tutte se manca). paesi: i punti. accesi: i punti con un risultato (se c'è, gli altri sono grigi e
+ * senza nome). Le zone sono le sette lingue sui confini comunali; al passaggio del mouse (o al fuoco) il bordo della zona intera
+ * si fa più spesso e scuro, come copia del contorno sopra tutte le zone, senza eventi.
+ */
 function mappa(larghezza: number, o: Punti) {
-  const s = larghezza / 360, carattere = 17;
+  const s = larghezza / 360;
   const isola = (attributi: Record<string, string>) => svg('path', { d: SARDEGNA_PATH, ...attributi });
-  const zone = svg('g', { 'clip-path': 'url(#isola)' });
-  for (const c of dati.comuni.values()) {
-    if (!c.language) continue;
-    const code = c.language, col = tinta(colore(code), !o.scelte || o.scelte.has(code) ? 0.62 : 0.2);
-    const z = svg('path', { class: 'zona-m', d: cella(c.name, dati.comuni), fill: col, stroke: col, 'stroke-width': 1, 'data-lingua': code }, svg('title', {}, `${c.name} · ${nomeLingua(code)}`));
-    z.addEventListener('click', () => toccaZona(code));
+  const zone = svg('g', { class: 'zone', 'clip-path': 'url(#isola)' });
+  const bordo = svg('path', { class: 'bordo' });
+  const zoneM: SVGElement[] = [];
+  const su = (z: SVGElement) => {
+    for (const x of zoneM) x.classList.toggle('su', x === z);
+    zone.classList.add('con-su');
+    bordo.setAttribute('d', z.getAttribute('d')!);
+    bordo.setAttribute('stroke', z.dataset.bordo!);
+    zone.append(bordo);
+  };
+  const giu = () => {
+    const sopra = zoneM.find((z) => z.matches(':hover')) ?? zoneM.find((z) => z === document.activeElement);
+    if (sopra) return su(sopra);
+    for (const x of zoneM) x.classList.remove('su');
+    zone.classList.remove('con-su');
+    bordo.remove();
+  };
+  for (const l of LINGUE) {
+    const col = !o.scelte || o.scelte.has(l.code) ? ZONA_LINGUA[l.code] : mescola(ZONA_LINGUA[l.code], '#EADFCE', 0.32);
+    const n = quanti(comuniDi(l.code).length, 'comune', 'comuni');
+    const z = svg('path', {
+      class: 'zona-m', d: ZONE_LINGUE[l.code], fill: col, stroke: col, 'stroke-width': 0.8, 'stroke-linejoin': 'round',
+      'data-lingua': l.code, 'data-bordo': bordoZona(l.colore), tabindex: 0, role: 'button', 'aria-label': `${l.nome}, ${n}`,
+    }, svg('title', {}, `${l.nome} · ${n}`));
+    z.addEventListener('click', () => toccaZona(l.code));
+    z.addEventListener('keydown', (e) => { const k = (e as KeyboardEvent).key; if (k === 'Enter' || k === ' ') { e.preventDefault(); toccaZona(l.code); } });
+    z.addEventListener('mouseenter', () => su(z));
+    z.addEventListener('mouseleave', () => setTimeout(giu, 0));
+    z.addEventListener('focus', () => su(z));
+    z.addEventListener('blur', () => setTimeout(giu, 0));
+    zoneM.push(z);
     zone.append(z);
   }
-  const radice = svg('svg', { class: 'mappa', width: larghezza, height: Math.round((larghezza * 676) / 372), viewBox: '-6 -6 372 676', role: 'group', 'aria-label': 'Mappa della Sardegna con le zone delle lingue' },
+  // Sul telefono la zona toccata resta evidenziata (la pagina si ridisegna: il tocco non basta).
+  const toccata = telefono.matches && stato.lingua ? zoneM.find((z) => z.dataset.lingua === stato.lingua) : undefined;
+  if (toccata) su(toccata);
+  const radice = svg('svg', { class: 'mappa', width: larghezza, height: Math.round((larghezza * 676) / 372), viewBox: '-6 -6 372 676', role: 'group', 'aria-label': 'Mappa della Sardegna con le zone delle lingue e i paesi che hanno parole' },
     svg('defs', {}, svg('clipPath', { id: 'isola' }, isola({}))),
     isola({ class: 'isola', 'stroke-width': '0' }), zone, isola({ class: 'costa' }));
   const scelti = o.scelti ?? [];
-  // Prima i punti grandi: i piccoli restano sopra e si toccano.
-  for (const p of o.paesi) {
-    const { x, y } = projectSardegna(p.c.lon, p.c.lat);
-    const r = Math.min(10, 5.6 + Math.sqrt(p.n) * 0.45) / Math.sqrt(s);
-    const c = colore(p.lingua);
-    if (scelti.includes(p.c.name)) radice.append(svg('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: (r + 9 / s).toFixed(1), fill: c, opacity: '.22', class: 'alone' }));
-    const nome = `${p.c.name}, ${quanti(p.n, 'parola', 'parole')}`;
+  const spento = (p: Paese) => !!o.accesi && !o.accesi.has(p.c.name);
+  const dove = o.paesi.map((p) => { const { x, y } = projectSardegna(p.c.lon, p.c.lat); return { p, x, y, r: Math.min(10, 5.6 + Math.sqrt(p.n) * 0.45) / Math.sqrt(s) }; });
+  const posti = postiNomi(dove.filter(({ p }) => !spento(p)), scelti);
+  const gruppi = dove.map(({ p, x, y, r }) => {
+    const grigio = spento(p), c = colore(p.lingua), nome = nomePunto(p);
+    const g = svg('g', { class: 'pt-g' });
+    if (scelti.includes(p.c.name)) g.append(svg('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: (r + 9 / s).toFixed(1), fill: c, opacity: '.22', class: 'alone' }));
     const punto = svg('circle', {
-      class: 'pt', cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1), fill: c, 'fill-opacity': o.evidenza && !o.evidenza.has(p.c.name) ? '.3' : '1',
+      class: 'pt', cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1), fill: grigio ? '#B5A68E' : c,
+      'fill-opacity': grigio ? '.45' : o.evidenza && !o.evidenza.has(p.c.name) ? '.3' : '1',
       stroke: '#F7F4EE', 'stroke-width': (2 / s).toFixed(2), tabindex: -1, role: 'button', 'aria-label': nome, 'data-paese': p.c.name,
     }, svg('title', {}, nome));
     punto.addEventListener('click', () => apriPaese(p.c.name));
     punto.addEventListener('keydown', (e) => { const k = (e as KeyboardEvent).key; if (k === 'Enter' || k === ' ') { e.preventDefault(); apriPaese(p.c.name); } });
-    radice.append(punto);
-  }
+    g.append(punto);
+    const posto = posti.get(p.c.name);
+    if (posto) g.append(svg('text', { x: (x + (posto.sinistra ? -11 : 11)).toFixed(1), y: (y + 5).toFixed(1), 'text-anchor': posto.sinistra ? 'end' : 'start', 'font-size': 17, class: posto.nascosto ? 'lab nascosto' : 'lab' }, p.c.name));
+    return { g, nascosto: !!posto?.nascosto };
+  });
+  // Prima i punti grandi (i piccoli restano sopra e si toccano); quelli con il nome nascosto vanno sopra, così al passaggio del mouse il nome non finisce sotto un altro punto.
+  radice.append(...gruppi.filter((x) => !x.nascosto).map((x) => x.g), ...gruppi.filter((x) => x.nascosto).map((x) => x.g));
   frecce(radice);
   if (o.vuoto) {
     const { x, y } = projectSardegna(o.vuoto.lon, o.vuoto.lat);
     radice.append(svg('circle', { class: 'senza', cx: x.toFixed(1), cy: y.toFixed(1), r: (7 / s).toFixed(1), fill: '#F7F4EE', stroke: '#1C1A17', 'stroke-width': (1.6 / s).toFixed(1), 'stroke-dasharray': `${(3 / s).toFixed(1)} ${(2.2 / s).toFixed(1)}` }));
-  }
-  // I nomi: i paesi scelti e, finché sono pochi, tutti quelli che hanno un punto.
-  const nomi = new Set([...scelti.filter((n) => o.paesi.some((p) => p.c.name === n)), ...(o.paesi.length <= 6 ? o.paesi.map((p) => p.c.name) : []), ...(o.vuoto ? [o.vuoto.name] : [])]);
-  for (const nome of nomi) {
-    const c = dati.comuni.get(nome)!;
-    const { x, y } = projectSardegna(c.lon, c.lat);
-    const sinistra = x > 230;
-    radice.append(svg('text', { x: (x + (sinistra ? -11 : 11)).toFixed(1), y: (y + 5).toFixed(1), 'text-anchor': sinistra ? 'end' : 'start', 'font-size': carattere, class: 'lab' }, nome));
   }
   const suoi = o.etichetta ? comuniDi(o.etichetta).map((n) => projectSardegna(dati.comuni.get(n)!.lon, dati.comuni.get(n)!.lat)) : [];
   if (suoi.length) {
@@ -376,17 +460,19 @@ function disegnaMappa(o: Punti) {
 }
 
 function legenda() {
-  const chiara = mk('span', 'pal chiara');
-  chiara.setAttribute('aria-hidden', 'true');
-  $('legenda').replaceChildren(...LINGUE.map((l) => mk('li', '', pal(l.code), l.nome)), mk('li', '', chiara, 'Lingua non ancora indicata'));
+  $('legenda').replaceChildren(...LINGUE.map((l) => mk('li', '', pal(l.code), l.nome)));
 }
 
+/** Sotto la mappa: cosa sono le zone, cosa sono i punti e da dove vengono i dati. */
 function copertura() {
-  const tutti = dati.comuni.size, con = [...dati.comuni.values()].filter((c) => c.language).length;
-  $('copertura').replaceChildren(mk('b', '', 'Zone indicative.'),
-    ' Ogni comune prende lo spazio più vicino al suo centro abitato, non i suoi confini. Si colora solo se il sito ne conosce la lingua: oggi ',
-    mk('b', '', `${numero(con)} comuni su ${numero(tutti)}`),
-    `. Gli altri ${numero(tutti - con)} restano chiari, anche dove la lingua è nota a tutti: nessuna lingua è dedotta.`);
+  const conRif = LINGUE.filter((l) => pezzi.some((x) => x.rif && x.lingua === l.code));
+  const proprio = pezzi.some((x) => !x.rif);
+  $('copertura').replaceChildren(
+    mk('b', '', 'Le zone'), ' sono le lingue, comune per comune, dalla mappa linguistica di Dch: dicono dove si parla una lingua. ',
+    mk('b', '', 'I punti'), ' sono un\'altra cosa: ogni punto è un paese con almeno una parola o un modo di dire. Una parola sta nel paese in cui è stata raccolta; se la fonte dice solo la lingua, sta nel ',
+    mk('b', '', 'paese di riferimento'), ` della lingua (${conRif.map((l) => `${l.riferimento} per ${il(l.code)}`).join(', ')}).`,
+    proprio ? '' : ` Oggi nessuna parola ha un paese suo: i ${numero(paesiPezzi(pezzi).length)} punti sono tutti paesi di riferimento.`,
+    mk('span', 'attr', 'Zone delle lingue: Dch, «Sardinia Language Map», Wikimedia Commons, CC BY-SA 3.0 · confini comunali ISTAT, CC BY 4.0.'));
 }
 
 // ---- le sette lingue ---------------------------------------------------------------------------
@@ -399,14 +485,14 @@ function elencoLingue(lingue: string[]) {
   for (const code of [...lingue].sort((x, y) => peso(y) - peso(x))) {
     const n = haCosa(code, stato.cosa);
     const b = segna(bottone('', '', () => apriLingua(code)), 'lingua:' + code);
-    b.append(pal(code), mk('span', 'pn', mk('b', '', nomeLingua(code)), mk('small', '', quanti(comuniDi(code).length, 'comune', 'comuni'))),
+    b.append(pal(code), mk('span', 'pn', mk('b', '', nomeLingua(code)), mk('small', '', `${quanti(comuniDi(code).length, 'comune', 'comuni')} · riferimento: ${RIFERIMENTO_LINGUA[code]}`)),
       mk('span', n ? 'ln' : 'ln niente', quantoHa(code, stato.cosa)), frecciaRiga());
     ul.append(mk('li', n ? '' : 'zero', b));
   }
   const titolo = mk('h2', '', quanti(lingue.length, 'lingua', 'lingue'));
   titolo.tabIndex = -1;
   return mk('section', 'lingue', mk('div', 'paesi-t', titolo), ul,
-    mk('p', 'nota', 'Tocca una lingua qui o una zona sulla mappa. Ogni lingua mostra quanti comuni il sito le assegna oggi.'));
+    mk('p', 'nota', 'Tocca una lingua per tutte le sue parole e i suoi modi di dire, con il paese o senza. Accanto, il suo paese di riferimento: dove vanno sulla mappa quelle senza paese.'));
 }
 
 /** Finché nessun paese ha parole: perché, e il proprio da trovare. */
@@ -443,23 +529,26 @@ function testataZona(code: string) {
   torna.append(icona('indietro'), 'Tutte le lingue');
   const titolo = mk('h2', '', nomeLingua(code));
   titolo.tabIndex = -1;
-  const comuni = comuniDi(code);
-  sez.append(torna, titolo, mk('p', 'sub', comuni.length
-    ? `Nella zona colorata: ${eElenco(comuni)}. ${comuni.length === 1 ? 'È il comune' : 'Sono i comuni'} che il sito assegna ${al(code)} oggi.`
-    : `Il sito non assegna ancora nessun comune ${al(code)}.`));
+  const n = comuniDi(code).length;
+  sez.append(torna, titolo, mk('p', 'sub', `${n === 1 ? 'Nella zona colorata l\'unico comune dove si parla' : `Nella zona colorata i ${numero(n)} comuni dove si parla`} ${il(code)}. `
+    + `Le parole senza paese stanno sulla mappa a ${RIFERIMENTO_LINGUA[code]}, il paese di riferimento; una parola con il suo paese sta nel suo paese.`));
   return sez;
+}
+
+/** Le parole e i modi di dire della lingua che non hanno un paese (quelli che stanno nel paese di riferimento), a parole: «3 parole e 2 modi di dire». */
+function senzaPaese(code: string, sep = ' e ') {
+  const p = new Set(pezzi.filter((x) => x.rif && x.lingua === code && x.key.startsWith('p:')).map((x) => x.key)).size;
+  const d = new Set(pezzi.filter((x) => x.rif && x.lingua === code && x.key.startsWith('d:')).map((x) => x.key)).size;
+  return [p ? quanti(p, 'parola', 'parole') : '', d ? quanti(d, 'modo di dire', 'modi di dire') : ''].filter(Boolean).join(sep);
 }
 
 /** Il rimando dalla scheda di un paese alla sua lingua, dove stanno le parole senza paese. */
 function ponteLingua(code: string): Node[] {
-  if (!code) return [];
-  const p = new Set(voci.filter((v) => v.f.language === code && !v.c).map((v) => chiave(v.p))).size;
-  const d = dettiIn(code).filter((x) => x.forms.every((f) => !f.place)).length;
-  if (!p && !d) return [];
-  const cosa = [p ? quanti(p, 'parola', 'parole') : '', d ? quanti(d, 'modo di dire', 'modi di dire') : ''].filter(Boolean).join(' e ');
+  const cosa = senzaPaese(code);
+  if (!cosa) return [];
   const b = bottone('vai-l', `Vedi ${il(code)} `, () => apriLingua(code));
   b.append(icona('freccia'));
-  return [mk('p', 'ponte-l', `${maiuscola(il(code))} ha anche ${cosa} senza paese. `, b)];
+  return [mk('p', 'ponte-l', `${maiuscola(il(code))} ha anche ${cosa} senza paese: stanno a ${RIFERIMENTO_LINGUA[code]}, il paese di riferimento. `, b)];
 }
 
 const dovePaesi = (forme: Forma[]) => [...new Set(forme.map((f) => f.place).filter((p): p is string => !!p && dati.comuni.has(p)))].sort(alfabetico);
@@ -473,6 +562,9 @@ function rigaDetto(d: Detto, conLingua: boolean) {
   return li;
 }
 
+/** La forma ha il suo paese (un comune dell'elenco). */
+const haPaese = (f: Forma) => !!(f.place && dati.comuni.has(f.place));
+
 function pannelloLingua(code: string) {
   const sez = testataZona(code);
   const parole = paroleIn(code), suoi = dettiIn(code);
@@ -483,12 +575,22 @@ function pannelloLingua(code: string) {
     return sez;
   }
   const quali = [parole.length ? 'parole' : '', suoi.length ? 'modi di dire' : ''].filter(Boolean).join(' e ');
-  const senzaPaese = !voci.some((v) => v.f.language === code && v.c) && !suoi.some((d) => dovePaesi(d.forms).length);
+  const soloLingua = !voci.some((v) => v.f.language === code && v.c) && !suoi.some((d) => dovePaesi(d.forms).length);
   const inizio = parole.length ? 'Queste sono' : 'Questi sono';
-  sez.append(mk('p', 'avv', `${inizio} ${quali} `, mk('b', '', del(code)), senzaPaese
+  sez.append(mk('p', 'avv', `${inizio} ${quali} `, mk('b', '', del(code)), soloLingua
     ? ', non di un paese: la fonte dice la lingua, non dove si dicono.'
     : ': sono di un paese solo dove accanto c\'è scritto il suo nome.'));
+  elencoLingua(code, sez, false);
+  return sez;
+}
 
+/**
+ * Linguette, ricerca e elenco delle parole e dei modi di dire di una lingua, in `sez`.
+ * `senza`: solo quelli senza paese (nella scheda del paese di riferimento); se no tutti, con il paese accanto dove c'è.
+ */
+function elencoLingua(code: string, sez: HTMLElement, senza: boolean) {
+  const parole = paroleIn(code).filter((p) => !senza || p.forms.some((f) => f.language === code && !haPaese(f)));
+  const suoi = dettiIn(code).filter((d) => !senza || d.forms.every((f) => !haPaese(f)));
   const tab = stato.cosa || (parole.length ? vista.tab : 'detti');
   const linguette = mk('div', 'tab');
   linguette.setAttribute('role', 'group');
@@ -521,7 +623,7 @@ function pannelloLingua(code: string) {
       forme = suoi.flatMap((d) => d.forms);
       corpo.append(mk('ul', 'detti', ...(vista.tutto ? trovati : trovati.slice(0, pagina)).map((d) => rigaDetto(d, false))));
     } else {
-      const righe = parole.map((p) => ({ p, forme: p.forms.filter((f) => f.language === code) }));
+      const righe = parole.map((p) => ({ p, forme: p.forms.filter((f) => f.language === code && (!senza || !haPaese(f))) }));
       const doppie = new Set(parole.map((p) => p.italian).filter((it, i, v) => v.indexOf(it) !== i));
       const trovate = righe.filter((r) => !q || piega(r.p.italian).includes(q) || r.forme.some((f) => piega(f.text).includes(q)))
         .sort((x, y) => (vista.ordineZona === 'altro' ? alfabetico(x.forme[0].text, y.forme[0].text) : alfabetico(x.p.italian, y.p.italian)));
@@ -548,7 +650,6 @@ function pannelloLingua(code: string) {
   const cerca = campoCerca({ etichetta: segnaposto, segnaposto, valore: vista.cercaZona, piccolo: true, scritto: (t) => { vista.cercaZona = t; vista.tutto = false; riempi(); } });
   riempi();
   sez.append(mk('div', 'pz', cerca.box, tendina('Ordina', [['az', 'A–Z'], ['altro', detto ? 'Significato A–Z' : 'In sardo A–Z']], vista.ordineZona, (v) => { vista.ordineZona = v; riempi(); })), corpo);
-  return sez;
 }
 
 // ---- la ricerca --------------------------------------------------------------------------------
@@ -591,7 +692,7 @@ function pannelloRicerca(r: ReturnType<typeof trova>) {
   const trovate = new Set([...r.parole.flatMap((x) => x.forme.map((f) => f.language)), ...r.detti.map((d) => d.language)]);
   const assenti = (stato.lingua ? [] : lingueIn(stato.provincia)).filter((l) => !trovate.has(l));
   if (assenti.length)
-    sez.append(mk('p', 'fonte-e', `Nessun risultato in ${eElenco(assenti.map(nomeLingua))}: ${assenti.length === 1 ? 'la sua zona resta chiara' : 'la loro zona resta chiara'} sulla mappa.`));
+    sez.append(mk('p', 'fonte-e', `Nessun risultato in ${eElenco(assenti.map(nomeLingua))}: ${assenti.length === 1 ? 'la sua zona resta chiara e il suo paese grigio' : 'la loro zona resta chiara e i loro paesi grigi'} sulla mappa.`));
 
   const forme = r.parole.flatMap((x) => x.forme), diDetti = r.detti.flatMap((d) => d.forms);
   const p = mk('p', 'fonte-e');
@@ -604,7 +705,7 @@ function pannelloRicerca(r: ReturnType<typeof trova>) {
     if (libere.length) p.append(`${intere.length <= 3 ? intere.join('; ') : nomiFonti({ license: LICENZA, reviewed: false, sources: fonti })}, ${LICENZA}${riservate.length ? '; ' : '. '}`);
     if (riservate.length) p.append(...volume(riservate), ' · proprietà riservata, non CC BY-SA. ');
   }
-  if ([...forme, ...diDetti].every((f) => !f.place)) p.append('Nessuno ha un paese: la fonte non lo indica.');
+  if ([...forme, ...diDetti].every((f) => !f.place)) p.append('Nessuno ha un paese: la fonte non lo indica, e sulla mappa stanno nel paese di riferimento della loro lingua.');
   if (p.textContent) sez.append(p);
   return sez;
 }
@@ -623,8 +724,8 @@ function elencoPaesi(paesi: Paese[]) {
     const ul = mk('ul', 'pl');
     for (const p of tutti ? trovati : trovati.slice(0, PAESI_ALL_INIZIO)) {
       const b = segna(bottone('', '', () => apriPaese(p.c.name)), 'paese:' + p.c.name);
-      b.append(pal(p.lingua), mk('span', 'pn', mk('b', '', p.c.name), mk('small', '', p.c.province)), mk('span', 'nn', numero(p.n)));
-      b.setAttribute('aria-label', `${p.c.name}, ${quanti(p.n, 'parola', 'parole')}`);
+      b.append(pal(p.lingua), mk('span', 'pn', mk('b', '', p.c.name), mk('small', '', p.rif ? `riferimento ${del(p.rif)}` : p.c.province)), mk('span', 'nn', numero(p.n)));
+      b.setAttribute('aria-label', nomePunto(p));
       ul.append(mk('li', '', b));
     }
     corpo.append(ul);
@@ -632,7 +733,7 @@ function elencoPaesi(paesi: Paese[]) {
       corpo.append(segna(bottone('altri', `Mostra altri ${quanti(trovati.length - PAESI_ALL_INIZIO, 'paese', 'paesi')}`, () => { vista.tuttiPaesi = true; riempi(); }), 'altri-paesi'));
     if (!q) return;
     // I comuni senza parole si trovano solo scrivendone il nome (con un filtro attivo non si può dire che non ne abbiano).
-    const conParole = new Set(paesiDi(voci).map((p) => p.c.name));
+    const conParole = new Set(paesiPezzi(pezzi).map((p) => p.c.name));
     const senza = [...dati.comuni.values()].filter((c) => !conParole.has(c.name) && piega(c.name).includes(q) && (!stato.provincia || c.province === stato.provincia))
       .sort((x, y) => Number(!piega(x.name).startsWith(q)) - Number(!piega(y.name).startsWith(q)) || alfabetico(x.name, y.name)).slice(0, 8);
     const vuoti = mk('ul', 'pl senza-parole');
@@ -648,7 +749,7 @@ function elencoPaesi(paesi: Paese[]) {
   riempi();
   const ordina = tendina('Ordina', [['parole', 'Più parole'], ['az', 'A–Z']], vista.ordinePaesi, (v) => { vista.ordinePaesi = v; riempi(); });
   return mk('section', 'paesi sez', mk('div', 'paesi-t', titolo, ordina), cerca.box,
-    mk('div', 'th', mk('span', '', 'Paese'), mk('span', '', 'Parole')), corpo,
+    mk('div', 'th', mk('span', '', 'Paese'), mk('span', '', 'Parole e modi di dire')), corpo,
     mk('p', 'nota', 'I comuni che non hanno ancora parole non sono qui: si trovano scrivendo il nome, e invitano a mettere la prima.'));
 }
 
@@ -714,26 +815,42 @@ function confronto(riga: Riga, qui: string, aggiorna: () => void) {
 function pannelloPaese(nome: string) {
   const c = dati.comuni.get(nome)!;
   const tutte = voci.filter((v) => v.c?.name === nome);
-  const filtrate = filtra(stato.lingua, stato.provincia).filter((v) => v.c?.name === nome);
+  const filtrate = tutte.filter((v) => (!stato.lingua || v.f.language === stato.lingua) && (!stato.provincia || v.c!.province === stato.provincia));
   const sez = mk('section', 'paese');
   const torna = segna(bottone('torna', '', () => { vista.tel = 'elenco'; vai({ paese: '' }); }), 'torna');
   torna.append(icona('indietro'), 'Tutti i paesi');
   const titolo = mk('h2', '', nome);
   titolo.tabIndex = -1;
-  sez.append(torna, titolo);
-  const sotto = mk('p', 'sub', `Provincia di ${c.province}`);
-  sez.append(sotto);
+  const qui = pezzi.filter((x) => x.c.name === nome);
+  const sua = qui.length ? linguaPrevalente(qui, c) : c.language ?? '';
+  sez.append(torna, titolo, mk('p', 'sub', `Provincia di ${c.province}`, ...(sua ? [' · ', linguaTag(sua)] : [])));
 
-  if (!tutte.length) {
-    sez.append(mk('p', 'primo', `Da ${nome} non c'è ancora nessuna parola. Scrivi come si dice da te: il paese comparirà sulla mappa.`),
-      mk('div', 'ponte', a('agg', '/parole/', '+ Aggiungi la prima parola')), ...ponteLingua(c.language ?? ''));
-    return sez;
-  }
-  const sua = linguaPrevalente(filtrate.length ? filtrate : tutte, c);
-  sotto.append(' · ', linguaTag(sua));
+  // Prima parte: ciò che è segnato proprio qui. Seconda: se è il paese di riferimento di una lingua, ciò che la lingua ha senza paese.
   const righe = righeDi(filtrate);
-  sez.append(mk('p', 'sub', quanti(righe.length, 'parola', 'parole')));
+  const dettiQui = detti.filter((d) => d.forms.some((f) => f.place === nome));
+  const proprie = righe.length + dettiQui.length;
+  sez.append(mk('h3', 'sez-t gr', `Segnate a ${nome} · ${numero(proprie)}`));
+  if (!proprie) sez.append(mk('p', 'vuoto-p', `Nessuna parola è ancora segnata proprio a ${nome}. `, a('agg', '/parole/', '+ Aggiungi la prima')));
+  if (righe.length) sez.append(...paroleDelPaese(nome, righe));
+  if (dettiQui.length) sez.append(mk('ul', 'detti', ...dettiQui.map((d) => rigaDetto(d, true))));
 
+  const rif = LINGUE.find((l) => l.riferimento === nome && senzaPaese(l.code))?.code;
+  if (rif) {
+    const blocco = mk('div');
+    sez.append(mk('h3', 'sez-t gr', `${maiuscola(del(rif))}, senza paese · ${senzaPaese(rif)}`),
+      mk('p', 'avv avv-r', `La fonte dice la lingua ma non il paese. Stanno qui perché ${nome} è il `, mk('b', '', 'paese di riferimento'),
+        ` ${del(rif)}: non vuol dire che si dicano solo a ${nome}.`), blocco);
+    elencoLingua(rif, blocco, true);
+  } else if (sua) sez.append(...ponteLingua(sua));
+  const piede = mk('div', 'ponte');
+  if (righe.length) piede.append(a('vai', '/archivio/?paese=' + encodeURIComponent(nome), `Le parole di ${nome} nell'Archivio, con tutti i filtri `, icona('freccia')));
+  piede.append(mk('p', 'invito-p', `Da te, a ${nome}, una parola si dice in un altro modo? `, a('agg', '/parole/', '+ Aggiungila')));
+  sez.append(piede);
+  return sez;
+}
+
+/** Linguetta, ricerca e elenco delle parole segnate in un paese, con il confronto con un altro paese. */
+function paroleDelPaese(nome: string, righe: Riga[]): Node[] {
   const doppie = new Set(righe.map((r) => r.p.italian).filter((it, i, v) => v.indexOf(it) !== i));
   const corpo = mk('div');
   const riempi = () => {
@@ -772,11 +889,7 @@ function pannelloPaese(nome: string) {
   const aggiorna = () => tenendoIlFuoco(() => { riempi(); mappaCorrente(); });
   const cerca = campoCerca({ etichetta: `Cerca fra le parole di ${nome}`, segnaposto: righe.length === 1 ? `Cerca fra le parole di ${nome}` : `Cerca fra le ${numero(righe.length)} parole di ${nome}`, valore: vista.cercaParole, piccolo: true, scritto: (t) => { vista.cercaParole = t; vista.mostrate = PAGINA; riempi(); } });
   riempi();
-  sez.append(mk('div', 'pz', cerca.box, tendina('Ordina', [['az', 'A–Z'], ['sardo', 'In sardo A–Z']], vista.ordineParole, (v) => { vista.ordineParole = v; riempi(); })), corpo, ...ponteLingua(sua));
-  const vaiArchivio = a('vai', '/archivio/?paese=' + encodeURIComponent(nome), `Le parole di ${nome} nell'Archivio, con tutti i filtri `, icona('freccia'));
-  sez.append(mk('div', 'ponte', vaiArchivio,
-    mk('p', 'invito-p', `Da te, a ${nome}, una parola si dice in un altro modo? `, a('agg', '/parole/', '+ Aggiungila'))));
-  return sez;
+  return [mk('div', 'pz', cerca.box, tendina('Ordina', [['az', 'A–Z'], ['sardo', 'In sardo A–Z']], vista.ordineParole, (v) => { vista.ordineParole = v; riempi(); })), corpo];
 }
 
 // ---- filtri --------------------------------------------------------------------------------------
@@ -864,33 +977,30 @@ function disegna() {
   if (stato.provincia) chips.push({ testo: `Provincia: ${stato.provincia}`, togli: () => vai({ provincia: '' }) });
   etichette($('attivi'), chips, () => { campoParola.imposta(''); azzera(); });
 
-  const paesi = paesiDi(filtra(stato.lingua, stato.provincia));
+  const tuttiP = paesiPezzi(pezzi), paesi = paesiPezzi(filtra(stato.lingua, stato.provincia, stato.cosa));
   const dx = $('dx');
   if (quale === 'paese') dx.replaceChildren(pannelloPaese(stato.paese));
   else if (quale === 'nessuno') dx.replaceChildren(senzaRisultati('Niente con questi filtri', perche(), suggerimenti(), () => { campoParola.imposta(''); azzera(); }));
   else if (quale === 'ricerca') dx.replaceChildren(pannelloRicerca(risultati!));
   else if (quale === 'lingua') dx.replaceChildren(pannelloLingua(stato.lingua));
-  else dx.replaceChildren(elencoLingue(qui), paesiDi(voci).length ? elencoPaesi(paesi) : trovaPaese());
+  else dx.replaceChildren(elencoLingue(qui), tuttiP.length ? elencoPaesi(paesi) : trovaPaese());
 
   mappaCorrente = () => {
-    const tutti = paesiDi(filtra(stato.lingua, stato.provincia));
+    const accesi = new Set(paesi.map((p) => p.c.name));
     if (quale === 'paese') {
       const scelti = [stato.paese, ...(vista.confronta && vista.con ? [vista.con] : [])];
-      // Il secondo paese del confronto può stare fuori dai filtri: sulla mappa ci va comunque.
-      const mancanti = paesiDi(voci).filter((p) => scelti.includes(p.c.name) && !tutti.some((t) => t.c.name === p.c.name));
-      const punti = [...tutti, ...mancanti];
       const c = dati.comuni.get(stato.paese)!;
-      const sua = punti.find((p) => p.c.name === stato.paese)?.lingua ?? c.language ?? '';
-      const vuoto = punti.some((p) => p.c.name === stato.paese) ? undefined : c;
-      disegnaMappa({ paesi: punti, scelte: new Set([sua]), evidenza: new Set(scelti), scelti, vuoto });
+      const sua = tuttiP.find((p) => p.c.name === stato.paese)?.lingua ?? c.language ?? '';
+      const vuoto = tuttiP.some((p) => p.c.name === stato.paese) ? undefined : c;
+      disegnaMappa({ paesi: tuttiP, scelte: new Set([sua]), evidenza: new Set(scelti), scelti, vuoto });
     } else if (quale === 'nessuno') {
       disegnaMappa({ paesi: [], scelte: new Set(stato.lingua ? [stato.lingua] : []) });
     } else if (quale === 'ricerca') {
-      const forme = risultati!.parole.flatMap((x) => x.forme.map((f) => ({ p: x.p, f, c: (f.place && dati.comuni.get(f.place)) || null })));
-      disegnaMappa({ paesi: paesiDi(forme), scelte: new Set([...forme.map((v) => v.f.language), ...risultati!.detti.map((d) => d.language)]) });
+      const trovati = [...risultati!.parole.flatMap((x) => inPezzi('p:' + chiave(x.p), x.forme)), ...risultati!.detti.flatMap((d) => inPezzi('d:' + d.id, d.forms))];
+      disegnaMappa({ paesi: tuttiP, accesi: new Set(trovati.map((x) => x.c.name)), scelte: new Set([...risultati!.parole.flatMap((x) => x.forme.map((f) => f.language)), ...risultati!.detti.map((d) => d.language)]) });
     } else if (quale === 'lingua') {
-      disegnaMappa({ paesi: tutti, scelte: new Set([stato.lingua]), etichetta: stato.lingua });
-    } else disegnaMappa({ paesi: tutti, scelte: stato.provincia || stato.cosa ? new Set(qui.filter((l) => !stato.cosa || haCosa(l, stato.cosa))) : undefined });
+      disegnaMappa({ paesi: tuttiP, accesi, scelte: new Set([stato.lingua]), etichetta: stato.lingua });
+    } else disegnaMappa({ paesi: tuttiP, accesi: stato.lingua || stato.provincia || stato.cosa ? accesi : undefined, scelte: stato.provincia || stato.cosa ? new Set(qui.filter((l) => !stato.cosa || haCosa(l, stato.cosa))) : undefined });
   };
   mappaCorrente();
 
@@ -902,7 +1012,7 @@ function disegna() {
   const nome = stato.paese || (quale === 'ricerca' ? 'Risultati' : stato.lingua ? nomeLingua(stato.lingua) : 'Lingue');
   $('seg-elenco').lastChild!.textContent = nome;
   segmento();
-  const nPaesi = paesiDi(voci).length ? paesi.length : 0;
+  const nPaesi = tuttiP.length ? paesi.length : 0;
   const scritta = quale === 'lingua'
     ? (paroleIn(stato.lingua).length ? `Vedi le parole ${del(stato.lingua)} ` : `Vedi ${il(stato.lingua)} `)
     : quale === 'ricerca' ? 'Vedi i risultati '
@@ -927,6 +1037,7 @@ export async function avviaAtlante() {
   dati = d;
   detti = frasi.data.sayings;
   voci = d.parole.flatMap((p) => p.forms.map((f) => ({ p, f, c: (f.place && d.comuni.get(f.place)) || null })));
+  pezzi = [...d.parole.flatMap((p) => inPezzi('p:' + chiave(p), p.forms)), ...detti.flatMap((x) => inPezzi('d:' + x.id, x.forms))];
   $('stato').hidden = true;
   notaPagina($('nota-fonti'));
 

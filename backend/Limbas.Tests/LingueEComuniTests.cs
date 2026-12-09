@@ -125,18 +125,17 @@ public class LingueEComuniTests : IDisposable
     }
 
     [Fact]
-    public void I_comuni_sono_377_e_la_lingua_ce_l_hanno_solo_i_paesi_della_mappa()
+    public void I_comuni_sono_377_e_ognuno_ha_una_delle_sette_lingue()
     {
         Assert.Equal(377, Comuni.All.Count);
         Assert.Equal(377, Comuni.All.Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-        var conLingua = Comuni.All.Where(x => x.Language != null).ToDictionary(x => x.Name, x => x.Language!);
-        Assert.Equal(new Dictionary<string, string>
-        {
-            ["Alghero"] = "algherese", ["Arzachena"] = "sdn", ["Bonorva"] = "src", ["Bosa"] = "src", ["Cagliari"] = "sro",
-            ["Calasetta"] = "tabarchino", ["Carloforte"] = "tabarchino", ["La Maddalena"] = "sdn", ["Macomer"] = "src",
-            ["Nuoro"] = "nuorese", ["Oristano"] = "sro", ["Orgosolo"] = "nuorese", ["Orune"] = "nuorese", ["Ozieri"] = "src",
-            ["Porto Torres"] = "sdc", ["Sassari"] = "sdc", ["Sorso"] = "sdc", ["Tempio Pausania"] = "sdn",
-        }.OrderBy(x => x.Key), conLingua.OrderBy(x => x.Key));
+        Assert.All(Comuni.All, c => Assert.Contains(c.Language, new[] { "sdc", "algherese", "src", "tabarchino", "sdn", "nuorese", "sro" }));
+        var perLingua = Comuni.All.GroupBy(c => c.Language!).ToDictionary(g => g.Key, g => g.Count());
+        Assert.Equal(new Dictionary<string, int> { ["sro"] = 215, ["src"] = 104, ["nuorese"] = 28, ["sdn"] = 20, ["sdc"] = 7, ["tabarchino"] = 2, ["algherese"] = 1 }.OrderBy(x => x.Key), perLingua.OrderBy(x => x.Key));
+        // La Maddalena è gallurese (nella mappa di Dch è corso); i paesi che la mappa nella home ha sempre avuto restano com'erano.
+        Assert.Equal("sdn", Comuni.Find("La Maddalena")!.Language);
+        Assert.Equal("sdc", Comuni.Find("Sorso")!.Language);
+        Assert.Equal("nuorese", Comuni.Find("Orgosolo")!.Language);
     }
 
     [Fact]

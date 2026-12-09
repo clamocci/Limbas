@@ -14,23 +14,16 @@
 #   unzip -j /tmp/localita.zip '*.csv' -d /tmp/localita
 #   python3 data/seed/costruisci-comuni.py /tmp/r20.geojson /tmp/localita/Localita_2021_Point.csv
 #
-# La colonna «lingua» NON viene dalla fonte: la hanno solo i paesi scritti accanto alla mappa nella home
-# (web/src/pages/index.astro). Nessuna deduzione per gli altri.
+# La colonna «lingua» NON viene dalla fonte dei confini: viene da lingua-per-comune.json (CC BY-SA, vedi ATTRIBUZIONE.md).
 import csv
 import json
 import math
 import os
 import sys
 
-LINGUA = {
-    'Sassari': 'sdc', 'Porto Torres': 'sdc', 'Sorso': 'sdc',
-    'Alghero': 'algherese',
-    'Ozieri': 'src', 'Bonorva': 'src', 'Macomer': 'src', 'Bosa': 'src',
-    'Carloforte': 'tabarchino', 'Calasetta': 'tabarchino',
-    'Tempio Pausania': 'sdn', 'La Maddalena': 'sdn', 'Arzachena': 'sdn',
-    'Nuoro': 'nuorese', 'Orgosolo': 'nuorese', 'Orune': 'nuorese',
-    'Cagliari': 'sro', 'Oristano': 'sro',
-}
+# La lingua di ogni comune sta in lingua-per-comune.json (vedi ATTRIBUZIONE.md): è un dato a mano, non della fonte.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lingua-per-comune.json'), encoding='utf-8') as f:
+    LINGUA = json.load(f)
 
 
 def gradi(x, y):

@@ -8,7 +8,7 @@ const indirizzi = [
   { via: '/api/v1/archive', href: '/api/v1/archive', desc: 'Le parole che hanno almeno una forma approvata, con lingua e paese; per le forme importate anche fonte, indirizzo della voce originale, licenza e se è stata rivista.' },
   { via: '/api/v1/phrases', href: '/api/v1/phrases', desc: 'Modi di dire, proverbi e frasi di tutti i giorni, con le loro fonti. Quelli presi da un volume di proprietà riservata portano la licenza «riservata»: non sono CC BY-SA e non si possono riusare.' },
   { via: '/api/v1/languages', href: '/api/v1/languages', desc: 'Le lingue, con il codice ISO 639-3 dove esiste.' },
-  { via: '/api/v1/comuni', href: '/api/v1/comuni', desc: 'I comuni della Sardegna con provincia e coordinate.' },
+  { via: '/api/v1/comuni', href: '/api/v1/comuni', desc: 'I comuni della Sardegna con provincia, lingua e coordinate.' },
   { via: '/api/v1/catalogs/macondo/{lingua}/latest', href: '/api/v1/catalogs/macondo/sdc/latest', desc: 'Le frasi di Macondo approvate in una lingua (il collegamento apre il sassarese, sdc).' },
 ];
 ---
@@ -78,6 +78,13 @@ const indirizzi = [
           <b>Comuni e confini</b>: confini amministrativi ISTAT (1° gennaio 2026) via{' '}
           <a href="https://github.com/openpolis/geojson-italy" rel="noopener">openpolis/geojson-italy</a>, CC BY 4.0.
           Modificati: il contorno della Sardegna è semplificato.
+        </p>
+        <p>
+          <b>Lingua di ogni comune e zone dell'Atlante</b>: ricavate dalla «Sardinia Language Map» di Dch,{' '}
+          <a href="https://commons.wikimedia.org/wiki/File:Sardinia_Language_Map.png" rel="noopener">Wikimedia Commons</a>,{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.it" rel="license noopener">CC BY-SA 3.0</a>. Modificate:
+          la lingua di ciascuno dei 377 comuni è letta dal colore della mappa (La Maddalena è gallurese, come per il sito) e le zone sono i
+          confini comunali ISTAT uniti per lingua. Questo dato è un adattamento e <b>è rilasciato CC BY-SA 4.0</b>, con attribuzione a Dch.
         </p>
         <p>
           <b>Coordinate dei comuni</b>: ISTAT, «Località puntuali» delle{' '}

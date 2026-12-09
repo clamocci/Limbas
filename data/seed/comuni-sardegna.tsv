@@ -1,378 +1,378 @@
 catasto	istat	nome	provincia	lingua	lat	lon
-A007	115001	Abbasanta	Oristano		40.12797	8.81765
-A069	113001	Aggius	Gallura Nord-Est Sardegna		40.92996	9.06544
-H848	113002	Aglientu	Gallura Nord-Est Sardegna		41.07903	9.11270
-A097	115002	Aidomaggiore	Oristano		40.17147	8.85679
-A126	115003	Albagiara	Oristano		39.78728	8.86182
-A180	115004	Ales	Oristano		39.76821	8.81524
+A007	115001	Abbasanta	Oristano	src	40.12797	8.81765
+A069	113001	Aggius	Gallura Nord-Est Sardegna	sdn	40.92996	9.06544
+H848	113002	Aglientu	Gallura Nord-Est Sardegna	sdn	41.07903	9.11270
+A097	115002	Aidomaggiore	Oristano	src	40.17147	8.85679
+A126	115003	Albagiara	Oristano	sro	39.78728	8.86182
+A180	115004	Ales	Oristano	sro	39.76821	8.81524
 A192	112001	Alghero	Sassari	algherese	40.55448	8.32201
-A204	115005	Allai	Oristano		39.95701	8.86354
-A115	113003	Alà dei Sardi	Gallura Nord-Est Sardegna		40.65001	9.32754
-A287	112002	Anela	Sassari		40.44199	9.05730
-A357	115006	Arborea	Oristano		39.77302	8.58115
-A359	117001	Arbus	Medio Campidano		39.52616	8.59970
-A379	112003	Ardara	Sassari		40.62136	8.80988
-A380	115007	Ardauli	Oristano		40.08417	8.91205
-A407	114001	Aritzo	Nuoro		39.95258	9.19628
-A419	118001	Armungia	Cagliari		39.52150	9.38077
+A204	115005	Allai	Oristano	sro	39.95701	8.86354
+A115	113003	Alà dei Sardi	Gallura Nord-Est Sardegna	src	40.65001	9.32754
+A287	112002	Anela	Sassari	src	40.44199	9.05730
+A357	115006	Arborea	Oristano	sro	39.77302	8.58115
+A359	117001	Arbus	Medio Campidano	sro	39.52616	8.59970
+A379	112003	Ardara	Sassari	src	40.62136	8.80988
+A380	115007	Ardauli	Oristano	src	40.08417	8.91205
+A407	114001	Aritzo	Nuoro	sro	39.95258	9.19628
+A419	118001	Armungia	Cagliari	sro	39.52150	9.38077
 A453	113004	Arzachena	Gallura Nord-Est Sardegna	sdn	41.07570	9.39038
-A454	116001	Arzana	Ogliastra		39.91714	9.52752
-A474	118002	Assemini	Cagliari		39.28971	9.00371
-A477	115008	Assolo	Oristano		39.80916	8.91932
-A480	115009	Asuni	Oristano		39.87139	8.94598
-A492	114002	Atzara	Nuoro		39.99248	9.07615
-A503	114003	Austis	Nuoro		40.07144	9.08878
-M214	113005	Badesi	Gallura Nord-Est Sardegna		40.96380	8.88631
-A597	118003	Ballao	Cagliari		39.54922	9.36178
-A606	112004	Banari	Sassari		40.57084	8.70013
-A614	115010	Baradili	Oristano		39.72205	8.89742
-A621	115011	Baratili San Pietro	Oristano		39.99262	8.55197
-A655	115012	Baressa	Oristano		39.71306	8.87479
-A663	116002	Bari Sardo	Ogliastra		39.84133	9.64607
-A677	118004	Barrali	Cagliari		39.47530	9.10205
-A681	117002	Barumini	Medio Campidano		39.70216	9.00338
-A721	115013	Bauladu	Oristano		40.02037	8.67137
-A722	116003	Baunei	Ogliastra		40.03140	9.66365
-A776	114004	Belvì	Nuoro		39.96171	9.18413
-A781	112005	Benetutti	Sassari		40.45622	9.16791
-A789	113006	Berchidda	Gallura Nord-Est Sardegna		40.78477	9.16511
-A827	112006	Bessude	Sassari		40.55565	8.72752
-A856	115014	Bidonì	Oristano		40.11298	8.93603
-A880	114005	Birori	Nuoro		40.26594	8.81576
-A895	114006	Bitti	Nuoro		40.47937	9.38442
-A948	114007	Bolotana	Nuoro		40.32699	8.96033
-A960	115015	Bonarcado	Oristano		40.09687	8.65612
-A976	112007	Bonnanaro	Sassari		40.53265	8.76389
-A977	112008	Bono	Sassari		40.41386	9.03188
+A454	116001	Arzana	Ogliastra	sro	39.91714	9.52752
+A474	118002	Assemini	Cagliari	sro	39.28971	9.00371
+A477	115008	Assolo	Oristano	sro	39.80916	8.91932
+A480	115009	Asuni	Oristano	sro	39.87139	8.94598
+A492	114002	Atzara	Nuoro	sro	39.99248	9.07615
+A503	114003	Austis	Nuoro	sro	40.07144	9.08878
+M214	113005	Badesi	Gallura Nord-Est Sardegna	sdn	40.96380	8.88631
+A597	118003	Ballao	Cagliari	sro	39.54922	9.36178
+A606	112004	Banari	Sassari	src	40.57084	8.70013
+A614	115010	Baradili	Oristano	sro	39.72205	8.89742
+A621	115011	Baratili San Pietro	Oristano	sro	39.99262	8.55197
+A655	115012	Baressa	Oristano	sro	39.71306	8.87479
+A663	116002	Bari Sardo	Ogliastra	sro	39.84133	9.64607
+A677	118004	Barrali	Cagliari	sro	39.47530	9.10205
+A681	117002	Barumini	Medio Campidano	sro	39.70216	9.00338
+A721	115013	Bauladu	Oristano	sro	40.02037	8.67137
+A722	116003	Baunei	Ogliastra	sro	40.03140	9.66365
+A776	114004	Belvì	Nuoro	sro	39.96171	9.18413
+A781	112005	Benetutti	Sassari	src	40.45622	9.16791
+A789	113006	Berchidda	Gallura Nord-Est Sardegna	src	40.78477	9.16511
+A827	112006	Bessude	Sassari	src	40.55565	8.72752
+A856	115014	Bidonì	Oristano	src	40.11298	8.93603
+A880	114005	Birori	Nuoro	src	40.26594	8.81576
+A895	114006	Bitti	Nuoro	nuorese	40.47937	9.38442
+A948	114007	Bolotana	Nuoro	src	40.32699	8.96033
+A960	115015	Bonarcado	Oristano	src	40.09687	8.65612
+A976	112007	Bonnanaro	Sassari	src	40.53265	8.76389
+A977	112008	Bono	Sassari	src	40.41386	9.03188
 A978	112009	Bonorva	Sassari	src	40.41848	8.76429
-B055	115016	Boroneddu	Oristano		40.11262	8.87022
-B056	114008	Borore	Nuoro		40.21577	8.80375
-B062	114009	Bortigali	Nuoro		40.28186	8.83970
-B063	113007	Bortigiadas	Gallura Nord-Est Sardegna		40.89169	9.04392
-B064	112010	Borutta	Sassari		40.52208	8.74336
+B055	115016	Boroneddu	Oristano	src	40.11262	8.87022
+B056	114008	Borore	Nuoro	src	40.21577	8.80375
+B062	114009	Bortigali	Nuoro	src	40.28186	8.83970
+B063	113007	Bortigiadas	Gallura Nord-Est Sardegna	sdn	40.89169	9.04392
+B064	112010	Borutta	Sassari	src	40.52208	8.74336
 B068	115017	Bosa	Oristano	src	40.28961	8.48176
-B094	112011	Bottidda	Sassari		40.39240	9.01039
-B246	113008	Buddusò	Gallura Nord-Est Sardegna		40.57720	9.25829
-B248	113009	Budoni	Gallura Nord-Est Sardegna		40.70313	9.70468
-B250	119001	Buggerru	Sulcis Iglesiente		39.39893	8.40180
-B264	112012	Bultei	Sassari		40.45703	9.06358
-B265	112013	Bulzi	Sassari		40.84664	8.83028
-B274	118005	Burcei	Cagliari		39.34366	9.36027
-B276	112014	Burgos	Sassari		40.39032	8.99543
-B281	115018	Busachi	Oristano		40.03452	8.89180
-B314	115019	Cabras	Oristano		39.92871	8.53242
+B094	112011	Bottidda	Sassari	src	40.39240	9.01039
+B246	113008	Buddusò	Gallura Nord-Est Sardegna	src	40.57720	9.25829
+B248	113009	Budoni	Gallura Nord-Est Sardegna	src	40.70313	9.70468
+B250	119001	Buggerru	Sulcis Iglesiente	sro	39.39893	8.40180
+B264	112012	Bultei	Sassari	src	40.45703	9.06358
+B265	112013	Bulzi	Sassari	src	40.84664	8.83028
+B274	118005	Burcei	Cagliari	sro	39.34366	9.36027
+B276	112014	Burgos	Sassari	src	40.39032	8.99543
+B281	115018	Busachi	Oristano	sro	40.03452	8.89180
+B314	115019	Cabras	Oristano	sro	39.92871	8.53242
 B354	118006	Cagliari	Cagliari	sro	39.23042	9.11929
-B378	113010	Calangianus	Gallura Nord-Est Sardegna		40.92194	9.19255
+B378	113010	Calangianus	Gallura Nord-Est Sardegna	sdn	40.92194	9.19255
 B383	119002	Calasetta	Sulcis Iglesiente	tabarchino	39.10715	8.36823
-B675	118007	Capoterra	Cagliari		39.17520	8.97202
-B745	119003	Carbonia	Sulcis Iglesiente		39.16443	8.52082
-M285	116004	Cardedu	Ogliastra		39.79708	9.62700
-B772	112015	Cargeghe	Sassari		40.66885	8.61513
+B675	118007	Capoterra	Cagliari	sro	39.17520	8.97202
+B745	119003	Carbonia	Sulcis Iglesiente	sro	39.16443	8.52082
+M285	116004	Cardedu	Ogliastra	sro	39.79708	9.62700
+B772	112015	Cargeghe	Sassari	src	40.66885	8.61513
 B789	119004	Carloforte	Sulcis Iglesiente	tabarchino	39.13514	8.29902
-C272	112016	Castelsardo	Sassari		40.91255	8.71452
-M288	118008	Castiadas	Cagliari		39.27848	9.52360
-C600	112017	Cheremule	Sassari		40.50570	8.72410
-C613	112018	Chiaramonti	Sassari		40.74864	8.81719
-C818	112019	Codrongianos	Sassari		40.65598	8.68149
-C882	117003	Collinas	Medio Campidano		39.64059	8.83957
-D100	112020	Cossoine	Sassari		40.43055	8.71571
-D200	115020	Cuglieri	Oristano		40.18814	8.56686
-D214	115021	Curcuris	Oristano		39.74625	8.83155
-D259	118009	Decimomannu	Cagliari		39.31045	8.96991
-D260	118010	Decimoputzu	Cagliari		39.33508	8.91438
-D287	114010	Desulo	Nuoro		40.00849	9.22612
-D323	118011	Dolianova	Cagliari		39.37791	9.17697
-D333	118012	Domus de Maria	Cagliari		38.94453	8.86257
-D334	119005	Domusnovas	Sulcis Iglesiente		39.32404	8.64921
-D344	118013	Donori	Cagliari		39.43186	9.12591
-D345	114011	Dorgali	Nuoro		40.29183	9.58956
-D376	114012	Dualchi	Nuoro		40.22939	8.89734
-D395	116005	Elini	Ogliastra		39.89953	9.53487
-D399	118014	Elmas	Cagliari		39.26881	9.05014
-M292	112021	Erula	Sassari		40.79226	8.94405
-D430	118015	Escalaplano	Cagliari		39.62576	9.35352
-D431	118016	Escolca	Cagliari		39.69848	9.12176
-D441	112022	Esporlatu	Sassari		40.38535	8.99038
-D443	118017	Esterzili	Cagliari		39.77939	9.28380
-D637	112023	Florinas	Sassari		40.64859	8.66594
-D639	119006	Fluminimaggiore	Sulcis Iglesiente		39.43914	8.49598
-D640	115022	Flussio	Oristano		40.26708	8.54161
-D665	114013	Fonni	Nuoro		40.11941	9.25378
-D695	115023	Fordongianus	Oristano		39.99436	8.81016
-D827	117004	Furtei	Medio Campidano		39.56245	8.94788
-D842	114014	Gadoni	Nuoro		39.91397	9.18550
-D859	116006	Gairo	Ogliastra		39.84724	9.50624
-D888	114015	Galtellì	Nuoro		40.38253	9.61090
-D947	114016	Gavoi	Nuoro		40.16159	9.19477
-D968	118018	Genoni	Cagliari		39.79354	9.00800
-D970	117005	Genuri	Medio Campidano		39.74325	8.92407
-D982	118019	Gergei	Cagliari		39.70020	9.10034
-D994	118020	Gesico	Cagliari		39.61505	9.10643
-D997	117006	Gesturi	Medio Campidano		39.73222	9.02023
-E004	115024	Ghilarza	Oristano		40.12003	8.83586
-E019	112024	Giave	Sassari		40.45187	8.75157
-E022	119007	Giba	Sulcis Iglesiente		39.07134	8.63580
-E049	116007	Girasole	Ogliastra		39.95216	9.66050
-M274	113011	Golfo Aranci	Gallura Nord-Est Sardegna		41.00042	9.60742
-E084	118021	Goni	Cagliari		39.57894	9.28514
-E086	119008	Gonnesa	Sulcis Iglesiente		39.26521	8.47040
-E087	115025	Gonnoscodina	Oristano		39.69962	8.83598
-E085	117007	Gonnosfanadiga	Medio Campidano		39.49428	8.66197
-D585	115026	Gonnosnò	Oristano		39.76008	8.87388
-E088	115027	Gonnostramatza	Oristano		39.68309	8.83278
-E234	118022	Guamaggiore	Cagliari		39.56839	9.07424
-E252	118023	Guasila	Cagliari		39.56007	9.04421
-E270	117008	Guspini	Medio Campidano		39.53955	8.63501
-E281	119009	Iglesias	Sulcis Iglesiente		39.30909	8.53738
-E283	116008	Ilbono	Ogliastra		39.89257	9.54568
-E285	112025	Illorai	Sassari		40.35234	9.00175
-E323	114017	Irgoli	Nuoro		40.41002	9.63137
-E336	118024	Isili	Cagliari		39.73923	9.11146
-E376	112026	Ittireddu	Sassari		40.54398	8.90118
-E377	112027	Ittiri	Sassari		40.59125	8.56978
-E387	116009	Jerzu	Ogliastra		39.79289	9.51782
+C272	112016	Castelsardo	Sassari	sdc	40.91255	8.71452
+M288	118008	Castiadas	Cagliari	sro	39.27848	9.52360
+C600	112017	Cheremule	Sassari	src	40.50570	8.72410
+C613	112018	Chiaramonti	Sassari	src	40.74864	8.81719
+C818	112019	Codrongianos	Sassari	src	40.65598	8.68149
+C882	117003	Collinas	Medio Campidano	sro	39.64059	8.83957
+D100	112020	Cossoine	Sassari	src	40.43055	8.71571
+D200	115020	Cuglieri	Oristano	src	40.18814	8.56686
+D214	115021	Curcuris	Oristano	sro	39.74625	8.83155
+D259	118009	Decimomannu	Cagliari	sro	39.31045	8.96991
+D260	118010	Decimoputzu	Cagliari	sro	39.33508	8.91438
+D287	114010	Desulo	Nuoro	sro	40.00849	9.22612
+D323	118011	Dolianova	Cagliari	sro	39.37791	9.17697
+D333	118012	Domus de Maria	Cagliari	sro	38.94453	8.86257
+D334	119005	Domusnovas	Sulcis Iglesiente	sro	39.32404	8.64921
+D344	118013	Donori	Cagliari	sro	39.43186	9.12591
+D345	114011	Dorgali	Nuoro	nuorese	40.29183	9.58956
+D376	114012	Dualchi	Nuoro	src	40.22939	8.89734
+D395	116005	Elini	Ogliastra	sro	39.89953	9.53487
+D399	118014	Elmas	Cagliari	sro	39.26881	9.05014
+M292	112021	Erula	Sassari	sdn	40.79226	8.94405
+D430	118015	Escalaplano	Cagliari	sro	39.62576	9.35352
+D431	118016	Escolca	Cagliari	sro	39.69848	9.12176
+D441	112022	Esporlatu	Sassari	src	40.38535	8.99038
+D443	118017	Esterzili	Cagliari	sro	39.77939	9.28380
+D637	112023	Florinas	Sassari	src	40.64859	8.66594
+D639	119006	Fluminimaggiore	Sulcis Iglesiente	sro	39.43914	8.49598
+D640	115022	Flussio	Oristano	src	40.26708	8.54161
+D665	114013	Fonni	Nuoro	nuorese	40.11941	9.25378
+D695	115023	Fordongianus	Oristano	sro	39.99436	8.81016
+D827	117004	Furtei	Medio Campidano	sro	39.56245	8.94788
+D842	114014	Gadoni	Nuoro	sro	39.91397	9.18550
+D859	116006	Gairo	Ogliastra	sro	39.84724	9.50624
+D888	114015	Galtellì	Nuoro	nuorese	40.38253	9.61090
+D947	114016	Gavoi	Nuoro	nuorese	40.16159	9.19477
+D968	118018	Genoni	Cagliari	sro	39.79354	9.00800
+D970	117005	Genuri	Medio Campidano	sro	39.74325	8.92407
+D982	118019	Gergei	Cagliari	sro	39.70020	9.10034
+D994	118020	Gesico	Cagliari	sro	39.61505	9.10643
+D997	117006	Gesturi	Medio Campidano	sro	39.73222	9.02023
+E004	115024	Ghilarza	Oristano	src	40.12003	8.83586
+E019	112024	Giave	Sassari	src	40.45187	8.75157
+E022	119007	Giba	Sulcis Iglesiente	sro	39.07134	8.63580
+E049	116007	Girasole	Ogliastra	sro	39.95216	9.66050
+M274	113011	Golfo Aranci	Gallura Nord-Est Sardegna	src	41.00042	9.60742
+E084	118021	Goni	Cagliari	sro	39.57894	9.28514
+E086	119008	Gonnesa	Sulcis Iglesiente	sro	39.26521	8.47040
+E087	115025	Gonnoscodina	Oristano	sro	39.69962	8.83598
+E085	117007	Gonnosfanadiga	Medio Campidano	sro	39.49428	8.66197
+D585	115026	Gonnosnò	Oristano	sro	39.76008	8.87388
+E088	115027	Gonnostramatza	Oristano	sro	39.68309	8.83278
+E234	118022	Guamaggiore	Cagliari	sro	39.56839	9.07424
+E252	118023	Guasila	Cagliari	sro	39.56007	9.04421
+E270	117008	Guspini	Medio Campidano	sro	39.53955	8.63501
+E281	119009	Iglesias	Sulcis Iglesiente	sro	39.30909	8.53738
+E283	116008	Ilbono	Ogliastra	sro	39.89257	9.54568
+E285	112025	Illorai	Sassari	src	40.35234	9.00175
+E323	114017	Irgoli	Nuoro	nuorese	40.41002	9.63137
+E336	118024	Isili	Cagliari	sro	39.73923	9.11146
+E376	112026	Ittireddu	Sassari	src	40.54398	8.90118
+E377	112027	Ittiri	Sassari	src	40.59125	8.56978
+E387	116009	Jerzu	Ogliastra	sro	39.79289	9.51782
 E425	113012	La Maddalena	Gallura Nord-Est Sardegna	sdn	41.21840	9.41451
-E400	115028	Laconi	Oristano		39.85287	9.05113
-E401	112028	Laerru	Sassari		40.81705	8.83650
-E441	116010	Lanusei	Ogliastra		39.87923	9.54028
-E464	117009	Las Plassas	Medio Campidano		39.67979	8.98442
-E517	114018	Lei	Nuoro		40.30468	8.91821
-E644	116011	Loceri	Ogliastra		39.85745	9.58424
-E646	114019	Loculi	Nuoro		40.40693	9.61081
-E649	114021	Lodine	Nuoro		40.14981	9.21927
-E647	114020	Lodè	Nuoro		40.59081	9.54142
-M275	113013	Loiri Porto San Paolo	Gallura Nord-Est Sardegna		40.84326	9.49801
-E700	116012	Lotzorai	Ogliastra		39.96942	9.66352
-E736	114022	Lula	Nuoro		40.47058	9.48680
-E742	117010	Lunamatrona	Medio Campidano		39.64933	8.89968
-E747	113014	Luogosanto	Gallura Nord-Est Sardegna		41.04919	9.20565
-E752	113015	Luras	Gallura Nord-Est Sardegna		40.93644	9.17481
+E400	115028	Laconi	Oristano	sro	39.85287	9.05113
+E401	112028	Laerru	Sassari	src	40.81705	8.83650
+E441	116010	Lanusei	Ogliastra	sro	39.87923	9.54028
+E464	117009	Las Plassas	Medio Campidano	sro	39.67979	8.98442
+E517	114018	Lei	Nuoro	src	40.30468	8.91821
+E644	116011	Loceri	Ogliastra	sro	39.85745	9.58424
+E646	114019	Loculi	Nuoro	nuorese	40.40693	9.61081
+E649	114021	Lodine	Nuoro	nuorese	40.14981	9.21927
+E647	114020	Lodè	Nuoro	nuorese	40.59081	9.54142
+M275	113013	Loiri Porto San Paolo	Gallura Nord-Est Sardegna	sdn	40.84326	9.49801
+E700	116012	Lotzorai	Ogliastra	sro	39.96942	9.66352
+E736	114022	Lula	Nuoro	nuorese	40.47058	9.48680
+E742	117010	Lunamatrona	Medio Campidano	sro	39.64933	8.89968
+E747	113014	Luogosanto	Gallura Nord-Est Sardegna	sdn	41.04919	9.20565
+E752	113015	Luras	Gallura Nord-Est Sardegna	src	40.93644	9.17481
 E788	114023	Macomer	Nuoro	src	40.26234	8.76727
-E825	115029	Magomadas	Oristano		40.26509	8.52033
-E874	114024	Mamoiada	Nuoro		40.21513	9.28177
-E877	118025	Mandas	Cagliari		39.65516	9.12960
-E902	112029	Mara	Sassari		40.41020	8.63668
-E903	118026	Maracalagonis	Cagliari		39.28574	9.22878
-E972	115030	Marrubiu	Oristano		39.75124	8.63770
-E992	112030	Martis	Sassari		40.77804	8.80887
-M270	119010	Masainas	Sulcis Iglesiente		39.05010	8.62919
-F050	115031	Masullas	Oristano		39.70041	8.78366
-F073	114025	Meana Sardo	Nuoro		39.94528	9.07272
-F208	115032	Milis	Oristano		40.05091	8.63695
-F261	115033	Modolo	Oristano		40.27455	8.52920
-F270	115034	Mogorella	Oristano		39.86446	8.85913
-F272	115035	Mogoro	Oristano		39.68411	8.77641
-F333	118027	Monastir	Cagliari		39.38389	9.04480
-F383	118028	Monserrato	Cagliari		39.25966	9.13845
-F542	112031	Monteleone Rocca Doria	Sassari		40.47188	8.56084
-F667	113016	Monti	Gallura Nord-Est Sardegna		40.80607	9.32383
-F698	115036	Montresta	Oristano		40.37472	8.49951
-F721	112032	Mores	Sassari		40.54721	8.83269
-F727	115037	Morgongiori	Oristano		39.74633	8.77041
-F808	118029	Muravera	Cagliari		39.41970	9.57463
-F818	112033	Muros	Sassari		40.67905	8.61784
-F822	119011	Musei	Sulcis Iglesiente		39.30207	8.66898
-F840	115038	Narbolia	Oristano		40.04793	8.57565
-F841	119012	Narcao	Sulcis Iglesiente		39.16784	8.67526
-F867	115039	Neoneli	Oristano		40.06612	8.94723
-F933	114026	Noragugume	Nuoro		40.22440	8.92115
-F934	115040	Norbello	Oristano		40.13496	8.83157
-F975	112034	Nughedu San Nicolò	Sassari		40.55716	9.02118
-F974	115041	Nughedu Santa Vittoria	Oristano		40.10136	8.95249
-F976	112035	Nule	Sassari		40.46226	9.19083
-F977	112036	Nulvi	Sassari		40.78460	8.74361
+E825	115029	Magomadas	Oristano	src	40.26509	8.52033
+E874	114024	Mamoiada	Nuoro	nuorese	40.21513	9.28177
+E877	118025	Mandas	Cagliari	sro	39.65516	9.12960
+E902	112029	Mara	Sassari	src	40.41020	8.63668
+E903	118026	Maracalagonis	Cagliari	sro	39.28574	9.22878
+E972	115030	Marrubiu	Oristano	sro	39.75124	8.63770
+E992	112030	Martis	Sassari	src	40.77804	8.80887
+M270	119010	Masainas	Sulcis Iglesiente	sro	39.05010	8.62919
+F050	115031	Masullas	Oristano	sro	39.70041	8.78366
+F073	114025	Meana Sardo	Nuoro	sro	39.94528	9.07272
+F208	115032	Milis	Oristano	sro	40.05091	8.63695
+F261	115033	Modolo	Oristano	src	40.27455	8.52920
+F270	115034	Mogorella	Oristano	sro	39.86446	8.85913
+F272	115035	Mogoro	Oristano	sro	39.68411	8.77641
+F333	118027	Monastir	Cagliari	sro	39.38389	9.04480
+F383	118028	Monserrato	Cagliari	sro	39.25966	9.13845
+F542	112031	Monteleone Rocca Doria	Sassari	src	40.47188	8.56084
+F667	113016	Monti	Gallura Nord-Est Sardegna	src	40.80607	9.32383
+F698	115036	Montresta	Oristano	src	40.37472	8.49951
+F721	112032	Mores	Sassari	src	40.54721	8.83269
+F727	115037	Morgongiori	Oristano	sro	39.74633	8.77041
+F808	118029	Muravera	Cagliari	sro	39.41970	9.57463
+F818	112033	Muros	Sassari	src	40.67905	8.61784
+F822	119011	Musei	Sulcis Iglesiente	sro	39.30207	8.66898
+F840	115038	Narbolia	Oristano	sro	40.04793	8.57565
+F841	119012	Narcao	Sulcis Iglesiente	sro	39.16784	8.67526
+F867	115039	Neoneli	Oristano	sro	40.06612	8.94723
+F933	114026	Noragugume	Nuoro	src	40.22440	8.92115
+F934	115040	Norbello	Oristano	src	40.13496	8.83157
+F975	112034	Nughedu San Nicolò	Sassari	src	40.55716	9.02118
+F974	115041	Nughedu Santa Vittoria	Oristano	src	40.10136	8.95249
+F976	112035	Nule	Sassari	src	40.46226	9.19083
+F977	112036	Nulvi	Sassari	src	40.78460	8.74361
 F979	114027	Nuoro	Nuoro	nuorese	40.31989	9.31158
-F980	115042	Nurachi	Oristano		39.97453	8.53965
-F981	118030	Nuragus	Cagliari		39.77770	9.03725
-F982	118031	Nurallao	Cagliari		39.79027	9.07957
-F983	118032	Nuraminis	Cagliari		39.44287	9.01325
-F985	115043	Nureci	Oristano		39.82329	8.97484
-F986	118033	Nurri	Cagliari		39.71190	9.22885
-F991	119013	Nuxis	Sulcis Iglesiente		39.15510	8.74298
-G015	113017	Olbia	Gallura Nord-Est Sardegna		40.92525	9.49887
-G031	114028	Oliena	Nuoro		40.27490	9.40384
-G043	115044	Ollastra	Oristano		39.95059	8.73505
-G044	114029	Ollolai	Nuoro		40.16795	9.17799
-G046	112037	Olmedo	Sassari		40.65104	8.37988
-G058	114030	Olzai	Nuoro		40.18288	9.14754
-G064	114031	Onanì	Nuoro		40.48630	9.44605
-G070	114032	Onifai	Nuoro		40.40696	9.65137
-G071	114033	Oniferi	Nuoro		40.27184	9.16985
-G084	114034	Orani	Nuoro		40.25004	9.18073
+F980	115042	Nurachi	Oristano	sro	39.97453	8.53965
+F981	118030	Nuragus	Cagliari	sro	39.77770	9.03725
+F982	118031	Nurallao	Cagliari	sro	39.79027	9.07957
+F983	118032	Nuraminis	Cagliari	sro	39.44287	9.01325
+F985	115043	Nureci	Oristano	sro	39.82329	8.97484
+F986	118033	Nurri	Cagliari	sro	39.71190	9.22885
+F991	119013	Nuxis	Sulcis Iglesiente	sro	39.15510	8.74298
+G015	113017	Olbia	Gallura Nord-Est Sardegna	src	40.92525	9.49887
+G031	114028	Oliena	Nuoro	nuorese	40.27490	9.40384
+G043	115044	Ollastra	Oristano	sro	39.95059	8.73505
+G044	114029	Ollolai	Nuoro	nuorese	40.16795	9.17799
+G046	112037	Olmedo	Sassari	src	40.65104	8.37988
+G058	114030	Olzai	Nuoro	nuorese	40.18288	9.14754
+G064	114031	Onanì	Nuoro	nuorese	40.48630	9.44605
+G070	114032	Onifai	Nuoro	nuorese	40.40696	9.65137
+G071	114033	Oniferi	Nuoro	nuorese	40.27184	9.16985
+G084	114034	Orani	Nuoro	nuorese	40.25004	9.18073
 G097	114035	Orgosolo	Nuoro	nuorese	40.20340	9.35532
 G113	115045	Oristano	Oristano	sro	39.89952	8.59309
-G119	114036	Orosei	Nuoro		40.37824	9.69253
-G120	114037	Orotelli	Nuoro		40.30403	9.11051
-G122	118034	Orroli	Cagliari		39.69235	9.24994
-G133	118035	Ortacesus	Cagliari		39.53908	9.08693
-G146	114038	Ortueri	Nuoro		40.03579	8.98593
+G119	114036	Orosei	Nuoro	nuorese	40.37824	9.69253
+G120	114037	Orotelli	Nuoro	nuorese	40.30403	9.11051
+G122	118034	Orroli	Cagliari	sro	39.69235	9.24994
+G133	118035	Ortacesus	Cagliari	sro	39.53908	9.08693
+G146	114038	Ortueri	Nuoro	sro	40.03579	8.98593
 G147	114039	Orune	Nuoro	nuorese	40.40821	9.36903
-G153	113018	Oschiri	Gallura Nord-Est Sardegna		40.71994	9.10072
-G154	114040	Osidda	Nuoro		40.52384	9.21784
-G156	112038	Osilo	Sassari		40.74444	8.67079
-G158	116013	Osini	Ogliastra		39.82300	9.49623
-G178	112039	Ossi	Sassari		40.67474	8.59219
-G191	114041	Ottana	Nuoro		40.23417	9.04477
-G201	114042	Ovodda	Nuoro		40.09536	9.16138
+G153	113018	Oschiri	Gallura Nord-Est Sardegna	src	40.71994	9.10072
+G154	114040	Osidda	Nuoro	nuorese	40.52384	9.21784
+G156	112038	Osilo	Sassari	src	40.74444	8.67079
+G158	116013	Osini	Ogliastra	sro	39.82300	9.49623
+G178	112039	Ossi	Sassari	src	40.67474	8.59219
+G191	114041	Ottana	Nuoro	nuorese	40.23417	9.04477
+G201	114042	Ovodda	Nuoro	nuorese	40.09536	9.16138
 G203	112040	Ozieri	Sassari	src	40.58658	9.00343
-G207	117011	Pabillonis	Medio Campidano		39.59233	8.72137
-G225	112041	Padria	Sassari		40.39592	8.62993
-M301	113019	Padru	Gallura Nord-Est Sardegna		40.76626	9.52092
-G258	113020	Palau	Gallura Nord-Est Sardegna		41.18006	9.38038
-G286	115046	Palmas Arborea	Oristano		39.87669	8.64398
-G376	112042	Pattada	Sassari		40.58216	9.11071
-G379	115047	Pau	Oristano		39.79151	8.80181
-G382	117012	Pauli Arbarei	Medio Campidano		39.66184	8.92220
-G384	115048	Paulilatino	Oristano		40.08470	8.76449
-G445	116014	Perdasdefogu	Ogliastra		39.67828	9.44176
-G446	119014	Perdaxius	Sulcis Iglesiente		39.16029	8.61117
-G450	112043	Perfugas	Sassari		40.83233	8.88354
-G669	118036	Pimentel	Cagliari		39.48652	9.06526
-M291	119015	Piscinas	Sulcis Iglesiente		39.07427	8.66635
-G740	112044	Ploaghe	Sassari		40.66364	8.74516
-G817	115049	Pompu	Oristano		39.72513	8.79641
+G207	117011	Pabillonis	Medio Campidano	sro	39.59233	8.72137
+G225	112041	Padria	Sassari	src	40.39592	8.62993
+M301	113019	Padru	Gallura Nord-Est Sardegna	src	40.76626	9.52092
+G258	113020	Palau	Gallura Nord-Est Sardegna	sdn	41.18006	9.38038
+G286	115046	Palmas Arborea	Oristano	sro	39.87669	8.64398
+G376	112042	Pattada	Sassari	src	40.58216	9.11071
+G379	115047	Pau	Oristano	sro	39.79151	8.80181
+G382	117012	Pauli Arbarei	Medio Campidano	sro	39.66184	8.92220
+G384	115048	Paulilatino	Oristano	src	40.08470	8.76449
+G445	116014	Perdasdefogu	Ogliastra	sro	39.67828	9.44176
+G446	119014	Perdaxius	Sulcis Iglesiente	sro	39.16029	8.61117
+G450	112043	Perfugas	Sassari	src	40.83233	8.88354
+G669	118036	Pimentel	Cagliari	sro	39.48652	9.06526
+M291	119015	Piscinas	Sulcis Iglesiente	sro	39.07427	8.66635
+G740	112044	Ploaghe	Sassari	src	40.66364	8.74516
+G817	115049	Pompu	Oristano	sro	39.72513	8.79641
 G924	112045	Porto Torres	Sassari	sdc	40.83174	8.40991
-G922	119016	Portoscuso	Sulcis Iglesiente		39.20797	8.38025
-G929	114043	Posada	Nuoro		40.63179	9.71936
-G962	112046	Pozzomaggiore	Sassari		40.39766	8.65948
-H088	118037	Pula	Cagliari		39.00700	9.00257
-H095	112047	Putifigari	Sassari		40.56146	8.46081
-H118	118038	Quartu Sant'Elena	Cagliari		39.22394	9.25581
-H119	118039	Quartucciu	Cagliari		39.25233	9.17746
-H301	115050	Riola Sardo	Oristano		39.99355	8.54117
-H507	112048	Romana	Sassari		40.48440	8.58572
-F271	115051	Ruinas	Oristano		39.90626	8.89710
-H659	118040	Sadali	Cagliari		39.81752	9.27573
-H661	115052	Sagama	Oristano		40.26101	8.57866
-H738	117013	Samassi	Medio Campidano		39.48208	8.90538
-H739	118041	Samatzai	Cagliari		39.48272	9.03481
-H756	115053	Samugheo	Oristano		39.94692	8.94158
-H766	118042	San Basilio	Cagliari		39.53779	9.19750
-H856	117014	San Gavino Monreale	Medio Campidano		39.55040	8.79097
-G287	119017	San Giovanni Suergiu	Sulcis Iglesiente		39.11353	8.52083
-A368	115054	San Nicolò d'Arcidano	Oristano		39.68379	8.64543
-G383	118043	San Nicolò Gerrei	Cagliari		39.49780	9.30776
-I166	118044	San Sperate	Cagliari		39.35736	9.00816
-I329	113021	San Teodoro	Gallura Nord-Est Sardegna		40.77362	9.66900
-I384	115055	San Vero Milis	Oristano		40.01387	8.59839
-I402	118045	San Vito	Cagliari		39.44142	9.54065
-H974	117015	Sanluri	Medio Campidano		39.56177	8.89969
-I271	118046	Sant'Andrea Frius	Cagliari		39.47801	9.16971
-M209	119019	Sant'Anna Arresi	Sulcis Iglesiente		39.00604	8.64233
-I294	119020	Sant'Antioco	Sulcis Iglesiente		39.06208	8.45474
-M276	113023	Sant'Antonio di Gallura	Gallura Nord-Est Sardegna		40.99142	9.30151
-I205	115056	Santa Giusta	Oristano		39.88056	8.60926
-M284	112049	Santa Maria Coghinas	Sassari		40.90447	8.86471
-I312	113022	Santa Teresa Gallura	Gallura Nord-Est Sardegna		41.23880	9.18856
-I182	119018	Santadi	Sulcis Iglesiente		39.09363	8.71260
-I374	115057	Santu Lussurgiu	Oristano		40.14112	8.65540
-I428	117016	Sardara	Medio Campidano		39.61467	8.82089
-I443	118047	Sarroch	Cagliari		39.06556	9.00911
-I448	114044	Sarule	Nuoro		40.22801	9.16660
+G922	119016	Portoscuso	Sulcis Iglesiente	sro	39.20797	8.38025
+G929	114043	Posada	Nuoro	src	40.63179	9.71936
+G962	112046	Pozzomaggiore	Sassari	src	40.39766	8.65948
+H088	118037	Pula	Cagliari	sro	39.00700	9.00257
+H095	112047	Putifigari	Sassari	src	40.56146	8.46081
+H118	118038	Quartu Sant'Elena	Cagliari	sro	39.22394	9.25581
+H119	118039	Quartucciu	Cagliari	sro	39.25233	9.17746
+H301	115050	Riola Sardo	Oristano	sro	39.99355	8.54117
+H507	112048	Romana	Sassari	src	40.48440	8.58572
+F271	115051	Ruinas	Oristano	sro	39.90626	8.89710
+H659	118040	Sadali	Cagliari	sro	39.81752	9.27573
+H661	115052	Sagama	Oristano	src	40.26101	8.57866
+H738	117013	Samassi	Medio Campidano	sro	39.48208	8.90538
+H739	118041	Samatzai	Cagliari	sro	39.48272	9.03481
+H756	115053	Samugheo	Oristano	sro	39.94692	8.94158
+H766	118042	San Basilio	Cagliari	sro	39.53779	9.19750
+H856	117014	San Gavino Monreale	Medio Campidano	sro	39.55040	8.79097
+G287	119017	San Giovanni Suergiu	Sulcis Iglesiente	sro	39.11353	8.52083
+A368	115054	San Nicolò d'Arcidano	Oristano	sro	39.68379	8.64543
+G383	118043	San Nicolò Gerrei	Cagliari	sro	39.49780	9.30776
+I166	118044	San Sperate	Cagliari	sro	39.35736	9.00816
+I329	113021	San Teodoro	Gallura Nord-Est Sardegna	sdn	40.77362	9.66900
+I384	115055	San Vero Milis	Oristano	sro	40.01387	8.59839
+I402	118045	San Vito	Cagliari	sro	39.44142	9.54065
+H974	117015	Sanluri	Medio Campidano	sro	39.56177	8.89969
+I271	118046	Sant'Andrea Frius	Cagliari	sro	39.47801	9.16971
+M209	119019	Sant'Anna Arresi	Sulcis Iglesiente	sro	39.00604	8.64233
+I294	119020	Sant'Antioco	Sulcis Iglesiente	sro	39.06208	8.45474
+M276	113023	Sant'Antonio di Gallura	Gallura Nord-Est Sardegna	sdn	40.99142	9.30151
+I205	115056	Santa Giusta	Oristano	sro	39.88056	8.60926
+M284	112049	Santa Maria Coghinas	Sassari	sdn	40.90447	8.86471
+I312	113022	Santa Teresa Gallura	Gallura Nord-Est Sardegna	sdn	41.23880	9.18856
+I182	119018	Santadi	Sulcis Iglesiente	sro	39.09363	8.71260
+I374	115057	Santu Lussurgiu	Oristano	src	40.14112	8.65540
+I428	117016	Sardara	Medio Campidano	sro	39.61467	8.82089
+I443	118047	Sarroch	Cagliari	sro	39.06556	9.00911
+I448	114044	Sarule	Nuoro	nuorese	40.22801	9.16660
 I452	112050	Sassari	Sassari	sdc	40.73454	8.53778
-I503	115058	Scano di Montiferro	Oristano		40.21559	8.58722
-I564	115059	Sedilo	Oristano		40.17292	8.91993
-I565	112051	Sedini	Sassari		40.85257	8.81651
-I570	117017	Segariu	Medio Campidano		39.56403	8.98163
-I580	118048	Selargius	Cagliari		39.25410	9.16301
-I582	118049	Selegas	Cagliari		39.56780	9.10348
-I598	112052	Semestene	Sassari		40.39834	8.72563
-I605	115060	Seneghe	Oristano		40.08128	8.61354
-I609	115061	Senis	Oristano		39.82314	8.93911
-I613	115062	Sennariolo	Oristano		40.21200	8.55552
-I614	112053	Sennori	Sassari		40.79151	8.59913
-I615	118050	Senorbì	Cagliari		39.53354	9.13134
-I624	118051	Serdiana	Cagliari		39.37464	9.15864
-I647	117018	Serramanna	Medio Campidano		39.42336	8.92243
-I667	117019	Serrenti	Medio Campidano		39.49285	8.97644
-I668	118052	Serri	Cagliari		39.70152	9.14492
-I695	118053	Sestu	Cagliari		39.29842	9.09243
-I699	118054	Settimo San Pietro	Cagliari		39.29109	9.18558
-I705	117020	Setzu	Medio Campidano		39.72278	8.93942
-I706	116023	Seui	Ogliastra		39.84032	9.32189
-I707	114045	Seulo	Nuoro		39.87078	9.23470
-I717	115063	Siamaggiore	Oristano		39.94964	8.63467
-I718	115064	Siamanna	Oristano		39.91995	8.76150
-I721	115065	Siapiccia	Oristano		39.92765	8.76270
-I724	117021	Siddi	Medio Campidano		39.67251	8.88814
-I730	114046	Silanus	Nuoro		40.28710	8.89162
-I732	112054	Siligo	Sassari		40.57544	8.72767
-I734	118056	Siliqua	Cagliari		39.30103	8.80583
-I735	118057	Silius	Cagliari		39.51694	9.29360
-I742	115066	Simala	Oristano		39.72099	8.82806
-I743	115067	Simaxis	Oristano		39.92997	8.68983
-I748	114047	Sindia	Nuoro		40.29524	8.65715
-I749	115068	Sini	Oristano		39.75352	8.90485
-I751	114048	Siniscola	Nuoro		40.57642	9.69676
-I752	118058	Sinnai	Cagliari		39.30302	9.20282
-I757	115069	Siris	Oristano		39.71225	8.77506
-I765	118059	Siurgus Donigala	Cagliari		39.59960	9.18746
-I778	115070	Soddì	Oristano		40.12992	8.87800
-I791	115071	Solarussa	Oristano		39.95500	8.67392
-I797	118060	Soleminis	Cagliari		39.34769	9.18185
-I851	114049	Sorgono	Nuoro		40.02874	9.10586
-I861	115072	Sorradile	Oristano		40.10635	8.93238
+I503	115058	Scano di Montiferro	Oristano	src	40.21559	8.58722
+I564	115059	Sedilo	Oristano	src	40.17292	8.91993
+I565	112051	Sedini	Sassari	sdc	40.85257	8.81651
+I570	117017	Segariu	Medio Campidano	sro	39.56403	8.98163
+I580	118048	Selargius	Cagliari	sro	39.25410	9.16301
+I582	118049	Selegas	Cagliari	sro	39.56780	9.10348
+I598	112052	Semestene	Sassari	src	40.39834	8.72563
+I605	115060	Seneghe	Oristano	sro	40.08128	8.61354
+I609	115061	Senis	Oristano	sro	39.82314	8.93911
+I613	115062	Sennariolo	Oristano	src	40.21200	8.55552
+I614	112053	Sennori	Sassari	src	40.79151	8.59913
+I615	118050	Senorbì	Cagliari	sro	39.53354	9.13134
+I624	118051	Serdiana	Cagliari	sro	39.37464	9.15864
+I647	117018	Serramanna	Medio Campidano	sro	39.42336	8.92243
+I667	117019	Serrenti	Medio Campidano	sro	39.49285	8.97644
+I668	118052	Serri	Cagliari	sro	39.70152	9.14492
+I695	118053	Sestu	Cagliari	sro	39.29842	9.09243
+I699	118054	Settimo San Pietro	Cagliari	sro	39.29109	9.18558
+I705	117020	Setzu	Medio Campidano	sro	39.72278	8.93942
+I706	116023	Seui	Ogliastra	sro	39.84032	9.32189
+I707	114045	Seulo	Nuoro	sro	39.87078	9.23470
+I717	115063	Siamaggiore	Oristano	sro	39.94964	8.63467
+I718	115064	Siamanna	Oristano	sro	39.91995	8.76150
+I721	115065	Siapiccia	Oristano	sro	39.92765	8.76270
+I724	117021	Siddi	Medio Campidano	sro	39.67251	8.88814
+I730	114046	Silanus	Nuoro	src	40.28710	8.89162
+I732	112054	Siligo	Sassari	src	40.57544	8.72767
+I734	118056	Siliqua	Cagliari	sro	39.30103	8.80583
+I735	118057	Silius	Cagliari	sro	39.51694	9.29360
+I742	115066	Simala	Oristano	sro	39.72099	8.82806
+I743	115067	Simaxis	Oristano	sro	39.92997	8.68983
+I748	114047	Sindia	Nuoro	src	40.29524	8.65715
+I749	115068	Sini	Oristano	sro	39.75352	8.90485
+I751	114048	Siniscola	Nuoro	nuorese	40.57642	9.69676
+I752	118058	Sinnai	Cagliari	sro	39.30302	9.20282
+I757	115069	Siris	Oristano	sro	39.71225	8.77506
+I765	118059	Siurgus Donigala	Cagliari	sro	39.59960	9.18746
+I778	115070	Soddì	Oristano	src	40.12992	8.87800
+I791	115071	Solarussa	Oristano	sro	39.95500	8.67392
+I797	118060	Soleminis	Cagliari	sro	39.34769	9.18185
+I851	114049	Sorgono	Nuoro	sro	40.02874	9.10586
+I861	115072	Sorradile	Oristano	src	40.10635	8.93238
 I863	112055	Sorso	Sassari	sdc	40.79726	8.57436
-M290	112056	Stintino	Sassari		40.96166	8.20938
-I995	118061	Suelli	Cagliari		39.56244	9.13242
-L006	115073	Suni	Oristano		40.28097	8.54987
-L023	115074	Tadasuni	Oristano		40.11031	8.88316
-L036	116015	Talana	Ogliastra		40.04103	9.49543
-L088	113024	Telti	Gallura Nord-Est Sardegna		40.87632	9.35334
+M290	112056	Stintino	Sassari	sdc	40.96166	8.20938
+I995	118061	Suelli	Cagliari	sro	39.56244	9.13242
+L006	115073	Suni	Oristano	src	40.28097	8.54987
+L023	115074	Tadasuni	Oristano	src	40.11031	8.88316
+L036	116015	Talana	Ogliastra	sro	40.04103	9.49543
+L088	113024	Telti	Gallura Nord-Est Sardegna	sdn	40.87632	9.35334
 L093	113025	Tempio Pausania	Gallura Nord-Est Sardegna	sdn	40.90063	9.10456
-M282	112057	Tergu	Sassari		40.86369	8.71173
-L122	115075	Terralba	Oristano		39.72053	8.63510
-L140	116016	Tertenia	Ogliastra		39.69509	9.57864
-L153	114050	Teti	Nuoro		40.09575	9.12007
-L154	119024	Teulada	Sulcis Iglesiente		38.96653	8.77150
-L158	112058	Thiesi	Sassari		40.52404	8.72035
-L160	114051	Tiana	Nuoro		40.06754	9.14827
-L172	115076	Tinnura	Oristano		40.26856	8.54753
-L180	112059	Tissi	Sassari		40.67823	8.56110
-L202	114052	Tonara	Nuoro		40.02437	9.17125
-L231	114053	Torpè	Nuoro		40.62834	9.67983
-L235	112060	Torralba	Sassari		40.51365	8.76468
-A355	116017	Tortolì	Ogliastra		39.93074	9.68242
-L321	115077	Tramatza	Oristano		40.00292	8.64944
-L337	119021	Tratalias	Sulcis Iglesiente		39.10353	8.57866
-L393	115078	Tresnuraghes	Oristano		40.25422	8.52243
-L423	116018	Triei	Ogliastra		40.03501	9.63995
-L428	113026	Trinità d'Agultu e Vignola	Gallura Nord-Est Sardegna		40.98582	8.91428
-L463	117022	Tuili	Medio Campidano		39.71477	8.96020
-L464	112061	Tula	Sassari		40.73204	8.98403
-L473	117023	Turri	Medio Campidano		39.70479	8.91677
-L489	116019	Ulassai	Ogliastra		39.81167	9.49945
-L488	115079	Ulà Tirso	Oristano		40.04569	8.90327
-L496	115080	Uras	Oristano		39.69799	8.70143
-L503	112062	Uri	Sassari		40.63635	8.48992
-L506	116020	Urzulei	Ogliastra		40.09101	9.50769
-L508	115081	Usellus	Oristano		39.80840	8.85169
-L509	112063	Usini	Sassari		40.66418	8.53901
-L512	118063	Ussana	Cagliari		39.39374	9.07506
-L513	117024	Ussaramanna	Medio Campidano		39.69250	8.90850
-L514	116021	Ussassai	Ogliastra		39.80998	9.39511
-L521	118064	Uta	Cagliari		39.28899	8.95912
-L604	112064	Valledoria	Sassari		40.92868	8.82370
-L613	118065	Vallermosa	Cagliari		39.36403	8.79611
-M259	112065	Viddalba	Sassari		40.91717	8.89478
-I118	118066	Villa San Pietro	Cagliari		39.03261	8.99707
-I298	115082	Villa Sant'Antonio	Oristano		39.85913	8.90200
-A609	115083	Villa Verde	Oristano		39.79546	8.82094
-L924	117025	Villacidro	Medio Campidano		39.45727	8.74110
-L953	116022	Villagrande Strisaili	Ogliastra		39.96111	9.50647
-L966	117026	Villamar	Medio Campidano		39.61885	8.95889
-L968	119022	Villamassargia	Sulcis Iglesiente		39.27476	8.64130
-L989	112066	Villanova Monteleone	Sassari		40.50285	8.47097
-L991	115084	Villanova Truschedu	Oristano		39.98855	8.75151
-L992	118067	Villanova Tulo	Cagliari		39.78048	9.21326
-L986	117027	Villanovaforru	Medio Campidano		39.63232	8.86952
-L987	117028	Villanovafranca	Medio Campidano		39.64443	9.00262
-M278	119023	Villaperuccio	Sulcis Iglesiente		39.11263	8.67118
-L998	118068	Villaputzu	Cagliari		39.44058	9.57564
-M016	118069	Villasalto	Cagliari		39.49308	9.39053
-B738	118070	Villasimius	Cagliari		39.14759	9.51751
-M025	118071	Villasor	Cagliari		39.38123	8.94273
-M026	118072	Villaspeciosa	Cagliari		39.31142	8.92582
-M030	115085	Villaurbana	Oristano		39.88505	8.77833
-M153	115086	Zeddiani	Oristano		39.98898	8.59580
-M168	115087	Zerfaliu	Oristano		39.96089	8.70972
+M282	112057	Tergu	Sassari	sdc	40.86369	8.71173
+L122	115075	Terralba	Oristano	sro	39.72053	8.63510
+L140	116016	Tertenia	Ogliastra	sro	39.69509	9.57864
+L153	114050	Teti	Nuoro	src	40.09575	9.12007
+L154	119024	Teulada	Sulcis Iglesiente	sro	38.96653	8.77150
+L158	112058	Thiesi	Sassari	src	40.52404	8.72035
+L160	114051	Tiana	Nuoro	sro	40.06754	9.14827
+L172	115076	Tinnura	Oristano	src	40.26856	8.54753
+L180	112059	Tissi	Sassari	src	40.67823	8.56110
+L202	114052	Tonara	Nuoro	sro	40.02437	9.17125
+L231	114053	Torpè	Nuoro	src	40.62834	9.67983
+L235	112060	Torralba	Sassari	src	40.51365	8.76468
+A355	116017	Tortolì	Ogliastra	sro	39.93074	9.68242
+L321	115077	Tramatza	Oristano	sro	40.00292	8.64944
+L337	119021	Tratalias	Sulcis Iglesiente	sro	39.10353	8.57866
+L393	115078	Tresnuraghes	Oristano	src	40.25422	8.52243
+L423	116018	Triei	Ogliastra	sro	40.03501	9.63995
+L428	113026	Trinità d'Agultu e Vignola	Gallura Nord-Est Sardegna	sdn	40.98582	8.91428
+L463	117022	Tuili	Medio Campidano	sro	39.71477	8.96020
+L464	112061	Tula	Sassari	src	40.73204	8.98403
+L473	117023	Turri	Medio Campidano	sro	39.70479	8.91677
+L489	116019	Ulassai	Ogliastra	sro	39.81167	9.49945
+L488	115079	Ulà Tirso	Oristano	sro	40.04569	8.90327
+L496	115080	Uras	Oristano	sro	39.69799	8.70143
+L503	112062	Uri	Sassari	src	40.63635	8.48992
+L506	116020	Urzulei	Ogliastra	sro	40.09101	9.50769
+L508	115081	Usellus	Oristano	sro	39.80840	8.85169
+L509	112063	Usini	Sassari	src	40.66418	8.53901
+L512	118063	Ussana	Cagliari	sro	39.39374	9.07506
+L513	117024	Ussaramanna	Medio Campidano	sro	39.69250	8.90850
+L514	116021	Ussassai	Ogliastra	sro	39.80998	9.39511
+L521	118064	Uta	Cagliari	sro	39.28899	8.95912
+L604	112064	Valledoria	Sassari	sdn	40.92868	8.82370
+L613	118065	Vallermosa	Cagliari	sro	39.36403	8.79611
+M259	112065	Viddalba	Sassari	sdn	40.91717	8.89478
+I118	118066	Villa San Pietro	Cagliari	sro	39.03261	8.99707
+I298	115082	Villa Sant'Antonio	Oristano	sro	39.85913	8.90200
+A609	115083	Villa Verde	Oristano	sro	39.79546	8.82094
+L924	117025	Villacidro	Medio Campidano	sro	39.45727	8.74110
+L953	116022	Villagrande Strisaili	Ogliastra	sro	39.96111	9.50647
+L966	117026	Villamar	Medio Campidano	sro	39.61885	8.95889
+L968	119022	Villamassargia	Sulcis Iglesiente	sro	39.27476	8.64130
+L989	112066	Villanova Monteleone	Sassari	src	40.50285	8.47097
+L991	115084	Villanova Truschedu	Oristano	sro	39.98855	8.75151
+L992	118067	Villanova Tulo	Cagliari	sro	39.78048	9.21326
+L986	117027	Villanovaforru	Medio Campidano	sro	39.63232	8.86952
+L987	117028	Villanovafranca	Medio Campidano	sro	39.64443	9.00262
+M278	119023	Villaperuccio	Sulcis Iglesiente	sro	39.11263	8.67118
+L998	118068	Villaputzu	Cagliari	sro	39.44058	9.57564
+M016	118069	Villasalto	Cagliari	sro	39.49308	9.39053
+B738	118070	Villasimius	Cagliari	sro	39.14759	9.51751
+M025	118071	Villasor	Cagliari	sro	39.38123	8.94273
+M026	118072	Villaspeciosa	Cagliari	sro	39.31142	8.92582
+M030	115085	Villaurbana	Oristano	sro	39.88505	8.77833
+M153	115086	Zeddiani	Oristano	sro	39.98898	8.59580
+M168	115087	Zerfaliu	Oristano	sro	39.96089	8.70972

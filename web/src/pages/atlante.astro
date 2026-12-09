@@ -1,6 +1,6 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Atlante = dove si dice. Mockup approvato: docs/Da fare/2026-12-08-atlante-per-lingua/mockup/.
+// Atlante = dove si dice. Mockup approvato: docs/Da fare/2026-12-09-atlante-paesi-di-riferimento/mockup/.
 // I dati arrivano dal server nel browser (GET /api/v1/archive, /api/v1/comuni e /api/v1/phrases); il codice è in lib/atlante.ts.
 import Base from '../layouts/Base.astro';
 import '../styles/consulta.css';
@@ -9,7 +9,7 @@ import '../styles/consulta.css';
   <div class="wrap atl">
     <div class="ey">Atlante · dove si dice</div>
     <h1>Le parole, paese per paese</h1>
-    <p class="sotto sempre">Le zone colorate sono le lingue: toccane una per le sue parole e i suoi modi di dire. Quando una parola ha il suo paese, il paese compare sulla mappa come punto.</p>
+    <p class="sotto sempre">Le zone colorate sono le lingue: toccane una per le sue parole e i suoi modi di dire. I punti sono i paesi che hanno parole: un punto dice dove una parola è stata raccolta, non che la lingua si parli solo lì.</p>
     <p class="nota-fonti" id="nota-fonti" hidden></p>
     <p class="stato" id="stato" role="status">Carico…</p>
 

@@ -61,7 +61,8 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     const paese = page.getByRole('combobox', { name: /Paese/ });
     await paese.fill('Bitt');
     await page.getByRole('option', { name: /^Bitti/ }).click();
-    await expect(page.locator('input[name=lingua]:checked')).toHaveCount(0);     // nessuna deduzione
+    // Ogni comune ha la sua lingua (dalla mappa di Dch): la proposta c'è per tutti, e si cambia a mano.
+    await expect(page.getByRole('radio', { name: 'Sardo nuorese' })).toBeChecked();
     await paese.fill('Sor');
     await expect(page.getByRole('option', { name: /Sorso.*Sassarese/ })).toBeVisible();
     await page.getByRole('option', { name: /^Sorso/ }).click();

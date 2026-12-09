@@ -5,7 +5,7 @@ using System.Text;
 namespace Limbas.Application;
 
 /// <summary>
-/// Un comune della Sardegna. `Language` c'è solo per i paesi scritti accanto alla mappa nella home: per gli altri non si propone niente.
+/// Un comune della Sardegna. `Language` è la lingua del comune, per tutti i 377 (data/seed/lingua-per-comune.json, derivata dalla mappa di Dch, CC BY-SA).
 /// `Lat` e `Lon` sono il punto del centro abitato capoluogo (ISTAT, località puntuali 2021): serve alla mappa dell'Atlante.
 /// </summary>
 public record Comune(string Name, string Province, string? Language, double Lat, double Lon);

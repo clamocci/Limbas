@@ -56,16 +56,18 @@ test('atlante: mappa, elenco dei paesi, un paese con il confronto, ritorno', asy
   await page.goto('/atlante/');
   await expect(page.getByRole('group', { name: /Mappa della Sardegna/ })).toBeVisible();
   await expect(page.locator('.mappa .pt')).toHaveCount(4);
-  await expect(page.locator('.mappa .pt[data-paese="Sassari"]')).toHaveAttribute('fill', '#6E7331');
+  await expect(page.locator('.mappa .pt[data-paese="Sassari"]')).toHaveAttribute('fill', '#1B7055');
   await expect(page.getByText(/voce|voci/i)).toHaveCount(0);
   await vaiAllElenco(page);
   await expect(page.getByRole('heading', { name: '4 paesi' })).toBeVisible();
-  await page.locator('.pl').getByRole('button', { name: 'Sassari, 36 parole' }).click();
+  await page.locator('.pl').getByRole('button', { name: /^Sassari, .*37 parole e modi di dire/ }).click();
   await expect(page).toHaveURL(/paese=Sassari/);
   await expect(page.getByRole('heading', { name: 'Sassari', level: 2 })).toBeVisible();
-  await expect(page.locator('.parole > li')).toHaveCount(30);
+  // Prima parte: le 36 parole segnate a Sassari. Seconda: la parola del sassarese senza paese.
+  await expect(page.getByRole('heading', { name: 'Segnate a Sassari · 36' })).toBeVisible();
+  await expect(page.locator('.parole').first().locator('> li')).toHaveCount(30);
   await page.getByRole('button', { name: 'Mostra altre 6 · 30 di 36' }).click();
-  await expect(page.locator('.parole > li')).toHaveCount(36);
+  await expect(page.locator('.parole').first().locator('> li')).toHaveCount(36);
   await expect(page.getByRole('link', { name: 'e2e-albero', exact: true })).toHaveAttribute('href', '/voce/?p=e2e-albero');
   // «Confronta» solo dove un altro paese ha la parola.
   await expect(page.getByRole('button', { name: /^Confronta «/ })).toHaveCount(1);
@@ -85,7 +87,8 @@ test('atlante: un comune senza parole invita a mettere la prima', async ({ page 
   await vaiAllElenco(page);
   await page.getByRole('searchbox', { name: 'Trova un paese' }).fill('Orosei');
   await page.getByRole('button', { name: /Orosei.*nessuna parola/ }).click();
-  await expect(page.getByRole('link', { name: '+ Aggiungi la prima parola' })).toHaveAttribute('href', '/parole/');
+  await expect(page.getByRole('heading', { name: 'Segnate a Orosei · 0' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '+ Aggiungi la prima' })).toHaveAttribute('href', '/parole/');
 });
 
 test('atlante: una ricerca sola fra parole e modi di dire, anche nel significato', async ({ page }) => {
@@ -97,11 +100,17 @@ test('atlante: una ricerca sola fra parole e modi di dire, anche nel significato
   await expect(page.getByRole('status').filter({ hasText: '1 risultato per «e2e-arbu»: 1 parola' })).toBeVisible();
   await expect(page.locator('.ris .fr-r')).toHaveCount(2);
   await expect(page.locator('.ris').getByRole('button', { name: 'Sorso' })).toBeVisible();
-  await expect(page.locator('.mappa .pt')).toHaveCount(3);
+  // I punti senza risultato restano, grigi e senza nome; i paesi con un risultato si accendono.
+  await expect(page.locator('.mappa .pt')).toHaveCount(4);
+  await expect(page.locator('.mappa .pt:not([fill="#B5A68E"])')).toHaveCount(3);
+  await expect(page.locator('.mappa .pt[data-paese="Ozieri"]')).toHaveAttribute('fill', '#B5A68E');
+  await expect(page.locator('.mappa .lab')).toHaveCount(3);
   await expect(cerca).toBeFocused();
   await cerca.fill('soqquadro');
   await expect(page.locator('.ris .detti li')).toHaveCount(1);
-  await expect(page.locator('.mappa .pt')).toHaveCount(0);
+  // Il modo di dire senza paese sta nel paese di riferimento del sassarese.
+  await expect(page.locator('.mappa .pt:not([fill="#B5A68E"])')).toHaveCount(1);
+  await expect(page.locator('.mappa .pt[data-paese="Sassari"]')).toHaveAttribute('fill', '#1B7055');
   await expect(page.getByText(/Nessun risultato in Algherese, .* e Sardo campidanese/)).toBeVisible();
   await senzaScorrimentoLaterale(page);
 });
@@ -113,26 +122,134 @@ test('atlante: il collegamento «parola» dell’Archivio apre la ricerca', asyn
   await expect(page.locator('.ris .parole .it')).toHaveAttribute('href', '/voce/?p=e2e-albero');
 });
 
-test('atlante senza paesi: le sette lingue, le zone e il proprio paese da trovare', async ({ page }) => {
+test('atlante con parole solo senza paese: le sette zone, i paesi di riferimento e il proprio paese da trovare', async ({ page }) => {
   await finto(page, SOLO_VOLUME, DETTI);
   await page.goto('/atlante/');
-  await expect(page.locator('.mappa .pt')).toHaveCount(0);
-  await expect(page.locator('.mappa .zona-m')).toHaveCount(COMUNI.filter((c) => c.language).length);
-  await expect(page.getByText('Zone indicative.')).toBeAttached();
+  // Le parole senza paese stanno nel paese di riferimento del sassarese: un punto solo.
+  await expect(page.locator('.mappa .pt')).toHaveCount(1);
+  await expect(page.locator('.mappa .pt')).toHaveAttribute('data-paese', 'Sassari');
+  await expect(page.locator('.mappa .zona-m')).toHaveCount(7);
+  await expect(page.locator('#legenda li')).toHaveCount(7);
+  await expect(page.getByText('Oggi nessuna parola ha un paese suo')).toBeAttached();
+  await expect(page.getByText(/Dch, «Sardinia Language Map», Wikimedia Commons, CC BY-SA 3\.0/)).toBeAttached();
   await vaiAllElenco(page);
   await expect(page.getByRole('heading', { name: '7 lingue' })).toBeVisible();
   await expect(page.locator('.ling li')).toHaveCount(7);
   await expect(page.locator('.ling li').first()).toContainText('2 parole · 2 modi di dire');
+  await expect(page.locator('.ling li').first()).toContainText('7 comuni · riferimento: Sassari');
   await expect(page.getByText('ancora niente')).toHaveCount(6);
-  await expect(page.getByText(/le 2 forme e i 2 modi di dire vengono da fonti scritte/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 paese' })).toBeVisible();
+  await expect(page.locator('.pl li').first()).toContainText('riferimento del sassarese');
+  await page.getByRole('searchbox', { name: 'Trova un paese' }).fill('sorso');
+  await page.getByRole('button', { name: /Sorso.*nessuna parola/ }).click();
+  await expect(page.getByRole('heading', { name: 'Sorso', level: 2 })).toBeVisible();
+  await expect(page.getByRole('link', { name: '+ Aggiungi la prima' })).toBeVisible();
+  // Sorso non è il paese di riferimento: le parole senza paese non ci stanno, solo un rimando.
+  await expect(page.locator('.paese .parole')).toHaveCount(0);
+  await expect(page.getByText('Il sassarese ha anche 2 parole e 2 modi di dire senza paese: stanno a Sassari, il paese di riferimento.')).toBeVisible();
+  await senzaScorrimentoLaterale(page);
+});
+
+test('atlante senza nessuna parola: il proprio paese da trovare', async ({ page }) => {
+  await finto(page, { words: [] });
+  await page.goto('/atlante/');
+  await expect(page.locator('.mappa .pt')).toHaveCount(0);
+  await expect(page.locator('.mappa .zona-m')).toHaveCount(7);
+  await vaiAllElenco(page);
   await page.getByRole('combobox', { name: 'Trova il tuo paese' }).fill('sorso');
   await page.getByRole('option', { name: /Sorso/ }).click();
   await expect(page.getByRole('heading', { name: 'Sorso', level: 2 })).toBeVisible();
-  await expect(page.getByRole('link', { name: '+ Aggiungi la prima parola' })).toBeVisible();
-  // Le parole senza paese non finiscono nel paese: solo un rimando alla sua lingua.
-  await expect(page.locator('.paese .parole')).toHaveCount(0);
-  await expect(page.getByText('Il sassarese ha anche 2 parole e 2 modi di dire senza paese.')).toBeVisible();
-  await senzaScorrimentoLaterale(page);
+});
+
+test('atlante: il paese di riferimento ha le due parti, e una parola con paese sta nel paese e nella lingua', async ({ page }) => {
+  await finto(page, PIENO, DETTI);
+  await page.goto('/atlante/?paese=Sassari');
+  await expect(page.getByRole('heading', { name: 'Segnate a Sassari · 36' })).toBeVisible();
+  // La parola e2e-correre non ha paese: sta a Sassari, il paese di riferimento del sassarese, con i due modi di dire.
+  await expect(page.getByRole('heading', { name: 'Del sassarese, senza paese · 1 parola e 2 modi di dire' })).toBeVisible();
+  await expect(page.getByText(/Stanno qui perché Sassari è il paese di riferimento del sassarese/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'e2e-correre' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Modi di dire/ })).toBeVisible();
+  // Sorso ha una parola sua: compare a Sorso e, sempre, nella pagina del sassarese con il paese accanto.
+  await page.goto('/atlante/?paese=Sorso');
+  await expect(page.getByRole('heading', { name: 'Segnate a Sorso · 1' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'e2e-albero' })).toBeVisible();
+  await expect(page.getByText('Il sassarese ha anche 1 parola e 2 modi di dire senza paese: stanno a Sassari')).toBeVisible();
+  await page.goto('/atlante/?lingua=sdc');
+  await expect(page.locator('.zona .parole li').filter({ hasText: 'e2e-albero' }).locator('.dove')).toHaveText('Sassari, Sorso');
+  await expect(page.locator('.zona .parole li').filter({ hasText: 'e2e-correre' })).toHaveCount(1);
+});
+
+test('atlante: i paesi di riferimento sono comuni della loro lingua, uno per lingua', async () => {
+  const sorgente = readFileSync(join(__dirname, '../../web/src/lib/lingue.ts'), 'utf8');
+  const lingue = [...sorgente.matchAll(/code: '(\w+)'.*?riferimento: '([^']+)'/g)].map((m) => ({ code: m[1], rif: m[2] }));
+  expect(lingue).toHaveLength(7);
+  for (const l of lingue) expect(COMUNI.find((c) => c.name === l.rif)?.language, `${l.rif} per ${l.code}`).toBe(l.code);
+  expect(new Set(lingue.map((l) => l.rif)).size).toBe(7);
+  // Ogni comune ha una lingua (377 su 377), e La Maddalena è gallurese.
+  expect(COMUNI).toHaveLength(377);
+  expect(COMUNI.every((c) => c.language)).toBe(true);
+  expect(COMUNI.find((c) => c.name === 'La Maddalena')?.language).toBe('sdn');
+});
+
+test('atlante: le zone coprono tutte le sette lingue, e al passaggio si evidenzia il bordo della zona intera', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.goto('/atlante/');
+  const zone = page.locator('.mappa .zona-m');
+  await expect(zone).toHaveCount(7);
+  for (const lingua of ['sdc', 'algherese', 'src', 'tabarchino', 'sdn', 'nuorese', 'sro']) {
+    const z = page.locator(`.zona-m[data-lingua="${lingua}"]`);
+    await expect(z).toHaveAttribute('d', /^M[\d. ]+Z/);
+    await expect(z).toHaveAttribute('aria-label', new RegExp(`, ${COMUNI.filter((c) => c.language === lingua).length} comun`));
+  }
+  await expect(page.locator('.mappa .bordo')).toHaveCount(0);
+  const logudorese = page.locator('.zona-m[data-lingua="src"]');
+  await logudorese.dispatchEvent('mouseenter');
+  const bordo = page.locator('.mappa .bordo');
+  await expect(bordo).toHaveCount(1);
+  await expect(bordo).toHaveAttribute('d', (await logudorese.getAttribute('d'))!);
+  await expect(bordo).toHaveAttribute('stroke', (await logudorese.getAttribute('data-bordo'))!);
+  await expect(page.locator('.mappa .zone')).toHaveClass(/con-su/);
+  await expect(page.locator('.zona-m.su')).toHaveCount(1);
+  await logudorese.dispatchEvent('mouseleave');
+  await expect(page.locator('.mappa .bordo')).toHaveCount(0);
+  // Anche con il fuoco da tastiera.
+  await page.locator('.zona-m[data-lingua="nuorese"]').focus();
+  await expect(page.locator('.mappa .bordo')).toHaveAttribute('stroke', /^#[0-9a-f]{6}$/);
+  await expect(page.locator('.zona-m.su')).toHaveAttribute('data-lingua', 'nuorese');
+  await page.locator('.zona-m[data-lingua="nuorese"]').blur();
+  await expect(page.locator('.mappa .bordo')).toHaveCount(0);
+});
+
+test('atlante: il filtro Provincia guarda i comuni della lingua, e i punti fuori diventano grigi', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.goto('/atlante/?provincia=Sassari');
+  const lingue = new Set(COMUNI.filter((c) => c.province === 'Sassari').map((c) => c.language));
+  await vaiAllElenco(page);
+  await expect(page.getByRole('heading', { name: `${lingue.size} lingue` })).toBeVisible();
+  await expect(page.locator('.ling li')).toHaveCount(lingue.size);
+  await expect(page.locator('.pl li')).toHaveCount(3);
+  await expect(page.locator('.mappa .pt[data-paese="Sassari"]')).toHaveAttribute('fill', '#1B7055');
+  await expect(page.locator('.mappa .pt[data-paese="Cagliari"]')).toHaveAttribute('fill', '#B5A68E');
+  // Una lingua della provincia che non ha niente: la sua zona resta piena (le altre si schiariscono).
+  const piena = (l: string) => page.locator(`.zona-m[data-lingua="${l}"]`).getAttribute('fill');
+  expect(await piena('sro')).not.toBe('#E8D838');
+  expect(await piena('sdc')).toBe('#8DD0B5');
+});
+
+test('atlante: il nome del paese aperto sulla mappa c\'è sempre, e i punti vicini non si sovrappongono', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.goto('/atlante/?paese=Sorso');
+  // Sassari e Sorso sono vicini: il nome di Sorso (aperto) non si nasconde mai, quello dell'altro può farlo.
+  await expect(page.locator('.mappa .lab', { hasText: 'Sorso' })).not.toHaveClass(/nascosto/);
+  const nascosti = page.locator('.mappa .lab.nascosto');
+  for (let i = 0; i < await nascosti.count(); i++) {
+    const nome = (await nascosti.nth(i).textContent())!;
+    // Un nome nascosto compare al fuoco sul suo punto.
+    await expect(nascosti.nth(i)).toHaveCSS('opacity', '0');
+    await page.locator(`.mappa .pt[data-paese="${nome}"]`).focus();
+    await expect(nascosti.nth(i)).toHaveCSS('opacity', '1');
+  }
 });
 
 test('atlante: la zona di una lingua, con parole, modi di dire e fonte detta una volta', async ({ page }) => {

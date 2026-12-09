@@ -143,7 +143,9 @@ public class PublicApiTests : IDisposable
         Assert.Equal(377, comuni.Count);
         var sorso = comuni.Single(c => c.GetProperty("name").GetString() == "Sorso");
         Assert.Equal("sdc", sorso.GetProperty("language").GetString());
-        Assert.Equal(JsonValueKind.Null, comuni.Single(c => c.GetProperty("name").GetString() == "Bitti").GetProperty("language").ValueKind);
+        // Ogni comune ha la sua lingua, anche uno che la mappa della home non nomina.
+        Assert.Equal("nuorese", comuni.Single(c => c.GetProperty("name").GetString() == "Bitti").GetProperty("language").GetString());
+        Assert.All(comuni, c => Assert.Equal(JsonValueKind.String, c.GetProperty("language").ValueKind));
     }
 
     [Fact]
