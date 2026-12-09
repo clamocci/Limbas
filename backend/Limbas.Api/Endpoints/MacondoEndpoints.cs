@@ -19,7 +19,7 @@ public static class MacondoEndpoints
     }
 
     private static async Task<IResult> UploadSource(
-        string slug, bool? force, HttpRequest request,
+        string slug, bool? force, string? section, HttpRequest request,
         LimbasDb db, SourceImporter importer, CancellationToken ct)
     {
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
@@ -38,7 +38,7 @@ public static class MacondoEndpoints
 
         try
         {
-            return Results.Ok(await importer.ImportAsync(project, upload, force ?? false, ct));
+            return Results.Ok(await importer.ImportAsync(project, upload, force ?? false, ct, section));
         }
         catch (SourceException e) when (e.Code == "too_many_removed")
         {

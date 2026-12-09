@@ -1,5 +1,5 @@
 {
-  "_nota": "File di prova: le frasi marcate [ESEMPIO] sono segnaposto, non traduzioni vere.",
+  "_nota": "File di prova: le frasi marcate [ESEMPIO] sono segnaposto, non traduzioni vere. «screen» e «maxLength» sono inventati (dicono dove compare la frase e quante lettere ci stanno più o meno), da rivedere con chi conosce l'app.",
   "sourceRevision": "demo-0001",
   "units": [
     {
@@ -17,7 +17,9 @@
           "app": "webapp",
           "key": "LOGIN.SUBMIT"
         }
-      ]
+      ],
+      "screen": "la pagina per entrare, il bottone sotto i campi",
+      "maxLength": 12
     },
     {
       "text": "Email",
@@ -34,7 +36,8 @@
           "app": "webapp",
           "key": "LOGIN.EMAIL"
         }
-      ]
+      ],
+      "screen": "la pagina per entrare, sopra il campo dell'indirizzo"
     },
     {
       "text": "Password",
@@ -51,7 +54,8 @@
           "app": "webapp",
           "key": "LOGIN.PASSWORD"
         }
-      ]
+      ],
+      "screen": "la pagina per entrare, sopra il campo della password"
     },
     {
       "text": "Hai dimenticato la password?",
@@ -68,7 +72,8 @@
           "app": "webapp",
           "key": "LOGIN.FORGOT"
         }
-      ]
+      ],
+      "screen": "la pagina per entrare, sotto il campo della password"
     },
     {
       "text": "Non hai un account? <a href=\"/registrati\">Registrati</a>",
@@ -85,7 +90,8 @@
           "app": "webapp",
           "key": "LOGIN.NO_ACCOUNT"
         }
-      ]
+      ],
+      "screen": "la pagina per entrare, in fondo"
     },
     {
       "text": "Benvenuto, {{name}}!",
@@ -102,7 +108,8 @@
           "app": "webapp",
           "key": "LOGIN.WELCOME"
         }
-      ]
+      ],
+      "screen": "la pagina che si apre dopo l'accesso, in alto"
     },
     {
       "text": "Email o password non corretti.",
@@ -119,7 +126,8 @@
           "app": "webapp",
           "key": "LOGIN.ERROR"
         }
-      ]
+      ],
+      "screen": "la pagina per entrare, sotto i campi, quando i dati non vanno bene"
     },
     {
       "text": "Esci",
@@ -136,7 +144,9 @@
           "app": "webapp",
           "key": "LOGOUT"
         }
-      ]
+      ],
+      "screen": "il menu del profilo, in fondo",
+      "maxLength": 10
     },
     {
       "text": "Home",
@@ -153,7 +163,9 @@
           "app": "webapp",
           "key": "MENU.HOME"
         }
-      ]
+      ],
+      "screen": "la barra in basso, la prima voce",
+      "maxLength": 8
     },
     {
       "text": "Chat",
@@ -170,7 +182,9 @@
           "app": "webapp",
           "key": "MENU.CHAT"
         }
-      ]
+      ],
+      "screen": "la barra in basso, la seconda voce",
+      "maxLength": 8
     },
     {
       "text": "Impostazioni",
@@ -187,7 +201,9 @@
           "app": "webapp",
           "key": "MENU.IMPOSTAZIONI"
         }
-      ]
+      ],
+      "screen": "il menu principale",
+      "maxLength": 14
     },
     {
       "text": "Profilo",
@@ -204,7 +220,9 @@
           "app": "webapp",
           "key": "MENU.PROFILO"
         }
-      ]
+      ],
+      "screen": "il menu principale",
+      "maxLength": 10
     },
     {
       "text": "Aiuto",
@@ -221,7 +239,9 @@
           "app": "webapp",
           "key": "MENU.AIUTO"
         }
-      ]
+      ],
+      "screen": "il menu principale",
+      "maxLength": 8
     },
     {
       "text": "Informazioni",
@@ -238,7 +258,9 @@
           "app": "webapp",
           "key": "MENU.INFORMAZIONI"
         }
-      ]
+      ],
+      "screen": "il menu principale, in fondo",
+      "maxLength": 14
     },
     {
       "text": "Chiudi",
@@ -251,7 +273,9 @@
           "app": "ionic",
           "key": "COMMON.CLOSE_DIALOG"
         }
-      ]
+      ],
+      "screen": "in ogni finestra, in alto a destra",
+      "maxLength": 10
     },
     {
       "text": "Chiudi",
@@ -264,7 +288,9 @@
           "app": "ionic",
           "key": "SHOP.CLOSED"
         }
-      ]
+      ],
+      "screen": "la pagina di un negozio, nell'avviso dell'orario",
+      "maxLength": 10
     },
     {
       "text": "Annulla",
@@ -281,7 +307,9 @@
           "app": "webapp",
           "key": "COMMON.CANCEL"
         }
-      ]
+      ],
+      "screen": "in ogni finestra che chiede una conferma, accanto al bottone principale",
+      "maxLength": 10
     },
     {
       "text": "Salva",
@@ -298,7 +326,9 @@
           "app": "webapp",
           "key": "COMMON.SAVE"
         }
-      ]
+      ],
+      "screen": "in ogni modulo, il bottone in fondo",
+      "maxLength": 10
     },
     {
       "text": "Sì",
@@ -315,7 +345,9 @@
           "app": "webapp",
           "key": "COMMON.YES"
         }
-      ]
+      ],
+      "screen": "le domande a cui si risponde sì o no",
+      "maxLength": 4
     },
     {
       "text": "No",
@@ -332,7 +364,9 @@
           "app": "webapp",
           "key": "COMMON.NO"
         }
-      ]
+      ],
+      "screen": "le domande a cui si risponde sì o no",
+      "maxLength": 4
     },
     {
       "text": "Ciao {{name}}",
@@ -349,7 +383,8 @@
           "app": "webapp",
           "key": "HOME.HELLO"
         }
-      ]
+      ],
+      "screen": "la prima pagina, in alto"
     },
     {
       "text": "Buongiorno",
@@ -366,7 +401,8 @@
           "app": "webapp",
           "key": "HOME.MORNING"
         }
-      ]
+      ],
+      "screen": "la prima pagina, in alto, al mattino"
     },
     {
       "text": "Buonasera",
@@ -383,7 +419,8 @@
           "app": "webapp",
           "key": "HOME.EVENING"
         }
-      ]
+      ],
+      "screen": "la prima pagina, in alto, alla sera"
     },
     {
       "text": "Hai {{count}} nuovi messaggi",
@@ -400,7 +437,8 @@
           "app": "webapp",
           "key": "HOME.NEW_MESSAGES"
         }
-      ]
+      ],
+      "screen": "la prima pagina, sotto il saluto"
     },
     {
       "text": "Oggi è {{date}}",
@@ -417,7 +455,8 @@
           "app": "webapp",
           "key": "HOME.TODAY"
         }
-      ]
+      ],
+      "screen": "la prima pagina, sotto il saluto"
     },
     {
       "text": "Scrivi qui un messaggio",
@@ -434,7 +473,8 @@
           "app": "webapp",
           "key": "HOME.PLACEHOLDER"
         }
-      ]
+      ],
+      "screen": "la conversazione, dentro il campo dove si scrive"
     },
     {
       "text": "Leggi le <b>novità</b> di questa settimana",
@@ -451,7 +491,8 @@
           "app": "webapp",
           "key": "HOME.NEWS"
         }
-      ]
+      ],
+      "screen": "la prima pagina, in una riga delle novità"
     },
     {
       "text": "Prima riga<br>seconda riga",
@@ -464,7 +505,8 @@
           "app": "webapp",
           "key": "HOME.TWO_LINES"
         }
-      ]
+      ],
+      "screen": "la prima pagina, in un riquadro di due righe"
     },
     {
       "text": "Invia",
@@ -481,7 +523,9 @@
           "app": "webapp",
           "key": "CHAT.SEND"
         }
-      ]
+      ],
+      "screen": "una conversazione, in basso a destra",
+      "maxLength": 10
     },
     {
       "text": "{{name}} sta scrivendo…",
@@ -498,7 +542,8 @@
           "app": "webapp",
           "key": "CHAT.TYPING"
         }
-      ]
+      ],
+      "screen": "una conversazione, sotto il nome di chi scrive"
     },
     {
       "text": "Messaggio inviato",
@@ -515,7 +560,8 @@
           "app": "webapp",
           "key": "CHAT.SENT"
         }
-      ]
+      ],
+      "screen": "una conversazione, in un avviso breve dopo l'invio"
     },
     {
       "text": "Messaggio non inviato. Riprova.",
@@ -532,7 +578,8 @@
           "app": "webapp",
           "key": "CHAT.FAILED"
         }
-      ]
+      ],
+      "screen": "una conversazione, in un avviso quando manca la rete"
     },
     {
       "text": "Nessun messaggio",
@@ -549,7 +596,8 @@
           "app": "webapp",
           "key": "CHAT.EMPTY"
         }
-      ]
+      ],
+      "screen": "la lista delle conversazioni, quando è vuota"
     },
     {
       "text": "{{from}} ti ha scritto: {{text}}",
@@ -566,7 +614,8 @@
           "app": "webapp",
           "key": "CHAT.RECEIVED"
         }
-      ]
+      ],
+      "screen": "la notifica sul telefono, quando arriva un messaggio"
     },
     {
       "text": "Elimina la conversazione con <b>{{name}}</b>?",
@@ -583,7 +632,8 @@
           "app": "webapp",
           "key": "CHAT.DELETE_CONFIRM"
         }
-      ]
+      ],
+      "screen": "una conversazione, nella finestra che chiede di confermare"
     },
     {
       "text": "Conversazioni",
@@ -600,7 +650,8 @@
           "app": "webapp",
           "key": "CHAT.TITLE"
         }
-      ]
+      ],
+      "screen": "la lista delle conversazioni, in alto"
     },
     {
       "text": "Cerca",
@@ -617,7 +668,9 @@
           "app": "webapp",
           "key": "CHAT.SEARCH"
         }
-      ]
+      ],
+      "screen": "la lista delle conversazioni, nel campo di ricerca",
+      "maxLength": 10
     },
     {
       "text": "Hai ricevuto un nuovo messaggio da {{name}}",
@@ -630,7 +683,8 @@
           "app": "ionic",
           "key": "NOTIF.NEW_MESSAGE"
         }
-      ]
+      ],
+      "screen": "la notifica sul telefono"
     }
   ],
   "existing": [

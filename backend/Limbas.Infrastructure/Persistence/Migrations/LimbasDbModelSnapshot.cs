@@ -392,6 +392,264 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Limbas.Domain.ProjectSection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int?>("ExpectedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("project_sections", "limbas");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b001"),
+                            Active = true,
+                            Description = "La porta d'ingresso: entrare, uscire, la password dimenticata.",
+                            DisplayName = "Accesso",
+                            Name = "Accesso",
+                            Priority = 100,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b002"),
+                            Active = true,
+                            Description = "La prima pagina: il saluto e cosa c'è di nuovo oggi.",
+                            DisplayName = "Home",
+                            Name = "Home",
+                            Priority = 95,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b003"),
+                            Active = true,
+                            Description = "Le voci del menu e i bottoni che tornano ovunque: Salva, Annulla, Chiudi.",
+                            DisplayName = "Menu e bottoni",
+                            Name = "Menu",
+                            Priority = 90,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b004"),
+                            Active = true,
+                            Description = "Scrivere, mandare e ricevere messaggi con una persona.",
+                            DisplayName = "Chat: i messaggi",
+                            Name = "Chat",
+                            Priority = 85,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b005"),
+                            Active = true,
+                            Description = "Creare un gruppo, invitare e gestire le persone.",
+                            DisplayName = "Chat: gruppi",
+                            ExpectedCount = 214,
+                            Name = "Chat: gruppi",
+                            Priority = 80,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b006"),
+                            Active = true,
+                            Description = "Organizzare un evento, rispondere all'invito, i posti e la lista d'attesa.",
+                            DisplayName = "Chat: eventi",
+                            ExpectedCount = 707,
+                            Name = "Chat: eventi",
+                            Priority = 78,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b007"),
+                            Active = true,
+                            Description = "Le chiamate vocali e video, e lo storico.",
+                            DisplayName = "Chat: chiamate",
+                            ExpectedCount = 94,
+                            Name = "Chat: chiamate",
+                            Priority = 76,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b008"),
+                            Active = true,
+                            Description = "Le cose da ricordare, con la data e l'avviso.",
+                            DisplayName = "Promemoria",
+                            ExpectedCount = 257,
+                            Name = "Promemoria",
+                            Priority = 74,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b009"),
+                            Active = true,
+                            Description = "Gli impegni del giorno e del mese.",
+                            DisplayName = "Calendario",
+                            ExpectedCount = 328,
+                            Name = "Calendario",
+                            Priority = 72,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b010"),
+                            Active = true,
+                            Description = "La lista della spesa, anche condivisa con chi vive con te.",
+                            DisplayName = "Spesa",
+                            ExpectedCount = 285,
+                            Name = "Spesa",
+                            Priority = 70,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b011"),
+                            Active = true,
+                            Description = "Appunti e liste.",
+                            DisplayName = "Note",
+                            ExpectedCount = 120,
+                            Name = "Note",
+                            Priority = 68,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b012"),
+                            Active = true,
+                            Description = "Spese, entrate e budget.",
+                            DisplayName = "Bilancio",
+                            ExpectedCount = 441,
+                            Name = "Bilancio",
+                            Priority = 66,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b013"),
+                            Active = true,
+                            Description = "Le ricette e gli ingredienti.",
+                            DisplayName = "Ricette",
+                            ExpectedCount = 343,
+                            Name = "Ricette",
+                            Priority = 64,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b014"),
+                            Active = true,
+                            Description = "Profilo, privacy, notifiche e moduli da accendere.",
+                            DisplayName = "Impostazioni",
+                            ExpectedCount = 1323,
+                            Name = "Impostazioni",
+                            Priority = 62,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b015"),
+                            Active = true,
+                            Description = "Il piano dei pasti e come lo si segue.",
+                            DisplayName = "Piano alimentare",
+                            ExpectedCount = 900,
+                            Name = "Piano alimentare",
+                            Priority = 50,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b016"),
+                            Active = true,
+                            Description = "Le tabelle, le sedute e i percorsi.",
+                            DisplayName = "Allenamento",
+                            ExpectedCount = 2947,
+                            Name = "Allenamento",
+                            Priority = 48,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b017"),
+                            Active = true,
+                            Description = "I libri letti, le recensioni e i club.",
+                            DisplayName = "Club del libro",
+                            ExpectedCount = 667,
+                            Name = "Club del libro",
+                            Priority = 46,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b018"),
+                            Active = true,
+                            Description = "Comprare e vendere vicino a te.",
+                            DisplayName = "Annunci",
+                            ExpectedCount = 699,
+                            Name = "Annunci",
+                            Priority = 44,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b019"),
+                            Active = true,
+                            Description = "Il diario del ciclo e le previsioni.",
+                            DisplayName = "Ciclo",
+                            ExpectedCount = 472,
+                            Name = "Ciclo",
+                            Priority = 42,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b020"),
+                            Active = true,
+                            Description = "Gli avvisi dell'app e le preferenze.",
+                            DisplayName = "Notifiche",
+                            ExpectedCount = 327,
+                            Name = "Notifiche",
+                            Priority = 60,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        });
+                });
+
             modelBuilder.Entity("Limbas.Domain.Proposal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -864,6 +1122,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasDefaultValue("");
 
+                    b.Property<int?>("MaxLength")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Note")
                         .HasColumnType("text");
 
@@ -872,6 +1133,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Screen")
+                        .HasColumnType("text");
 
                     b.Property<string>("Section")
                         .HasColumnType("text");
@@ -1022,6 +1286,15 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.ProjectSection", b =>
+                {
+                    b.HasOne("Limbas.Domain.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

@@ -444,6 +444,29 @@ public class TranslateApiTests : IDisposable
         Assert.Equal(JsonValueKind.Null, fine.GetProperty("unit").ValueKind);
     }
 
+    [Fact]
+    public async Task Il_giro_porta_il_nome_della_categoria_dove_compare_e_il_limite()
+    {
+        await using (var db = _pg.NewDb())
+        {
+            db.ProjectSections.Add(new ProjectSection { Id = Guid.NewGuid(), ProjectId = _projectId, Name = "Chat", DisplayName = "Chat: i messaggi", Priority = 10 });
+            await db.SaveChangesAsync();
+        }
+        var c0 = _factory.CreateClient();
+        c0.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+        var put = await c0.PutAsJsonAsync($"/v1/projects/{_slug}/source?section=Chat", new
+        {
+            sourceRevision = "r", existing = Array.Empty<object>(),
+            units = new[] { new { text = "Invia", context = "", section = "Chat", note = "nota", priority = 1, screen = "una conversazione, in basso a destra", maxLength = (int?)10, keys = new[] { new { app = "x", key = "CHAT.SEND" } } } },
+        });
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+        var (c, _) = await SignIn("cat");
+        var unit = (await Next(c, section: "Chat")).GetProperty("unit");
+        Assert.Equal("Chat: i messaggi", unit.GetProperty("sectionName").GetString());
+        Assert.Equal("una conversazione, in basso a destra", unit.GetProperty("screen").GetString());
+        Assert.Equal(10, unit.GetProperty("maxLength").GetInt32());
+    }
+
     // ---- avanzamento ----------------------------------------------------------------------
 
     [Fact]

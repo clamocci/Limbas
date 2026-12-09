@@ -18,6 +18,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Unit> Units => Set<Unit>();
+    public DbSet<ProjectSection> ProjectSections => Set<ProjectSection>();
     public DbSet<UnitKey> UnitKeys => Set<UnitKey>();
     public DbSet<Proposal> Proposals => Set<Proposal>();
     public DbSet<ProposalEvent> ProposalEvents => Set<ProposalEvent>();
@@ -145,6 +146,17 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
                 new Project { Id = new Guid("00000000-0000-0000-0000-00000000a002"), Slug = "archivio", Name = "Archivio delle parole", AllowsVariants = true, AllLanguages = true },
                 new Project { Id = PhraseProjects.SayingsId, Slug = PhraseProjects.Sayings, Name = "Modi di dire e proverbi", AllowsVariants = true, AllLanguages = true },
                 new Project { Id = PhraseProjects.DailyId, Slug = PhraseProjects.Daily, Name = "Frasi di tutti i giorni", AllowsVariants = true, AllLanguages = true });
+        });
+
+        b.Entity<ProjectSection>(e =>
+        {
+            e.ToTable("project_sections");
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.DisplayName).HasMaxLength(120);
+            e.Property(x => x.Description).HasMaxLength(300);
+            e.HasIndex(x => new { x.ProjectId, x.Name }).IsUnique();
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            e.HasData(MacondoSections.Seed);
         });
 
         b.Entity<Unit>(e =>

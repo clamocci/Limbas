@@ -14,7 +14,10 @@ const inizio = parole ? '/parole/' : '/traduci/';
     <div id="v-lavoro" hidden>
       <div class="giro">
         <span class="mono" id="giro-testo" style="font-size:12px; color:var(--grigio); white-space:nowrap;"></span>
-        <div class="barra barra-sottile" aria-hidden="true"><span id="giro-barra" style="width:0%"></span></div>
+        {parole
+          ? <span class="tacche" id="giro-tacche" aria-hidden="true"></span>
+          : <div class="barra barra-sottile" aria-hidden="true"><span id="giro-barra" style="width:0%"></span></div>}
+        {parole && <span class="spazio"></span>}
         <a href={inizio}>Fine per oggi</a>
       </div>
 
@@ -22,10 +25,21 @@ const inizio = parole ? '/parole/' : '/traduci/';
         <section class="colonna-it" aria-labelledby="frase">
           <div class="occhiello" id="sezione"></div>
           <h1 class="frase-it" id="frase"></h1>
-          <div class="riquadro nota" id="nota-box">
-            <span class="etichetta" style="margin-bottom:6px;">{parole ? 'Che parola è' : 'Dove si vede'}</span>
-            <span id="nota"></span>
-          </div>
+          {parole
+            ? <div class="riquadro nota" id="nota-box">
+                <span class="etichetta" style="margin-bottom:6px;">Che parola è</span>
+                <span id="nota"></span>
+              </div>
+            : <div class="dove" id="nota-box">
+                <span class="etichetta">Dove compare in Macondo</span>
+                <p class="dove-dove" id="dove-dove" hidden></p>
+                <p class="dove-uso" id="nota"></p>
+                <p class="dove-spazio" id="dove-spazio" hidden>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>
+                  <span id="dove-spazio-t"></span>
+                </p>
+                <a class="dove-guarda" href="https://macondoapp.eu/" rel="noopener">Guarda l'app ↗</a>
+              </div>}
           <p class="avviso" id="rivedi-saltate" style="margin:0 0 18px;" hidden>Hai visto {parole ? 'tutte le parole nuove' : 'tutte le frasi nuove'}: ora rivedi quelle che avevi saltato.</p>
           <p class="piccolo" id="aiuto-colori" style="margin:14px 0 0;" hidden>
             Le parti colorate si copiano così come sono: l'app ci mette il nome, il numero o il formato giusto.
@@ -58,6 +72,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
               <p class="err-luogo" id="err-luogo" role="alert" hidden></p>
             </div>
           )}
+          <p class="conta" id="conta" aria-live="off" hidden></p>
           <p class="piccolo" id="avviso-lungo" style="margin:14px 0 0;" hidden>Questa traduzione è molto più lunga dell'italiano: controlla che stia bene nell'app.</p>
           <p class="piccolo" style="margin:14px 0 0;">
             Non serve una grafia perfetta: {parole ? 'prima di entrare nell\'archivio' : 'prima di entrare nell\'app'} la controlla un curatore.
@@ -94,6 +109,20 @@ const inizio = parole ? '/parole/' : '/traduci/';
       </div>
     </div>
 
+    <div id="v-obiettivo" class="stretta" style="margin:0 auto; text-align:center; padding:72px 0 24px;" hidden>
+      <div style="width:56px; height:56px; border-radius:50%; background:var(--terra); display:flex; align-items:center; justify-content:center; margin:0 auto 22px;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F7F4EE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <h1 class="titolo-2" style="font-size:28px;" id="ob-titolo">Hai fatto le tue 10 parole</h1>
+      <p style="font-size:15px; color:var(--grigio); line-height:1.6; margin:0 auto 32px; max-width:440px;">
+        Grazie! Ora le guarda il curatore: come vanno a finire lo vedi in <a href="/traduci/contributi/">I miei contributi</a>. Se ti va, ancora dieci; altrimenti a domani.
+      </p>
+      <div style="display:flex; flex-direction:column; gap:10px; max-width:360px; margin:0 auto;">
+        <button class="btn btn-pieno" id="altre10" type="button">Altre 10 →</button>
+        <a class="btn btn-vuoto" href={inizio}>Fine per oggi</a>
+      </div>
+    </div>
+
     <div id="v-fine" class="stretta" style="margin:0 auto; text-align:center; padding:72px 0 24px;" hidden>
       <h1 class="titolo-2" style="font-size:28px;">Per ora non ci sono altre {parole ? 'parole' : 'frasi'}.</h1>
       <p style="font-size:15px; color:var(--grigio); line-height:1.6; margin:0 auto 32px; max-width:440px;">
@@ -109,6 +138,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
     import { campoComune, PAESE_DALL_ELENCO } from '../lib/comuni';
     import { NOME_LINGUA } from '../lib/lingue';
     import { api, checkFor, errorMessage, MAX_PAROLA, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../lib/traduci';
+    import { altreDieci, contaUna, obiettivo, PAROLE_AL_GIORNO } from '../lib/obiettivo';
 
     const $ = (id: string) => document.getElementById(id)!;
     const progetto = $('una').dataset.progetto!;
@@ -117,12 +147,13 @@ const inizio = parole ? '/parole/' : '/traduci/';
     const lingua = params.get('lingua') ?? 'sdc';
     const sezione = params.get('sezione');
 
-    type Unit = { id: string; text: string; context: string; section: string | null; note: string | null };
+    type Unit = { id: string; text: string; context: string; section: string | null; note: string | null; sectionName?: string | null; screen?: string | null; maxLength?: number | null };
     let unit: Unit | null = null;
     let langName = NOME_LINGUA[lingua] ?? lingua;       // il nome subito: l'avanzamento arriva dopo la prima parola
     let approved = 0, total = 0;
+    let nomeSezione: string | null = null;     // il nome da mostrare della categoria del giro, dal progresso
 
-    const views = ['v-lavoro', 'v-inviata', 'v-fine'];
+    const views = ['v-lavoro', 'v-inviata', 'v-obiettivo', 'v-fine'];
     const view = (id: string) => views.forEach((v) => ($(v).hidden = v !== id));
     const area = $('testo') as HTMLTextAreaElement;
     const send = $('invia') as HTMLButtonElement;
@@ -142,6 +173,40 @@ const inizio = parole ? '/parole/' : '/traduci/';
       setError(area.value.trim() && first ? errorMessage(first, unit.text, area.value, parole) : '');
       send.disabled = codes.length > 0;
       $('avviso-lungo').hidden = parole || !(area.value.length > unit.text.length * 2 + 20);
+      contaLettere();
+    }
+
+    /** Quante lettere ci stanno: solo un'indicazione, non blocca mai. */
+    function contaLettere() {
+      const c = $('conta');
+      const max = unit?.maxLength ?? null;
+      c.hidden = parole || !max;
+      if (!max) return;
+      const n = [...area.value].length;
+      c.textContent = `${n} ${n === 1 ? 'lettera' : 'lettere'} · ne stanno circa ${max}`;
+      c.classList.toggle('oltre', n > max);
+    }
+
+    /** «Dove compare in Macondo»: solo ciò che c'è; niente testo inventato. */
+    function renderDove(u: Unit) {
+      const modulo = (u.sectionName ?? u.section ?? '').split(':')[0].trim();
+      const dove = $('dove-dove');
+      dove.textContent = '';
+      dove.hidden = !u.screen;
+      if (u.screen) {
+        const b = document.createElement('b');
+        b.textContent = modulo;
+        const freccia = document.createElement('span');
+        freccia.textContent = '›';
+        dove.append(b, ' ', freccia, ' ', u.screen);
+      }
+      const note = [u.context ? `(${u.context}) ` : '', u.note ?? ''].join('');
+      renderRich($('nota'), note);
+      $('nota').hidden = !note;
+      const spazio = $('dove-spazio');
+      spazio.hidden = !u.maxLength;
+      if (u.maxLength) $('dove-spazio-t').textContent = `Qui stanno circa ${u.maxLength} lettere. Se da te si dice più lungo, va bene lo stesso: il curatore cerca la forma breve.`;
+      $('nota-box').hidden = false;
     }
 
     function renderProposals(list: any[]) {
@@ -168,7 +233,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
         ok.addEventListener('click', async () => {
           ok.disabled = true;
           const r = await api(`/v1/proposals/${p.id}/support`, { method: 'POST' });
-          if (r.ok) await load();             // D12: subito la frase successiva
+          if (r.ok) { if (parole && contaUna(progetto, lingua).raggiunto) { arrivato(); return; } await load(); }             // D12: subito la frase successiva
           else { ok.disabled = false; fail('Non sono riuscito a registrare. Riprova.'); }
         });
         foot.append(info, ok);
@@ -180,7 +245,12 @@ const inizio = parole ? '/parole/' : '/traduci/';
     async function refreshProgress() {
       const pr = await api('/v1/projects/' + progetto + '/progress');
       const l = pr.ok ? pr.data.languages.find((x: any) => x.code === lingua) : null;
-      if (l) { langName = l.name; approved = l.approved; total = l.total; }
+      if (l) {
+        langName = l.name; approved = l.approved; total = l.total;
+        // Con una categoria il giro conta quella, non tutto il progetto.
+        const s = sezione ? (l.sections as { name: string; displayName: string; total: number; approved: number }[]).find((x) => x.name === sezione) : null;
+        if (s) { nomeSezione = s.displayName; approved = s.approved; total = s.total; } else nomeSezione = null;
+      }
     }
 
     async function load() {
@@ -198,10 +268,15 @@ const inizio = parole ? '/parole/' : '/traduci/';
       validate();
       view('v-lavoro');
       renderRich($('frase'), unit!.text);
-      $('sezione').textContent = 'Sezione · ' + (unit!.section ?? 'Altro');
-      const note = unit!.note ?? '';
-      $('nota-box').hidden = !note && !unit!.context;
-      renderRich($('nota'), parole ? unit!.context : [unit!.context ? `(${unit!.context}) ` : '', note].join(''));
+      if (parole) {
+        $('sezione').textContent = 'Sezione · ' + (unit!.section ?? 'Altro');
+        const note = unit!.note ?? '';
+        $('nota-box').hidden = !note && !unit!.context;
+        renderRich($('nota'), unit!.context);
+      } else {
+        $('sezione').textContent = (unit!.sectionName ?? unit!.section ?? 'Altro').replace(/:\s*/, ' · ');
+        renderDove(unit!);
+      }
       const chips = [...new Set(parts(unit!.text))];
       $('aiuto-colori').hidden = chips.length === 0;
       const ins = $('inserisci');
@@ -228,9 +303,31 @@ const inizio = parole ? '/parole/' : '/traduci/';
       }
       $('rivedi-saltate').hidden = !r.data.repeatedSkipped;
       area.maxLength = parole ? MAX_PAROLA : maxLength(unit!.text);
+      if (parole) disegnaGiro();
       await refreshProgress();
-      $('giro-testo').textContent = `${langName} · ${approved} di ${total}`;
+      disegnaGiro();
+      window.scrollTo(0, 0);
+    }
+
+    /** La barra in alto: le dieci parole di oggi, oppure la categoria (o tutto Macondo) con le frasi già pronte. */
+    function disegnaGiro() {
+      if (parole) {
+        const o = obiettivo(progetto, lingua);
+        $('giro-testo').textContent = `Oggi · ${o.fatte} di ${o.meta}`;
+        const t = $('giro-tacche');
+        t.textContent = '';
+        for (let i = 0; i < PAROLE_AL_GIORNO; i++) { const x = document.createElement('i'); if (i < o.nelBlocco) x.className = 'f'; t.append(x); }
+        return;
+      }
+      $('giro-testo').textContent = `${nomeSezione ?? langName} · ${approved} di ${total}`;
       $('giro-barra').style.width = (total ? (100 * approved) / total : 0) + '%';
+    }
+
+    /** Dieci parole fatte: grazie, e «Altre 10» o «Fine per oggi». */
+    function arrivato() {
+      const o = obiettivo(progetto, lingua);
+      $('ob-titolo').textContent = `Hai fatto le tue ${o.meta} parole`;
+      view('v-obiettivo');
       window.scrollTo(0, 0);
     }
 
@@ -249,7 +346,10 @@ const inizio = parole ? '/parole/' : '/traduci/';
       const r = await api(`/v1/units/${unit.id}/proposals`, { body: parole
         ? { language: lingua, text: area.value.trim(), comune: comune ? comune.name : null }
         : { language: lingua, text: area.value } });
-      if (r.status === 201) { view('v-inviata'); window.scrollTo(0, 0); return; }
+      if (r.status === 201) {
+        if (parole && contaUna(progetto, lingua).raggiunto) { arrivato(); return; }
+        view('v-inviata'); window.scrollTo(0, 0); return;
+      }
       send.disabled = false;
       if (r.status === 422 && r.data.errors?.[0] === 'comune') erroreLuogo(PAESE_DALL_ELENCO);
       else if (r.status === 422) setError(errorMessage(r.data.errors?.[0] ?? '', unit.text, area.value, parole));
@@ -264,6 +364,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
     area.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); } });
     send.addEventListener('click', submit);
     $('prossima').addEventListener('click', load);
+    $('altre10').addEventListener('click', () => { altreDieci(progetto, lingua); load(); });
     $('salta').addEventListener('click', async () => {
       if (!unit) return;
       const r = await api(`/v1/units/${unit.id}/skip`, { body: { language: lingua } });

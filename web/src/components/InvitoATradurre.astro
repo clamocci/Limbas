@@ -1,6 +1,7 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import Base from '../layouts/Base.astro';
+import CosaMacondo from './CosaMacondo.astro';
 import '../styles/traduci.css';
 
 interface Props { progetto: 'macondo' | 'archivio' }
@@ -20,13 +21,39 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
             ? 'Ti proponiamo le parole italiane più usate, una alla volta. Tu scrivi come si dicono da te: bastano cinque minuti, anche dal telefono.'
             : 'Macondo è un\'app scritta in italiano. Aiutaci a farla parlare anche come si parla da te: una frase alla volta, anche dal telefono, quando hai cinque minuti.'}
         </p>
+        {!parole && <CosaMacondo />}
 
-        <span class="etichetta" id="lbl-lingua">In quale lingua?</span>
+        <span class="etichetta" id="lbl-lingua">{parole ? 'In quale lingua?' : 'La tua lingua'}</span>
         <div class="lingue" id="lingue" role="radiogroup" aria-labelledby="lbl-lingua"></div>
         <p class="errore" id="errore-rete" hidden>Non riesco a raggiungere Limbas. Riprova fra poco.</p>
 
-        <a class="btn btn-pieno btn-largo" id="inizia" href={iniziaHref}>Inizia →</a>
-        <p class="piccolo" id="nota-inizia" style="margin:10px 0 0; text-align:center;">La prima volta ti chiediamo solo l'email. Niente password.</p>
+        {parole && (
+          <div class="oggi" id="oggi" hidden>
+            <span class="etichetta" id="oggi-et">Per oggi</span>
+            <div class="oggi-riga">
+              <h2 class="oggi-t" id="oggi-t"></h2>
+              <span class="tacche" id="oggi-tacche" aria-hidden="true"></span>
+            </div>
+            <p class="piccolo" id="oggi-nota" style="margin:6px 0 0;"></p>
+          </div>
+        )}
+        {parole && <a class="btn btn-pieno btn-largo" id="inizia" href={iniziaHref}>Inizia le 10 parole →</a>}
+        {parole && <p class="piccolo" id="nota-inizia" style="margin:10px 0 0; text-align:center;">La prima volta ti chiediamo solo l'email. Niente password.</p>}
+
+        {!parole && (
+          <div id="categorie" hidden>
+            <span class="etichetta et2">Da dove cominci?</span>
+            <p class="sott2">Ogni categoria è una parte di Macondo. Traduci quella che conosci meglio: le frasi arrivano una alla volta, solo da lì.</p>
+            <div class="cats" id="cats"></div>
+            <div id="arrivo-box" hidden>
+              <span class="etichetta et2" style="margin-top:30px;">In arrivo</span>
+              <p class="sott2">Le frasi di queste parti di Macondo non sono ancora su Limbas. Accanto, quante sono nell'app.</p>
+              <ul class="arrivo" id="arrivo"></ul>
+              <p class="altre" id="altre" hidden></p>
+            </div>
+          </div>
+        )}
+        {!parole && <p class="piccolo" id="nota-inizia" style="margin:22px 0 0; text-align:center;">La prima volta ti chiediamo solo l'email. Niente password.</p>}
 
         <div style="margin-top:48px; padding-top:28px; border-top:1px solid var(--linea);">
           <span class="etichetta">Come funziona</span>
@@ -39,32 +66,56 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
       </div>
 
       <aside>
-        <span class="etichetta">Grazie a chi ha tradotto</span>
-        <ul class="grazie" id="grazie"></ul>
-        <p class="piccolo" id="grazie-nota" style="margin:0 0 40px;">
-          Qui compaiono solo il soprannome e l'immagine di chi ha scelto di farsi vedere.
-        </p>
+        <div id="grazie-box" hidden>
+          <span class="etichetta">Grazie a chi ha tradotto</span>
+          <ul class="grazie" id="grazie"></ul>
+          <p class="piccolo" id="grazie-nota" style="margin:0 0 40px;">
+            Qui compaiono solo il soprannome e l'immagine di chi ha scelto di farsi vedere.
+          </p>
+        </div>
 
-        <details>
-          <summary><span class="piu">+</span>Come va, sezione per sezione</summary>
-          <table class="sezioni" id="sezioni"></table>
-        </details>
+        {parole && (
+          <details id="comeva">
+            <summary><span class="piu">+</span>Come va</summary>
+            <p class="comeva-d" id="comeva-d"></p>
+            <ul class="comeva-l" id="comeva-l"></ul>
+            <p class="comeva-d" id="comeva-s" style="margin-top:26px;"></p>
+            <table class="sezioni" id="sezioni"></table>
+          </details>
+        )}
+        {!parole && (
+          <div class="ordine">
+            <span class="etichetta">In che ordine arrivano</span>
+            <ol>
+              <li><b>Ciò che vede chiunque apre l'app</b><small>Accesso, Home, Menu e bottoni, Chat: i messaggi.</small></li>
+              <li><b>I moduli più usati</b><small>Chat: gruppi, eventi e chiamate · Promemoria · Calendario · Spesa · Note · Bilancio · Ricette · Impostazioni</small></li>
+              <li><b>Gli altri moduli</b><small>Piano alimentare · Allenamento · Club del libro · Annunci · Ciclo</small></li>
+            </ol>
+            <p class="pezzi"><b>Le parti grandi, a pezzi.</b> Chat ha oltre 2500 frasi, Allenamento quasi 3000: non arrivano mai tutte insieme, ma un pezzo alla volta di qualche centinaio (Chat: messaggi, gruppi, eventi, chiamate).</p>
+          </div>
+        )}
       </aside>
     </div>
   </div>
 
   <script>
     import { api, avatarUrl, initChrome, LANG_COLOR } from '../lib/traduci';
+    import { altreDieci, obiettivo, PAROLE_AL_GIORNO } from '../lib/obiettivo';
+    import { sigla } from '../lib/sigla';
 
+    type Sezione = { name: string; displayName: string; description: string | null; total: number; approved: number; missing: number; upcoming: boolean; expected: number | null };
     type Lang = { code: string; name: string; open: boolean; total: number; approved: number; pending: number;
-      sections: { name: string; total: number; approved: number }[]; contributors: string[];
+      sections: Sezione[]; contributors: string[];
       people?: { name: string; avatar: string | null }[] };
 
     const progetto = document.getElementById('invito')!.dataset.progetto!;
     const parole = progetto === 'archivio';
     const cose = parole ? 'parole' : 'frasi';
+    const IN_VISTA = 8;      // categorie «in arrivo» mostrate; le altre stanno in una riga
     let langs: Lang[] = [];
     let current = 'sdc';
+    let scelta = false;      // Macondo: la lingua è già scelta, si mostrano le categorie
+    let tutteInArrivo = false;
     const $ = (id: string) => document.getElementById(id)!;
 
     function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
@@ -74,48 +125,68 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
       return e;
     }
 
+    const SPUNTA = 'M20 6 9 17l-5-5';
+    function spunta(): SVGSVGElement {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('width', '12'); svg.setAttribute('height', '12'); svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '3');
+      svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', SPUNTA);
+      svg.append(path);
+      return svg;
+    }
+
+    function nomeLingua(l: Lang) {
+      const n = el('span', 'lingua-nome');
+      n.append(el('span', 'pallino'), document.createTextNode(l.name), sigla(l.code));
+      return n;
+    }
+
+    function contoLingua(l: Lang) {
+      if (parole) return l.approved === 0 ? 'ancora nessuna parola' : l.approved === 1 ? '1 parola nell\'archivio' : `${l.approved} parole nell'archivio`;
+      return `${l.approved} ${cose} pronte su ${l.total}`;
+    }
+
     function renderLangs() {
       const box = $('lingue');
       box.textContent = '';
+      const l = langs.find((x) => x.code === current);
+      // Macondo: la lingua è già scelta, resta una riga con «Cambia lingua» e sotto le categorie.
+      if (!parole && scelta && l) {
+        const color = LANG_COLOR[l.code] ?? '#A9522C';
+        const r = el('div', 'lingua lingua-sc');
+        r.style.setProperty('--c', color);
+        const ok = el('span', 'ok');
+        ok.append(spunta());
+        const cambia = el('button', 'link-cambia', 'Cambia lingua');
+        cambia.type = 'button';
+        cambia.addEventListener('click', () => { scelta = false; renderAll(); });
+        r.append(nomeLingua(l), ok, cambia);
+        box.className = 'lingue lingue-sc';
+        box.append(r);
+        return;
+      }
+      box.className = 'lingue';
       for (const l of langs) {
         const color = LANG_COLOR[l.code] ?? '#A9522C';
         if (!l.open) {
           const d = el('div', 'lingua lingua-chiusa');
           d.style.setProperty('--c', color);
-          const r = el('div', 'lingua-riga');
-          const n = el('span', 'lingua-nome');
-          n.append(el('span', 'pallino'), document.createTextNode(l.name));
-          r.append(n, el('span', 'piccolo', 'non ancora aperta'));
-          d.append(r);
+          d.append(nomeLingua(l), el('span', 'conto', 'non ancora aperta'));
           box.append(d);
           continue;
         }
-        const b = el('button', 'lingua lingua-aperta');
+        const on = l.code === current;
+        const b = el('button', 'lingua lingua-aperta' + (on ? ' scelta' : ''));
         b.type = 'button';
         b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', String(l.code === current));
+        b.setAttribute('aria-checked', String(on));
         b.style.setProperty('--c', color);
-        b.style.borderColor = l.code === current ? color : '';
-        const r1 = el('div', 'lingua-riga');
-        r1.style.marginBottom = '12px';
-        const n = el('span', 'lingua-nome');
-        n.append(el('span', 'pallino'), document.createTextNode(l.name));
-        r1.append(n);
-        const bar = el('div', 'barra');
-        bar.setAttribute('role', 'progressbar');
-        bar.setAttribute('aria-valuemin', '0');
-        bar.setAttribute('aria-valuemax', String(l.total));
-        bar.setAttribute('aria-valuenow', String(l.approved));
-        bar.setAttribute('aria-label', `${parole ? 'Parole' : 'Frasi'} tradotte in ${l.name}`);
-        const fill = el('span');
-        fill.style.width = (l.total ? (100 * l.approved) / l.total : 0) + '%';
-        fill.style.background = color;
-        bar.append(fill);
-        const r2 = el('div', 'lingua-riga');
-        r2.style.marginTop = '8px';
-        r2.append(el('span', 'conto', `${l.approved} ${cose} pronte su ${l.total}`), el('span', 'conto', `ne mancano ${l.total - l.approved}`));
-        b.append(r1, bar, r2);
-        b.addEventListener('click', () => { current = l.code; renderLangs(); renderSide(); updateStart(); });
+        b.append(nomeLingua(l), el('span', 'conto', contoLingua(l)));
+        if (on) { const ok = el('span', 'ok'); ok.append(spunta()); b.append(ok); }
+        b.addEventListener('click', () => { current = l.code; if (!parole) scelta = true; renderAll(); });
         box.append(b);
       }
     }
@@ -125,7 +196,8 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
       const g = $('grazie');
       g.textContent = '';
       // Chi compare col soprannome compare anche con l'immagine, se l'ha messa: il tondo c'è per tutti, con l'iniziale se manca.
-      for (const c of l?.people ?? (l?.contributors ?? []).map((name) => ({ name, avatar: null }))) {
+      const chi = l?.people ?? (l?.contributors ?? []).map((name) => ({ name, avatar: null }));
+      for (const c of chi) {
         const li = el('li', 'gz');
         const tondo = el('span', 'gz-tondo');
         if (c.avatar) {
@@ -138,7 +210,26 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
         li.append(tondo, document.createTextNode(c.name));
         g.append(li);
       }
-      $('grazie-nota').hidden = false;
+      // Senza nessuno la sezione non c'è: torna da sola con il primo nome.
+      $('grazie-box').hidden = chi.length === 0;
+      if (parole) renderComeVa(l);
+    }
+
+    /** «Come va» (solo parole): il 3000 sta qui, una riga per lingua, e le sezioni della lingua scelta. */
+    function renderComeVa(l: Lang | undefined) {
+      const total = langs[0]?.total ?? 0;
+      $('comeva-d').textContent = `Le ${total.toLocaleString('it-IT')} parole italiane più usate: quante ne ha già ogni lingua.`;
+      const ul = $('comeva-l');
+      ul.textContent = '';
+      for (const x of [...langs].filter((y) => y.open).sort((a, b) => b.approved - a.approved || a.name.localeCompare(b.name, 'it'))) {
+        const li = el('li');
+        li.style.setProperty('--c', LANG_COLOR[x.code] ?? '#A9522C');
+        const n = el('span', 'cv-n');
+        n.append(el('span', 'pallino'), document.createTextNode(x.name), sigla(x.code));
+        li.append(n, el('span', 'mono', `${x.approved} di ${x.total}`));
+        ul.append(li);
+      }
+      $('comeva-s').textContent = l ? `In ${l.name.toLowerCase()}, sezione per sezione:` : '';
       const t = $('sezioni');
       t.textContent = '';
       for (const s of l?.sections ?? []) {
@@ -149,29 +240,123 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
         bar.append(fill);
         const mid = el('td', 'b');
         mid.append(bar);
-        tr.append(el('td', undefined, s.name), mid, el('td', undefined, `${s.approved} / ${s.total}`));
+        tr.append(el('td', undefined, s.displayName), mid, el('td', undefined, `${s.approved} / ${s.total}`));
         t.append(tr);
+      }
+    }
+
+    // ---- parole: l'obiettivo di oggi -------------------------------------------------------------
+    function renderOggi() {
+      const l = langs.find((x) => x.code === current);
+      $('oggi').hidden = !l || !l.open;
+      if (!l) return;
+      const o = obiettivo(progetto, l.code);
+      const nome = l.name.toLowerCase();
+      const t = $('oggi-t');
+      const tacche = $('oggi-tacche');
+      tacche.textContent = '';
+      for (let i = 0; i < PAROLE_AL_GIORNO; i++) tacche.append(el('i', i < o.nelBlocco ? 'f' : undefined));
+      $('oggi-et').textContent = o.fatte > 0 ? `Oggi · ${o.fatte} di ${o.meta}` : 'Per oggi';
+      if (o.raggiunto && o.fatte > 0) {
+        t.textContent = `Hai fatto le tue ${o.meta} parole`;
+        $('oggi-nota').textContent = 'Grazie! Se ti va, ancora dieci: altrimenti a domani.';
+      } else if (o.fatte > 0) {
+        t.textContent = `Ancora ${o.meta - o.fatte} parole in ${nome}`;
+        $('oggi-nota').textContent = 'Puoi fermarti quando vuoi: domani ne trovi altre dieci.';
+      } else {
+        t.textContent = `${PAROLE_AL_GIORNO} parole in ${nome}`;
+        $('oggi-nota').textContent = 'Circa cinque minuti. Puoi fermarti quando vuoi: domani ne trovi altre dieci.';
+      }
+    }
+
+    // ---- Macondo: le categorie -------------------------------------------------------------------
+    function renderCategorie() {
+      const l = langs.find((x) => x.code === current);
+      const aperto = !parole && scelta && !!l;
+      $('categorie').hidden = !aperto;
+      if (!aperto || !l) return;
+      const color = LANG_COLOR[l.code] ?? '#A9522C';
+      const go = (nome: string) => `/traduci/frase/?lingua=${encodeURIComponent(l.code)}&sezione=${encodeURIComponent(nome)}`;
+      const href = (nome: string) => (signedIn ? go(nome) : '/entra/?next=' + encodeURIComponent(go(nome)));
+      const cats = $('cats');
+      cats.textContent = '';
+      for (const s of l.sections.filter((x) => !x.upcoming)) {
+        const fatta = s.total > 0 && s.missing === 0;
+        const r = fatta ? el('div', 'cat') : el('a', 'cat');
+        if (!fatta) (r as HTMLAnchorElement).href = href(s.name);
+        const t = el('span', 'cat-t');
+        t.append(el('b', undefined, s.displayName));
+        if (s.description) t.append(el('small', undefined, s.description));
+        const n = el('span', 'cat-n');
+        const bar = el('span', 'cat-bar');
+        const fill = el('i');
+        fill.style.width = (s.total ? (100 * s.approved) / s.total : 0) + '%';
+        fill.style.background = color;
+        bar.append(fill);
+        n.append(el('span', 'mono', `${s.approved} su ${s.total} frasi`), bar);
+        r.append(t, n, el('span', fatta ? 'cat-fatta' : 'cat-vai', fatta ? 'Fatta ✓' : 'Inizia →'));
+        cats.append(r);
+      }
+      const arrivo = l.sections.filter((x) => x.upcoming);
+      $('arrivo-box').hidden = arrivo.length === 0;
+      const ul = $('arrivo');
+      ul.textContent = '';
+      const vista = tutteInArrivo ? arrivo : arrivo.slice(0, IN_VISTA);
+      for (const s of vista) {
+        const li = el('li');
+        li.append(el('span', undefined, s.displayName),
+          el('span', 'mono', `${(s.expected ?? 0).toLocaleString('it-IT')} frasi`), el('span', 'arr', 'in arrivo'));
+        ul.append(li);
+      }
+      const resto = arrivo.slice(IN_VISTA);
+      const altre = $('altre');
+      altre.textContent = '';
+      altre.hidden = tutteInArrivo || resto.length === 0;
+      if (!altre.hidden) {
+        const tutte = el('button', 'link-cambia', 'Vedi tutte');
+        tutte.type = 'button';
+        tutte.addEventListener('click', () => { tutteInArrivo = true; renderCategorie(); });
+        altre.append(`e altre ${resto.length}: ${resto.map((x) => x.displayName).join(', ')}. `, tutte);
       }
     }
 
     let signedIn = false;
     let mine = 0;
     function updateStart() {
-      const go = `${parole ? '/parole/parola/' : '/traduci/frase/'}?lingua=${current}`;
-      const a = $('inizia') as HTMLAnchorElement;
+      if (parole) {
+        const go = `/parole/parola/?lingua=${current}`;
+        const a = $('inizia') as HTMLAnchorElement;
+        const l = langs.find((x) => x.code === current);
+        const o = obiettivo(progetto, current);
+        a.textContent = o.raggiunto && o.fatte > 0 ? `Altre ${PAROLE_AL_GIORNO} parole →`
+          : o.fatte > 0 ? `Continua: ancora ${o.meta - o.fatte} parole →` : `Inizia le ${PAROLE_AL_GIORNO} parole →`;
+        a.style.display = l && !l.open ? 'none' : '';
+        a.href = signedIn ? go : '/entra/?next=' + encodeURIComponent(go);
+      }
+      const nota = $('nota-inizia');
       if (signedIn) {
-        a.href = go;
-        a.textContent = mine > 0 ? 'Continua a tradurre →' : 'Inizia →';
-        $('nota-inizia').textContent = mine > 0 ? `Finora hai proposto ${mine} ${cose}.` : '';
+        nota.textContent = mine > 0 ? `Finora hai proposto ${mine} ${cose}.` : '';
         if (mine > 0) {
           const link = el('a', undefined, ' Guarda come sono andate');
           link.setAttribute('href', '/traduci/contributi/');
-          $('nota-inizia').append(link);
+          nota.append(link);
         }
-      } else {
-        a.href = '/entra/?next=' + encodeURIComponent(go);
       }
     }
+
+    function renderAll() {
+      renderLangs();
+      renderSide();
+      if (parole) renderOggi(); else renderCategorie();
+      updateStart();
+    }
+
+    // «Come va» è aperto sul computer e chiuso sul telefono.
+    if (parole) ($('comeva') as HTMLDetailsElement).open = matchMedia('(min-width: 861px)').matches;
+    if (parole) $('inizia').addEventListener('click', () => {
+      const o = obiettivo(progetto, current);
+      if (o.raggiunto && o.fatte > 0) altreDieci(progetto, current);
+    });
 
     (async () => {
       const me = await initChrome();
@@ -180,8 +365,11 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
         const r = await api(`/v1/projects/${progetto}/progress`);
         if (!r.ok) throw new Error();
         langs = r.data.languages;
+        const richiesta = new URLSearchParams(location.search).get('lingua');
         // Il sassarese resta la scelta di partenza; se fosse chiuso, la prima lingua aperta.
-        current = (langs.find((l) => l.open && l.code === current) ?? langs.find((l) => l.open))?.code ?? current;
+        current = (langs.find((l) => l.open && l.code === (richiesta ?? current)) ?? langs.find((l) => l.open))?.code ?? current;
+        // Macondo: con una lingua sola aperta (o una scelta già indicata) si va dritti alle categorie.
+        scelta = !parole && (langs.filter((l) => l.open).length === 1 || !!richiesta);
       } catch {
         $('errore-rete').hidden = false;
       }
@@ -189,9 +377,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
         const p = await api('/v1/me/proposals');
         mine = p.ok ? p.data.filter((x: any) => x.project === progetto).length : 0;
       }
-      renderLangs();
-      renderSide();
-      updateStart();
+      renderAll();
     })();
   </script>
 </Base>

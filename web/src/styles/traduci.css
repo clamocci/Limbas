@@ -323,3 +323,88 @@ kbd { font-family: var(--mono); font-size: 11px; min-width: 20px; display: inlin
 .p-home .grazie li.gz { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; }
 .gz-tondo { width: 26px; height: 26px; border-radius: 50%; background: var(--sassarese); color: var(--carta); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; overflow: hidden; flex-shrink: 0; }
 .gz-tondo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+
+/* ---------- Traduci le parole e Traduci Macondo: lingue, obiettivo di oggi, categorie (mockup approvato 09/12/2026, schermate 8, 9, 10, 14) ---------- */
+.p-home .lingue { gap: 9px; margin-bottom: 26px; }
+.p-home .lingua { display: flex; align-items: center; gap: 12px; padding: 15px 18px; border-color: var(--linea); }
+.p-home .lingua .conto { margin-left: auto; }
+.p-home .lingua .sg { margin-left: 2px; }
+.p-home .lingua-aperta { border-color: var(--linea); background: transparent; }
+.p-home .lingua-aperta:hover { border-color: var(--grigio-chiaro); }
+.p-home .lingua.scelta { border: 2px solid var(--inchiostro); background: var(--carta-chiara); box-shadow: inset 5px 0 0 var(--c); padding: 14px 17px 14px 22px; }
+.p-home .lingua.scelta .lingua-nome { font-weight: 600; }
+.p-home .lingua .ok { width: 24px; height: 24px; border-radius: 50%; background: var(--inchiostro); color: var(--carta); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.p-home .lingua-sc { border: 2px solid var(--inchiostro); background: var(--carta-chiara); box-shadow: inset 5px 0 0 var(--c); padding: 12px 16px 12px 22px; cursor: default; }
+.p-home .lingua-sc .link-cambia { min-height: 0; }
+.p-home .lingue-sc { margin-bottom: 0; }
+.p-home .lingua-sc .lingua-nome { font-weight: 600; }
+.p-home .link-cambia { margin-left: auto; background: none; border: none; padding: 0; min-height: 44px; font: inherit; font-size: 14px; color: var(--terra); cursor: pointer; }
+.p-home .lingua-sc .link-cambia { margin-left: auto; }
+.p-home .altre .link-cambia { margin-left: 0; min-height: 0; font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.p-home .oggi { margin: 26px 0 18px; }
+.p-home .oggi .etichetta { margin-bottom: 4px; }
+.p-home .oggi-riga { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.p-home .oggi-t { font-family: var(--serif); font-weight: 600; font-size: 22px; line-height: 1.25; margin: 0; }
+.tacche { display: inline-flex; gap: 5px; }
+.tacche i { display: block; width: 18px; height: 8px; border-radius: 2px; background: var(--linea-chiara); }
+.tacche i.f { background: #1B7055; }
+.p-home .comeva-d { font-size: 13.5px; color: var(--testo); margin: 4px 0 8px; line-height: 1.5; }
+.p-home .comeva-l { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea-chiara); }
+.p-home .comeva-l li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--linea-chiara); font-size: 14.5px; }
+.p-home .cv-n { display: inline-flex; align-items: center; gap: 8px; }
+.p-home .comeva-l .pallino { width: 9px; height: 9px; }
+.p-home .comeva-l .mono { font-size: 12.5px; color: var(--grigio); }
+/* Macondo: le categorie */
+.p-home .et2 { display: block; margin-top: 34px; }
+.p-home .sott2 { font-size: 14.5px; color: var(--grigio); margin: -2px 0 12px; line-height: 1.5; }
+.p-home .cats { border-top: 1px solid var(--inchiostro); }
+.p-home .cat { display: grid; grid-template-columns: 1fr 150px auto; align-items: center; gap: 18px; padding: 16px 0; border-bottom: 1px solid var(--linea); color: var(--inchiostro); }
+.p-home a.cat:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.p-home .cat b { display: block; font-weight: 600; font-size: 17px; }
+.p-home .cat small { display: block; font-size: 14px; color: var(--grigio); margin-top: 2px; line-height: 1.45; }
+.p-home .cat-n { display: flex; flex-direction: column; gap: 6px; }
+.p-home .cat-n .mono { font-size: 12px; color: var(--grigio); }
+.p-home .cat-bar { display: block; height: 4px; background: var(--linea-chiara); border-radius: 2px; overflow: hidden; }
+.p-home .cat-bar i { display: block; height: 100%; }
+.p-home .cat-vai { font-weight: 600; font-size: 14.5px; color: var(--terra); border: 1.5px solid var(--terra); border-radius: 6px; padding: 8px 14px; white-space: nowrap; }
+.p-home .cat-fatta { font-size: 14px; color: #1B7055; font-weight: 600; white-space: nowrap; }
+.p-home .arrivo { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+.p-home .arrivo li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linea-chiara); color: var(--grigio-chiaro); font-size: 14.5px; }
+.p-home .arrivo li > span:first-child { flex: 1; }
+.p-home .arrivo .mono { font-size: 11.5px; }
+.p-home .arr { font-family: var(--mono); font-size: 10.5px; letter-spacing: .04em; border: 1px solid var(--linea); border-radius: 3px; padding: 1px 5px; }
+.p-home .altre { font-size: 14px; color: var(--grigio-chiaro); margin: 12px 0 0; }
+.p-home .ordine { border: 1px solid var(--linea); border-radius: 8px; background: var(--carta-chiara); padding: 22px 24px; }
+.p-home .ordine ol { margin: 10px 0 0; padding: 0; list-style: none; counter-reset: o; }
+.p-home .ordine li { counter-increment: o; position: relative; padding: 0 0 16px 34px; }
+.p-home .ordine li::before { content: counter(o); position: absolute; left: 0; top: -2px; font-family: var(--serif); font-weight: 600; font-size: 22px; color: var(--terra); }
+.p-home .ordine li b { display: block; font-weight: 600; font-size: 15px; }
+.p-home .ordine li small { display: block; font-size: 13.5px; color: var(--grigio); line-height: 1.5; margin-top: 2px; }
+.p-home .pezzi { margin: 4px 0 0; padding-top: 14px; border-top: 1px solid var(--linea-chiara); font-size: 13.5px; line-height: 1.55; color: var(--testo); }
+.p-home .pezzi b { font-weight: 600; }
+@media (max-width: 640px) {
+  .p-home .cat { grid-template-columns: 1fr auto; }
+  .p-home .cat-n { grid-column: 1; grid-row: 2; }
+  .p-home .cat-vai, .p-home .cat-fatta { grid-row: 1 / span 2; grid-column: 2; }
+  .p-home .arrivo { grid-template-columns: 1fr; }
+  .p-home .lingua .conto { font-size: 11px; }
+}
+/* il giro: le dieci tacche di oggi, la categoria, lo spazio che c'è */
+.p-frase .giro .tacche i { width: 22px; height: 6px; }
+.p-frase .giro .barra[hidden], .p-frase .giro .tacche[hidden] { display: none; }
+@media (max-width: 640px) { .p-frase .giro .tacche i { width: 14px; } }
+.p-frase .giro .spazio { flex: 1; }
+/* «Dove compare in Macondo» */
+.p-frase .dove { border: 1px solid var(--linea); border-radius: 8px; background: var(--carta-chiara); padding: 18px 20px; margin-top: 22px; }
+.p-frase .dove .etichetta { margin-bottom: 8px; }
+.p-frase .dove-dove { margin: 0; font-size: 16px; color: var(--inchiostro); }
+.p-frase .dove-dove b { font-weight: 600; }
+.p-frase .dove-dove span { color: var(--grigio-chiaro); margin: 0 4px; }
+.p-frase .dove-uso { margin: 4px 0 0; font-size: 15px; color: var(--testo); line-height: 1.5; }
+.p-frase .dove-uso .sp { font-size: 12px; vertical-align: 0; }
+.p-frase .dove-spazio { display: flex; gap: 8px; align-items: flex-start; margin: 16px 0 0; font-size: 14px; color: var(--testo); line-height: 1.5; }
+.p-frase .dove-spazio svg { flex-shrink: 0; margin-top: 3px; color: var(--grigio); }
+.p-frase .dove-spazio b { font-weight: 600; }
+.p-frase .dove-guarda { display: inline-block; margin-top: 14px; font-weight: 600; color: var(--terra); font-size: 14.5px; }
+.p-frase .conta { font-family: var(--mono); font-size: 11.5px; color: var(--grigio-chiaro); text-align: right; margin: 6px 0 0; }
+.p-frase .conta.oltre { color: var(--terra); }

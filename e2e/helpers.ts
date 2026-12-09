@@ -27,9 +27,8 @@ export async function linkFromMail(email: string, since = 0, link = /https?:\/\/
 /** Entra come un volontario nuovo: email → link dalla posta → «Entra» → soprannome e consenso. */
 export async function signUp(page: Page, tag: string, opts: { nickname?: string; showName?: boolean } = {}) {
   const email = uniqueEmail(tag);
-  await page.goto('/traduci/');
-  await page.getByRole('link', { name: /Inizia/ }).click();
-  await expect(page).toHaveURL(/\/entra\//);
+  // il giro intero di Macondo (senza categoria): le pagine di Traduci hanno ora più «Inizia», una per categoria
+  await page.goto('/entra/?next=' + encodeURIComponent('/traduci/frase/?lingua=sdc'));
   await page.getByLabel('La tua email').fill(email);
   await page.getByRole('button', { name: /Mandami il link/ }).click();
   await expect(page.getByRole('heading', { name: 'Controlla la posta' })).toBeVisible();

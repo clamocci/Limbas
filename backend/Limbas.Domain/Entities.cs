@@ -186,6 +186,10 @@ public class Unit
     public string Context { get; set; } = "";       // vuoto, mai null
     public string? Section { get; set; }
     public string? Note { get; set; }
+    /// <summary>Dove compare nell'app, in parole semplici («una conversazione, in basso a destra»); mai una chiave.</summary>
+    public string? Screen { get; set; }
+    /// <summary>Quante lettere ci stanno più o meno: solo un'indicazione per chi traduce, mai un tetto. Nullo = nessun limite noto.</summary>
+    public int? MaxLength { get; set; }
     public int Priority { get; set; }
     public bool Active { get; set; } = true;
     public List<UnitKey> Keys { get; set; } = [];

@@ -34,6 +34,7 @@ public static class TranslateEndpoints
                             && (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Pending))
                 .Select(p => new { p.UnitId, p.LanguageCode, p.Status }).ToListAsync(ct);
 
+            var defined = await db.ProjectSections.AsNoTracking().Where(x => x.ProjectId == project.Id && x.Active).ToListAsync(ct);
             var result = new List<object>();
             foreach (var l in languages)
             {
@@ -41,8 +42,7 @@ public static class TranslateEndpoints
                     .Select(p => p.UnitId).ToHashSet();
                 var pending = proposals.Where(p => p.LanguageCode == l.Code && p.Status == ProposalStatus.Pending)
                     .Select(p => p.UnitId).ToHashSet();
-                var sections = units.GroupBy(u => u.Section ?? "Altro").OrderBy(g => g.Key, StringComparer.Ordinal)
-                    .Select(g => new { name = g.Key, total = g.Count(), approved = g.Count(u => approved.Contains(u.Id)) });
+                var sections = Sections(units.Select(u => (u.Id, u.Section)).ToList(), defined, approved);
                 result.Add(new
                 {
                     code = l.Code, name = l.Name, open = l.OpenIn(project),
@@ -98,6 +98,8 @@ public static class TranslateEndpoints
             }
             if (unit is null) return Results.Ok(new { unit = (object?)null, approved = Array.Empty<object>(), proposals = Array.Empty<object>(), remaining = 0, finished = true });
 
+            var sectionName = await db.ProjectSections.AsNoTracking()
+                .Where(x => x.ProjectId == project.Id && x.Name == (unit.Section ?? "Altro")).Select(x => x.DisplayName).FirstOrDefaultAsync(ct) ?? unit.Section;
             var props = await db.Proposals.AsNoTracking()
                 .Where(p => p.UnitId == unit.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending && p.AuthorId != user.Id)
                 .Select(p => new
@@ -114,7 +116,11 @@ public static class TranslateEndpoints
 
             return Results.Ok(new
             {
-                unit = new { id = unit.Id, text = unit.Text, context = unit.Context, section = unit.Section, note = unit.Note },
+                unit = new
+                {
+                    id = unit.Id, text = unit.Text, context = unit.Context, section = unit.Section, note = unit.Note,
+                    sectionName = sectionName, screen = unit.Screen, maxLength = unit.MaxLength,
+                },
                 approved,
                 proposals = props, remaining, finished = false, repeatedSkipped = skippedOnly,
             });
@@ -261,6 +267,31 @@ public static class TranslateEndpoints
                 };
             }));
         });
+    }
+
+    /// <summary>
+    /// Le categorie di un progetto per una lingua, già nell'ordine in cui si mostrano: prima quelle a cui mancano meno frasi, a parità l'ordine
+    /// suggerito (`Priority`, più alta prima), poi il nome. Quelle definite ma senza frasi caricate escono in coda come «in arrivo» (`upcoming`),
+    /// con `total` a 0 e le chiavi che hanno nell'app in `expected`. Un progetto senza categorie definite (le parole) le tiene in ordine alfabetico.
+    /// </summary>
+    internal static List<object> Sections(IReadOnlyList<(Guid Id, string? Section)> units, IReadOnlyList<ProjectSection> defined, HashSet<Guid> approved)
+    {
+        var byName = defined.ToDictionary(d => d.Name, StringComparer.Ordinal);
+        var live = units.GroupBy(u => u.Section ?? "Altro")
+            .Select(g =>
+            {
+                byName.TryGetValue(g.Key, out var d);
+                var total = g.Count();
+                var ok = g.Count(u => approved.Contains(u.Id));
+                return new { name = g.Key, displayName = d?.DisplayName ?? g.Key, description = d?.Description, priority = d?.Priority ?? 0, total, approved = ok, missing = total - ok, upcoming = false, expected = (int?)null };
+            });
+        var ordered = defined.Count == 0
+            ? live.OrderBy(x => x.name, StringComparer.Ordinal)
+            : live.OrderBy(x => x.missing).ThenByDescending(x => x.priority).ThenBy(x => x.name, StringComparer.Ordinal);
+        var liveNames = units.Select(u => u.Section ?? "Altro").ToHashSet(StringComparer.Ordinal);
+        var upcoming = defined.Where(d => !liveNames.Contains(d.Name)).OrderByDescending(d => d.Priority).ThenBy(d => d.Name, StringComparer.Ordinal)
+            .Select(d => new { name = d.Name, displayName = d.DisplayName, description = d.Description, priority = d.Priority, total = 0, approved = 0, missing = 0, upcoming = true, expected = d.ExpectedCount });
+        return ordered.Cast<object>().Concat(upcoming).ToList();
     }
 
     /// <summary>Una proposta controllata e pronta da scrivere.</summary>

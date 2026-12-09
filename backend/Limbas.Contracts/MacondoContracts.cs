@@ -5,7 +5,9 @@ namespace Limbas.Contracts;
 
 public record SourceKey(string App, string Key);
 
-public record SourceUnit(string Text, string? Context, string? Section, string? Note, int Priority, List<SourceKey>? Keys);
+/// <summary>`Screen`: dove compare nell'app, in parole semplici. `MaxLength`: quante lettere ci stanno, solo come indicazione (nullo = nessun limite noto).</summary>
+public record SourceUnit(string Text, string? Context, string? Section, string? Note, int Priority, List<SourceKey>? Keys,
+    string? Screen = null, int? MaxLength = null);
 
 public record ExistingTranslation(string App, string Key, string Language, string Text);
 
