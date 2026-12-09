@@ -221,6 +221,63 @@ test('atlante: le zone coprono tutte le sette lingue, e al passaggio si evidenzi
   await expect(page.locator('.mappa .bordo')).toHaveCount(0);
 });
 
+/** Una parola in ogni comune, nella lingua del comune: la mappa più affollata possibile. */
+const UNA_PER_COMUNE = { words: COMUNI.map((c, i) => ({ italian: `e2e-c${i}`, category: 'nome m', forms: [f(`e2e-f${i}`, c.language ?? 'sro', c.name)] })) };
+
+for (const [nomeScenario, scenario] of [['pochi paesi', PIENO], ['un paese per comune', UNA_PER_COMUNE]] as const) {
+  test(`atlante (${nomeScenario}): il nome della zona non tocca nessun punto né nome di paese, in ogni lingua`, async ({ page }) => {
+    await finto(page, scenario);
+    let visti = 0;
+    for (const lingua of ['sdc', 'algherese', 'src', 'tabarchino', 'sdn', 'nuorese', 'sro']) {
+      if (telefono(page)) {
+        // Sul telefono la pagina di una lingua sta nell'elenco: la mappa resta con la zona toccata.
+        await page.goto('/atlante/');
+        await page.locator(`.zona-m[data-lingua="${lingua}"]`).first().dispatchEvent('click');
+      } else await page.goto(`/atlante/?lingua=${lingua}`);
+      await expect(page.locator('.mappa')).toBeVisible();
+      const zl = page.locator('.mappa .zl');
+      if (!(await zl.count())) continue;
+      visti++;
+      const nome = await zl.boundingBox();
+      expect(nome, lingua).not.toBeNull();
+      const tocca = await page.evaluate(() => {
+        const z = document.querySelector('.mappa .zl')!.getBoundingClientRect();
+        const t = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        return [...document.querySelectorAll('.mappa .pt, .mappa .lab:not(.zl):not(.nascosto)')]
+          .filter((e) => t(z, e.getBoundingClientRect())).map((e) => e.getAttribute('data-paese') ?? e.textContent);
+      });
+      expect(tocca, `la zona «${lingua}» tocca ${tocca.join(', ')}`).toEqual([]);
+    }
+    // Il nome della zona compare almeno dove c'è posto (con pochi paesi quasi ovunque).
+    if (nomeScenario === 'pochi paesi') expect(visti).toBeGreaterThan(0);
+  });
+}
+
+test('atlante: un paese di riferimento con parole proprie dice «· N sue», e con una sola «· 1 sua»', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.goto('/atlante/');
+  await vaiAllElenco(page);
+  // Sassari: e2e-currì senza paese (riferimento) più 36 parole proprie (2 + 34).
+  await expect(page.locator('.pl li', { hasText: 'Sassari' }).first()).toContainText('riferimento del sassarese · 36 sue');
+  // Un paese che non è di riferimento non porta il conteggio.
+  await expect(page.locator('.pl li', { hasText: 'Sorso' }).first()).not.toContainText('sue');
+  const una = { words: [
+    { italian: 'e2e-a', category: 'nome m', forms: [f('e2e-a1', 'sdc', 'Sassari')] },
+    { italian: 'e2e-b', category: 'nome m', forms: [f('e2e-b1', 'sdc', null, true)] },
+  ] };
+  await page.unroute('**/api/v1/archive');
+  await page.route('**/api/v1/archive', (r) => r.fulfill({ json: una }));
+  await page.goto('/atlante/');
+  await vaiAllElenco(page);
+  await expect(page.locator('.pl li', { hasText: 'Sassari' }).first()).toContainText('riferimento del sassarese · 1 sua');
+  // Solo parole senza paese: nessun «sue».
+  await page.unroute('**/api/v1/archive');
+  await page.route('**/api/v1/archive', (r) => r.fulfill({ json: SOLO_VOLUME }));
+  await page.goto('/atlante/');
+  await vaiAllElenco(page);
+  await expect(page.locator('.pl li').first()).not.toContainText('sue');
+});
+
 test('atlante: il filtro Provincia guarda i comuni della lingua, e i punti fuori diventano grigi', async ({ page }) => {
   await finto(page, PIENO);
   await page.goto('/atlante/?provincia=Sassari');

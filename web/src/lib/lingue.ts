@@ -7,7 +7,7 @@ export const LINGUE = [
   { code: 'sdc', nome: 'Sassarese', colore: '#1B7055', zona: '#8DD0B5', riferimento: 'Sassari' },
   { code: 'algherese', nome: 'Algherese', colore: '#A23735', zona: '#F09E9C', riferimento: 'Alghero' },
   { code: 'src', nome: 'Sardo logudorese', colore: '#9A520A', zona: '#F5B66B', riferimento: 'Ozieri' },
-  { code: 'tabarchino', nome: 'Tabarchino', colore: '#A84A00', zona: '#F4B39A', riferimento: 'Carloforte' },
+  { code: 'tabarchino', nome: 'Tabarchino', colore: '#CC1470', zona: '#F4B39A', riferimento: 'Carloforte' },
   { code: 'sdn', nome: 'Gallurese', colore: '#4E6B12', zona: '#B9DB7E', riferimento: 'Tempio Pausania' },
   { code: 'nuorese', nome: 'Sardo nuorese', colore: '#7E3577', zona: '#D6A0D0', riferimento: 'Nuoro' },
   { code: 'sro', nome: 'Sardo campidanese', colore: '#6E5F00', zona: '#E8D838', riferimento: 'Cagliari' },

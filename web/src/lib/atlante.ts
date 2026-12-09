@@ -22,7 +22,7 @@ type Voce = { p: Parola; f: Forma; c: Comune | null };
 /** Una parola o un modo di dire in un paese: quello indicato o, se manca, il paese di riferimento della sua lingua (`rif`). */
 type Pezzo = { key: string; lingua: string; c: Comune; rif: boolean };
 /** `rif`: la lingua di cui è paese di riferimento, se ha pezzi senza paese. */
-type Paese = { c: Comune; n: number; lingua: string; rif: string };
+type Paese = { c: Comune; n: number; lingua: string; rif: string; sue: number };
 /** Un modo di dire (o un proverbio) come lo manda GET /api/v1/phrases. */
 type Detto = {
   id: string; text: string; language: string; meaning: string; forms: Forma[];
@@ -98,6 +98,7 @@ function paesiPezzi(lista: Pezzo[]): Paese[] {
     c: xs[0].c, n: new Set(xs.map((x) => x.key)).size,
     lingua: linguaPrevalente(xs.map((x) => ({ lingua: x.lingua })), xs[0].c),
     rif: xs.filter((x) => x.rif).map((x) => x.lingua).sort(perLingua)[0] ?? '',
+    sue: new Set(xs.filter((x) => !x.rif).map((x) => x.key)).size,
   })).sort((x, y) => y.n - x.n || alfabetico(x.c.name, y.c.name));
 }
 
@@ -107,7 +108,7 @@ function paesiDi(lista: Voce[]): Paese[] {
   for (const v of lista) if (v.c) (per.get(v.c.name) ?? per.set(v.c.name, []).get(v.c.name)!).push(v);
   return [...per.values()].map((vs) => ({
     c: vs[0].c!, n: new Set(vs.map((v) => chiave(v.p))).size,
-    lingua: linguaPrevalente(vs.map((v) => ({ lingua: v.f.language })), vs[0].c!), rif: '',
+    lingua: linguaPrevalente(vs.map((v) => ({ lingua: v.f.language })), vs[0].c!), rif: '', sue: 0,
   })).sort((x, y) => y.n - x.n || alfabetico(x.c.name, y.c.name));
 }
 
@@ -329,7 +330,7 @@ function postiNomi(punti: { p: Paese; x: number; y: number; r: number }[], scelt
   type Scatola = [number, number, number, number, string];
   const occupati: Scatola[] = punti.map(({ p, x, y, r }) => [x - r - 1, y - r - 1, x + r + 1, y + r + 1, p.c.name]);
   const tocca = (a: Scatola, b: Scatola) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-  const posti = new Map<string, { sinistra: boolean; nascosto: boolean }>();
+  const posti = new Map<string, { sinistra: boolean; nascosto: boolean }>(), nascosti: Scatola[] = [];
   const ordine = [...punti].sort((u, v) => Number(!scelti.includes(u.p.c.name)) - Number(!scelti.includes(v.p.c.name)) || v.p.n - u.p.n);
   for (const { p, x, y } of ordine) {
     const nome = p.c.name, w = nome.length * 9.6;
@@ -338,10 +339,25 @@ function postiNomi(punti: { p: Paese; x: number; y: number; r: number }[], scelt
       const box = s ? sinistra : destra;
       return box[0] > -6 && box[2] < 366 && !occupati.some((o) => o[4] !== nome && tocca(box, o));
     });
-    if (lato === undefined) posti.set(nome, { sinistra: x > 230, nascosto: !scelti.includes(nome) });
+    if (lato === undefined) { posti.set(nome, { sinistra: x > 230, nascosto: !scelti.includes(nome) }); nascosti.push(x > 230 ? sinistra : destra); }
     else { posti.set(nome, { sinistra: lato, nascosto: false }); occupati.push(lato ? sinistra : destra); }
   }
-  return posti;
+  return { posti, occupati: [...occupati, ...nascosti] };
+}
+
+/** Dove sta il nome della zona: vicino al centro dei suoi comuni, in un punto che non tocca nessun punto né nome di paese; se non c'è, niente scritta. */
+function postoZona(suoi: { x: number; y: number }[], testo: string, occupati: [number, number, number, number, string][]) {
+  const cx = suoi.reduce((t, p) => t + p.x, 0) / suoi.length, cy = suoi.reduce((t, p) => t + p.y, 0) / suoi.length;
+  const w = testo.length * 10.5;
+  const prove: [number, number][] = [[26, -34]];
+  for (let dx = -150; dx <= 150; dx += 8) for (let dy = -130; dy <= 130; dy += 8) prove.push([dx, dy]);
+  prove.sort((a, b) => Math.hypot(a[0] - 26, a[1] + 34) - Math.hypot(b[0] - 26, b[1] + 34));
+  return prove.map(([dx, dy]) => ({ x: cx + dx, y: cy + dy })).find(({ x, y }) => {
+    const box = [x - 2, y - 19, x + w + 2, y + 6];
+    return box[0] > -6 && box[2] < 366 && box[1] > -6 && box[3] < 670
+      && suoi.some((p) => Math.hypot(p.x - (x + w / 2), p.y - (y - 6)) < 34)
+      && !occupati.some((o) => box[0] < o[2] && o[0] < box[2] && box[1] < o[3] && o[1] < box[3]);
+  });
 }
 
 /**
@@ -394,7 +410,7 @@ function mappa(larghezza: number, o: Punti) {
   const scelti = o.scelti ?? [];
   const spento = (p: Paese) => !!o.accesi && !o.accesi.has(p.c.name);
   const dove = o.paesi.map((p) => { const { x, y } = projectSardegna(p.c.lon, p.c.lat); return { p, x, y, r: Math.min(10, 5.6 + Math.sqrt(p.n) * 0.45) / Math.sqrt(s) }; });
-  const posti = postiNomi(dove.filter(({ p }) => !spento(p)), scelti);
+  const { posti, occupati } = postiNomi(dove.filter(({ p }) => !spento(p)), scelti);
   const gruppi = dove.map(({ p, x, y, r }) => {
     const grigio = spento(p), c = colore(p.lingua), nome = nomePunto(p);
     const g = svg('g', { class: 'pt-g' });
@@ -420,8 +436,8 @@ function mappa(larghezza: number, o: Punti) {
   }
   const suoi = o.etichetta ? comuniDi(o.etichetta).map((n) => projectSardegna(dati.comuni.get(n)!.lon, dati.comuni.get(n)!.lat)) : [];
   if (suoi.length) {
-    const x = suoi.reduce((t, p) => t + p.x, 0) / suoi.length, y = suoi.reduce((t, p) => t + p.y, 0) / suoi.length;
-    radice.append(svg('text', { x: (x + 26).toFixed(1), y: (y - 34).toFixed(1), 'font-size': 19, class: 'lab zl' }, nomeLingua(o.etichetta!)));
+    const posto = postoZona(suoi, nomeLingua(o.etichetta!), [...occupati, ...dove.filter(({ p }) => spento(p)).map(({ p, x, y, r }): [number, number, number, number, string] => [x - r - 1, y - r - 1, x + r + 1, y + r + 1, p.c.name])]);
+    if (posto) radice.append(svg('text', { x: posto.x.toFixed(1), y: posto.y.toFixed(1), 'font-size': 19, class: 'lab zl' }, nomeLingua(o.etichetta!)));
   }
   return radice;
 }
@@ -724,7 +740,7 @@ function elencoPaesi(paesi: Paese[]) {
     const ul = mk('ul', 'pl');
     for (const p of tutti ? trovati : trovati.slice(0, PAESI_ALL_INIZIO)) {
       const b = segna(bottone('', '', () => apriPaese(p.c.name)), 'paese:' + p.c.name);
-      b.append(pal(p.lingua), mk('span', 'pn', mk('b', '', p.c.name), mk('small', '', p.rif ? `riferimento ${del(p.rif)}` : p.c.province)), mk('span', 'nn', numero(p.n)));
+      b.append(pal(p.lingua), mk('span', 'pn', mk('b', '', p.c.name), mk('small', '', p.rif ? `riferimento ${del(p.rif)}${p.sue ? ` · ${p.sue} ${p.sue === 1 ? 'sua' : 'sue'}` : ''}` : p.c.province)), mk('span', 'nn', numero(p.n)));
       b.setAttribute('aria-label', nomePunto(p));
       ul.append(mk('li', '', b));
     }
