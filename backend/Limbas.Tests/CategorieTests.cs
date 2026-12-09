@@ -192,16 +192,16 @@ public class CategorieTests : IDisposable
         await Approve("k7"); await Approve("k8");                               // Gamma: 0 mancanti (come Alfa, ma priorità 30 contro 10)
 
         var s = (await Sections()).EnumerateArray().ToList();
-        Assert.Equal(["Gamma", "Alfa", "Zeta", "Beta", "Epsilon", "Delta"], s.Select(x => x.GetProperty("name").GetString()));
+        Assert.Equal(["Zeta", "Beta", "Gamma", "Alfa", "Epsilon", "Delta"], s.Select(x => x.GetProperty("name").GetString()));
 
-        var alfa = s[1];
+        var alfa = s[3];
         Assert.Equal("Alfa bella", alfa.GetProperty("displayName").GetString());
         Assert.Equal("La prima", alfa.GetProperty("description").GetString());
         Assert.Equal(0, alfa.GetProperty("missing").GetInt32());
         Assert.False(alfa.GetProperty("upcoming").GetBoolean());
-        Assert.Equal(2, s[3].GetProperty("missing").GetInt32());
+        Assert.Equal(2, s[1].GetProperty("missing").GetInt32());
 
-        var zeta = s[2];
+        var zeta = s[0];
         Assert.Equal("Zeta", zeta.GetProperty("displayName").GetString());
         Assert.Equal(JsonValueKind.Null, zeta.GetProperty("description").ValueKind);
 
@@ -234,6 +234,70 @@ public class CategorieTests : IDisposable
         Assert.Equal(1, after.GetProperty("total").GetInt32());
     }
 
+    [Fact]
+    public async Task Una_frase_spenta_in_un_altra_categoria_non_blocca_il_caricamento_e_si_sposta()
+    {
+        await Put(null, [U("Uno", "A", "A1"), U("Due", "A", "A2"), U("Tre", "B", "B1"), U("Quattro", "B", "B2")]);
+        await Put(null, [U("Uno", "A", "A1"), U("Due", "A", "A2"), U("Quattro", "B", "B2")]);     // Tre è spenta (in B)
+        var res = await Put("A", [U("Uno", "A", "A1"), U("Due", "A", "A2"), U("Tre", "A", "B1")]);   // Tre passa in A, con la sua chiave
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var tre = (await Units()).Single(u => u.Text == "Tre");
+        Assert.True(tre.Active);
+        Assert.Equal("A", tre.Section);
+        Assert.True((await Units()).Single(u => u.Text == "Quattro").Active);     // B non è stata toccata
+    }
+
+    [Fact]
+    public async Task Una_categoria_sconosciuta_si_rifiuta_se_il_progetto_ne_ha_di_definite()
+    {
+        await Define("Spesa", "Spesa", 10, expected: 285);
+        var res = await Put("Fantasma", [U("Latte", "Fantasma", "K1")]);
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.Equal("unknown_section", (await J(res)).GetProperty("error").GetString());
+        Assert.Empty(await Units());
+        Assert.Equal(HttpStatusCode.OK, (await Put("Spesa", [U("Latte", "Spesa", "K1")])).StatusCode);
+    }
+
+    [Fact]
+    public async Task Una_categoria_troppo_lunga_si_rifiuta_e_gli_spazi_si_tolgono()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(new string('x', 81), [U("Latte", new string('x', 81), "K1")])).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Put("  Spesa  ", [U("Latte", "Spesa", "K1")])).StatusCode);
+        Assert.Equal("Spesa", (await Units()).Single().Section);
+    }
+
+    [Fact]
+    public async Task Solo_il_caricamento_completo_cambia_la_revisione_del_catalogo()
+    {
+        await Put(null, [U("Uno", "A", "A1")]);           // revisione «r1»
+        await using (var db = _pg.NewDb()) Assert.Equal("r1", (await db.Projects.SingleAsync(p => p.Id == _projectId)).SourceRevision);
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+        var res = await client.PutAsJsonAsync($"/v1/projects/{_slug}/source?section=A", new { sourceRevision = "r2", units = new[] { U("Uno", "A", "A1") }, existing = Array.Empty<object>() });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        await using (var db = _pg.NewDb()) Assert.Equal("r1", (await db.Projects.SingleAsync(p => p.Id == _projectId)).SourceRevision);
+    }
+
+    [Fact]
+    public async Task Il_database_tiene_il_limite_e_la_lunghezza_della_schermata()
+    {
+        await Put(null, [U("Uno", "A", "A1")]);
+        await using var db = _pg.NewDb();
+        await Assert.ThrowsAsync<DbUpdateException>(async () =>
+        {
+            var u = await db.Units.SingleAsync(x => x.ProjectId == _projectId);
+            u.MaxLength = 0;
+            await db.SaveChangesAsync();
+        });
+        await using var db2 = _pg.NewDb();
+        await Assert.ThrowsAsync<DbUpdateException>(async () =>
+        {
+            var u = await db2.Units.SingleAsync(x => x.ProjectId == _projectId);
+            u.Screen = new string('s', 301);
+            await db2.SaveChangesAsync();
+        });
+    }
+
     // ---- la migration ----------------------------------------------------------------------
 
     [Fact]
@@ -247,5 +311,9 @@ public class CategorieTests : IDisposable
         Assert.DoesNotContain(s, x => x.Name.Contains("Business", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(s.Count, s.Select(x => x.Name).Distinct().Count());
         Assert.Equal(1323, s.Single(x => x.Name == "Impostazioni").ExpectedCount);
+        // le otto «in arrivo» in vista: ci sono Notifiche e Promemoria
+        var inVista = s.Where(x => x.ExpectedCount is not null).OrderByDescending(x => x.Priority).Take(8).Select(x => x.Name).ToList();
+        Assert.Contains("Notifiche", inVista);
+        Assert.Contains("Promemoria", inVista);
     }
 }

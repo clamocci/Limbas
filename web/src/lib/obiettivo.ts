@@ -39,6 +39,16 @@ export function obiettivo(progetto: string, lingua: string): Obiettivo {
   return { fatte: s.fatte, meta: s.meta, daBlocco: inizio, nelBlocco: Math.max(0, Math.min(PAROLE_AL_GIORNO, s.fatte - inizio)), raggiunto: s.fatte >= s.meta };
 }
 
+/** Si rientra nel giro con la meta già raggiunta (indietro, ricarica): la meta sale da sola di dieci, non si richiude su «Hai fatto». */
+export function riallinea(progetto: string, lingua: string): Obiettivo {
+  const s = leggi(progetto, lingua);
+  if (s.fatte >= s.meta) {
+    while (s.fatte >= s.meta) s.meta += PAROLE_AL_GIORNO;
+    scrivi(progetto, lingua, s);
+  }
+  return obiettivo(progetto, lingua);
+}
+
 /** Una parola in più. */
 export function contaUna(progetto: string, lingua: string): Obiettivo {
   const s = leggi(progetto, lingua);

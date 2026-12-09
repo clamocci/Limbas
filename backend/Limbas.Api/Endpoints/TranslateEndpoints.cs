@@ -83,6 +83,10 @@ public static class TranslateEndpoints
                     && db.Proposals.Any(o => o.Id == c.OriginalProposalId && o.AuthorId == user.Id))));
             var notSkipped = candidates.Where(u => !db.Skips.Any(s => s.UnitId == u.Id && s.LanguageCode == language && s.UserId == user.Id));
 
+            // Una categoria senza frasi caricate (sconosciuta o «in arrivo») non è «finita»: non esiste ancora.
+            if (section is not null && !await db.Units.AnyAsync(u => u.ProjectId == project.Id && u.Active && (u.Section ?? "Altro") == section, ct))
+                return Results.NotFound(new { error = "section_not_found" });
+
             var remaining = await notSkipped.CountAsync(ct);
             var unit = await notSkipped.OrderByDescending(u => u.Priority).ThenBy(u => u.Text).FirstOrDefaultAsync(ct);
             var skippedOnly = false;
@@ -270,7 +274,7 @@ public static class TranslateEndpoints
     }
 
     /// <summary>
-    /// Le categorie di un progetto per una lingua, già nell'ordine in cui si mostrano: prima quelle a cui mancano meno frasi, a parità l'ordine
+    /// Le categorie di un progetto per una lingua, già nell'ordine in cui si mostrano: prima quelle con frasi da tradurre, a cui mancano meno frasi (quelle già finite dopo), a parità l'ordine
     /// suggerito (`Priority`, più alta prima), poi il nome. Quelle definite ma senza frasi caricate escono in coda come «in arrivo» (`upcoming`),
     /// con `total` a 0 e le chiavi che hanno nell'app in `expected`. Un progetto senza categorie definite (le parole) le tiene in ordine alfabetico.
     /// </summary>
@@ -287,7 +291,7 @@ public static class TranslateEndpoints
             });
         var ordered = defined.Count == 0
             ? live.OrderBy(x => x.name, StringComparer.Ordinal)
-            : live.OrderBy(x => x.missing).ThenByDescending(x => x.priority).ThenBy(x => x.name, StringComparer.Ordinal);
+            : live.OrderBy(x => x.missing == 0 ? 1 : 0).ThenBy(x => x.missing).ThenByDescending(x => x.priority).ThenBy(x => x.name, StringComparer.Ordinal);
         var liveNames = units.Select(u => u.Section ?? "Altro").ToHashSet(StringComparer.Ordinal);
         var upcoming = defined.Where(d => !liveNames.Contains(d.Name)).OrderByDescending(d => d.Priority).ThenBy(d => d.Name, StringComparer.Ordinal)
             .Select(d => new { name = d.Name, displayName = d.DisplayName, description = d.Description, priority = d.Priority, total = 0, approved = 0, missing = 0, upcoming = true, expected = d.ExpectedCount });

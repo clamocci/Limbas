@@ -40,6 +40,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
                 </p>
                 <a class="dove-guarda" href="https://macondoapp.eu/" rel="noopener">Guarda l'app ↗</a>
               </div>}
+          {!parole && <a class="dove-guarda solo" id="guarda-solo" href="https://macondoapp.eu/" rel="noopener" hidden>Guarda l'app ↗</a>}
           <p class="avviso" id="rivedi-saltate" style="margin:0 0 18px;" hidden>Hai visto {parole ? 'tutte le parole nuove' : 'tutte le frasi nuove'}: ora rivedi quelle che avevi saltato.</p>
           <p class="piccolo" id="aiuto-colori" style="margin:14px 0 0;" hidden>
             Le parti colorate si copiano così come sono: l'app ci mette il nome, il numero o il formato giusto.
@@ -56,7 +57,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
           </div>
 
           <label class="etichetta" for="testo" id="lbl-testo">Come lo diresti?</label>
-          <textarea id="testo" class="area" rows="3" placeholder="scrivi come ti viene…" autocapitalize={parole ? 'none' : 'sentences'} spellcheck="false" aria-describedby="err"></textarea>
+          <textarea id="testo" class="area" rows="3" placeholder="scrivi come ti viene…" autocapitalize={parole ? 'none' : 'sentences'} spellcheck="false" aria-describedby="err conta"></textarea>
           <div class="inserisci" id="inserisci" hidden>
             <span>Inserisci:</span>
           </div>
@@ -138,7 +139,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
     import { campoComune, PAESE_DALL_ELENCO } from '../lib/comuni';
     import { NOME_LINGUA } from '../lib/lingue';
     import { api, checkFor, errorMessage, MAX_PAROLA, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../lib/traduci';
-    import { altreDieci, contaUna, obiettivo, PAROLE_AL_GIORNO } from '../lib/obiettivo';
+    import { altreDieci, contaUna, obiettivo, PAROLE_AL_GIORNO, riallinea } from '../lib/obiettivo';
 
     const $ = (id: string) => document.getElementById(id)!;
     const progetto = $('una').dataset.progetto!;
@@ -205,8 +206,17 @@ const inizio = parole ? '/parole/' : '/traduci/';
       $('nota').hidden = !note;
       const spazio = $('dove-spazio');
       spazio.hidden = !u.maxLength;
-      if (u.maxLength) $('dove-spazio-t').textContent = `Qui stanno circa ${u.maxLength} lettere. Se da te si dice più lungo, va bene lo stesso: il curatore cerca la forma breve.`;
-      $('nota-box').hidden = false;
+      const t = $('dove-spazio-t');
+      t.textContent = '';
+      if (u.maxLength) {
+        const b = document.createElement('b');
+        b.textContent = u.maxLength <= 20 ? 'Bottone corto:' : 'Spazio limitato:';
+        t.append(b, ` stanno circa ${u.maxLength} lettere. Se da te si dice più lungo, va bene lo stesso: il curatore cerca la forma breve.`);
+      }
+      // Senza schermata, nota né limite non c'è niente da dire: resta solo il link all'app, discreto.
+      const vuoto = !u.screen && !note && !u.maxLength;
+      $('nota-box').hidden = vuoto;
+      $('guarda-solo').hidden = !vuoto;
     }
 
     function renderProposals(list: any[]) {
@@ -233,7 +243,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
         ok.addEventListener('click', async () => {
           ok.disabled = true;
           const r = await api(`/v1/proposals/${p.id}/support`, { method: 'POST' });
-          if (r.ok) { if (parole && contaUna(progetto, lingua).raggiunto) { arrivato(); return; } await load(); }             // D12: subito la frase successiva
+          if (r.ok) { if (parole && contaUna(progetto, lingua).fatte === obiettivo(progetto, lingua).meta) { arrivato(); return; } await load(); }             // D12: subito la frase successiva
           else { ok.disabled = false; fail('Non sono riuscito a registrare. Riprova.'); }
         });
         foot.append(info, ok);
@@ -259,6 +269,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
       const r = await api(q);
       if (r.status === 401) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
       if (r.status === 403 && r.data?.error === 'profile_incomplete') { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+      if (r.status === 404 && r.data?.error === 'section_not_found') { location.replace('/traduci/?avviso=categoria'); return; }
       if (r.status === 403 || r.status === 404) { view('v-fine'); return; }
       if (!r.ok) { view('v-lavoro'); fail('Non riesco a raggiungere Limbas. Riprova fra poco.'); return; }
       if (r.data.finished) { view('v-fine'); return; }
@@ -274,7 +285,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
         $('nota-box').hidden = !note && !unit!.context;
         renderRich($('nota'), unit!.context);
       } else {
-        $('sezione').textContent = (unit!.sectionName ?? unit!.section ?? 'Altro').replace(/:\s*/, ' · ');
+        $('sezione').textContent = unit!.sectionName ?? unit!.section ?? 'Altro';
         renderDove(unit!);
       }
       const chips = [...new Set(parts(unit!.text))];
@@ -347,7 +358,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
         ? { language: lingua, text: area.value.trim(), comune: comune ? comune.name : null }
         : { language: lingua, text: area.value } });
       if (r.status === 201) {
-        if (parole && contaUna(progetto, lingua).raggiunto) { arrivato(); return; }
+        if (parole) { const o = contaUna(progetto, lingua); if (o.fatte === o.meta) { arrivato(); return; } }
         view('v-inviata'); window.scrollTo(0, 0); return;
       }
       send.disabled = false;
@@ -376,6 +387,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
       const me = await initChrome();
       if (!me) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
       if (!me.profileComplete) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+      if (parole) riallinea(progetto, lingua);
       await load();
     })();
   </script>

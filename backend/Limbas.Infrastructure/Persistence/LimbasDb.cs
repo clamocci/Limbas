@@ -161,7 +161,11 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
 
         b.Entity<Unit>(e =>
         {
-            e.ToTable("units");
+            e.ToTable("units", t =>
+            {
+                t.HasCheckConstraint("ck_units_max_length", "\"MaxLength\" IS NULL OR (\"MaxLength\" BETWEEN 1 AND 1000)");
+                t.HasCheckConstraint("ck_units_screen_length", "\"Screen\" IS NULL OR char_length(\"Screen\") <= 300");
+            });
             e.Property(x => x.TextHash)
                 .HasComputedColumnSql("limbas.text_hash(\"Text\")", stored: true);
             e.HasIndex(x => new { x.ProjectId, x.TextHash, x.Context }).IsUnique();

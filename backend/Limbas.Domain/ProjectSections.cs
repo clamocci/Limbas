@@ -42,18 +42,18 @@ public static class MacondoSections
         S(7, "Chat: chiamate", "Chat: chiamate", "Le chiamate vocali e video, e lo storico.", 76, 94),
         S(8, "Promemoria", "Promemoria", "Le cose da ricordare, con la data e l'avviso.", 74, 257),
         S(9, "Calendario", "Calendario", "Gli impegni del giorno e del mese.", 72, 328),
-        S(10, "Spesa", "Spesa", "La lista della spesa, anche condivisa con chi vive con te.", 70, 285),
-        S(11, "Note", "Note", "Appunti e liste.", 68, 120),
-        S(12, "Bilancio", "Bilancio", "Spese, entrate e budget.", 66, 441),
-        S(13, "Ricette", "Ricette", "Le ricette e gli ingredienti.", 64, 343),
-        S(14, "Impostazioni", "Impostazioni", "Profilo, privacy, notifiche e moduli da accendere.", 62, 1323),
+        S(10, "Spesa", "Spesa", "La lista della spesa, anche condivisa con chi vive con te.", 68, 285),
+        S(11, "Note", "Note", "Appunti e liste.", 66, 120),
+        S(12, "Bilancio", "Bilancio", "Spese, entrate e budget.", 64, 441),
+        S(13, "Ricette", "Ricette", "Le ricette e gli ingredienti.", 62, 343),
+        S(14, "Impostazioni", "Impostazioni", "Profilo, privacy, notifiche e moduli da accendere.", 60, 1323),
         // Gli altri moduli.
         S(15, "Piano alimentare", "Piano alimentare", "Il piano dei pasti e come lo si segue.", 50, 900),
         S(16, "Allenamento", "Allenamento", "Le tabelle, le sedute e i percorsi.", 48, 2947),
         S(17, "Club del libro", "Club del libro", "I libri letti, le recensioni e i club.", 46, 667),
         S(18, "Annunci", "Annunci", "Comprare e vendere vicino a te.", 44, 699),
         S(19, "Ciclo", "Ciclo", "Il diario del ciclo e le previsioni.", 42, 472),
-        S(20, "Notifiche", "Notifiche", "Gli avvisi dell'app e le preferenze.", 60, 327),
+        S(20, "Notifiche", "Notifiche", "Gli avvisi dell'app e le preferenze.", 70, 327),
         // Le pagine di chi lavora con Macondo (4398 chiavi) non si propongono ancora: non compaiono nemmeno fra le «in arrivo».
     ];
 }

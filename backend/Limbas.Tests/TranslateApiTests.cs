@@ -467,6 +467,17 @@ public class TranslateApiTests : IDisposable
         Assert.Equal(10, unit.GetProperty("maxLength").GetInt32());
     }
 
+    [Fact]
+    public async Task Una_categoria_senza_frasi_non_e_finita_e_il_server_risponde_non_trovata()
+    {
+        await Load(U("Uno", "Home", 1, "A"));
+        var (c, _) = await SignIn("nf");
+        var res = await c.GetAsync($"/v1/projects/{_slug}/next?language=sdc&section=Spesa");
+        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+        Assert.Equal("section_not_found", (await J(res)).GetProperty("error").GetString());
+        Assert.False((await Next(c, section: "Home")).GetProperty("finished").GetBoolean());
+    }
+
     // ---- avanzamento ----------------------------------------------------------------------
 
     [Fact]

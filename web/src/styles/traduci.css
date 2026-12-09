@@ -336,6 +336,7 @@ kbd { font-family: var(--mono); font-size: 11px; min-width: 20px; display: inlin
 .p-home .lingua .ok { width: 24px; height: 24px; border-radius: 50%; background: var(--inchiostro); color: var(--carta); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .p-home .lingua-sc { border: 2px solid var(--inchiostro); background: var(--carta-chiara); box-shadow: inset 5px 0 0 var(--c); padding: 12px 16px 12px 22px; cursor: default; }
 .p-home .lingua-sc .link-cambia { min-height: 0; }
+@media (max-width: 640px) { .p-home .lingua-sc .link-cambia { min-height: 44px; min-width: 44px; padding: 0 4px; } }
 .p-home .lingue-sc { margin-bottom: 0; }
 .p-home .lingua-sc .lingua-nome { font-weight: 600; }
 .p-home .link-cambia { margin-left: auto; background: none; border: none; padding: 0; min-height: 44px; font: inherit; font-size: 14px; color: var(--terra); cursor: pointer; }
@@ -406,5 +407,7 @@ kbd { font-family: var(--mono); font-size: 11px; min-width: 20px; display: inlin
 .p-frase .dove-spazio svg { flex-shrink: 0; margin-top: 3px; color: var(--grigio); }
 .p-frase .dove-spazio b { font-weight: 600; }
 .p-frase .dove-guarda { display: inline-block; margin-top: 14px; font-weight: 600; color: var(--terra); font-size: 14.5px; }
+.p-frase .dove-guarda[hidden] { display: none; }
+.p-frase .dove-guarda.solo { margin: 18px 0 0; font-size: 13.5px; font-weight: 400; }
 .p-frase .conta { font-family: var(--mono); font-size: 11.5px; color: var(--grigio-chiaro); text-align: right; margin: 6px 0 0; }
 .p-frase .conta.oltre { color: var(--terra); }

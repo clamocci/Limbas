@@ -16,7 +16,8 @@ test('Traduci Macondo: lingua scelta, categorie nell\'ordine del server e «in a
   const pronte = s.filter((x) => !x.upcoming);
   const arrivo = s.filter((x) => x.upcoming);
   // l'ordine lo decide il server: mancanti crescenti, a parità la priorità suggerita
-  for (let i = 1; i < pronte.length; i++) expect(pronte[i - 1].missing <= pronte[i].missing, 'ordine per mancanti').toBeTruthy();
+  const chiave = (x: Sez) => [x.missing === 0 ? 1 : 0, x.missing];      // le finite in coda, poi le mancanti crescenti
+  for (let i = 1; i < pronte.length; i++) expect(JSON.stringify(chiave(pronte[i - 1])) <= JSON.stringify(chiave(pronte[i])) || chiave(pronte[i - 1])[0] < chiave(pronte[i])[0] || (chiave(pronte[i - 1])[0] === chiave(pronte[i])[0] && pronte[i - 1].missing <= pronte[i].missing), 'ordine per mancanti').toBeTruthy();
   expect(pronte.map((x) => x.name)).toEqual(expect.arrayContaining(['Accesso', 'Home', 'Chat', 'Menu']));
   expect(arrivo.length).toBeGreaterThan(8);
   expect(arrivo.every((x) => x.total === 0 && (x.expected ?? 0) > 0)).toBeTruthy();
@@ -67,7 +68,7 @@ test('il giro di una categoria conta quella categoria e dice dove compare la fra
   await signUp(page, 'cat');
   const chat = (await sezioni(request)).find((x) => x.name === 'Chat')!;
   await page.goto('/traduci/frase/?lingua=sdc&sezione=Chat');
-  await expect(page.locator('#sezione')).toHaveText('Chat · i messaggi');
+  await expect(page.locator('#sezione')).toHaveText('Chat: i messaggi');
   await expect(page.locator('#giro-testo')).toHaveText(`Chat: i messaggi · ${chat.approved} di ${chat.total}`);
 
   // «Invia» ha schermata e limite (dati di prova del caricamento): si arriva lì saltando le altre
@@ -82,6 +83,8 @@ test('il giro di una categoria conta quella categoria e dice dove compare la fra
   await expect(dove.locator('.dove-dove')).toContainText('una conversazione, in basso a destra');
   await expect(dove).toContainText('Pulsante per inviare il messaggio.');
   await expect(dove.locator('.dove-spazio')).toContainText('circa 10 lettere');
+  await expect(dove.locator('.dove-spazio b')).toHaveText('Bottone corto:');
+  await expect(page.getByLabel(/Come lo diresti/)).toHaveAttribute('aria-describedby', /conta/);
   await expect(dove.getByRole('link', { name: /Guarda l'app/ })).toHaveAttribute('href', 'https://macondoapp.eu/');
   await expect(page.locator('#nota-box')).not.toContainText('CHAT.');       // mai la chiave
 
@@ -186,4 +189,56 @@ test('home: «Cos\'è Macondo» e il riquadro d\'esempio, che non è un campo; s
   await expect(foglio.locator('.campo')).toHaveCSS('border-top-style', 'dashed');
   await expect(foglio.locator('a.campo, .campo a, input, textarea')).toHaveCount(0);        // non si può scrivere né cliccare
   await expect(foglio.getByRole('link', { name: 'Prova con la prima frase →' })).toHaveAttribute('href', /\/traduci\/frase\/\?lingua=sdc/);
+});
+
+test('senza schermata, nota né limite resta solo «Guarda l\'app», senza riquadro', async ({ page }) => {
+  await signUp(page, 'vuo');
+  await page.route('**/api/v1/projects/macondo/next*', async (route) => {
+    const j = await (await route.fetch()).json();
+    j.unit.screen = null; j.unit.maxLength = null; j.unit.note = null; j.unit.context = '';
+    await route.fulfill({ json: j });
+  });
+  await page.goto('/traduci/frase/?lingua=sdc&sezione=Chat');
+  await expect(page.locator('#frase')).toBeVisible();
+  await expect(page.locator('#nota-box')).toBeHidden();
+  await expect(page.getByText('Dove compare in Macondo')).toBeHidden();
+  await expect(page.locator('#guarda-solo')).toBeVisible();
+});
+
+test('una categoria sconosciuta o «in arrivo» riporta a /traduci/ con un messaggio onesto', async ({ page }) => {
+  await signUp(page, 'sco');
+  for (const sez of ['Spesa', 'Inventata']) {
+    await page.goto(`/traduci/frase/?lingua=sdc&sezione=${sez}`);
+    await expect(page).toHaveURL(/\/traduci\/\?avviso=categoria/);
+    await expect(page.locator('#avviso-url')).toContainText('Questa categoria non è ancora aperta');
+    await expect(page.getByText(/Per ora non ci sono altre frasi/)).toBeHidden();
+  }
+});
+
+test('?lingua= chiusa o inesistente: avviso e torna l\'elenco delle lingue', async ({ page }) => {
+  await page.goto('/traduci/?lingua=sro');
+  await expect(page.locator('#avviso-url')).toContainText('Questa lingua non è ancora aperta');
+  await expect(page.locator('#categorie')).toBeHidden();
+  await expect(page.getByRole('radio', { name: /Sassarese/ })).toBeVisible();
+  await page.goto('/parole/?lingua=zzz');
+  await expect(page.locator('#avviso-url')).toContainText('Questa lingua non è ancora aperta');
+});
+
+test('indietro o ricarica con la meta già raggiunta: niente schermata di fine, la meta sale da sola', async ({ page }) => {
+  await signUp(page, 'ri');
+  const g = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+  await page.evaluate((x) => localStorage.setItem('limbas.oggi.archivio.sdc', JSON.stringify({ giorno: x, fatte: 11, meta: 10 })), g);
+  await page.goto('/parole/parola/?lingua=sdc');
+  await expect(page.locator('#giro-testo')).toHaveText('Oggi · 11 di 20');
+  await expect(page.getByRole('heading', { name: /Hai fatto le tue/ })).toBeHidden();
+  await page.getByLabel(/Come lo diresti/).fill(`ri${run}`);
+  await page.getByRole('button', { name: /Invia/ }).click();
+  await expect(page.getByRole('heading', { name: 'Grazie, è arrivata.' })).toBeVisible();      // la dodicesima: non la schermata di fine
+});
+
+test('home: «Traduci una frase» ha testo scuro sul giallo (contrasto leggibile)', async ({ page }) => {
+  await page.goto('/');
+  const b = page.locator('#macondo .btn2');
+  await expect(b).toBeVisible();
+  await expect(b).toHaveCSS('color', 'rgb(28, 26, 23)');
 });

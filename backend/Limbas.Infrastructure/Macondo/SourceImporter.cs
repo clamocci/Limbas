@@ -23,11 +23,20 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
 
     private const int MaxScreenLength = 300;
     private const int MaxLetters = 1_000;
+    private const int MaxSectionLength = 80;
 
     public async Task<SourceResult> ImportAsync(Project project, SourceUpload upload, bool force, CancellationToken ct, string? section = null)
     {
         section = string.IsNullOrWhiteSpace(section) ? null : section.Trim();
+        if (section?.Length > MaxSectionLength) throw new SourceException("invalid_payload", new[] { "section troppo lunga" });
         var incoming = Validate(upload, section);
+
+        // Con le categorie definite non nascono categorie fantasma: si carica dentro una che esiste.
+        if (section is not null)
+        {
+            var defined = await db.ProjectSections.AsNoTracking().Where(x => x.ProjectId == project.Id).Select(x => x.Name).ToListAsync(ct);
+            if (defined.Count > 0 && !defined.Contains(section)) throw new SourceException("unknown_section", new { section });
+        }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Un solo caricamento alla volta per progetto.
@@ -39,12 +48,13 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
         var incomingSet = incoming.Select(i => (i.Text, i.Context)).ToHashSet();
 
         // Il perimetro del caricamento: tutto il progetto, o la sola categoria. Le altre unità non si toccano.
-        bool InScope(Unit u) => section is null || (u.Section ?? "Altro") == section;
+        // Una frase spenta in un'altra categoria che il blocco porta di nuovo si riattiva spostandola qui.
+        bool InScope(Unit u) => section is null || (u.Section ?? "Altro") == section || (!u.Active && incomingSet.Contains((u.Text, u.Context)));
         var scope = units.Where(InScope).ToList();
         if (section is not null)
         {
             // Una frase o una chiave che sta già in un'altra categoria non si sposta di nascosto.
-            var elsewhere = units.Where(u => !InScope(u)).ToList();
+            var elsewhere = units.Where(u => !InScope(u) && u.Active).ToList();
             var taken = elsewhere.Select(u => (u.Text, u.Context)).ToHashSet();
             var clash = incoming.Where(i => taken.Contains((i.Text, i.Context))).Select(i => i.Text).ToList();
             var takenKeys = elsewhere.SelectMany(u => u.Keys).Select(k => (k.App, k.Key)).ToHashSet();
@@ -65,7 +75,7 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
             foreach (var k in i.Keys) wantedKeys[(k.App, k.Key)] = (i.Text, i.Context);
 
         foreach (var u in toDeactivate) { u.Active = false; }
-        foreach (var u in scope)
+        foreach (var u in units.Where(u => InScope(u) || !u.Active))       // le chiavi delle unità spente si liberano ovunque
         {
             var stale = u.Keys.Where(k => !u.Active
                 || !wantedKeys.TryGetValue((k.App, k.Key), out var owner) || owner != (u.Text, u.Context)).ToList();
@@ -96,8 +106,12 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
             foreach (var k in i.Keys.Where(k => !have.Contains((k.App, k.Key))))
                 db.UnitKeys.Add(new UnitKey { Id = Guid.NewGuid(), UnitId = unit.Id, ProjectId = project.Id, App = k.App, Key = k.Key });
         }
-        var p = await db.Projects.SingleAsync(x => x.Id == project.Id, ct);
-        p.SourceRevision = upload.SourceRevision;
+        // La revisione è quella del catalogo intero: solo il caricamento completo la cambia, non quello di una categoria.
+        if (section is null)
+        {
+            var p = await db.Projects.SingleAsync(x => x.Id == project.Id, ct);
+            p.SourceRevision = upload.SourceRevision;
+        }
         await db.SaveChangesAsync(ct);
 
         // 3) Traduzioni già presenti in Macondo: entrano in attesa, mai riviste.
@@ -167,7 +181,9 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
             if (string.IsNullOrWhiteSpace(text)) { problems.Add($"units[{n}]: testo vuoto"); continue; }
             if (text.Length > MaxTextLength) { problems.Add($"units[{n}]: testo troppo lungo"); continue; }
             if (!identities.Add((text, context))) problems.Add($"units[{n}]: testo e contesto doppi");
-            if (section is not null && !string.IsNullOrWhiteSpace(u.Section) && u.Section != section) problems.Add($"units[{n}]: la categoria è {u.Section}, non {section}");
+            var unitSection = string.IsNullOrWhiteSpace(u.Section) ? null : u.Section.Trim();
+            if (unitSection?.Length > MaxSectionLength) problems.Add($"units[{n}]: section troppo lunga");
+            if (section is not null && unitSection is not null && unitSection != section) problems.Add($"units[{n}]: la categoria è {unitSection}, non {section}");
             var screen = string.IsNullOrWhiteSpace(u.Screen) ? null : u.Screen.Trim();
             if (screen?.Length > MaxScreenLength) problems.Add($"units[{n}]: screen troppo lungo");
             if (u.MaxLength is < 1 or > MaxLetters) problems.Add($"units[{n}]: maxLength fuori misura");
@@ -178,7 +194,7 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
                 if (!keys.Add((k.App, k.Key))) problems.Add($"units[{n}]: chiave doppia {k.App}/{k.Key}");
                 unitKeys.Add(k);
             }
-            result.Add(new Incoming(text, context, section ?? u.Section, u.Note, u.Priority, unitKeys, screen, u.MaxLength));
+            result.Add(new Incoming(text, context, section ?? unitSection, u.Note, u.Priority, unitKeys, screen, u.MaxLength));
         }
         if (problems.Count > 0) throw new SourceException("invalid_payload", problems);
         return result;

@@ -535,7 +535,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                             DisplayName = "Spesa",
                             ExpectedCount = 285,
                             Name = "Spesa",
-                            Priority = 70,
+                            Priority = 68,
                             ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
                         },
                         new
@@ -546,7 +546,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                             DisplayName = "Note",
                             ExpectedCount = 120,
                             Name = "Note",
-                            Priority = 68,
+                            Priority = 66,
                             ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
                         },
                         new
@@ -557,7 +557,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                             DisplayName = "Bilancio",
                             ExpectedCount = 441,
                             Name = "Bilancio",
-                            Priority = 66,
+                            Priority = 64,
                             ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
                         },
                         new
@@ -568,7 +568,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                             DisplayName = "Ricette",
                             ExpectedCount = 343,
                             Name = "Ricette",
-                            Priority = 64,
+                            Priority = 62,
                             ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
                         },
                         new
@@ -579,7 +579,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                             DisplayName = "Impostazioni",
                             ExpectedCount = 1323,
                             Name = "Impostazioni",
-                            Priority = 62,
+                            Priority = 60,
                             ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
                         },
                         new
@@ -645,7 +645,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                             DisplayName = "Notifiche",
                             ExpectedCount = 327,
                             Name = "Notifiche",
-                            Priority = 60,
+                            Priority = 70,
                             ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
                         });
                 });
@@ -1154,7 +1154,12 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProjectId", "TextHash", "Context")
                         .IsUnique();
 
-                    b.ToTable("units", "limbas");
+                    b.ToTable("units", "limbas", t =>
+                        {
+                            t.HasCheckConstraint("ck_units_max_length", "\"MaxLength\" IS NULL OR (\"MaxLength\" BETWEEN 1 AND 1000)");
+
+                            t.HasCheckConstraint("ck_units_screen_length", "\"Screen\" IS NULL OR char_length(\"Screen\") <= 300");
+                        });
                 });
 
             modelBuilder.Entity("Limbas.Domain.UnitKey", b =>

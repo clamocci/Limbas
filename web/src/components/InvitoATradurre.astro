@@ -25,6 +25,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
 
         <span class="etichetta" id="lbl-lingua">{parole ? 'In quale lingua?' : 'La tua lingua'}</span>
         <div class="lingue" id="lingue" role="radiogroup" aria-labelledby="lbl-lingua"></div>
+        <p class="avviso" id="avviso-url" style="margin:0 0 18px;" role="status" hidden></p>
         <p class="errore" id="errore-rete" hidden>Non riesco a raggiungere Limbas. Riprova fra poco.</p>
 
         {parole && (
@@ -88,7 +89,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
             <span class="etichetta">In che ordine arrivano</span>
             <ol>
               <li><b>Ciò che vede chiunque apre l'app</b><small>Accesso, Home, Menu e bottoni, Chat: i messaggi.</small></li>
-              <li><b>I moduli più usati</b><small>Chat: gruppi, eventi e chiamate · Promemoria · Calendario · Spesa · Note · Bilancio · Ricette · Impostazioni</small></li>
+              <li><b>I moduli più usati</b><small>Chat: gruppi, eventi e chiamate · Promemoria · Calendario · Notifiche · Spesa · Note · Bilancio · Ricette · Impostazioni</small></li>
               <li><b>Gli altri moduli</b><small>Piano alimentare · Allenamento · Club del libro · Annunci · Ciclo</small></li>
             </ol>
             <p class="pezzi"><b>Le parti grandi, a pezzi.</b> Chat ha oltre 2500 frasi, Allenamento quasi 3000: non arrivano mai tutte insieme, ma un pezzo alla volta di qualche centinaio (Chat: messaggi, gruppi, eventi, chiamate).</p>
@@ -365,11 +366,17 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
         const r = await api(`/v1/projects/${progetto}/progress`);
         if (!r.ok) throw new Error();
         langs = r.data.languages;
-        const richiesta = new URLSearchParams(location.search).get('lingua');
+        const q = new URLSearchParams(location.search);
+        const richiesta = q.get('lingua');
+        const valida = richiesta ? langs.find((l) => l.open && l.code === richiesta) : undefined;
         // Il sassarese resta la scelta di partenza; se fosse chiuso, la prima lingua aperta.
-        current = (langs.find((l) => l.open && l.code === (richiesta ?? current)) ?? langs.find((l) => l.open))?.code ?? current;
-        // Macondo: con una lingua sola aperta (o una scelta già indicata) si va dritti alle categorie.
-        scelta = !parole && (langs.filter((l) => l.open).length === 1 || !!richiesta);
+        current = (valida ?? langs.find((l) => l.open && l.code === current) ?? langs.find((l) => l.open))?.code ?? current;
+        // Macondo: con una lingua sola aperta (o una scelta valida) si va dritti alle categorie.
+        scelta = !parole && !(richiesta && !valida) && (langs.filter((l) => l.open).length === 1 || !!valida);
+        const avviso = richiesta && !valida ? 'Questa lingua non è ancora aperta: scegline un\'altra.'
+          : q.get('avviso') === 'categoria' ? 'Questa categoria non è ancora aperta: scegli una delle altre.' : '';
+        $('avviso-url').textContent = avviso;
+        $('avviso-url').hidden = !avviso;
       } catch {
         $('errore-rete').hidden = false;
       }
