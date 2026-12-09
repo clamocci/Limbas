@@ -249,6 +249,7 @@ public class PublicApiTests : IDisposable
         Assert.Equal(JsonValueKind.Null, json.GetProperty("featured").ValueKind);
         Assert.False(json.TryGetProperty("counts", out _));       // la pagina non li usa: non escono
         Assert.Empty(json.GetProperty("latest").EnumerateArray());
+        Assert.Empty(json.GetProperty("heard").EnumerateArray());       // voci pubblicate: spente di default
     }
 
     [Fact]

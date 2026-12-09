@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* La fonte detta una volta sopra l'elenco, la «i» con il suo foglietto, «Registrala tu», «Non ancora rivista».
+   Misure del mockup docs/Da fare/2026-12-09-revisione-ui (schermate 3 e 7). */
+.fonte-una { font-size: 13px; line-height: 1.55; color: #6B655C; margin: 14px 0 0; max-width: 900px; }
+.fonte-una b { font-weight: 600; color: #3A362F; }
+.fonte-una a { text-decoration: underline; text-underline-offset: 2px; }
+.fonte-i { position: relative; display: inline-flex; vertical-align: middle; flex-shrink: 0; }
+.fonte-i-b { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #CFC7BA; background: transparent; color: #6B655C; font-family: 'Bodoni Moda', Georgia, serif; font-style: italic; font-weight: 600; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.fonte-i-b:hover, .fonte-i.aperta .fonte-i-b { border-color: #1C1A17; color: #1C1A17; }
+/* L'area che si tocca è di 44 px senza ingrandire il cerchio. */
+.fonte-i-b::after { content: ''; position: absolute; inset: -8px; }
+.fonte-pop { position: absolute; right: -8px; top: calc(100% + 8px); width: 300px; max-width: 84vw; background: #FCFAF5; border: 1px solid #DFD8CD; border-radius: 6px; box-shadow: 0 8px 24px rgba(28, 26, 23, .10); padding: 12px 14px; font-size: 12.5px; line-height: 1.5; color: #3A362F; z-index: 20; text-align: left; white-space: normal; font-family: 'Archivo', sans-serif; font-style: normal; font-weight: 400; cursor: default; }
+.fonte-pop p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.fonte-pop a { display: inline-block; margin-top: 6px; color: #A9522C; }
+.registrala { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: inherit; font-size: 13.5px; color: #A9522C; border: 1px solid #E2CDBF; border-radius: 999px; padding: 6px 12px 6px 10px; background: #FCFAF5; cursor: pointer; min-height: 32px; text-decoration: none; }
+.registrala:hover { border-color: #A9522C; }
+.non-rivista { font-size: 12.5px; color: #9A9184; line-height: 1.45; }
+.cluster-az { display: inline-flex; align-items: center; gap: 14px; }

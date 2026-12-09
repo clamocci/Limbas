@@ -86,7 +86,10 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
           <div class="cat" id="v-cat"></div>
           <table class="forme"><tbody id="v-forme"></tbody></table>
           <p class="nota-fonti" id="nota-vetrina" hidden></p>
-          <a class="vai" id="v-aggiungi" href="/parole/">Aggiungi come la dici tu <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
+          <div class="azioni-v">
+            <a class="vai" id="v-aggiungi" href="/parole/">Aggiungi come la dici tu <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
+            <button type="button" class="vai senza-bordo" id="v-condividi"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"></path></svg>Condividi come immagine</button>
+          </div>
         </div>
         <div id="vetrina-vuota" hidden>
           <p class="invito">Nessuna parola è ancora tradotta: l'archivio comincia adesso, e le prime parole le scrive chi le parla.</p>
@@ -104,6 +107,12 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     </div>
 
     <div class="due clas" id="clas">
+      <section aria-labelledby="as" id="ascolta-sez" hidden>
+        <h2 class="wk" id="as">Ascolta</h2>
+        <p class="nota-fonti">Le ultime voci registrate da chi parla.</p>
+        <ul class="ascolta-el" id="ascolta-el"></ul>
+        <a class="tutte" href="/frasi/?voce=1">Frasi e proverbi con la voce →</a>
+      </section>
       <section aria-labelledby="clt" id="classifica-sez" hidden>
         <h2 class="wk" id="clt">Chi ha tradotto di più</h2>
         <div class="schede" role="tablist" aria-label="Periodo">
@@ -255,8 +264,14 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     /* --- classifica --- */
     .clas { margin: 72px 0; }
     /* senza classifica «Ultime parole» prende la riga intera, su due colonne */
-    .clas:has(> #classifica-sez[hidden]) { grid-template-columns: minmax(0,1fr); }
-    .clas:has(> #classifica-sez[hidden]) .voci:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; }
+    .clas:has(> #classifica-sez[hidden]):has(> #ascolta-sez[hidden]) { grid-template-columns: minmax(0,1fr); }
+    .clas:has(> #classifica-sez[hidden]):has(> #ascolta-sez[hidden]) .voci:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; }
+    .azioni-v { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; }
+    .vai.senza-bordo { background: none; border: 0; padding: 0; font-family: inherit; color: var(--terra, #A9522C); cursor: pointer; }
+    .ascolta-el { list-style: none; margin: 0; padding: 0; }
+    .ascolta-el li { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+    .ascolta-el b { font-family: var(--serif); font-weight: 600; font-size: 21px; color: var(--c); } .ascolta-el i { font-family: var(--serif); font-size: 18px; color: var(--grigio); }
+    .ascolta-el .dove-l { margin-left: auto; font-size: 14.5px; color: var(--grigio); }
     .voci .sg { margin-left: 6px; }
     .corpo .tutte { display: inline-block; margin-top: 16px; font-weight: 600; }
     .nome-tel { display: none; }
@@ -298,7 +313,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       .scena > .lng { display: none !important; }
       .scena > svg { height: 360px; margin-bottom: 0; }
       .nome-tel { display: inline; font-family: var(--serif); font-weight: 600; font-size: 21px; fill: var(--inchiostro); paint-order: stroke; stroke: var(--carta); stroke-width: 5px; }
-      .clas:has(> #classifica-sez[hidden]) .voci:not([hidden]) { display: block; }
+      .clas:has(> #classifica-sez[hidden]):has(> #ascolta-sez[hidden]) .voci:not([hidden]) { display: block; }
     }
     @media (min-width: 641px) and (max-width: 900px) { .mac { margin-left: 0; margin-right: 0; padding: 36px; } }
     @media (max-width: 640px) {
@@ -321,6 +336,8 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     import { api } from '../lib/traduci';
     import { COLORE_LINGUA } from '../lib/lingue';
     import { sigla } from '../lib/sigla';
+    import { tastoVoce } from '../lib/ascolta';
+    import { apriCondividi } from '../lib/condividi-parola';
     import { libera, notaFonti, rigaFonte, testoRiservato, type Credito } from '../lib/fonte';
 
     type Form = { text: string; language: string; languageName: string; place: string | null; credit?: Credito | null };
@@ -335,6 +352,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       latest: Latest[];
       leaderboard: { month: Leader[]; all: Leader[] };
       macondo: { language: string; languageName: string; approved: number; total: number } | null;
+      heard?: { id: string; italian: string; text: string; language: string; languageName: string; place: string }[];
     };
 
     // Colori delle lingue del server (gli stessi della mappa); una lingua sconosciuta prende il grigio.
@@ -362,7 +380,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       s.append(p);
       return s;
     }
-    const pagina = (italiano: string) => '/voce/?p=' + encodeURIComponent(italiano);
+    const pagina = (italiano: string) => '/parola/?p=' + encodeURIComponent(italiano);
     function link(testo: string, href: string) {
       const a = el('a', { text: testo }, freccia());
       a.href = href;
@@ -517,7 +535,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     // ---- dati della home -----------------------------------------------------------------------
     // Senza risposta (rete, 429, errore del server) non si dice «nessuna parola»: una riga sola, e le sezioni dei dati restano nascoste.
     function errore() {
-      for (const id of ['vetrina-sez', 'detto-sez', 'clas', 'voci-sez', 'macondo']) $(id).hidden = true;
+      for (const id of ['vetrina-sez', 'detto-sez', 'clas', 'ascolta-sez', 'voci-sez', 'macondo']) $(id).hidden = true;
       $('home-errore').hidden = false;
     }
 
@@ -537,6 +555,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
             el('td', { class: 'f', text: x.text }),
             el('td', { class: 'd', text: dove(x) })));
         notaFonti($('nota-vetrina'), f.forms);
+        $('v-condividi').addEventListener('click', () => void apriCondividi({ parola: f.italian, categoria: f.category, forme: f.forms }, location.origin + pagina(f.italian), $('v-condividi')));
         $('vetrina').hidden = false;
       } else $('vetrina-vuota').hidden = false;
 
@@ -547,8 +566,8 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         const id = encodeURIComponent(d.id);
         const testo = $<HTMLAnchorElement>('d-testo');
         testo.textContent = d.text;
-        testo.href = d.kind === 'daily' ? `/voce/?frase=${id}` : `/frasi/modo/?id=${id}`;
-        $<HTMLAnchorElement>('d-aggiungi').href = d.kind === 'daily' ? `/voce/?frase=${id}&aggiungi=1` : `/frasi/aggiungi/?come=${id}`;
+        testo.href = d.kind === 'daily' ? `/frase/?id=${id}` : `/frasi/modo/?id=${id}`;
+        $<HTMLAnchorElement>('d-aggiungi').href = d.kind === 'daily' ? `/frase/?id=${id}&aggiungi=1` : `/frasi/aggiungi/?come=${id}`;
         $('d-italiano').textContent = d.italian;
         $('d-forme').append(el('tr', { c: colore(d.language) },
           el('td', { class: 'a' }, el('span', { class: 'pal' })),
@@ -580,6 +599,17 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         $('p-mese').append(tabella(lb.month, `${mese[0].toUpperCase()}${mese.slice(1)}, frasi approvate dai curatori`, 'Questo mese ancora nessuno.'));
         $('p-sempre').append(tabella(lb.all, 'Dall’inizio, frasi approvate dai curatori', 'Ancora nessuno.'));
         $('classifica-sez').hidden = false;
+      }
+
+      // le ultime voci pubblicate: la sezione c'è solo quando ce ne sono (con la pubblicazione spenta il server non ne manda)
+      const sentite = h.heard ?? [];
+      if (sentite.length) {
+        $('ascolta-el').replaceChildren(...sentite.map((v) => {
+          const a = el('a', { text: v.text }); a.href = pagina(v.italian);
+          const b = el('b', {}, a);
+          return el('li', { c: colore(v.language) }, tastoVoce(v.id, v.place, ''), b, el('i', { text: v.italian }), el('span', { class: 'dove-l' }, v.place, ' ', sigla(v.language)));
+        }));
+        $('ascolta-sez').hidden = false;
       }
 
       // ultime voci

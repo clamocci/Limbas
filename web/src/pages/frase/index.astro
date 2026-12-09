@@ -1,0 +1,7 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// La pagina di una frase di tutti i giorni: /frase/?id=<id>. Il corpo è in components/PaginaVoce.astro (lo divide con /parola/).
+// Il vecchio /voce/?frase=<id> lo rinvia il server (web/Caddyfile).
+import PaginaVoce from '../../components/PaginaVoce.astro';
+---
+<PaginaVoce tipo="frase" />

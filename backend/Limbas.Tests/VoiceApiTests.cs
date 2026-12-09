@@ -275,6 +275,12 @@ public class VoiceApiTests : IDisposable
         Assert.Contains("public", free.Headers.CacheControl!.ToString());
 
         Assert.Empty(Assert.Single(await PublicForms(_off)).GetProperty("voices").EnumerateArray());
+
+        // «Ascolta» della home: la voce pubblicata c'è solo con la pubblicazione accesa; senza, l'elenco è vuoto.
+        async Task<JsonElement> Heard(WebApplicationFactory<Program> f) => (await J(await f.CreateClient().GetAsync("/v1/home"))).GetProperty("heard");
+        // La home sta in cache 60 secondi: la prova interroga i due server con cache propria (ogni factory ha la sua).
+        Assert.Contains(voice, (await Heard(_on)).EnumerateArray().Select(h => h.GetProperty("id").GetGuid()));
+        Assert.Empty((await Heard(_off)).EnumerateArray());
         Assert.Equal(HttpStatusCode.NotFound, (await Listen(NewClient(_off), voice)).StatusCode);
     }
 

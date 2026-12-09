@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* Pagina di una parola e moduli a righe piatte (anche «Aggiungi un proverbio»). Mockup approvato «Aggiungi come si dice». */
-.voce { --serif: 'Bodoni Moda', Didot, Georgia, serif; }
+.voce { --serif: 'Bodoni Moda', Didot, Georgia, serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace; }
 .wrap.voce { padding-top: 40px; padding-bottom: 90px; }
 @media (max-width: 640px) { .wrap.voce { padding-top: 20px; } }
 .voce .torna { font-size: 14px; color: #6B655C; display: inline-flex; align-items: center; min-height: 44px; }
@@ -217,4 +217,39 @@
   .voce .fr-azioni { flex-direction: column; align-items: flex-start; gap: 0; }
   .voce .modulo.anche .riga { grid-template-columns: minmax(0, 1fr); }
   .voce .fr-piede > span { flex-basis: 100%; }
+}
+
+/* Revisione della UI (09/12/2026): «Condividi», «Dove si dice», «Nelle frasi e nei proverbi», modulo spento per chi non è entrato */
+.voce .testa-lemma { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.voce .testa-lemma .condividi { margin-top: 10px; }
+.voce .fr-az2, .voce .cluster-az { margin-left: auto; }
+.voce .cluster-az + .fr-apri { margin-left: 0; }
+.voce .fr-dove .non-rivista { display: block; }
+.voce .sotto-parola { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 40px 64px; margin-top: 56px; padding-top: 28px; border-top: 1px solid #DFD8CD; }
+.voce .sotto-parola > section[hidden] { display: none; }
+.voce .sotto-h2 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 24px; color: #6B655C; margin: 0 0 14px; }
+.voce .dove-mappa svg { width: 100%; height: auto; display: block; }
+.voce .dove-isola { fill: #E8DFD0; stroke: #BFB29C; stroke-width: 1.5; }
+.voce .dove-alone { fill: var(--c); opacity: .16; }
+.voce .dove-punto { fill: var(--c); stroke: #F7F4EE; stroke-width: 2.5; }
+.voce .dove-et { font-family: var(--serif); font-weight: 600; font-size: 38px; paint-order: stroke; stroke: #F7F4EE; stroke-width: 8px; }
+.voce .sotto-piccolo { font-size: 13px; color: #6B655C; line-height: 1.55; margin: 10px 0 0; }
+.voce .sotto-piccolo a, .voce .dd-tutte { color: #A9522C; }
+.voce .dd-elenco { list-style: none; margin: 0; padding: 0; border-top: 1px solid #DFD8CD; }
+.voce .dd-elenco li { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #E4DED4; }
+.voce .dd-testo { display: flex; flex-direction: column; gap: 3px; color: #1C1A17; min-width: 0; }
+.voce .dd-tipo { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #9A9184; }
+.voce .dd-testo b { font-family: var(--mono); font-weight: 400; font-size: 17px; color: #1B7055; overflow-wrap: anywhere; }
+.voce .dd-testo i { font-family: var(--serif); font-size: 16px; color: #3A362F; }
+.voce .dd-dx { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.voce .dd-tutte { display: inline-block; margin-top: 14px; font-weight: 600; }
+.voce form.spento .riga, .voce form.spento .nota { opacity: .62; }
+.voce form.spento input:disabled, .voce form.spento textarea:disabled { background: #F1ECE3; cursor: not-allowed; }
+.voce form.spento #entra-modulo { opacity: 1; }
+@media (max-width: 900px) {
+  .voce .sotto-parola { grid-template-columns: minmax(0, 1fr); }
+  .voce .dove-mappa { max-width: 280px; margin: 0 auto; }
+  .voce .dd-elenco li { flex-direction: column; }
+  .voce .cluster-az { margin-left: 0; width: 100%; justify-content: space-between; order: 2; }
+  .voce .fr-apri { order: 2; }
 }

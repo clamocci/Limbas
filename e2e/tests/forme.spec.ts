@@ -28,12 +28,13 @@ test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro
   const senzaScorrimento = async () =>
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   try {
-    await page.goto('/voce/?p=casa');
+    await page.goto('/parola/?p=casa');
     await expect(page.locator('.fr-sotto')).toContainText(/Come si dice in Sardegna: \d+ form[ae] in \d+ lingu[ae]/);
     const campidanese = page.locator('li.fr-gruppo[data-lingua=sro]');
     await expect(campidanese).toContainText('Sardo campidanese');
     const domu = campidanese.locator('li.fr', { has: page.locator('b', { hasText: /^domu$/ }) });
-    await expect(domu).toContainText('Paese non indicato dalla fonte');
+    await expect(page.locator('#categorie .fonte-una')).toContainText('il paese non è indicato');        // detto una volta, non riga per riga
+    await expect(domu).not.toContainText('Paese non indicato');
     await expect(page.locator('.fr-mancano')).toContainText('Non ancora nell\'archivio:');
     await expect(page.locator('#modulo')).toBeHidden();
     await senzaScorrimento();
@@ -58,7 +59,7 @@ test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro
     await page.getByRole('button', { name: /Comincia/ }).click();
 
     // ---- solo il paese ------------------------------------------------------------------------
-    await expect(page).toHaveURL(/\/voce\/\?p=casa&aggiungi=1&forma=[0-9a-f-]+&modo=anche$/);
+    await expect(page).toHaveURL(/\/parola\/\?p=casa&aggiungi=1&forma=[0-9a-f-]+&modo=anche$/);
     const dentro = domu.locator('#modulo');
     await expect(dentro.getByRole('heading', { name: 'Anche da me si dice così' })).toBeVisible();
     await expect(page.getByLabel('Come si dice', { exact: true })).toBeHidden();
@@ -128,15 +129,17 @@ test('parola: una riga che unisce fonte importata e persone cita entrambe; la pa
   const credit = { license: 'CC BY-SA 4.0', sources: [{ name: '[ESEMPIO] fonte', url: 'https://example.org/' }], reviewed: false };
   await page.route('**/api/v1/word?**', (r) => r.fulfill({ json: { results: [{ unitId: 'u1', italian: 'e2e-unita', category: 'nome m', example: null,
     forms: [forma({ credit }), forma({ place: 'Sorso', author: '[ESEMPIO] Maria' })] }] } }));
-  await page.goto('/voce/?p=e2e-unita');
+  await page.goto('/parola/?p=e2e-unita');
   const riga = page.locator('li.fr');
   await expect(riga).toHaveCount(1);
   await expect(riga).toContainText('Sorso');
-  await expect(riga.locator('.fr-fonte')).toHaveText(['[ESEMPIO] fonte · CC BY-SA 4.0', 'Scritta anche da [ESEMPIO] Maria · rivista da un curatore']);
+  await expect(riga.locator('.fr-fonte')).toHaveText(['Scritta anche da [ESEMPIO] Maria']);          // la CC BY-SA sta nella «i» e sotto le forme
+  await riga.getByRole('button', { name: /Da dove viene/ }).click();
+  await expect(riga.getByRole('group', { name: 'Fonte' })).toContainText('[ESEMPIO] fonte. Licenza CC BY-SA 4.0');
 
   await page.route('**/api/v1/phrases/daily/**', (r) => r.fulfill({ json: { results: [{ unitId: 'f1', italian: '[ESEMPIO] frase', category: 'saluti', example: null,
     forms: [forma({ place: 'Sorso' })] }] } }));
-  await page.goto('/voce/?frase=e2e');
+  await page.goto('/frase/?id=e2e');
   await expect(page.locator('#categorie ul.righe > li')).toContainText(['Sorso']);
   await expect(page.getByRole('button', { name: '+ Aggiungi come si dice' })).toBeVisible();
   await expect(page.locator('#piede')).toBeHidden();

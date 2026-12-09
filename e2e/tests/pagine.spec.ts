@@ -38,9 +38,27 @@ test('/contribuisci/ è una pagina vera, non un rinvio con la pagina bianca', as
   await expect(page.getByText('Aggiungi una parola')).toHaveCount(0);
 });
 
-test('vecchi indirizzi: portano ai percorsi veri', async ({ page }) => {
+test('vecchi indirizzi: rinvii del server (301, con la query), mai una pagina «Redirecting»', async ({ request }) => {
+  const rinvio = async (da: string) => {
+    const r = await request.get(da, { maxRedirects: 0 });
+    expect(r.status()).toBe(301);
+    return r.headers()['location'];
+  };
+  expect(await rinvio('/voce/?p=casa')).toBe('/parola/?p=casa');
+  expect(await rinvio('/voce/?p=casa&aggiungi=1&forma=abc&modo=anche')).toBe('/parola/?p=casa&aggiungi=1&forma=abc&modo=anche');
+  expect(await rinvio('/voce/?frase=abc-123')).toBe('/frase/?id=abc-123');
+  expect(await rinvio('/voce/?frase=abc-123&aggiungi=1')).toMatch(/^\/frase\/\?(id=abc-123&aggiungi=1|aggiungi=1&id=abc-123)$/);
+  for (const slug of ['pane', 'nonna', 'maestrale', 'lucertola', 'buonasera']) {
+    expect(await rinvio(`/parola/${slug}/`)).toBe(`/parola/?p=${slug}`);
+  }
+});
+
+test('vecchi indirizzi: si arriva alla pagina vera, senza pagina bianca', async ({ page }) => {
   await page.goto('/parola/pane/');
-  await expect(page).toHaveURL(/\/voce\/\?p=pane$/);
+  await expect(page).toHaveURL(/\/parola\/\?p=pane$/);
+  await expect(page.locator('body')).not.toContainText('Redirecting');
+  await page.goto('/voce/?frase=non-esiste');
+  await expect(page).toHaveURL(/\/frase\/\?id=non-esiste$/);
 });
 
 test('caratteri: serviti da noi, con i pesi veri', async ({ page, baseURL }) => {

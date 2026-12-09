@@ -19,6 +19,7 @@ public static class PublicEndpoints
     public const string ArchiveSlug = "archivio";
     public const string MacondoSlug = "macondo";
     public const int LatestCount = 8;
+    public const int HeardCount = 3;
     public const int LeaderboardSize = 10;
     public const int SearchMax = 20;
     public const int LetterMax = 100;
@@ -45,7 +46,9 @@ public static class PublicEndpoints
     /// la forma per modi di dire e proverbi, la frase per quelle di tutti i giorni.
     /// </summary>
     public record Showcase(string Kind, Guid Id, string Text, string Italian, string Language, string LanguageName, string? Place, Credit? Credit);
-    public record HomeResponse(Entry? Featured, Showcase? Phrase, IReadOnlyList<Latest> Latest, object Leaderboard, object? Macondo);
+    /// <summary>Una voce pubblicata per la sezione «Ascolta» della home: `Id` è quello della registrazione.</summary>
+    public record Heard(Guid Id, string Italian, string Text, string Language, string LanguageName, string Place);
+    public record HomeResponse(Entry? Featured, Showcase? Phrase, IReadOnlyList<Latest> Latest, object Leaderboard, object? Macondo, IReadOnlyList<Heard> Heard);
 
     /// <summary>Un'unità attiva dell'archivio per la ricerca: italiano e forme approvate già normalizzati con <see cref="Fold"/>.</summary>
     private sealed record IndexEntry(Guid Id, string Key, string[] Forms);
@@ -212,8 +215,19 @@ public static class PublicEndpoints
             };
         }
 
-        return new HomeResponse(featured, await PhraseOfTheDay(db, day, ct), latest, leaderboard, macondo);
+        return new HomeResponse(featured, await PhraseOfTheDay(db, day, ct), latest, leaderboard, macondo, voices ? await LatestHeard(db, archiveId, ct) : []);
     }
+
+    /// <summary>Le ultime voci pubblicate delle parole dell'archivio: stessa regola delle pagine (voce e forma approvate, parola attiva).</summary>
+    private static async Task<List<Heard>> LatestHeard(LimbasDb db, Guid archiveId, CancellationToken ct) =>
+        (await (from r in db.Recordings.AsNoTracking()
+                join p in db.Proposals on r.ProposalId equals p.Id
+                join u in db.Units on p.UnitId equals u.Id
+                join l in db.Languages on p.LanguageCode equals l.Code
+                where r.Status == RecordingStatus.Approved && r.FileName != null && p.Status == ProposalStatus.Approved && u.ProjectId == archiveId && u.Active
+                orderby r.DecidedAt descending, r.Id
+                select new { r.Id, Italian = u.Text, p.Text, l.Code, l.Name, r.Place }).Take(HeardCount).ToListAsync(ct))
+        .Select(r => new Heard(r.Id, r.Italian, r.Text, r.Code, r.Name, r.Place)).ToList();
 
     /// <summary>
     /// L'unità attiva del progetto con almeno una forma approvata scelta per oggi (nessuna: elenco vuoto).

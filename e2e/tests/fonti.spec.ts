@@ -10,9 +10,10 @@ test.beforeAll(() => {
 });
 
 test('pagina della parola, Archivio, Dati aperti e JSON pubblico portano l\'attribuzione', async ({ page, request }) => {
-  await page.goto('/voce/?p=casa');
+  await page.goto('/parola/?p=casa');
   const riga = page.locator('#categorie li.fr', { has: page.locator('b', { hasText: /^domu$/ }) });
-  await expect(riga.locator('.fr-fonte')).toContainText('· CC BY-SA 4.0');        // chiusa: fonte e licenza
+  await expect(page.locator('#categorie .fonte-una')).toContainText('· CC BY-SA 4.0');      // la fonte e la licenza si dicono una volta sotto le forme
+  await expect(riga.locator('.fr-fonte')).toHaveCount(0);                         // e non si ripetono sulla riga: c'è la «i»
   await riga.getByRole('button', { name: /^Apri «domu»/ }).click();               // aperta: con i collegamenti
   await expect(riga.locator('.credito')).toContainText('CC BY-SA 4.0 · non ancora rivista');
   await expect(riga.getByRole('link', { name: 'Wikizionario sardo in Incubator' })).toHaveAttribute('href', /incubator\.wikimedia\.org\/w\/index\.php\?title=Wt\/sc\/domo/);

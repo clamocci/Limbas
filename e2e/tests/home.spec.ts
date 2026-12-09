@@ -67,16 +67,16 @@ test('home: la parola in vetrina e le ultime voci aprono la pagina della parola'
   });
   await page.goto('/');
   await page.locator('#v-lemma').click();
-  await expect(page).toHaveURL(/\/voce\/\?p=e2e-vetrina$/);
+  await expect(page).toHaveURL(/\/parola\/\?p=e2e-vetrina$/);
   await expect(page.getByRole('heading', { level: 1, name: 'e2e-vetrina' })).toBeVisible();
-  await expect(page.getByText('e2e-forma-uno')).toBeVisible();
+  await expect(page.locator('#categorie b', { hasText: 'e2e-forma-uno' })).toBeVisible();
   await page.goto('/');
   await page.locator('#voci').getByRole('link', { name: /e2e-ultima/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'e2e-ultima' })).toBeVisible();
 });
 
 test('home: il titolo segue il tipo, e una frase di tutti i giorni apre la sua pagina', async ({ page }) => {
-  for (const [kind, titolo, href] of [['proverb', 'Proverbio', '/frasi/modo/?id=e2e-detto'], ['daily', 'Frase', '/voce/?frase=e2e-detto']]) {
+  for (const [kind, titolo, href] of [['proverb', 'Proverbio', '/frasi/modo/?id=e2e-detto'], ['daily', 'Frase', '/frase/?id=e2e-detto']]) {
     await page.route('**/api/v1/home', (r) => r.fulfill({ json: { ...PIENA, phrase: { ...PIENA.phrase, kind, credit: null } } }));
     await page.goto('/');
     await expect(page.getByRole('heading', { name: `${titolo} in vetrina` })).toBeVisible();
@@ -86,7 +86,7 @@ test('home: il titolo segue il tipo, e una frase di tutti i giorni apre la sua p
 });
 
 test('parola che non c\'è: lo dice, e dal server vero', async ({ page }) => {
-  await page.goto('/voce/?p=parola-che-non-esiste');
+  await page.goto('/parola/?p=parola-che-non-esiste');
   await expect(page.getByText('Questa parola non è nell\'archivio.')).toBeVisible();
 });
 

@@ -5,9 +5,31 @@
 }
 :4321 {
 	root * /srv
-	encode gzip
-	try_files {path} {path}/ {path}.html
-	file_server
+	# I rinvii stanno in un blocco solo, nell'ordine scritto: un `redir` fuori da `route` passerebbe davanti a tutto il resto.
+	# Sono i vecchi indirizzi (301, con la query conservata): niente pagine «Redirecting…», che in un sito statico sono la pagina bianca.
+	route {
+		# /voce/?frase=<id> → /frase/?id=<id> (le altre voci della query restano)
+		@voceFrase {
+			path /voce /voce/
+			query frase=*
+		}
+		route @voceFrase {
+			uri query id {query.frase}
+			uri query -frase
+			rewrite * /frase/
+			redir {uri} 301
+		}
+		# /voce/?p=casa → /parola/?p=casa
+		@voce path /voce /voce/
+		redir @voce /parola/?{query} 301
+		# Le cinque pagine delle prime prove: /parola/pane/ → /parola/?p=pane
+		@parolaVecchia path_regexp parolaVecchia ^/parola/(pane|nonna|maestrale|lucertola|buonasera)/?$
+		redir @parolaVecchia /parola/?p={re.parolaVecchia.1} 301
+
+		encode gzip
+		try_files {path} {path}/ {path}.html
+		file_server
+	}
 	handle_errors {
 		rewrite * /404.html
 		file_server

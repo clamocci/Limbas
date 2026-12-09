@@ -18,7 +18,7 @@ const pubbliche = async (ctx: BrowserContext) =>
   ((await (await ctx.request.get(`${BASE}/api/v1/word?it=questo`)).json()).results as { forms: Forma[] }[]).flatMap((r) => r.forms);
 
 async function registra(page: Page, run: string, testo: string) {
-  await page.goto('/voce/?p=questo&aggiungi=1');
+  await page.goto('/parola/?p=questo&aggiungi=1');
   await page.locator('#modulo').getByText('Tabarchino', { exact: true }).click();
   await page.getByLabel('Come si dice', { exact: true }).fill(`[ESEMPIO] ${testo} ${run}`);
   await page.getByRole('button', { name: 'Registra la voce' }).click();
@@ -125,7 +125,7 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
 
     // ---- la voce approvata si ascolta sulla pagina, anche senza account ----------------------------
     const ospite = await (await browser.newContext(opt)).newPage();
-    await ospite.goto('/voce/?p=questo');
+    await ospite.goto('/parola/?p=questo');
     const riga = ospite.locator('#categorie li.fr', { hasText: `una ${run}` });
     await expect(riga.getByRole('button', { name: 'Ascolta la voce da Sorso' })).toBeVisible();
     await expect(ospite.locator('#categorie li.fr', { hasText: `due ${run}` }).locator('.ascolta')).toHaveCount(0);
@@ -143,7 +143,7 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     segnalatore.setDefaultTimeout(15_000);
     const sg = await segnalatore.newPage();
     await signIn(sg, uniqueEmail('segnala'), `E2E segnala ${run.slice(-4)}`);
-    await sg.goto('/voce/?p=questo');
+    await sg.goto('/parola/?p=questo');
     await sg.getByRole('button', { name: 'Segnala un errore o una voce' }).click();
     const cosa = sg.getByLabel('Che cosa');
     const suaVoce = await cosa.locator('option', { hasText: new RegExp(`^Voce da Sorso · «\\[ESEMPIO\\] una ${run}»`) }).getAttribute('value');
@@ -218,7 +218,7 @@ test('voce: se il microfono è negato si spiega, e la sola parola scritta parte'
   const page = await ctx.newPage();
   try {
     await signIn(page, uniqueEmail('nomic'), 'E2E senza microfono');
-    await page.goto('/voce/?p=questo&aggiungi=1');
+    await page.goto('/parola/?p=questo&aggiungi=1');
     await page.getByRole('button', { name: 'Registra la voce' }).click();
     await expect(page.getByText('Il browser non lascia usare il microfono.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Riprova' })).toBeVisible();

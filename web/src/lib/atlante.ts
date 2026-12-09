@@ -646,7 +646,7 @@ function elencoLingua(code: string, sez: HTMLElement, senza: boolean) {
       n = trovate.length;
       forme = righe.flatMap((r) => r.forme);
       corpo.append(mk('ul', 'parole', ...(vista.tutto ? trovate : trovate.slice(0, pagina)).map((r) => {
-        const it = a('it', '/voce/?p=' + encodeURIComponent(r.p.italian), r.p.italian);
+        const it = a('it', '/parola/?p=' + encodeURIComponent(r.p.italian), r.p.italian);
         if (doppie.has(r.p.italian)) it.append(mk('small', 'cat', ` ${r.p.category}`));
         const testi = mk('span', 'forme-p', ...[...new Set(r.forme.map((f) => f.text))].map((t) => forma(code, t)));
         const dove = dovePaesi(r.forme);
@@ -681,7 +681,7 @@ function pannelloRicerca(r: ReturnType<typeof trova>) {
   if (r.parole.length) {
     const ul = mk('ul', 'parole');
     for (const x of vista.tutteTrovate ? r.parole : r.parole.slice(0, PAGINA)) {
-      const it = a('it', '/voce/?p=' + encodeURIComponent(x.p.italian), x.p.italian, ' ', mk('span', 'cat', x.p.category));
+      const it = a('it', '/parola/?p=' + encodeURIComponent(x.p.italian), x.p.italian, ' ', mk('span', 'cat', x.p.category));
       // La stessa grafia nella stessa lingua è una riga sola, con tutti i suoi paesi.
       const per = new Map<string, Forma[]>();
       for (const f of [...x.forme].sort((p, q) => perLingua(p.language, q.language))) {
@@ -880,7 +880,7 @@ function paroleDelPaese(nome: string, righe: Riga[]): Node[] {
     const ul = mk('ul', 'parole');
     for (const r of trovate.slice(0, vista.mostrate)) {
       const k = chiave(r.p), aperta = k === vista.confronta;
-      const it = a('it', '/voce/?p=' + encodeURIComponent(r.p.italian), r.p.italian);
+      const it = a('it', '/parola/?p=' + encodeURIComponent(r.p.italian), r.p.italian);
       if (doppie.has(r.p.italian)) it.append(mk('small', 'cat', ` ${r.p.category}`));
       const az = mk('span', 'az');
       if (altriCon(k, nome).length) {

@@ -27,15 +27,18 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
   const page = await ctx.newPage();
   try {
     // ---- senza account: si legge, e «Aggiungi» invita ad entrare ---------------------------------
-    await page.goto('/voce/?p=questo');
+    await page.goto('/parola/?p=questo');
     await expect(page.getByRole('heading', { level: 1, name: 'questo' })).toBeVisible();
     await expect(page.locator('#categorie h2')).toContainText(['«questo libro è mio»', '«preferisco questo»']);
     await expect(page.locator('#categorie h2').first()).toContainText('determinante · accompagna un nome');
     await expect(page.locator('#modulo')).toBeHidden();
     await page.getByRole('button', { name: 'Aggiungi come lo dici tu' }).click();
-    await expect(page.getByText(/Per aggiungere una parola entra con il tuo account/)).toBeVisible();
-    await expect(page.locator('#accedi')).toContainText('Guardare e ascoltare resta libero per tutti.');
-    await page.getByRole('button', { name: 'Non ora' }).click();
+    // da non entrato il modulo c'è intero, spento e in sola lettura, con l'invito a entrare in alto
+    await expect(page.locator('#entra-modulo')).toContainText('Per mandare la proposta entra con il tuo account');
+    await expect(page.locator('#entra-modulo')).toContainText('guardare e ascoltare resta libero per tutti');
+    await expect(page.locator('#forma')).toBeDisabled();
+    await expect(page.getByRole('link', { name: 'Entra per mandarlo →' })).toBeVisible();
+    await page.locator('#modulo').getByRole('button', { name: 'Annulla' }).click();
     await page.getByRole('button', { name: 'Aggiungi come lo dici tu' }).click();
     await page.getByRole('link', { name: /Entra per aggiungere/ }).click();
 
@@ -48,7 +51,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     await page.getByRole('textbox', { name: 'Soprannome' }).fill(`E2E voce ${run.slice(-4)}`);
     await page.getByLabel(/Ho almeno 14 anni/).check();
     await page.getByRole('button', { name: /Comincia/ }).click();
-    await expect(page).toHaveURL(/\/voce\/\?p=questo&aggiungi=1$/);
+    await expect(page).toHaveURL(/\/parola\/\?p=questo&aggiungi=1$/);
     await expect(page.getByRole('heading', { name: 'Aggiungi come si dice' })).toBeVisible();
 
     // ---- il modulo: errori, significato, paese che propone la lingua ------------------------------
@@ -100,13 +103,13 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
 
     // gli altri non la vedono
     const altro = await (await browser.newContext(opt)).newPage();
-    await altro.goto('/voce/?p=questo');
+    await altro.goto('/parola/?p=questo');
     await expect(altro.getByRole('button', { name: 'Aggiungi come lo dici tu' })).toBeVisible();
     await expect(altro.locator('main')).not.toContainText(run);
     await altro.context().close();
 
     // chi l'ha mandata la ritrova ricaricando
-    await page.goto('/voce/?p=questo');
+    await page.goto('/parola/?p=questo');
     await expect(page.locator('li.mia', { hasText: run })).toBeVisible();
 
     // ---- ritiro con conferma ----------------------------------------------------------------------
@@ -183,8 +186,8 @@ test('home: «Aggiungi come la dici tu» apre il modulo di quella parola; Macond
   } }));
   await page.goto('/');
   await page.getByRole('link', { name: /Aggiungi come la dici tu/ }).click();
-  await expect(page).toHaveURL(/\/voce\/\?p=questo&aggiungi=1$/);
-  await expect(page.getByRole('link', { name: /Entra per aggiungere/ })).toHaveAttribute('href', '/entra/?next=' + encodeURIComponent('/voce/?p=questo&aggiungi=1'));
+  await expect(page).toHaveURL(/\/parola\/\?p=questo&aggiungi=1$/);
+  await expect(page.getByRole('link', { name: /Entra per aggiungere/ })).toHaveAttribute('href', '/entra/?next=' + encodeURIComponent('/parola/?p=questo&aggiungi=1'));
 
   const lingue = async (progetto: string) => ((await (await request.get(`/api/v1/projects/${progetto}/progress`)).json()).languages as { name: string; open: boolean }[]);
   const macondo = await lingue('macondo');

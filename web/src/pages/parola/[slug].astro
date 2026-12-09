@@ -1,8 +1,0 @@
----
-// SPDX-License-Identifier: AGPL-3.0-or-later
-// Vecchi indirizzi delle parole: oggi ogni parola sta in /voce/.
-export function getStaticPaths() {
-  return ['pane', 'nonna', 'maestrale', 'lucertola', 'buonasera'].map((slug) => ({ params: { slug } }));
-}
-return Astro.redirect('/voce/?p=' + Astro.params.slug);
----

@@ -22,6 +22,7 @@ import '../../styles/frasi.css';
       <label><input type="checkbox" id="f-voce" /> Solo con la voce</label>
       <span class="conta" id="conta" role="status"></span>
     </div>
+    <div id="fonte-una"></div>
     <p class="stato" id="stato" role="status">Carico…</p>
     <div id="elenco"></div>
     <button type="button" class="altre" id="altre" hidden>Mostra altri 20</button>
@@ -47,7 +48,9 @@ import '../../styles/frasi.css';
     import { api, getMe } from '../../lib/traduci';
     import { $, mk, bottone, linguaTag, nomeLingua } from '../../lib/staff';
     import { LINGUE } from '../../lib/lingue';
-    import { riservato, testoRiservato } from '../../lib/fonte';
+    import { riservato, testoRiservato, infoFonte, rigaFonteUna, type Credito } from '../../lib/fonte';
+    import { registralaTu } from '../../lib/registrala';
+    import { sigla } from '../../lib/sigla';
     import { tastoVoce } from '../../lib/ascolta';
     import {
       TIPO, SITUAZIONI, colore, indirizzoDetto, indirizzoFrase, piega, voci, paesi,
@@ -122,12 +125,14 @@ import '../../styles/frasi.css';
     }
 
     // ---- righe -----------------------------------------------------------------------------------
-    function doveSiAscolta(forme: Forma[]) {
+    /** La voce da ascoltare, o «Registrala tu» (porta al modulo con il registratore pronto; chi non è entrato passa da «Entra» e torna lì). */
+    function doveSiAscolta(forme: Forma[], registra: string, nome: string) {
       const v = voci(forme)[0];
-      if (v) return tastoVoce(v.id, v.place);
-      const p = paesi(forme)[0];
-      return mk('span', 'senza-voce', p ? `${p}, senza voce` : 'Senza voce');
+      return v ? tastoVoce(v.id, v.place) : registralaTu(registra, nome);
     }
+    const creditoDi = (forme: Forma[]): Credito | null => forme.map((f) => f.credit).find((c): c is Credito => !!c) ?? null;
+    /** «● Sassarese SAS»: il nome e la sigla, perché il colore da solo non basta. */
+    const linguaConSigla = (code: string) => { const t = linguaTag(code); t.append(' ', sigla(code)); return t; };
 
     function rigaDetto(d: Detto) {
       const li = mk('li');
@@ -136,7 +141,10 @@ import '../../styles/frasi.css';
       a.href = indirizzoDetto(d.id);
       const r = riservato(d.forms);
       if (r) a.append(mk('span', 'fonte-r', testoRiservato(r)));
-      const dx = mk('span', 'dx', linguaTag(d.language), doveSiAscolta(d.forms));
+      const az = mk('span', 'cluster-az', doveSiAscolta(d.forms, `/frasi/aggiungi/?come=${encodeURIComponent(d.id)}&registra=1`, d.text));
+      const credito = creditoDi(d.forms);
+      if (credito) az.append(infoFonte(credito, { senzaPaese: !d.forms.some((f) => f.place), etichetta: `Da dove viene «${d.text}»` }));
+      const dx = mk('span', 'dx', linguaConSigla(d.language), az);
       // «anche a Sennori»: gli altri paesi dello stesso modo di dire, in qualunque forma.
       const mio = voci(d.forms)[0]?.place ?? paesi(d.forms)[0];
       const altri = paesi(detti.filter((x) => x.unitId === d.unitId).flatMap((x) => x.forms)).filter((p) => p !== mio);
@@ -161,8 +169,8 @@ import '../../styles/frasi.css';
         li.style.setProperty('--c', colore(forma.language));
         titolo.append(mk('span', 'loc', forma.text));
         const stessa = mie.filter((x) => x.text === forma.text && x.language === forma.language);
-        if (!stato.lingua) dx.append(linguaTag(forma.language));
-        dx.append(doveSiAscolta(stessa));
+        if (!stato.lingua) dx.append(linguaConSigla(forma.language));
+        dx.append(mk('span', 'cluster-az', doveSiAscolta(stessa, `${indirizzoFrase(f.id, true)}&forma=${encodeURIComponent(forma.id)}&modo=anche&registra=1`, forma.text)));
         if (altre) dx.append(mk('small', '', altre === 1 ? 'e in un\'altra lingua' : `e in altre ${altre} lingue`));
       } else {
         const come = mk('a', '', 'Come si dice da te?');
@@ -200,7 +208,9 @@ import '../../styles/frasi.css';
 
     // ---- pagina ----------------------------------------------------------------------------------
     function disegnaTesta() {
-      $('schede').replaceChildren(...SCHEDE.map(([k, nome]) => {
+      // Una linguetta a zero non compare e torna col primo dato (resta quella aperta, e «Frasi di tutti i giorni» per chi le scrive).
+      const visibili = SCHEDE.filter(([k]) => k === 'tutti' || k === stato.tipo || dettiDi(k).length + frasiDi(k).length > 0 || (k === 'frasi' && staff));
+      $('schede').replaceChildren(...visibili.map(([k, nome]) => {
         const a = mk('a', '', nome, mk('b', '', String(dettiDi(k).length + frasiDi(k).length)));
         a.href = indirizzo({ tipo: k, situazione: '' });
         if (k === stato.tipo) a.setAttribute('aria-current', 'page');
@@ -247,6 +257,9 @@ import '../../styles/frasi.css';
         ? `${n === 1 ? '1 frase' : `${n} frasi`}${stato.situazione ? ` · ${stato.situazione}` : ''}`
         : `${n} · i più recenti prima`;
 
+      // La fonte detta una volta sopra l'elenco, se è la stessa per tutte le righe; su ogni riga restano la «i» e, per la licenza riservata, la fonte.
+      const una = d.length && !f.length ? rigaFonteUna(d.map((x) => ({ credit: creditoDi(x.forms), place: x.forms[0]?.place })), { intro: 'Fonte di tutto l\'elenco: ', aiuto: 'La i di ogni riga dice la pagina.' }) : null;
+      $('fonte-una').replaceChildren(...(una ? [una] : []));
       const box = $('elenco');
       box.textContent = '';
       const righe = [...d.map((x) => () => rigaDetto(x)), ...f.map((x) => () => rigaFrase(x))];

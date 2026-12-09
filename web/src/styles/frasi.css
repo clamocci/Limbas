@@ -49,15 +49,15 @@
 
 /* elenco */
 .frasi .el { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--linea); }
-.frasi .el > li { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 6px 40px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--linea); }
+.frasi .el > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 40px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--linea); }
 .frasi .el .apri { display: block; color: inherit; min-width: 0; overflow-wrap: anywhere; }
 .frasi .el .tipo { display: block; font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--grigio-chiaro); }
 .frasi .el .loc { display: block; font-family: var(--mono); font-size: 18px; color: var(--c); margin: 5px 0; overflow-wrap: anywhere; }
 .frasi .el .sig-f { display: block; font-family: var(--serif); font-style: italic; font-size: 18px; line-height: 1.4; color: var(--testo); }
-.frasi .el .dx { display: flex; flex-direction: column; align-items: flex-end; }
+.frasi .el .dx { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 18px; }
+.frasi .fonte-una { margin: 12px 0 14px; }
 .frasi .el .dx .ascolta { min-height: 40px; }
-.frasi .el .dx small { font-size: 13px; color: var(--grigio-chiaro); }
-.frasi .el .senza-voce { font-size: 14px; color: var(--grigio); min-height: 40px; display: inline-flex; align-items: center; }
+.frasi .el .dx small { font-size: 13px; color: var(--grigio-chiaro); flex-basis: 100%; text-align: right; }
 .frasi .gruppo { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: var(--grigio); margin: 30px 0 0; }
 .frasi .el .it { display: block; font-family: var(--serif); font-weight: 600; font-size: 24px; line-height: 1.2; color: var(--inchiostro); }
 .frasi .el .manca { display: block; font-size: 14px; color: var(--grigio); margin-top: 4px; }

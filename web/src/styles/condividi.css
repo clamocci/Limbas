@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* «Condividi come immagine»: il tasto e la finestra (mockup docs/Da fare/2026-12-09-revisione-ui, schermata 4). */
+.condividi { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 14.5px; color: #3A362F; border: 1px solid #DFD8CD; border-radius: 999px; padding: 8px 14px; background: transparent; cursor: pointer; min-height: 44px; text-decoration: none; }
+.condividi:hover { border-color: #1C1A17; color: #1C1A17; }
+.cond-dialogo { border: 0; padding: 0; background: #F7F4EE; border-radius: 10px; max-width: 760px; width: calc(100% - 40px); box-shadow: 0 20px 60px rgba(0, 0, 0, .25); color: #1C1A17; }
+.cond-dialogo::backdrop { background: rgba(28, 26, 23, .45); }
+.cond-corpo { position: relative; display: flex; gap: 36px; padding: 36px; }
+.cond-chiudi { position: absolute; right: 10px; top: 8px; width: 44px; height: 44px; border: 0; background: none; font-size: 28px; color: #6B655C; cursor: pointer; line-height: 1; }
+.cond-img { width: 300px; height: auto; aspect-ratio: 4 / 5; flex-shrink: 0; background: #FCFAF5; border: 1px solid #DFD8CD; box-shadow: 0 6px 18px rgba(28, 26, 23, .10); align-self: flex-start; }
+.cond-dx { flex: 1; min-width: 0; }
+.cond-dx h2 { font-family: 'Bodoni Moda', Georgia, serif; font-weight: 600; font-size: 28px; margin: 4px 0 10px; overflow-wrap: anywhere; }
+.cond-dx p { font-size: 14.5px; line-height: 1.55; color: #3A362F; margin: 0 0 22px; }
+.cond-b { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; border: 1.5px solid #1C1A17; border-radius: 6px; background: transparent; color: #1C1A17; font: inherit; font-weight: 600; font-size: 15px; margin-bottom: 10px; cursor: pointer; }
+.cond-b.pieno { background: #A9522C; border-color: #A9522C; color: #F7F4EE; }
+.cond-dx .cond-piccolo { font-size: 12.5px; color: #6B655C; margin: 6px 0 0; }
+.cond-dx .cond-stato { font-size: 13.5px; color: #1B7055; min-height: 1.4em; margin: 4px 0 0; }
+@media (max-width: 640px) {
+  .cond-dialogo { margin: auto 0 0; width: 100%; max-width: none; border-radius: 14px 14px 0 0; }
+  .cond-corpo { flex-direction: column; align-items: center; gap: 18px; padding: 28px 20px 24px; }
+  .cond-img { width: 220px; align-self: center; }
+  .cond-dx { width: 100%; } .cond-dx h2 { font-size: 22px; text-align: center; } .cond-dx p { text-align: center; margin-bottom: 14px; }
+}

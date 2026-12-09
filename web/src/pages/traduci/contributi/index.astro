@@ -104,7 +104,7 @@ import '../../../styles/traduci.css';
       } else if (p.status === 'rejected') {
         const a = mk('a', 'azione', p.project === 'macondo' ? 'Riprova questa frase' : 'Riprova');
         const lingua = `?lingua=${encodeURIComponent(p.language)}`;
-        a.setAttribute('href', p.project === 'proverbi' ? '/frasi/aggiungi/' : p.project === 'frasi' ? `/voce/?frase=${encodeURIComponent(p.unitId)}&aggiungi=1`
+        a.setAttribute('href', p.project === 'proverbi' ? '/frasi/aggiungi/' : p.project === 'frasi' ? `/frase/?id=${encodeURIComponent(p.unitId)}&aggiungi=1`
           : (p.project === 'archivio' ? '/parole/parola/' : '/traduci/frase/') + lingua);
         c.append(a);
       }

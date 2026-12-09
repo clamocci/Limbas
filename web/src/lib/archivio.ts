@@ -236,7 +236,7 @@ function riga(p: Parola, f: Forma[], dove: boolean, quasiVuoto: boolean) {
   const nPaesi = new Set(u.flatMap((v) => v.paesi)).size;
   const quantiTesto = quasiVuoto ? '' : dove ? (nPaesi ? quanti(nPaesi, 'paese', 'paesi') : '')
     : `${quanti(u.length, 'forma', 'forme')} · ${quanti(new Set(u.map((v) => v.language)).size, 'lingua', 'lingue')}`;
-  const li = mk('li', '', a('lem', '/voce/?p=' + encodeURIComponent(p.italian), p.italian), mk('span', 'cat', p.category), celle, mk('span', 'num', quantiTesto));
+  const li = mk('li', '', a('lem', '/parola/?p=' + encodeURIComponent(p.italian), p.italian), mk('span', 'cat', p.category), celle, mk('span', 'num', quantiTesto));
   // La mappa solo se c'è qualcosa da vederci.
   if (p.forms.some((v) => paeseDi(v))) {
     const m = a('map', '/atlante/?parola=' + encodeURIComponent(p.italian), icona('mappa'));

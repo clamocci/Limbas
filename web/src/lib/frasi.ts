@@ -19,7 +19,7 @@ export const SITUAZIONI = ['Salutare', 'In famiglia', 'Al mercato', 'A tavola', 
 
 export const colore = (lingua: string) => COLORE_LINGUA[lingua] ?? '#6B655C';
 export const indirizzoDetto = (id: string) => `/frasi/modo/?id=${encodeURIComponent(id)}`;
-export const indirizzoFrase = (id: string, aggiungi = false) => `/voce/?frase=${encodeURIComponent(id)}${aggiungi ? '&aggiungi=1' : ''}`;
+export const indirizzoFrase = (id: string, aggiungi = false) => `/frase/?id=${encodeURIComponent(id)}${aggiungi ? '&aggiungi=1' : ''}`;
 
 /** Senza maiuscole e accenti, come la ricerca del server. */
 export const piega = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

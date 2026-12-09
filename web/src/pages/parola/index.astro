@@ -1,0 +1,7 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// La pagina di una parola dell'archivio: /parola/?p=casa. Il corpo è in components/PaginaVoce.astro (lo divide con /frase/).
+// Il vecchio /voce/?p=… e i cinque /parola/<slug>/ delle prime prove li rinvia il server (web/Caddyfile).
+import PaginaVoce from '../../components/PaginaVoce.astro';
+---
+<PaginaVoce tipo="parola" />

@@ -68,7 +68,7 @@ test('atlante: mappa, elenco dei paesi, un paese con il confronto, ritorno', asy
   await expect(page.locator('.parole').first().locator('> li')).toHaveCount(30);
   await page.getByRole('button', { name: 'Mostra altre 6 · 30 di 36' }).click();
   await expect(page.locator('.parole').first().locator('> li')).toHaveCount(36);
-  await expect(page.getByRole('link', { name: 'e2e-albero', exact: true })).toHaveAttribute('href', '/voce/?p=e2e-albero');
+  await expect(page.getByRole('link', { name: 'e2e-albero', exact: true })).toHaveAttribute('href', '/parola/?p=e2e-albero');
   // «Confronta» solo dove un altro paese ha la parola.
   await expect(page.getByRole('button', { name: /^Confronta «/ })).toHaveCount(1);
   await page.getByRole('button', { name: 'Confronta «e2e-albero»' }).click();
@@ -119,7 +119,7 @@ test('atlante: il collegamento «parola» dell’Archivio apre la ricerca', asyn
   await finto(page, PIENO);
   await page.goto('/atlante/?parola=e2e-albero');
   await expect(page.locator('.ris .parole .it')).toHaveText(/e2e-albero/);
-  await expect(page.locator('.ris .parole .it')).toHaveAttribute('href', '/voce/?p=e2e-albero');
+  await expect(page.locator('.ris .parole .it')).toHaveAttribute('href', '/parola/?p=e2e-albero');
 });
 
 test('atlante con parole solo senza paese: le sette zone, i paesi di riferimento e il proprio paese da trovare', async ({ page }) => {
@@ -406,7 +406,7 @@ test('archivio: ricerca, filtri, paginazione e collegamenti', async ({ page }) =
   await cerca.fill('e2e-arbo');
   await expect(page.locator('.arc li')).toHaveCount(1);
   await expect(cerca).toBeFocused();
-  await expect(page.getByRole('link', { name: 'e2e-albero', exact: true })).toHaveAttribute('href', '/voce/?p=e2e-albero');
+  await expect(page.getByRole('link', { name: 'e2e-albero', exact: true })).toHaveAttribute('href', '/parola/?p=e2e-albero');
   await expect(page).toHaveURL(/q=e2e-arbo/);
   if (!telefono(page)) {
     await expect(page.getByRole('link', { name: '«e2e-albero» sulla mappa' })).toHaveAttribute('href', '/atlante/?parola=e2e-albero');

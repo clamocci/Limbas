@@ -131,6 +131,7 @@ const COPIARE = [
         <p class="errore" id="err-invio" role="alert" hidden></p>
         <div class="bottoni">
           <button type="submit" class="primario" id="manda" aria-describedby="perche-no">Manda la proposta</button>
+          <a class="primario" id="entra-invio" hidden>Entra per mandarlo →</a>
           <a class="neutro" id="annulla" href="/frasi/">Annulla</a>
         </div>
         <p class="nota" id="perche-no" hidden>Per mandarlo serve sapere se si può copiare.</p>
@@ -254,10 +255,20 @@ const COPIARE = [
       else errore('err-invio', 'Non sono riuscito a mandarlo. Riprova fra poco.');
     }
 
+    /**
+     * Chi non è entrato vede il modulo intero, spento e in sola lettura, con l'invito a entrare in alto e «Entra per mandarlo →» al posto
+     * di «Manda la proposta»: si vede cosa si chiede prima di dare l'email.
+     */
     function accedi() {
-      $<HTMLAnchorElement>('entra').href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search);
-      $('modulo').hidden = true;
+      const verso = '/entra/?next=' + encodeURIComponent(location.pathname + location.search);
+      $<HTMLAnchorElement>('entra').href = verso;
+      $<HTMLAnchorElement>('entra-invio').href = verso;
       $('accedi').hidden = false;
+      $('modulo').hidden = false;
+      $('modulo').classList.add('spento');
+      $('manda').hidden = true;
+      $('entra-invio').hidden = false;
+      $('modulo').querySelectorAll<HTMLInputElement>('input, textarea, select, button').forEach((e) => { e.disabled = true; });
     }
 
     /** «Come si dice da te»: cos'è e significato arrivano da quello che si stava leggendo. */
@@ -281,6 +292,8 @@ const COPIARE = [
         if (come) await daUnAltro();
         $('modulo').hidden = false;
         void campoPaese.carica();
+        // «Registrala tu»: si arriva col registratore già pronto (il browser chiede il microfono).
+        if (new URLSearchParams(location.search).has('registra')) $<HTMLButtonElement>('rec-prepara').click();
       }
       $('stato').hidden = true;
     }
