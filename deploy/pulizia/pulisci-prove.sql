@@ -41,7 +41,7 @@ begin
       'course_fields.CardId','curators.UserId','external_logins.UserId','login_tokens.UserId','project_sections.ProjectId',
       'proposal_events.ActorId','proposal_events.ProposalId','proposal_forms.ProposalId','proposals.AuthorId','proposals.CuratorId',
       'proposals.OriginalProposalId','proposals.UnitId','recordings.AuthorId','recordings.ProposalId','recordings.SubmittedProposalId',
-      'reports.ProposalId','reports.RecordingId','reports.ReporterId','saying_details.ProposalId','sessions.UserId',
+      'reports.ProposalId','reports.RecordingId','reports.ReporterId','saying_details.ProposalId','sessions.UserId','word_details.ProposalId',
       'skips.UnitId','skips.UserId','supports.ProposalId','supports.UserId','unit_keys.ProjectId','unit_keys.UnitId','units.ProjectId',
       -- riferimenti senza chiave esterna
       'book_permissions.RegisteredById','curator_invitations.AcceptedById','curator_invitations.InvitedById','curators.InvitedById',
@@ -68,10 +68,11 @@ create temp table d_reports as
 create temp table d_curator_invitations as
   select "Id" from limbas.curator_invitations where lower(btrim("Email")) like '%@esempio.it';
 
--- Unità di proverbi e frasi create da un test («[ESEMPIO]…») che restano senza proposte (e senza scheda del corso).
+-- Unità di proverbi e frasi create da un test («[ESEMPIO]…») e parole aggiunte da una persona («Aggiungi una parola»)
+-- che restano senza proposte (e senza scheda del corso).
 create temp table d_units as
   select u."Id" from limbas.units u join limbas.projects p on p."Id" = u."ProjectId"
-  where p."Slug" in ('proverbi', 'frasi') and u."Text" like '[ESEMPIO]%'
+  where ((p."Slug" in ('proverbi', 'frasi') and u."Text" like '[ESEMPIO]%') or u."AddedByPeople")
     and not exists (select 1 from limbas.proposals x where x."UnitId" = u."Id" and x."Id" not in (select "Id" from d_proposals))
     and not exists (select 1 from limbas.course_cards c where c."UnitId" = u."Id" or c."WordUnitId" = u."Id");
 
@@ -89,6 +90,8 @@ create temp table d_proposal_forms as
   select "ProposalId", "Key" from limbas.proposal_forms where "ProposalId" in (select "Id" from d_proposals);
 create temp table d_saying_details as
   select "ProposalId" from limbas.saying_details where "ProposalId" in (select "Id" from d_proposals);
+create temp table d_word_details as
+  select "ProposalId" from limbas.word_details where "ProposalId" in (select "Id" from d_proposals);
 create temp table d_curators as
   select "UserId", "LanguageCode" from limbas.curators where "UserId" in (select "Id" from d_users);
 create temp table d_sessions as select "Id" from limbas.sessions where "UserId" in (select "Id" from d_users);
@@ -202,6 +205,7 @@ create temp table controllo_nominati as select nome, n as prima from v_nominati;
   delete from limbas.proposal_events t using d_proposal_events d where t."Id" = d."Id";
   delete from limbas.proposal_forms t using d_proposal_forms d where t."ProposalId" = d."ProposalId" and t."Key" = d."Key";
   delete from limbas.saying_details t using d_saying_details d where t."ProposalId" = d."ProposalId";
+  delete from limbas.word_details t using d_word_details d where t."ProposalId" = d."ProposalId";
   delete from limbas.proposals t using d_proposals d where t."Id" = d."Id";
   delete from limbas.skips t using d_skips d where t."Id" = d."Id";
   delete from limbas.unit_keys t using d_unit_keys d where t."Id" = d."Id";

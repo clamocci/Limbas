@@ -114,7 +114,9 @@ public static partial class TextRules
 
     /// <summary>Come sopra, ma proverbi e frasi di tutti i giorni (progetti «proverbi» e «frasi») hanno la loro misura.</summary>
     public static TextCheck For(string project, bool word, string source, string translation) =>
-        project is "proverbi" or "frasi" ? CheckPhrase(source, translation) : For(word, source, translation);
+        project is "proverbi" or "frasi" ? CheckPhrase(source, translation)
+        : project == "locali" ? CheckWord("", translation)       // la forma è anche il titolo: «uguale all'italiano» non ha senso
+        : For(word, source, translation);
 
     /// <summary>Due grafie con la stessa chiave differiscono solo per maiuscole, accenti, apostrofi, trattini o spazi: quasi doppioni.</summary>
     public static string NearKey(string text)

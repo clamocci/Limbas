@@ -1,0 +1,369 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// «Aggiungi una parola»: una parola che su Limbas non c'è. Il modulo dei proverbi, con meno righe e in più «In italiano».
+// Mockup approvati: docs/Da fare/2026-12-10-aggiungi-parola/mockup (4, 5 e 6). Con ?forma= si apre con la parola già scritta
+// (dalla home o da «Parole», quando una ricerca non trova niente). Tre casi, e li decide il server (POST /v1/words):
+// la parola italiana c'è già, la parola italiana è nuova, in italiano non c'è una parola uguale.
+// Testi di licenza e consenso: BOZZA da approvare.
+import Base from '../../../layouts/Base.astro';
+import RigheVoce from '../../../components/RigheVoce.astro';
+import { LINGUE } from '../../../lib/lingue.ts';
+import '../../../styles/voce.css';
+
+const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], ['altro', 'Altro']];
+---
+<Base title="Aggiungi una parola" active="contribuisci">
+  <div class="wrap voce aggiungi">
+    <a class="torna" id="torna" href="/archivio/">← Tutte le parole</a>
+    <h1>Aggiungi una parola</h1>
+    <p class="sotto">Una parola che dici tu e che su Limbas non c'è. Se vuoi, con la voce.</p>
+    <p class="stato" id="stato" role="status">Carico…</p>
+
+    <div class="invito" id="accedi" hidden>
+      <p>Per mandarla entra con il tuo account: ti mandiamo un link per email, niente password. Intanto puoi vedere cosa ti chiediamo.</p>
+      <a class="primario" id="entra">Entra per aggiungere →</a>
+    </div>
+
+    <form id="modulo" novalidate hidden>
+      <section class="modulo">
+        <div class="riga">
+          <label class="et" for="paese">Paese <i>facoltativo</i></label>
+          <div class="ctl">
+            <div class="cerca" id="cerca-paese">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16l4.5 4.5"/></svg>
+              <input id="paese" role="combobox" aria-expanded="false" aria-controls="lista-paesi" aria-autocomplete="list" aria-describedby="nota-paese err-paese" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Cerca il comune" />
+            </div>
+            <ul class="cerca-lista" id="lista-paesi" role="listbox" aria-label="Comuni" hidden></ul>
+            <p class="errore" id="err-paese" role="alert" hidden></p>
+            <p class="nota" id="nota-paese">Dove si dice così. Serve se registri la voce.</p>
+          </div>
+        </div>
+
+        <div class="riga" role="radiogroup" aria-labelledby="et-lingua">
+          <div class="et" id="et-lingua">Lingua</div>
+          <div class="ctl">
+            <div class="chips">
+              {LINGUE.map((l) => (
+                <label class="chip" style={`--c:${l.colore}`}><input type="radio" name="lingua" value={l.code} /><span>{l.nome}</span></label>
+              ))}
+            </div>
+            <p class="errore" id="err-lingua" role="alert" hidden></p>
+            <p class="nota" id="nota-lingua" aria-live="polite">Scegli la lingua in cui la dici. Se scegli prima il paese, te la proponiamo noi.</p>
+          </div>
+        </div>
+
+        <div class="riga">
+          <label class="et" for="forma">Come si dice</label>
+          <div class="ctl">
+            <input class="forma" id="forma" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="nota-forma err-forma" placeholder="scrivila come la dici tu" />
+            <p class="errore" id="err-forma" role="alert" hidden></p>
+            <p class="nota" id="nota-forma">Scrivila come la dici tu: non serve l'ortografia ufficiale.</p>
+          </div>
+        </div>
+
+        <div class="riga" role="group" aria-labelledby="et-italiano">
+          <div class="et" id="et-italiano">In italiano</div>
+          <div class="ctl">
+            <div class="sig" role="radiogroup" aria-labelledby="et-italiano">
+              <label><input type="radio" name="ital" value="si" checked /><span>C'è la parola italiana<small id="piccolo-si">Scrivila qui sotto.</small></span></label>
+              <div class="ap-dentro" id="ap-dentro">
+                <input class="riga-t" id="italiano" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="La parola italiana" aria-describedby="ap-nota err-italiano" />
+                <p class="errore" id="err-italiano" role="alert" hidden></p>
+                <p class="ap-nota" id="ap-nota" aria-live="polite"></p>
+                <div class="sig ap-sig" id="significati" role="radiogroup" aria-label="Quale significato" hidden></div>
+                <ul class="ap-sugg" id="sugg" aria-label="Forse intendi" hidden></ul>
+              </div>
+              <label><input type="radio" name="ital" value="no" /><span>Non c'è una parola uguale<small>Un dolce, un attrezzo, un'usanza che ha solo il suo nome.</small></span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="riga" role="radiogroup" aria-labelledby="et-tipo" id="r-tipo" hidden>
+          <div class="et" id="et-tipo">Che parola è</div>
+          <div class="ctl">
+            <div class="chips">
+              {TIPI.map(([v, t]) => (
+                <label class="chip" style="--c:#3A362F"><input type="radio" name="tipo" value={v} /><span>{t}</span></label>
+              ))}
+            </div>
+            <p class="errore" id="err-tipo" role="alert" hidden></p>
+          </div>
+        </div>
+
+        <div class="riga" id="r-cosa" hidden>
+          <label class="et" for="significato">Cosa vuol dire <i id="cosa-facoltativo">facoltativo</i></label>
+          <div class="ctl">
+            <textarea class="area-t" id="significato" maxlength="500" rows="3" aria-describedby="nota-significato err-significato"></textarea>
+            <p class="errore" id="err-significato" role="alert" hidden></p>
+            <p class="nota" id="nota-significato">Con parole tue, in italiano: non copiarlo da un dizionario.</p>
+          </div>
+        </div>
+
+        <RigheVoce vuota="Solo insieme alla parola scritta. Se la sa dire un nonno o una nonna, registra la sua voce: chiedigli prima se è d'accordo." cosa="la parola" scritto="la parola scritta" />
+      </section>
+
+      <div class="invia">
+        <p class="errore" id="err-invio" role="alert" hidden></p>
+        <div class="bottoni">
+          <button type="submit" class="primario" id="manda">Manda la proposta</button>
+          <a class="primario" id="entra-invio" hidden>Entra per mandarla →</a>
+          <a class="neutro" id="annulla" href="/archivio/">Annulla</a>
+        </div>
+        <p class="nota">Compare solo dopo che un curatore l'ha controllata. Licenza dei testi e delle voci aggiunti: CC BY-SA 4.0.</p>
+      </div>
+    </form>
+
+    <div class="grazie" id="grazie" tabindex="-1" role="status" hidden>
+      <span class="ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></span>
+      <div>
+        <div class="grazie-t">Grazie, la tua proposta è arrivata.</div>
+        <p>Compare solo dopo che un curatore l'ha controllata. La trovi in <a href="/traduci/contributi/">I miei contributi</a>, segnata «in attesa»: finché aspetta puoi ritirarla.</p>
+        <p class="nota-cur">Ogni lingua ha i suoi curatori: se per una lingua non ce ne sono ancora, la proposta aspetta più a lungo.</p>
+        <a class="agg" href="/parole/aggiungi/">+ Aggiungine un'altra</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    import { api, checkWord, initChrome, MAX_PAROLA } from '../../../lib/traduci';
+    import { registratore, AUDIO_NON_VA, VERSIONE_CONSENSO } from '../../../lib/registra';
+    import { campoComune, type Comune } from '../../../lib/comuni';
+    import { descriviCategoria, pezziEsempio } from '../../../lib/categorie';
+    import { NOME_LINGUA } from '../../../lib/lingue';
+    import { $, errore, spegniModulo } from '../../../lib/modulo';
+
+    type Significato = { id: string; category: string; example: string | null };
+    type Parola = { text: string; meanings: Significato[] };
+
+    // Solo createElement e textContent: né il server né l'indirizzo passano da innerHTML.
+    function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text) e.textContent = text;
+      return e;
+    }
+    const scelto = (nome: string) => document.querySelector<HTMLInputElement>(`input[name=${nome}]:checked`)?.value ?? '';
+    const valore = (id: string) => $<HTMLInputElement>(id).value.trim();
+    const piega = (s: string) => s.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const radioLingua = [...document.querySelectorAll<HTMLInputElement>('input[name=lingua]')];
+    const italiano = $<HTMLInputElement>('italiano');
+
+    let daPaese = true;                 // la lingua la propone il paese finché non la sceglie la persona
+    let uguali: Significato[] = [];     // le parole italiane che ci sono già, scritte come nel campo
+    let vicine: Parola[] = [];          // parole che cominciano così (suggerimenti)
+    let scelta = '';                    // il significato scelto: l'id di una parola che c'è, oppure 'nuovo'
+    let turno = 0;
+
+    /** Cosa si chiede: «che parola è» e «cosa vuol dire» solo se la parola italiana è nuova o non c'è. */
+    function vesti() {
+      const senza = scelto('ital') === 'no';
+      const scritto = valore('italiano') !== '';
+      const nuova = senza || (scritto && (uguali.length === 0 || scelta === 'nuovo'));
+      $('ap-dentro').hidden = senza;
+      $('piccolo-si').textContent = senza ? 'La scrivi tu.' : 'Scrivila qui sotto.';
+      $('r-tipo').hidden = !nuova;
+      $('r-cosa').hidden = !nuova;
+      $('cosa-facoltativo').hidden = senza;
+    }
+
+    function nota() {
+      const n = $('ap-nota');
+      const box = $('significati');
+      const sugg = $('sugg');
+      box.hidden = true;
+      sugg.hidden = true;
+      n.replaceChildren();
+      const testo = valore('italiano');
+      if (!testo) return;
+      if (uguali.length === 1 && scelta !== 'nuovo') {
+        const u = uguali[0];
+        n.append(el('b', '', testo), `, ${u.category}, c'è già: la tua parola si aggiunge lì. `);
+        const altro = el('button', 'link', 'Intendo un altro significato');
+        altro.type = 'button';
+        altro.addEventListener('click', () => { scelta = 'nuovo'; nota(); vesti(); $<HTMLInputElement>('significato').focus(); });
+        n.append(altro);
+      } else if (uguali.length > 1) {
+        n.textContent = `«${testo}» ha più significati: scegli quello che intendi.`;
+        box.replaceChildren();
+        for (const u of uguali) box.append(opzione(u.id, u.category, u.example));
+        box.append(opzione('nuovo', 'Un altro significato', null));
+        box.hidden = false;
+      } else if (uguali.length === 1) {
+        n.textContent = 'Su Limbas non c\'è ancora: la aggiungi tu.';
+      } else {
+        n.textContent = 'Su Limbas non c\'è ancora: la aggiungi tu.';
+        const altre = vicine.filter((p) => piega(p.text) !== piega(testo)).slice(0, 5);
+        if (altre.length) {
+          sugg.replaceChildren(el('li', '', 'Forse intendi:'));
+          for (const p of altre) {
+            const b = el('button', '', p.text);
+            b.type = 'button';
+            b.addEventListener('click', () => { italiano.value = p.text; italiano.focus(); cercaItaliano(); });
+            const li = el('li');
+            li.append(b);
+            sugg.append(li);
+          }
+          sugg.hidden = false;
+        }
+      }
+    }
+
+    function opzione(id: string, categoria: string, esempio: string | null) {
+      const input = el('input');
+      input.type = 'radio';
+      input.name = 'significato-scelto';
+      input.value = id;
+      input.checked = scelta === id;
+      input.addEventListener('change', () => { scelta = id; nota(); vesti(); });
+      const testo = el('span');
+      if (esempio) { const es = el('span', 'es'); es.append(...pezziEsempio(esempio)); testo.append(es); }
+      testo.append(el('span', 'cat', id === 'nuovo' ? categoria : descriviCategoria(categoria)));
+      const l = el('label');
+      l.append(input, testo);
+      return l;
+    }
+
+    /** Le parole italiane che ci sono (solo quelle accese: una in attesa non si vede) e quelle che cominciano così. */
+    let attesa = 0;
+    function cercaItaliano() {
+      const mio = ++turno;
+      clearTimeout(attesa);
+      const testo = valore('italiano');
+      errore('err-italiano', '');
+      if (testo.length < 2) { uguali = []; vicine = []; scelta = ''; nota(); vesti(); return; }
+      attesa = window.setTimeout(async () => {
+        const r = await api<{ words: Parola[] }>('/v1/words/suggest?q=' + encodeURIComponent(testo));
+        if (mio !== turno) return;
+        const parole = r.ok ? r.data.words ?? [] : [];
+        const preso = parole.find((p) => piega(p.text) === piega(testo));
+        uguali = preso?.meanings ?? [];
+        vicine = parole;
+        if (!uguali.some((u) => u.id === scelta) && scelta !== 'nuovo') scelta = uguali.length === 1 ? uguali[0].id : '';
+        nota();
+        vesti();
+      }, 250);
+      nota();
+      vesti();
+    }
+    italiano.addEventListener('input', () => { scelta = ''; cercaItaliano(); });
+    document.querySelectorAll('input[name=ital]').forEach((r) => r.addEventListener('change', () => { errore('err-italiano', ''); vesti(); }));
+
+    function proponiLingua() {
+      if (!daPaese) return;
+      const c = campoPaese.scritto();
+      for (const r of radioLingua) r.checked = r.value === c?.language;
+      $('nota-lingua').textContent = c?.language
+        ? `A ${c.name} si parla ${(NOME_LINGUA[c.language] ?? c.language).toLowerCase()}. Se tu parli un'altra lingua, cambiala.`
+        : 'Scegli la lingua in cui la dici. Se scegli prima il paese, te la proponiamo noi.';
+    }
+    for (const r of radioLingua) r.addEventListener('change', () => { daPaese = false; $('nota-lingua').textContent = ''; errore('err-lingua', ''); });
+
+    const campoPaese = campoComune({
+      input: $<HTMLInputElement>('paese'),
+      lista: $('lista-paesi'),
+      cambiato: () => { errore('err-paese', ''); proponiLingua(); },
+      guasto: (t) => errore('err-paese', t),
+    });
+
+    const PAESE_CON_VOCE = 'Scegli il paese: con la voce serve sapere da dove viene.';
+    const voce = registratore((stato) => {
+      errore('err-voce', '');
+      const con = stato !== 'vuota' && stato !== 'negata';
+      document.querySelector('label[for=paese] i')!.toggleAttribute('hidden', con);
+      $('nota-paese').textContent = con ? 'Obbligatorio quando c\'è la voce. Scegli dall\'elenco dei comuni.' : 'Dove si dice così. Serve se registri la voce.';
+    });
+    for (const [campo, err] of [['forma', 'err-forma'], ['significato', 'err-significato']]) $(campo).addEventListener('input', () => errore(err, ''));
+    document.querySelectorAll('input[name=tipo]').forEach((r) => r.addEventListener('change', () => errore('err-tipo', '')));
+
+    let invio = false;
+    $('modulo').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (invio) return;
+      invio = true;
+      $<HTMLButtonElement>('manda').disabled = true;
+      try { await manda(); } finally { invio = false; $<HTMLButtonElement>('manda').disabled = false; }
+    });
+
+    async function manda() {
+      for (const id of ['err-paese', 'err-lingua', 'err-forma', 'err-italiano', 'err-tipo', 'err-significato', 'err-voce', 'err-invio']) errore(id, '');
+      const lingua = scelto('lingua');
+      const testo = valore('forma');
+      const senza = scelto('ital') === 'no';
+      const comune = await campoPaese.leggi();
+      const sua = voce.voce();
+      let manca = false;
+      const segna = (id: string, t: string) => { errore(id, t); manca = true; };
+      if (comune === false) segna('err-paese', 'Scegli il paese dall\'elenco, oppure lascia il campo vuoto.');
+      else if (comune === null && sua) segna('err-paese', PAESE_CON_VOCE);
+      if (!lingua) segna('err-lingua', 'Scegli la lingua.');
+      const guasto = checkWord(testo)[0];
+      if (guasto) segna('err-forma', guasto === 'empty' ? 'Scrivi come si dice.' : guasto === 'too_long' ? `Al massimo ${MAX_PAROLA} caratteri.` : 'Non vanno i segni < > { } né gli a capo.');
+
+      const it = valore('italiano');
+      let nuova = senza;
+      if (!senza) {
+        const brutto = checkWord(it)[0];
+        if (brutto) segna('err-italiano', brutto === 'empty' ? 'Scrivi la parola italiana, oppure scegli «Non c\'è una parola uguale».' : brutto === 'too_long' ? `Al massimo ${MAX_PAROLA} caratteri.` : 'Non vanno i segni < > { } né gli a capo.');
+        else if (uguali.length > 1 && !scelta) segna('err-italiano', 'Scegli quale significato intendi.');
+        nuova = uguali.length === 0 || scelta === 'nuovo';
+      }
+      if (nuova && !scelto('tipo')) segna('err-tipo', 'Scegli che parola è.');
+      if (senza && !valore('significato')) segna('err-significato', 'Scrivi cosa vuol dire: senza una parola italiana serve per capirla.');
+      if (voce.stato() === 'registra') segna('err-voce', 'Ferma la registrazione prima di mandare.');
+      if (sua && !voce.consenso()) manca = true;
+      if (manca) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); return; }
+
+      const dati = new FormData();
+      dati.set('language', lingua);
+      dati.set('text', testo);
+      if (comune) dati.set('comune', (comune as Comune).name);
+      if (senza) dati.set('none', 'true');
+      else {
+        dati.set('italian', it);
+        if (!nuova && uguali.length > 1) dati.set('unitId', scelta);
+      }
+      if (nuova) { dati.set('category', scelto('tipo')); if (valore('significato')) dati.set('meaning', valore('significato')); }
+      if (sua) {
+        dati.set('speaker', sua.chi);
+        dati.set('adult', 'true');
+        if (sua.chi === 'other') dati.set('agreed', 'true');
+        dati.set('consentVersion', VERSIONE_CONSENSO);
+        dati.set('audio', sua.blob, 'voce');
+      }
+      const r = await api<any>('/v1/words', { body: dati });
+      if (r.ok) {
+        $('modulo').hidden = true;
+        $('grazie').hidden = false;
+        $('grazie').focus();
+        return;
+      }
+      const codice = r.data?.error;
+      if (r.status === 401 || codice === 'profile_incomplete') return spegniModulo();
+      if (codice === 'meaning_required') { uguali = r.data.meanings ?? uguali; scelta = ''; nota(); vesti(); segna('err-italiano', 'Questa parola ha più significati: scegli quale intendi.'); }
+      else if (codice === 'invalid_audio') errore('err-voce', AUDIO_NON_VA[r.data.reason] ?? AUDIO_NON_VA.unreadable);
+      else if (codice === 'consent_changed') errore('err-invio', 'Il testo del consenso è cambiato: ricarica la pagina.');
+      else if (codice === 'already_proposed') errore('err-invio', 'Qualcuno l\'ha già mandata (o l\'hai già mandata tu): sta aspettando un curatore.');
+      else if (codice === 'language_closed') errore('err-lingua', 'Per questa lingua le proposte non sono aperte.');
+      else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
+      else if (codice === 'busy') errore('err-invio', 'Stiamo ricevendo molte voci insieme: riprova fra un minuto.');
+      else if (codice === 'voice_limit') errore('err-voce', 'Per questa parola ci sono già tre voci da questo paese: puoi mandare solo il testo scritto.');
+      else if (r.status === 422) errore('err-invio', 'Qualcosa non va nei testi: non vanno i segni < >. Controlla e riprova.');
+      else errore('err-invio', 'Non sono riuscito a mandarla. Riprova fra poco.');
+    }
+
+    async function avvia() {
+      const me = await initChrome();
+      const dalla = (new URLSearchParams(location.search).get('forma') ?? '').trim().slice(0, 80);
+      if (dalla) $<HTMLInputElement>('forma').value = dalla;       // dalla ricerca che non ha trovato niente (o dal ritorno dall'accesso)
+      vesti();
+      nota();
+      if (!me?.profileComplete) spegniModulo();
+      else {
+        $('modulo').hidden = false;
+        void campoPaese.carica();
+      }
+      $('stato').hidden = true;
+    }
+    avvia();
+  </script>
+</Base>

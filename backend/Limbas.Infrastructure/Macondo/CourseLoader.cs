@@ -63,7 +63,8 @@ public class CourseLoader(LimbasDb db)
             text = TextRules.Normalize(text.Trim());
             category = category.Trim();
             var found = archiveUnits.FirstOrDefault(u => u.Text == text && u.Context == category);
-            if (found is not null) { found.Active = true; return found; }
+            // Una parola aggiunta da una persona resta com'è (accesa o no la decide la sua prima forma approvata): la scheda punta a lei.
+            if (found is not null) { if (!found.AddedByPeople) found.Active = true; return found; }
             // Fuori dall'elenco dei lemmi: si aggiunge in fondo (priorità 0, fuori dal nucleo), con la sezione che le spetta.
             found = new Unit { Id = Guid.NewGuid(), ProjectId = archive.Id, Text = text, Context = category, Section = WordLoader.SectionOf(category), Priority = 0, Active = true };
             db.Units.Add(found);

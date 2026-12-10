@@ -18,6 +18,7 @@ public static class PublicEndpoints
     public const string Policy = "public-read";
     public const string ArchiveSlug = "archivio";
     public const string MacondoSlug = "macondo";
+    public static readonly Guid ArchiveId = new("00000000-0000-0000-0000-00000000a002");
     public const int LatestCount = 8;
     public const int HeardCount = 3;
     public const int LeaderboardSize = 10;
@@ -32,7 +33,12 @@ public static class PublicEndpoints
     /// <summary>`Id` è quello della forma (serve per «Segnala»); le voci ci sono solo se la pubblicazione è accesa.
     /// `Credit` c'è solo per le forme importate: fonte, indirizzo della voce e licenza.</summary>
     public record Form(string Text, string Language, string LanguageName, string? Place, Guid Id, IReadOnlyList<Voice> Voices, Credit? Credit = null, string? Author = null);
-    public record Entry(string Italian, string Category, IReadOnlyList<Form> Forms);
+    public record Entry(string Italian, string Category, IReadOnlyList<Form> Forms)
+    {
+        /// <summary>Una parola «locale»: in italiano non c'è una parola uguale. `Italian` è la sua forma; `Means` dice cosa vuol dire.</summary>
+        public bool Local { get; init; }
+        public string? Means { get; init; }
+    }
     /// <summary>
     /// Un significato nella pagina di una parola: serve l'id della frase per proporre.
     /// `Example` è un uso italiano con la parola fra asterischi, solo per le parole con più categorie (null se non c'è).
@@ -41,6 +47,9 @@ public static class PublicEndpoints
     {
         /// <summary>Per i verbi: una tabella per lingua e tempo, solo complete (la scelta del corso, altrimenti la prima approvata).</summary>
         public IReadOnlyList<VerbTable> Tenses { get; init; } = [];
+        /// <summary>Una parola «locale» (progetto `locali`): `Italian` è la sua forma e `Means` cosa vuol dire, quello della forma approvata.</summary>
+        public bool Local { get; init; }
+        public string? Means { get; init; }
     }
     /// <summary>`Label` è la persona («io», «lui, lei»).</summary>
     public record TableForm(string Key, string Label, string Text);
@@ -58,12 +67,13 @@ public static class PublicEndpoints
     public record HomeResponse(Entry? Featured, Showcase? Phrase, IReadOnlyList<Latest> Latest, object Leaderboard, object? Macondo, IReadOnlyList<Heard> Heard);
 
     /// <summary>Un'unità attiva dell'archivio per la ricerca: italiano e forme approvate già normalizzati con <see cref="Fold"/>.</summary>
-    private sealed record IndexEntry(Guid Id, string Key, string[] Forms);
+    private sealed record IndexEntry(Guid Id, string Key, string[] Forms, bool Local = false, string Means = "");
 
     /// <summary>0 uguale esatto (italiano o forma); 1 inizia così e ha forme; 2 inizia così; 3 lo contiene e ha forme; 4 lo contiene.</summary>
     private static int SearchRank(IndexEntry e, string fq)
     {
         if (e.Key == fq || e.Forms.Any(f => f == fq)) return 0;
+        if (e.Local && e.Means.Contains(fq, StringComparison.Ordinal) && !e.Key.Contains(fq, StringComparison.Ordinal)) return 5;   // solo dal significato: dopo chi lo ha nella parola
         var starts = e.Key.StartsWith(fq, StringComparison.Ordinal) || e.Forms.Any(f => f.StartsWith(fq, StringComparison.Ordinal));
         var translated = e.Forms.Length > 0;
         return starts ? (translated ? 1 : 2) : (translated ? 3 : 4);
@@ -95,7 +105,8 @@ public static class PublicEndpoints
                 var index = await Cached(cache, config, IndexKey, () => BuildIndex(db, ct));
                 // Corrisponde l'italiano o una forma approvata. Ordine: uguale esatto; poi chi inizia con q (prima le tradotte); poi chi lo contiene (prima le tradotte).
                 // Con migliaia di parole senza forme, senza questo le tradotte sparirebbero sotto le altre.
-                found = index.Where(e => e.Key.Contains(fq, StringComparison.Ordinal) || e.Forms.Any(f => f.Contains(fq, StringComparison.Ordinal)))
+                found = index.Where(e => e.Key.Contains(fq, StringComparison.Ordinal) || e.Forms.Any(f => f.Contains(fq, StringComparison.Ordinal))
+                        || (e.Local && e.Means.Contains(fq, StringComparison.Ordinal)))
                     .OrderBy(e => SearchRank(e, fq))
                     .ThenBy(e => e.Key, StringComparer.Ordinal).ThenBy(e => e.Id)
                     .ToList();
@@ -118,8 +129,10 @@ public static class PublicEndpoints
         });
 
         // La pagina di una parola: tutte le sue categorie, ciascuna con le forme approvate (anche nessuna).
-        group.MapGet("/word", async (string? it, HttpContext ctx, LimbasDb db, IConfiguration config, CancellationToken ct) =>
+        // `local` al posto di `it`: una parola che in italiano non ha una parola uguale (progetto `locali`). Due indirizzi, mai ambigui.
+        group.MapGet("/word", async (string? it, string? local, HttpContext ctx, LimbasDb db, IConfiguration config, CancellationToken ct) =>
         {
+            if (!string.IsNullOrWhiteSpace(local)) return await LocalWord(local, ctx, db, config, ct);
             var word = TextRules.Normalize(it?.Trim() ?? "");
             if (word.Length == 0 || word.Length > QueryMax) return Invalid();
             var archiveId = await ProjectId(db, ArchiveSlug, ct);
@@ -149,6 +162,19 @@ public static class PublicEndpoints
             Cache(ctx);
             return Results.Ok(Comuni.All.Select(c => new { name = c.Name, province = c.Province, language = c.Language, lat = c.Lat, lon = c.Lon }));
         });
+    }
+
+    /// <summary>La pagina di una parola locale: tutte le sue categorie, ciascuna con le forme approvate. Una parola spenta (nessuna forma approvata) non c'è.</summary>
+    private static async Task<IResult> LocalWord(string local, HttpContext ctx, LimbasDb db, IConfiguration config, CancellationToken ct)
+    {
+        var word = TextRules.Normalize(local.Trim()).ToLowerInvariant();
+        if (word.Length == 0 || word.Length > QueryMax) return Invalid();
+        var ids = await db.Units.AsNoTracking().Where(u => u.ProjectId == WordProjects.LocalId && u.Active && u.Text == word)
+            .OrderBy(u => u.Context).Select(u => u.Id).ToListAsync(ct);
+        if (ids.Count == 0) return Results.NotFound(new { error = "unknown_word" });
+        Cache(ctx);
+        var entries = await Entries(db, ids, VoiceEndpoints.Published(config), ct, withAuthors: true);
+        return Results.Ok(new { results = entries.Select((e, i) => new Meaning(ids[i], e.Italian, e.Category, null, e.Forms) { Local = true, Means = e.Means }) });
     }
 
     /// <summary>
@@ -212,6 +238,7 @@ public static class PublicEndpoints
         cache.Remove(IndexKey);
         cache.Remove(HomeKey(now));
         cache.Remove(PhraseEndpoints.CacheKey);
+        cache.Remove(ArchiveEndpoints.CacheKey);
     }
 
     private static IResult Invalid() => Results.BadRequest(new { error = "invalid_query" });
@@ -325,21 +352,36 @@ public static class PublicEndpoints
     private static async Task<List<IndexEntry>> BuildIndex(LimbasDb db, CancellationToken ct)
     {
         var archiveId = await ProjectId(db, ArchiveSlug, ct);
-        var units = await db.Units.AsNoTracking().Where(u => u.ProjectId == archiveId && u.Active)
-            .Select(u => new { u.Id, u.Text }).ToListAsync(ct);
+        var localId = WordProjects.LocalId;
+        // Una parola aggiunta da una persona sta qui solo se è accesa, cioè solo se ha una forma approvata.
+        var units = await db.Units.AsNoTracking().Where(u => (u.ProjectId == archiveId || u.ProjectId == localId) && u.Active)
+            .Select(u => new { u.Id, u.ProjectId, u.Text }).ToListAsync(ct);
         var forms = (await (from p in db.Proposals.AsNoTracking()
                             join u in db.Units on p.UnitId equals u.Id
-                            where u.ProjectId == archiveId && u.Active && p.Status == ProposalStatus.Approved
+                            where (u.ProjectId == archiveId || u.ProjectId == localId) && u.Active && p.Status == ProposalStatus.Approved
                             select new { p.UnitId, p.Text }).ToListAsync(ct))
             .ToLookup(f => f.UnitId, f => Fold(f.Text));
-        return units.Select(u => new IndexEntry(u.Id, Fold(u.Text), forms[u.Id].Distinct().ToArray())).ToList();
+        var means = (await (from p in db.Proposals.AsNoTracking()
+                            join d in db.WordDetails on p.Id equals d.ProposalId
+                            join u in db.Units on p.UnitId equals u.Id
+                            where u.ProjectId == localId && u.Active && p.Status == ProposalStatus.Approved
+                            select new { p.UnitId, d.Meaning }).ToListAsync(ct))
+            .GroupBy(x => x.UnitId).ToDictionary(g => g.Key, g => Fold(string.Join(' ', g.Select(x => x.Meaning))));
+        return units.Select(u => new IndexEntry(u.Id, Fold(u.Text), forms[u.Id].Distinct().ToArray(), u.ProjectId == localId, means.GetValueOrDefault(u.Id, ""))).ToList();
     }
 
     /// <summary>Le unità nell'ordine dato, ciascuna con tutte le sue forme approvate (anche nessuna).</summary>
     private static async Task<List<Entry>> Entries(LimbasDb db, List<Guid> ids, bool publishVoices, CancellationToken ct, bool withAuthors = false)
     {
         var units = await db.Units.AsNoTracking().Where(u => ids.Contains(u.Id))
-            .Select(u => new { u.Id, u.Text, u.Context }).ToDictionaryAsync(u => u.Id, ct);
+            .Select(u => new { u.Id, u.Text, u.Context, Local = u.ProjectId == WordProjects.LocalId }).ToDictionaryAsync(u => u.Id, ct);
+        // Cosa vuol dire una parola locale: quello della prima forma approvata che lo dice.
+        var meant = (await (from p in db.Proposals.AsNoTracking()
+                            join d in db.WordDetails on p.Id equals d.ProposalId
+                            where ids.Contains(p.UnitId) && p.Status == ProposalStatus.Approved
+                            orderby p.DecidedAt, p.Id
+                            select new { p.UnitId, d.Meaning }).ToListAsync(ct))
+            .GroupBy(x => x.UnitId).ToDictionary(g => g.Key, g => g.First().Meaning);
         var forms = await (from p in db.Proposals.AsNoTracking()
                            join l in db.Languages on p.LanguageCode equals l.Code
                            where ids.Contains(p.UnitId) && p.Status == ProposalStatus.Approved
@@ -355,7 +397,7 @@ public static class PublicEndpoints
         var authors = withAuthors ? await Authors(db, forms.Select(f => f.Id).ToList(), ct) : [];
         var byUnit = forms.ToLookup(f => f.UnitId, f => new Form(f.Text, f.Code, f.Name, f.Place, f.Id, byForm[f.Id].ToList(),
             Credit.Of(f.License, f.Source, f.SourceUrl, f.CuratorId), authors.GetValueOrDefault(f.Id)));
-        return ids.Select(id => new Entry(units[id].Text, units[id].Context, byUnit[id].ToList())).ToList();
+        return ids.Select(id => new Entry(units[id].Text, units[id].Context, byUnit[id].ToList()) { Local = units[id].Local, Means = units[id].Local ? meant.GetValueOrDefault(id) : null }).ToList();
     }
 
     /// <summary>
@@ -389,7 +431,7 @@ public static class PublicEndpoints
     {
         var rows = await (from p in db.Proposals.AsNoTracking()
                           where p.Status == ProposalStatus.Approved
-                                && db.Units.Any(x => x.Id == p.UnitId && db.Projects.Any(pr => pr.Id == x.ProjectId && (pr.Slug == ArchiveSlug || pr.Slug == MacondoSlug)))
+                                && db.Units.Any(x => x.Id == p.UnitId && db.Projects.Any(pr => pr.Id == x.ProjectId && (pr.Slug == ArchiveSlug || pr.Slug == MacondoSlug || pr.Slug == WordProjects.Local)))
                                 && (start == null || p.DecidedAt >= start) && (end == null || p.DecidedAt < end)
                           join o0 in db.Proposals on p.OriginalProposalId equals (Guid?)o0.Id into og
                           from o in og.DefaultIfEmpty()

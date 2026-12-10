@@ -194,6 +194,11 @@ public class Unit
     public int Priority { get; set; }
     /// <summary>Fa parte del nucleo da tradurre (le prime 3000 parole dell'archivio): solo queste contano in «N di 3000» e nelle barre per categoria, e /next le propone per prime.</summary>
     public bool Core { get; set; }
+    /// <summary>
+    /// Aggiunta da una persona («Aggiungi una parola»), non dall'elenco: nasce spenta e il database la accende solo mentre ha una forma approvata
+    /// (trigger `trg_proposals_sync_added_unit`). I caricamenti dell'elenco e del corso non la toccano mai, e «Traduci le parole» non la propone.
+    /// </summary>
+    public bool AddedByPeople { get; set; }
     public bool Active { get; set; } = true;
     public List<UnitKey> Keys { get; set; } = [];
 }

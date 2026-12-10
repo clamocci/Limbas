@@ -46,8 +46,10 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT 1 FROM limbas.projects WHERE \"Id\" = {project.Id} FOR UPDATE", ct);
 
-        var units = await db.Units.Include(u => u.Keys).Where(u => u.ProjectId == project.Id).ToListAsync(ct);
-        var byIdentity = units.ToDictionary(u => (u.Text, u.Context));
+        var all = await db.Units.Include(u => u.Keys).Where(u => u.ProjectId == project.Id).ToListAsync(ct);
+        // Le parole aggiunte da una persona non sono dell'elenco: il caricamento non le spegne, non le accende e non le cambia.
+        var byIdentity = all.ToDictionary(u => (u.Text, u.Context));
+        var units = all.Where(u => !u.AddedByPeople).ToList();
         var incomingSet = incoming.Select(i => (i.Text, i.Context)).ToHashSet();
 
         // Il perimetro del caricamento: tutto il progetto, o la sola categoria. Le altre unità non si toccano.
@@ -89,6 +91,7 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
         // 2) Unità nuove, riattivate o invariate, con le loro chiavi.
         foreach (var i in incoming)
         {
+            if (byIdentity.TryGetValue((i.Text, i.Context), out var mine) && mine.AddedByPeople) { unchanged++; continue; }
             if (!byIdentity.TryGetValue((i.Text, i.Context), out var unit))
             {
                 unit = new Unit { Id = Guid.NewGuid(), ProjectId = project.Id, Text = i.Text, Context = i.Context, Active = true };

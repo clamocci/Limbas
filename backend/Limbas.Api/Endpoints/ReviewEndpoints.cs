@@ -18,13 +18,14 @@ public static partial class ReviewEndpoints
     /// correggendo la grafia, `VoiceSays` = la voce dice proprio la forma corretta.
     /// </summary>
     /// <remarks>
+    /// Per le parole aggiunte da una persona: `Italian` = la parola italiana corretta, `Meaning` = cosa vuol dire, corretto.
     /// Solo per i modi di dire: `Join` = «è lo stesso proverbio» di quell'unità, `Separate` = non è lo stesso di quello suggerito;
     /// `Meaning`, `Literal`, `Usage` = le correzioni del curatore (assenti = com'erano).
     /// Solo per le schede del corso con più forme: `Forms` = le forme corrette (chiave → testo), al posto di `Text`.
     /// </remarks>
     public record ApproveRequest(string? Text, string? Voice = null, string? VoiceReason = null, bool? VoiceSays = null,
         Guid? Join = null, bool? Separate = null, string? Meaning = null, string? Literal = null, string? Usage = null,
-        Dictionary<string, string?>? Forms = null);
+        Dictionary<string, string?>? Forms = null, string? Italian = null);
     /// <summary>La proposta ha cambiato unità approvandola: serve per «Annulla».</summary>
     private const string JoinedPrefix = "unito:";
     private const string VoicePrefix = "voce:";
@@ -46,7 +47,7 @@ public static partial class ReviewEndpoints
             if (search.Length is > 0 and < 3) search = "";
 
             var pending = db.Proposals.AsNoTracking().Where(p => p.LanguageCode == language && p.Status == ProposalStatus.Pending
-                && db.Units.Any(u => u.Id == p.UnitId && u.Active
+                && db.Units.Any(u => u.Id == p.UnitId && (u.Active || u.AddedByPeople)     // una parola nuova in attesa è spenta finché non ha una forma approvata
                     && (project == null || db.Projects.Any(pr => pr.Id == u.ProjectId && pr.Slug == project)))
                 && (search == "" || EF.Functions.ILike(p.Text, "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%")));
             var unitIds = pending.Select(p => p.UnitId).Distinct();
@@ -93,6 +94,7 @@ public static partial class ReviewEndpoints
                 ? Flatten(CourseRules.Check(card.Card.Kind, next.Text, card.Keys, CourseView.AsInput(forms.GetValueOrDefault(p.Id))))
                 : CourseView.CheckText(proj.Slug, card?.Card.Kind, proj.AllowsVariants, next.Text, p.Text);
             var meanings = proj.AllowsVariants && proj.Slug != PhraseProjects.Sayings ? await OtherMeanings(db, next, ct) : [];
+            var wordMeans = await WordMeanings(db, ids, ct);
             var sayings = proj.Slug == PhraseProjects.Sayings ? await SayingsInQueue(db, next.Id, language, props, ct) : null;
             // Quasi doppioni: grafie diverse solo per accenti, apostrofi, trattini o spazi, fra approvate e in attesa.
             var spellings = approved.Select(a => a.text).Concat(props.Select(p => p.Text)).ToList();
@@ -105,6 +107,7 @@ public static partial class ReviewEndpoints
                 unit = new
                 {
                     id = next.Id, text = next.Text, context = PhraseProjects.Context(proj.Slug, next.Context), section = next.Section, note = next.Note, uses, project = proj.Slug, allowsVariants = proj.AllowsVariants,
+                    added = next.AddedByPeople, local = proj.Slug == WordProjects.Local,
                     example = proj.AllowsVariants ? Examples.Find(next.Text, next.Context) : null,
                     meanings,
                 },
@@ -124,6 +127,7 @@ public static partial class ReviewEndpoints
                     check = Checked(p).Errors,
                     warnings = proj.AllowsVariants ? Checked(p).Warnings : [],
                     forms = CourseView.FormsDto(card, forms.GetValueOrDefault(p.Id)),
+                    means = wordMeans.GetValueOrDefault(p.Id),
                     saying = sayings?.GetValueOrDefault(p.Id),
                     near = Near(p.Text),
                     voice = voices.TryGetValue(p.Id, out var v) ? new { id = v.Id, seconds = v.DurationMs / 1000.0, place = v.Place, otherSpeaker = v.OtherSpeaker } : null,
@@ -138,7 +142,7 @@ public static partial class ReviewEndpoints
         });
 
         app.MapPost("/v1/proposals/{id:guid}/approve", async (Guid id, ApproveRequest req, HttpContext ctx, AuthService auth,
-            LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+            LimbasDb db, TimeProvider clock, Microsoft.Extensions.Caching.Memory.IMemoryCache cache, CancellationToken ct) =>
         {
             var (user, error, proposal) = await Decide(id, ctx, auth, db, ct);
             if (error is not null) return error;
@@ -191,6 +195,16 @@ public static partial class ReviewEndpoints
             {
                 detail = await db.Sayings.SingleAsync(d => d.ProposalId == id, ct);
                 if (await ApproveSaying(db, req, fresh, detail, user!.Id, now, ct) is { } refused) return refused;
+            }
+            // Una parola aggiunta da una persona: il curatore può correggere la parola italiana e cosa vuol dire.
+            string? wordMeaning = null;
+            if (slug != PhraseProjects.Sayings)
+            {
+                var unitRow = await db.Units.SingleAsync(u => u.Id == fresh.UnitId, ct);
+                if (unitRow is { Active: true, AddedByPeople: true } && req.Italian is not null) return Results.Json(new { error = "already_active" }, statusCode: 409);
+                var (m, wordRefused) = await WordEdits(db, unitRow, slug, req.Italian, req.Meaning, ct);
+                if (wordRefused is not null) return wordRefused;
+                wordMeaning = m;
             }
 
             // Testo e voce si decidono separatamente: la decisione sulla voce si dice sempre.
@@ -251,6 +265,7 @@ public static partial class ReviewEndpoints
                 };
                 db.Proposals.Add(approved);
                 if (detail is not null) db.Sayings.Add(detail.For(approved.Id));
+                if (slug != PhraseProjects.Sayings) await CopyMeaning(db, fresh.Id, approved.Id, wordMeaning, ct);
                 if (correctedForms is not null) db.ProposalForms.AddRange(correctedForms.Select(f => new ProposalForm { ProposalId = approved.Id, Key = f.Key, Text = f.Value }));
                 await db.SaveChangesAsync(ct);
             }
@@ -273,11 +288,13 @@ public static partial class ReviewEndpoints
             if (voice is not null && keepVoice) voice.ProposalId = approved.Id;
             approved.CuratorId = user.Id;
             approved.DecidedAt = now;
+            if (wordMeaning is not null && approved.Id == fresh.Id) await SetMeaning(db, approved.Id, wordMeaning, ct);
             if (fresh.AuthorId == user.Id)       // unico curatore della lingua: permesso, ma segnato
                 db.Record(now, user.Id, StaffActionKinds.SelfDecision, language: fresh.LanguageCode, proposal: approved.Id, detail: approved.Text);
             await db.SaveChangesAsync(ct);
             await CourseChoices.PruneAsync(db, ct);
             await tx.CommitAsync(ct);
+            PublicEndpoints.Forget(cache, now);
             return Results.Ok(new { approvedId = approved.Id, corrected = corrected is not null });
         });
 
@@ -318,7 +335,7 @@ public static partial class ReviewEndpoints
 
         // «Annulla» subito dopo una decisione: solo chi l'ha presa, e solo finché la frase non è stata decisa di nuovo.
         app.MapPost("/v1/proposals/{id:guid}/undo", async (Guid id, HttpContext ctx, AuthService auth,
-            LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+            LimbasDb db, TimeProvider clock, Microsoft.Extensions.Caching.Memory.IMemoryCache cache, CancellationToken ct) =>
         {
             var (user, error, proposal) = await Decide(id, ctx, auth, db, ct, requirePending: false, notOwn: false);
             if (error is not null) return error;
@@ -385,6 +402,7 @@ public static partial class ReviewEndpoints
             // Una forma che non è più approvata non è più la forma del corso.
             await CourseChoices.PruneAsync(db, ct);
             await tx.CommitAsync(ct);
+            PublicEndpoints.Forget(cache, now);
             return Results.NoContent();
         });
     }

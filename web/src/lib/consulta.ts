@@ -6,6 +6,7 @@ import { bottone, mk } from './staff';
 import { COLORE_LINGUA, LINGUE, NOME_LINGUA } from './lingue';
 import { sigla } from './sigla';
 import { notaFonti, type Credito } from './fonte';
+export { paginaParola, aggiungiParola } from './indirizzi';
 
 export { bottone, mk, notaFonti };
 export { $, linguaTag } from './staff';
@@ -13,7 +14,8 @@ export { sigla };
 export { COLORE_LINGUA, LINGUE, NOME_LINGUA };
 
 export type Forma = { text: string; language: string; place: string | null; imported: boolean; credit?: Credito | null };
-export type Parola = { italian: string; category: string; forms: Forma[] };
+/** `local`: una parola che in italiano non ha una parola uguale; `italian` è la sua forma, `means` cosa vuol dire. */
+export type Parola = { italian: string; category: string; forms: Forma[]; local?: boolean; means?: string | null };
 export type Comune = { name: string; province: string; language: string | null; lat: number; lon: number };
 export type Dati = { parole: Parola[]; comuni: Map<string, Comune> };
 
@@ -38,7 +40,7 @@ export const alfabetico = new Intl.Collator('it').compare;
 // «always»: senza, in italiano i numeri di quattro cifre restano senza punto.
 export const numero = (n: number) => n.toLocaleString('it-IT', { useGrouping: 'always' });
 export const quanti = (n: number, uno: string, molti: string) => `${numero(n)} ${n === 1 ? uno : molti}`;
-export const chiave = (p: Parola) => `${p.italian}\n${p.category}`;
+export const chiave = (p: Parola) => `${p.local ? 'locale\n' : ''}${p.italian}\n${p.category}`;
 const ordineLingua = (code: string) => { const i = LINGUE.findIndex((l) => l.code === code); return i < 0 ? LINGUE.length : i; };
 export const perLingua = (a: string, b: string) => ordineLingua(a) - ordineLingua(b);
 export const colore = (code: string) => COLORE_LINGUA[code] ?? '#6B655C';

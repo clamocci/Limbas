@@ -318,6 +318,10 @@ public static class VoiceEndpoints
             if (await db.Recordings.CountAsync(r => r.AuthorId == user.Id && r.CreatedAt > now.AddHours(-1), ct) >= MaxPerHour)
                 return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {id} FOR UPDATE", ct);
+            // Sotto il blocco dell'unità anche «l'hai già mandata»: due invii insieme della stessa forma ne lasciano una sola.
+            if (await db.Proposals.AsNoTracking().AnyAsync(p => p.UnitId == id && p.LanguageCode == draft.Language && p.AuthorId == user.Id
+                    && p.Status == ProposalStatus.Pending && p.Text.ToLower() == lower && p.Place != null && p.Place.ToLower() == place, ct))
+                return Results.Json(new { error = "already_proposed" }, statusCode: 409);
             if (await VoicesOf(db, id, draft.Language, draft.Text, draft.Place, ct) >= MaxPerFormAndPlace)
                 return Results.Json(new { error = "voice_limit" }, statusCode: 409);
             var proposal = TranslateEndpoints.NewProposal(db, draft, user.Id, now);

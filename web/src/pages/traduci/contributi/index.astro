@@ -27,7 +27,7 @@ import '../../../styles/traduci.css';
     import { tastoVoce, durata } from '../../../lib/ascolta';
 
     type P = { id: string; unitId: string; project: string; place: string | null; unitText: string; context: string; language: string; text: string; status: string;
-      correctedText: string | null; rejectionReason: string | null; createdAt: string; supports: number; nameHidden: boolean;
+      correctedText: string | null; rejectionReason: string | null; createdAt: string; supports: number; nameHidden: boolean; added?: boolean; means?: string | null;
       voice: { id: string; status: string; seconds: number; reason: string | null } | null; card?: { lesson: number } | null };
     const $ = (id: string) => document.getElementById(id)!;
     const FILTRI: [string, string][] = [['tutte', 'Tutte'], ['pending', 'In attesa'], ['approved', 'Approvate'], ['rejected', 'Non accettate'], ['withdrawn', 'Ritirate'], ['removed', 'Tolte']];
@@ -104,7 +104,7 @@ import '../../../styles/traduci.css';
       } else if (p.status === 'rejected') {
         const a = mk('a', 'azione', p.project === 'macondo' ? 'Riprova questa frase' : 'Riprova');
         const lingua = `?lingua=${encodeURIComponent(p.language)}`;
-        a.setAttribute('href', p.project === 'proverbi' ? '/frasi/aggiungi/' : p.project === 'frasi' ? `/frase/?id=${encodeURIComponent(p.unitId)}&aggiungi=1`
+        a.setAttribute('href', p.project === 'locali' || (p.project === 'archivio' && p.added) ? '/parole/aggiungi/' : p.project === 'proverbi' ? '/frasi/aggiungi/' : p.project === 'frasi' ? `/frase/?id=${encodeURIComponent(p.unitId)}&aggiungi=1`
           : p.project === 'corso' ? `/parole/parola/${lingua}&lezione=${p.card?.lesson ?? 1}`
           : (p.project === 'archivio' ? '/parole/parola/' : '/traduci/frase/') + lingua);
         c.append(a);
@@ -138,8 +138,11 @@ import '../../../styles/traduci.css';
       for (const p of list) {
         const row = mk('div', 'riga');
         const it = mk('div', 'it');
-        renderRich(it, p.unitText);
+        // Una parola senza una parola italiana uguale ha per titolo la sua forma: in questa colonna si dice cos'è.
+        if (p.project === 'locali') it.append(mk('span', undefined, 'In italiano non c\'è una parola uguale'));
+        else renderRich(it, p.unitText);
         if (p.context) it.append(mk('small', undefined, p.context));
+        if (p.means) it.append(mk('small', undefined, `«${p.means}»`));
         if (p.project === 'proverbi') it.append(mk('small', undefined, 'Proverbio o modo di dire'));
         if (p.project === 'frasi') it.append(mk('small', undefined, 'Frase di tutti i giorni'));
 

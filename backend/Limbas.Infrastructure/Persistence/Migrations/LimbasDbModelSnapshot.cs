@@ -507,6 +507,14 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                             AllowsVariants = true,
                             Name = "Corsi di lingua",
                             Slug = "corso"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000a006"),
+                            AllLanguages = true,
+                            AllowsVariants = true,
+                            Name = "Parole locali",
+                            Slug = "locali"
                         });
                 });
 
@@ -1263,6 +1271,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Active")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("AddedByPeople")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Context")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1400,6 +1411,21 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("users", "limbas");
+                });
+
+            modelBuilder.Entity("Limbas.Domain.WordDetail", b =>
+                {
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Meaning")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("ProposalId");
+
+                    b.ToTable("word_details", "limbas");
                 });
 
             modelBuilder.Entity("Limbas.Domain.CourseCard", b =>
@@ -1670,6 +1696,15 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UnitId", "ProjectId")
                         .HasPrincipalKey("Id", "ProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.WordDetail", b =>
+                {
+                    b.HasOne("Limbas.Domain.Proposal", null)
+                        .WithOne()
+                        .HasForeignKey("Limbas.Domain.WordDetail", "ProposalId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

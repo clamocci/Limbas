@@ -25,7 +25,8 @@ public static class TranslateEndpoints
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
             // I modi di dire in attesa li vede solo chi li ha mandati: di qui non si sfogliano.
             // Le schede del corso hanno la loro strada (/v1/course): di qui non si sfogliano.
-            if (project is null || project.Slug == PhraseProjects.Sayings || project.Slug == CourseProject.Slug) return Results.NotFound(new { error = "not_found" });
+            // Le parole locali (senza una parola uguale in italiano) si trovano cercandole: non si propongono a nessuno.
+            if (project is null || project.Slug == PhraseProjects.Sayings || project.Slug == CourseProject.Slug || project.Slug == WordProjects.Local) return Results.NotFound(new { error = "not_found" });
 
             // Nell'archivio «N di 3000» e le barre per categoria contano solo il nucleo (Unit.Core): le altre parole dell'elenco e quelle
             // che il corso ha aggiunto non entrano né al numeratore né al denominatore. `inArchive` conta invece tutte le parole con una forma approvata.
@@ -73,12 +74,13 @@ public static class TranslateEndpoints
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
             var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == language, ct);
-            if (project is null || lang is null || !lang.ListedIn(project) || project.Slug == PhraseProjects.Sayings || project.Slug == CourseProject.Slug) return Results.NotFound(new { error = "not_found" });
+            if (project is null || lang is null || !lang.ListedIn(project) || project.Slug == PhraseProjects.Sayings || project.Slug == CourseProject.Slug || project.Slug == WordProjects.Local) return Results.NotFound(new { error = "not_found" });
             if (!lang.OpenIn(project)) return Results.Json(new { error = "language_closed" }, statusCode: 403);
 
             // Con le varianti una parola resta proponibile anche se ha già una forma approvata; non lo è più per chi ha già una sua proposta (in attesa o approvata).
             var variants = project.AllowsVariants;
-            var candidates = db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active
+            // Le parole italiane aggiunte da una persona si trovano cercandole: non si propongono, nemmeno finito il nucleo.
+            var candidates = db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active && !u.AddedByPeople
                 && (section == null || (u.Section ?? "Altro") == section)
                 && (variants || !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved))
                 && !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.AuthorId == user.Id
@@ -94,7 +96,7 @@ public static class TranslateEndpoints
             var notSkipped = candidates.Where(u => !db.Skips.Any(s => s.UnitId == u.Id && s.LanguageCode == language && s.UserId == user.Id));
 
             // Una categoria senza frasi caricate (sconosciuta o «in arrivo») non è «finita»: non esiste ancora.
-            if (section is not null && !await db.Units.AnyAsync(u => u.ProjectId == project.Id && u.Active && (u.Section ?? "Altro") == section, ct))
+            if (section is not null && !await db.Units.AnyAsync(u => u.ProjectId == project.Id && u.Active && !u.AddedByPeople && (u.Section ?? "Altro") == section, ct))
                 return Results.NotFound(new { error = "section_not_found" });
 
             var remaining = await notSkipped.CountAsync(ct);
@@ -254,7 +256,8 @@ public static class TranslateEndpoints
                               select new
                               {
                                   p.Id, p.UnitId, UnitText = u.Text, u.Context, p.LanguageCode, p.Text, p.Status, p.RejectionReason,
-                                  p.CreatedAt, p.AuthorNameHidden, p.Place, Project = pr.Slug,
+                                  p.CreatedAt, p.AuthorNameHidden, p.Place, Project = pr.Slug, Added = u.AddedByPeople,
+                                  Means = db.WordDetails.Where(d => d.ProposalId == p.Id).Select(d => d.Meaning).FirstOrDefault(),
                                   Supports = db.Supports.Count(s => s.ProposalId == p.Id),
                                   Corrected = db.Proposals.Where(c => c.OriginalProposalId == p.Id && c.Status == ProposalStatus.Approved)
                                       .Select(c => c.Text).FirstOrDefault(),
@@ -279,7 +282,7 @@ public static class TranslateEndpoints
                     card = card is null ? null : CourseView.CardDto(card),
                     forms = CourseView.FormsDto(card, forms.GetValueOrDefault(p.Id)),
                     correctedForms = p.CorrectedId is { } cid ? CourseView.FormsDto(card, forms.GetValueOrDefault(cid)) : [],
-                    id = p.Id, unitId = p.UnitId, project = p.Project, place = p.Place, unitText = p.UnitText, context, language = p.LanguageCode, text = p.Text,
+                    id = p.Id, unitId = p.UnitId, project = p.Project, place = p.Place, added = p.Added, means = p.Means, unitText = p.UnitText, context, language = p.LanguageCode, text = p.Text,
                     status = p.Corrected != null ? "approved_corrected" : added ? "approved" : p.Status.ToString().ToLowerInvariant(),
                     correctedText = p.Corrected, rejectionReason = p.RejectionReason, createdAt = p.CreatedAt,
                     supports = p.Supports, nameHidden = p.AuthorNameHidden,

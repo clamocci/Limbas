@@ -264,3 +264,16 @@
 .voce #accedi.invito, .voce #entra-modulo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 28px; background: #FCFAF5; border: 1px solid #DFD8CD; border-left: 4px solid #A9522C; padding: 16px 20px; margin: 22px 0 8px; }
 .voce #accedi.invito[hidden], .voce #entra-modulo[hidden] { display: none; }
 .voce #accedi.invito p, .voce #entra-modulo p { margin: 0; max-width: 620px; font-size: 15px; line-height: 1.55; color: #3A362F; }
+
+/* --- «Aggiungi una parola»: la riga «In italiano» e i suggerimenti (mockup docs/Da fare/2026-12-10-aggiungi-parola) --- */
+.voce .sig .ap-dentro { padding: 6px 0 18px 34px; border-bottom: 1px solid #E8E2D8; }
+.voce .sig .ap-dentro input.riga-t { appearance: none; display: block; width: 100%; height: 44px; margin: 0; padding: 0; border: 0; border-bottom: 1px solid #1C1A17; border-radius: 0; background: none; font: inherit; font-size: 17px; color: #1C1A17; }
+.voce .ap-nota { font-size: 14.5px; line-height: 1.55; color: #3A362F; margin: 12px 0 0; }
+.voce .ap-nota b { font-weight: 600; }
+.voce .ap-nota a, .voce .ap-nota button.link { display: inline-block; font-weight: 600; color: #A9522C; text-decoration: underline; text-underline-offset: 2px; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; cursor: pointer; }
+.voce .ap-sugg { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; color: #6B655C; align-items: center; }
+.voce .ap-sugg button { font: inherit; font-size: 14px; color: #A9522C; background: none; border: 1px solid #DFD8CD; border-radius: 999px; padding: 4px 12px; min-height: 32px; cursor: pointer; }
+.voce .ap-sugg button:hover { background: #EFE9DE; }
+.voce .ap-sig { margin: 12px 0 0; }
+.voce .ap-vuol { font-size: 18px; line-height: 1.55; color: #3A362F; margin: 10px 0 26px; max-width: 640px; }
+.voce .ap-sarda .fr-cat { margin-bottom: 0; }

@@ -346,12 +346,13 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     import { api } from '../lib/traduci';
     import { COLORE_LINGUA } from '../lib/lingue';
     import { sigla } from '../lib/sigla';
+    import { paginaParola, aggiungiParola } from '../lib/indirizzi';
     import { tastoVoce } from '../lib/ascolta';
     import { apriCondividi } from '../lib/condividi-parola';
     import { libera, notaFonti, rigaFonte, testoRiservato, type Credito } from '../lib/fonte';
 
     type Form = { text: string; language: string; languageName: string; place: string | null; credit?: Credito | null };
-    type Entry = { italian: string; category: string; forms: Form[] };
+    type Entry = { italian: string; category: string; forms: Form[]; local?: boolean; means?: string | null };
     type Detto = { id: string; kind: string; text: string; meaning: string; language: string; languageName: string; place: string | null; credit?: Credito | null };
     type Latest = { italian: string; text: string; language: string; languageName: string; place: string | null; approvedAt: string; credit?: Credito | null };
     type Vetrina = { kind: 'proverb' | 'idiom' | 'daily'; id: string; text: string; italian: string; language: string; languageName: string; place: string | null; credit?: Credito | null };
@@ -390,7 +391,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       s.append(p);
       return s;
     }
-    const pagina = (italiano: string) => '/parola/?p=' + encodeURIComponent(italiano);
+    const pagina = (italiano: string, locale = false) => paginaParola(italiano, locale);
     function link(testo: string, href: string) {
       const a = el('a', { text: testo }, freccia());
       a.href = href;
@@ -438,15 +439,21 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         if (lettera) {
           testa.textContent = `Nessuna parola con la ${lettera} è ancora tradotta. `;
           testa.append(link('Traduci le parole', '/parole/'));
-        } else testa.textContent = `Nessuna parola trovata per «${q}».`;
+        } else {
+          testa.textContent = `Nessuna parola trovata per «${q}». `;
+          const aggiungi = el('a', { text: 'Aggiungila tu' });
+          aggiungi.href = aggiungiParola(q);
+          testa.append(aggiungi);
+        }
       } else {
         const n = total === 1 ? '1 parola' : `${total.toLocaleString('it-IT')} parole`;
         testa.textContent = total > entries.length ? `${n}, ecco le prime ${entries.length}` : n;
       }
       for (const e of entries) {
         const nome = el('a', {}, el('b', { text: e.italian }));
-        nome.href = pagina(e.italian);
-        const li = el('li', {}, el('div', { class: 'ti' }, nome, el('i', { text: e.category })));
+        nome.href = pagina(e.italian, e.local);
+        const li = el('li', {}, el('div', { class: 'ti' }, nome, el('i', { text: e.local ? `${e.category} · senza italiano` : e.category })));
+        if (e.local && e.means) li.append(el('div', { class: 'sig', text: `«${e.means}»` }));
         if (e.forms.length) {
           const fm = el('ul', { class: 'fm' });
           for (const f of e.forms) fm.append(el('li', { c: colore(f.language) }, el('strong', { text: f.text }), dove(f)));

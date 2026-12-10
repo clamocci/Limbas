@@ -236,7 +236,7 @@ test('home: la fonte riservata sta sotto la vetrina, e «Partecipa» non ha «Ag
   await page.goto('/');
   await expect(page.locator('#nota-vetrina .fonte-r')).toContainText('standard ortografico del sassarese, pagina 13 · proprietà riservata, non CC BY-SA');
   await expect(page.locator('#nota-ultime .fonte-r')).toContainText('proprietà riservata');
-  await expect(page.getByText('Aggiungi una parola')).toHaveCount(0);
+  await expect(page.locator('main').getByText('Aggiungi una parola')).toHaveCount(0);       // nella pagina; il menu «Contribuisci» ce l'ha
   await expect(page.locator('.attr-mappa')).toContainText('ISTAT (via openpolis), CC BY 4.0');
   await expect(page.locator('footer')).toContainText('Testi CC BY-SA 4.0 · Software AGPL');
 });

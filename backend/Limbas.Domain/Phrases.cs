@@ -64,3 +64,25 @@ public class BookPermission
     public Guid RegisteredById { get; set; }
     public DateTimeOffset RegisteredAt { get; set; }
 }
+
+/// <summary>
+/// «Aggiungi una parola»: le parole che in italiano non hanno una parola uguale stanno in un progetto a parte, `locali`
+/// (testo = la forma, contesto = che parola è), così non si scontrano con una parola italiana scritta allo stesso modo.
+/// Le parole italiane nuove stanno nell'archivio, con <see cref="Unit.AddedByPeople"/>.
+/// </summary>
+public static class WordProjects
+{
+    public const string Local = "locali";
+    public static readonly Guid LocalId = new("00000000-0000-0000-0000-00000000a006");
+
+    /// <summary>Che parola è: lo sceglie la persona; è il contesto dell'unità e ne decide la sezione («Nomi», «Verbi»…).</summary>
+    public static readonly string[] Categories = ["nome", "verbo", "aggettivo", "altro"];
+    public const int MeaningMax = 500;
+}
+
+/// <summary>Ciò che una forma aggiunta da una persona ha in più: che cosa vuol dire. Sta sulla proposta; in pubblico esce quello della proposta approvata.</summary>
+public class WordDetail
+{
+    public Guid ProposalId { get; set; }
+    public string Meaning { get; set; } = "";
+}

@@ -30,6 +30,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<Recording> Recordings => Set<Recording>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<SayingDetail> Sayings => Set<SayingDetail>();
+    public DbSet<WordDetail> WordDetails => Set<WordDetail>();
     public DbSet<BookPermission> BookPermissions => Set<BookPermission>();
     public DbSet<CourseCard> CourseCards => Set<CourseCard>();
     public DbSet<CourseField> CourseFields => Set<CourseField>();
@@ -150,7 +151,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
                 new Project { Id = new Guid("00000000-0000-0000-0000-00000000a002"), Slug = "archivio", Name = "Archivio delle parole", AllowsVariants = true, AllLanguages = true },
                 new Project { Id = PhraseProjects.SayingsId, Slug = PhraseProjects.Sayings, Name = "Modi di dire e proverbi", AllowsVariants = true, AllLanguages = true },
                 new Project { Id = PhraseProjects.DailyId, Slug = PhraseProjects.Daily, Name = "Frasi di tutti i giorni", AllowsVariants = true, AllLanguages = true },
-                new Project { Id = CourseProject.Id, Slug = CourseProject.Slug, Name = "Corsi di lingua", AllowsVariants = true, AllLanguages = true });
+                new Project { Id = CourseProject.Id, Slug = CourseProject.Slug, Name = "Corsi di lingua", AllowsVariants = true, AllLanguages = true },
+                new Project { Id = WordProjects.LocalId, Slug = WordProjects.Local, Name = "Parole locali", AllowsVariants = true, AllLanguages = true });
         });
 
         b.Entity<ProjectSection>(e =>
@@ -277,6 +279,14 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.BookPage).HasMaxLength(20);
             e.Property(x => x.Copy).HasMaxLength(12);
             e.HasOne<Proposal>().WithOne().HasForeignKey<SayingDetail>(x => x.ProposalId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<WordDetail>(e =>
+        {
+            e.ToTable("word_details");
+            e.HasKey(x => x.ProposalId);
+            e.Property(x => x.Meaning).HasMaxLength(WordProjects.MeaningMax);
+            e.HasOne<Proposal>().WithOne().HasForeignKey<WordDetail>(x => x.ProposalId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<BookPermission>(e =>

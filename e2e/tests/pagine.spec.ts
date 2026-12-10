@@ -31,11 +31,11 @@ test('/contribuisci/ è una pagina vera, non un rinvio con la pagina bianca', as
   await expect(page.getByRole('heading', { name: 'Come puoi aiutare' })).toBeVisible();
   await expect(page.locator('main')).not.toContainText('Redirecting');
   const righe = page.locator('.contrib-p .riga');
-  await expect(righe).toHaveText([/Traduci le parole/, /Traduci Macondo/, /Aggiungi un proverbio/]);
+  await expect(righe).toHaveText([/Traduci le parole/, /Aggiungi una parola/, /Traduci Macondo/, /Aggiungi un proverbio/]);
   await expect(righe.nth(0)).toHaveAttribute('href', '/parole/');
-  await expect(righe.nth(1)).toHaveAttribute('href', '/traduci/');
-  await expect(righe.nth(2)).toHaveAttribute('href', '/frasi/aggiungi/');
-  await expect(page.getByText('Aggiungi una parola')).toHaveCount(0);
+  await expect(righe.nth(1)).toHaveAttribute('href', '/parole/aggiungi/');
+  await expect(righe.nth(2)).toHaveAttribute('href', '/traduci/');
+  await expect(righe.nth(3)).toHaveAttribute('href', '/frasi/aggiungi/');
 });
 
 test('vecchi indirizzi: rinvii del server (301, con la query), mai una pagina «Redirecting»', async ({ request }) => {

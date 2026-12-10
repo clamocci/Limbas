@@ -229,3 +229,7 @@ div.scelta[role='radio'] .scelta-testo, div.scelta[role='radio'] .scelta-chi { w
   #schede .intero { display: none; }
   #schede .breve { display: inline; }
 }
+
+/* «Aggiungi una parola»: l'unione a una parola che c'è già e cosa vuol dire (mockup 7 e 8) */
+.p-rev #b-sposta { display: block; margin: 14px 0 10px; text-align: left; }
+.p-rev #esempio + .righe-it { margin-top: 16px; }

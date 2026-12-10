@@ -143,6 +143,7 @@ const COPIARE = [
   <script>
     import { api, checkPhrase, initChrome, MAX_FRASE } from '../../../lib/traduci';
     import { $ } from '../../../lib/staff';
+    import { errore, spegniModulo } from '../../../lib/modulo';
     import { registratore, AUDIO_NON_VA, VERSIONE_CONSENSO } from '../../../lib/registra';
     import { campoComune, type Comune } from '../../../lib/comuni';
     import { indirizzoDetto, type Detto } from '../../../lib/frasi';
@@ -153,12 +154,6 @@ const COPIARE = [
     const radioLingua = [...document.querySelectorAll<HTMLInputElement>('input[name=lingua]')];
     let daPaese = true;        // la lingua la propone il paese finché non la sceglie la persona
     let stessoDi = '';
-
-    const errore = (id: string, testo: string) => {
-      $(id).textContent = testo;
-      $(id).hidden = !testo;
-      if (id === 'err-paese') { $('nota-paese').hidden = !!testo; $('cerca-paese').classList.toggle('err', !!testo); }
-    };
 
     function proponiLingua() {
       if (!daPaese) return;
@@ -255,21 +250,7 @@ const COPIARE = [
       else errore('err-invio', 'Non sono riuscito a mandarlo. Riprova fra poco.');
     }
 
-    /**
-     * Chi non è entrato vede il modulo intero, spento e in sola lettura, con l'invito a entrare in alto e «Entra per mandarlo →» al posto
-     * di «Manda la proposta»: si vede cosa si chiede prima di dare l'email.
-     */
-    function accedi() {
-      const verso = '/entra/?next=' + encodeURIComponent(location.pathname + location.search);
-      $<HTMLAnchorElement>('entra').href = verso;
-      $<HTMLAnchorElement>('entra-invio').href = verso;
-      $('accedi').hidden = false;
-      $('modulo').hidden = false;
-      $('modulo').classList.add('spento');
-      $('manda').hidden = true;
-      $('entra-invio').hidden = false;
-      $('modulo').querySelectorAll<HTMLInputElement>('input, textarea, select, button').forEach((e) => { e.disabled = true; });
-    }
+    const accedi = spegniModulo;
 
     /** «Come si dice da te»: cos'è e significato arrivano da quello che si stava leggendo. */
     async function daUnAltro() {

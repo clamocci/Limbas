@@ -4,7 +4,7 @@
 import { api } from './traduci';
 import {
   $, GUASTO, LINGUE, a, alfabetico, apriFoglio, bloccoFoglio, bottone, bottoneFiltri, campoCerca, caricaDati, etichette, formaSigla, icona,
-  intestazioneFoglio, mk, nomeLingua, notaFonti, numero, pal, pastiglia, perLingua, piega, quanti, segna, senzaRisultati, sigla, tendina, tenendoIlFuoco,
+  intestazioneFoglio, mk, nomeLingua, notaFonti, paginaParola, aggiungiParola, numero, pal, pastiglia, perLingua, piega, quanti, segna, senzaRisultati, sigla, tendina, tenendoIlFuoco,
   type Dati, type Etichetta, type Forma, type Parola, type Suggerimento,
 } from './consulta';
 
@@ -45,7 +45,8 @@ function forme(p: Parola, x: Filtri): Forma[] {
   if (x.lettera && !piega(p.italian).startsWith(x.lettera.toLowerCase())) return [];
   const f = p.forms.filter((v) => passa(v, x));
   const q = piega(x.q);
-  if (q && !piega(p.italian).includes(q) && !f.some((v) => piega(v.text).includes(q))) return [];
+  // Una parola senza italiano si trova anche da cosa vuol dire.
+  if (q && !piega(p.italian).includes(q) && !f.some((v) => piega(v.text).includes(q)) && !(p.local && piega(p.means ?? '').includes(q))) return [];
   return f;
 }
 
@@ -158,7 +159,7 @@ function nonTradotte(): NonTradotta[] {
   const visibili = new Set(dati.parole.map(chiaveNT));
   return ricerca.righe.filter((r) => !visibili.has(chiaveNT(r)) && comeFiltri(r)).sort(perEsattezza).slice(0, MAX_RIGHE);
 }
-const chiaveNT = (p: { italian: string; category: string }) => `${p.italian}\n${p.category}`;
+const chiaveNT = (p: { italian: string; category: string; local?: boolean }) => `${p.local ? 'locale\n' : ''}${p.italian}\n${p.category}`;
 const comeFiltri = (p: { italian: string; category: string }) =>
   (!filtri.categorie.length || filtri.categorie.includes(gruppo(p.category))) && (!filtri.lettera || piega(p.italian).startsWith(filtri.lettera.toLowerCase()));
 
@@ -178,7 +179,7 @@ function nascoste(): Nascosta[] {
   const fuori: Nascosta[] = [];
   for (const p of dati.parole) {
     if (forme(p, filtri).length) continue;
-    if (!piega(p.italian).includes(q) && !p.forms.some((v) => piega(v.text).includes(q))) continue;
+    if (!piega(p.italian).includes(q) && !p.forms.some((v) => piega(v.text).includes(q)) && !(p.local && piega(p.means ?? '').includes(q))) continue;
     if (filtri.lettera && !piega(p.italian).startsWith(filtri.lettera.toLowerCase())) continue;
     const senzaDi = (x: Partial<Filtri>) => forme(p, { ...filtri, ...x }).length > 0;
     fuori.push({ italian: p.italian, category: p.category, perche: motivo({
@@ -334,7 +335,7 @@ function riga(p: Parola, f: Forma[], dove: boolean, quasiVuoto: boolean) {
   const nPaesi = new Set(u.flatMap((v) => v.paesi)).size;
   const quantiTesto = quasiVuoto ? '' : dove ? (nPaesi ? quanti(nPaesi, 'paese', 'paesi') : '')
     : `${quanti(u.length, 'forma', 'forme')} · ${quanti(new Set(u.map((v) => v.language)).size, 'lingua', 'lingue')}`;
-  const li = mk('li', '', a('lem', '/parola/?p=' + encodeURIComponent(p.italian), p.italian), mk('span', 'cat', p.category), celle, mk('span', 'num', quantiTesto));
+  const li = mk('li', '', a('lem', paginaParola(p.italian, p.local), p.italian), mk('span', 'cat', p.local ? `${p.category} · senza italiano` : p.category), celle, mk('span', 'num', quantiTesto));
   // La mappa solo se c'è qualcosa da vederci.
   if (p.forms.some((v) => paeseDi(v))) {
     const m = a('map', '/atlante/?parola=' + encodeURIComponent(p.italian), icona('mappa'));
@@ -372,6 +373,8 @@ function senza(): Node {
   else if (q && ricerca.stato === 'ok') perche = `«${q}» non è ancora nell'elenco delle parole.`;
   const sez = senzaRisultati(titolo, perche, sugg, azzera);
   if (q && ricerca.stato === 'cerco') sez.querySelector('p')!.setAttribute('role', 'status');
+  // Non c'è niente, nemmeno da tradurre: si può aggiungere, con la parola già scritta.
+  if (q.length >= 2 && ricerca.stato === 'ok' && !non.length && !nasc.length) sez.append(mk('p', 'invito-p', 'Manca una parola? ', a('agg', aggiungiParola(q), `+ Aggiungi «${q}»`)));
   return sez;
 }
 

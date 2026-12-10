@@ -152,11 +152,12 @@ const { tipo } = Astro.props;
     import { registralaTu } from '../lib/registrala';
     import { sigla } from '../lib/sigla';
     import { apriCondividi } from '../lib/condividi-parola';
+    import { paginaParola } from '../lib/indirizzi';
     import { sezioniSotto } from '../lib/dove-si-dice';
 
     type Form = { text: string; language: string; languageName: string; place: string | null; id: string; voices: { id: string; place: string }[]; credit?: Credito | null; author?: string | null };
     type Tabella = { tense: string; language: string; languageName: string; infinitive: string; forms: { key: string; label: string; text: string }[] };
-    type Meaning = { unitId: string; italian: string; category: string; example: string | null; forms: Form[]; tenses?: Tabella[] };
+    type Meaning = { unitId: string; italian: string; category: string; example: string | null; forms: Form[]; tenses?: Tabella[]; local?: boolean; means?: string | null };
     type Mine = { id: string; unitId: string; project: string; language: string; text: string; place: string | null; status: string; voice: { id: string; status: string } | null };
 
     const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -177,8 +178,10 @@ const { tipo } = Astro.props;
     const query = new URLSearchParams(location.search);
     const frase = document.querySelector<HTMLElement>('.voce')!.dataset.tipo === 'frase';     // /frase/?id=… o /parola/?p=…
     const idFrase = frase ? query.get('id')?.trim() ?? '' : '';          // l'id di una frase di tutti i giorni
-    const parola = frase ? '' : query.get('p')?.trim() ?? '';
-    const indirizzo = frase ? '/frase/?id=' + encodeURIComponent(idFrase) : '/parola/?p=' + encodeURIComponent(parola);
+    // Due indirizzi, mai ambigui: ?p= è una parola italiana, ?s= una parola che in italiano non ha una parola uguale.
+    const locale = frase ? '' : query.get('s')?.trim() ?? '';
+    const parola = frase ? '' : locale || query.get('p')?.trim() || '';
+    const indirizzo = frase ? '/frase/?id=' + encodeURIComponent(idFrase) : paginaParola(parola, !!locale);
     const controlla = frase ? checkPhrase : checkWord;
     let voci: Meaning[] = [];
     let mie: Mine[] = [];
@@ -399,7 +402,9 @@ const { tipo } = Astro.props;
       const quante = (n: number, uno: string, tante: string) => `${n} ${n === 1 ? uno : tante}`;
       const approvate = new Set(v.forms.map((f) => f.language));
       if (solo) {
-        sez.append(el('p', 'fr-cat', v.category));
+        // Una parola che in italiano non ha una parola uguale: la categoria lo dice e sotto c'è cosa vuol dire.
+        sez.append(el('p', 'fr-cat', v.local ? `${v.category} · in italiano non c'è una parola uguale` : v.category));
+        if (v.local && v.means) sez.append(el('p', 'ap-vuol', v.means));
         if (righe.length) sez.append(el('p', 'fr-sotto', `Come si dice in Sardegna: ${quante(righe.length, 'forma', 'forme')} in ${quante(approvate.size, 'lingua', 'lingue')}`));
       }
       if (!righe.length && !attese.length) { sez.append(el('p', 'manca', 'Non ancora tradotta.')); return; }
@@ -797,7 +802,7 @@ const { tipo } = Astro.props;
 
     // ---- avvio ----------------------------------------------------------------------------------
     async function carica() {
-      const da = frase ? '/v1/phrases/daily/' + encodeURIComponent(idFrase) : parola ? '/v1/word?it=' + encodeURIComponent(parola) : '';
+      const da = frase ? '/v1/phrases/daily/' + encodeURIComponent(idFrase) : locale ? '/v1/word?local=' + encodeURIComponent(locale) : parola ? '/v1/word?it=' + encodeURIComponent(parola) : '';
       const r = da ? await api<{ results: Meaning[] }>(da) : null;
       if (!r || r.status === 400 || r.status === 404) {
         $('stato').textContent = frase ? 'Questa frase non c\'è più nell\'elenco.' : 'Questa parola non è nell\'archivio.';

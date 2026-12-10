@@ -5,6 +5,7 @@ import { api, initChrome, renderRich, checkFor, checkPhrase, errorMessage, MAX_F
 import { diFrasi, occhiello, righeDetto, simili, loStesso, riempiCorrezione, italianiCorretti, MOTIVO_FONTE, type DettoInCoda } from './revisione-frasi';
 import { TIPO } from './frasi';
 import { pannelloSposta, type Significato } from './sposta';
+import { occhielloParola, testoUnisci, righeSignificato, correzioniParola, pannelloUnisci } from './revisione-parole';
 import { LINGUE, COLORE_LINGUA } from './lingue';
 import { descriviCategoria, pezziEsempio } from './categorie';
 import { tastoVoce, lettore, durata, ferma } from './ascolta';
@@ -13,20 +14,20 @@ import { creaCampi, haCampi, righeForme, approvaTutte, approvaTutteMin, INF, typ
 import { vistaCorso } from './revisione-corso';
 import { $, mk, bottone, nomeLingua, linguaTag, delParlato, giorni, daQuando, giorniDa, dataCorta, dataLunga, entra, delNome } from './staff';
 
-type Unit = { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean; example: string | null; meanings: Significato[] };
+type Unit = { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean; example: string | null; meanings: Significato[]; added?: boolean; local?: boolean };
 type Voce = { id: string; place: string; seconds: number };
 type Prop = {
   voice: (Voce & { otherSpeaker: boolean }) | null; sameSpelling: boolean;
   id: string; place: string | null; text: string; fromApp: boolean; createdAt: string; author: string; suspended: boolean; own: boolean; blocked: boolean;
   supports: number; supporters: string[]; muchLonger: boolean; check: string[];
   warnings: string[]; near: string[]; placeLanguage: string | null; placeUnknown: boolean;
-  saying: DettoInCoda | null; forms?: FormaScritta[];
+  saying: DettoInCoda | null; forms?: FormaScritta[]; means?: string | null;
 };
 type Form = { text: string; place: string | null; fromSource: boolean; id: string; voices: Voce[]; source: string | null; credit: Credito | null; forms?: FormaScritta[] };
 type Queue = { unit: Unit | null; proposals: Prop[]; approved: Form[]; pending: number; before: number; finished: boolean; card?: SchedaCorso | null };
 type Item = {
   id: string; text: string; place: string | null; createdAt: string; decidedAt: string | null; unitText: string; context: string; section: string | null;
-  project: string; allowsVariants: boolean; fromImport: boolean; fromSource: boolean; author: string; own: boolean; blocked: boolean; suspended: boolean;
+  project: string; allowsVariants: boolean; means?: string | null; fromImport: boolean; fromSource: boolean; author: string; own: boolean; blocked: boolean; suspended: boolean;
   voiceSeconds: number | null; wikimedia: boolean;
 };
 type Elenco = { counts: Record<string, number>; total: number; places: string[]; authors: { id: string; name: string }[]; items: Item[] };
@@ -36,7 +37,7 @@ type Evento = {
 };
 type Storia = {
   language: string; text: string; unit: Unit; approved: Form[]; approvedId: string | null; fromSource: boolean; source: string | null; credit: Credito | null;
-  canCorrect: boolean; movableId: string | null; events: Evento[]; card?: SchedaCorso | null;
+  canCorrect: boolean; movableId: string | null; events: Evento[]; card?: SchedaCorso | null; means?: string | null;
 };
 type Segnalata = {
   proposalId: string; recordingId: string | null; text: string; unitText: string; context: string; example: string | null; place: string | null;
@@ -206,8 +207,13 @@ function setMode(m: typeof modo) {
   $('p-correggi').hidden = m !== 'correggi';
   $('p-rifiuta').hidden = m !== 'rifiuta';
   $('p-sposta').hidden = m !== 'sposta';
-  $('b-sposta').hidden = m === 'sposta' || !q!.unit!.meanings.length;
-  if (m === 'sposta') pannelloSposta($('p-sposta'), {
+  $('b-sposta').hidden = m === 'sposta' || (!q!.unit!.added && !q!.unit!.meanings.length);
+  if (m === 'sposta' && q!.unit!.added) pannelloUnisci($('p-sposta'), {
+    proposta: p.id, testo: p.text, locale: !!q!.unit!.local,
+    annulla: () => setMode('decidi'),
+    unita: async () => { lasciaFocus(); $('fatto').hidden = true; await Promise.all([carica(), testa(me)]); },
+  });
+  else if (m === 'sposta') pannelloSposta($('p-sposta'), {
     proposta: p.id, testo: p.text, italiano: q!.unit!.text, significati: q!.unit!.meanings,
     annulla: () => setMode('decidi'),
     spostata: async () => {
@@ -226,6 +232,11 @@ function setMode(m: typeof modo) {
       + (q!.unit!.allowsVariants ? ' Se la grafia diversa è una variante vera e non un errore, usa «Approva».' : '');
     $('corr-detto').hidden = !p.saying;
     if (p.saying) riempiCorrezione(p.saying);
+    // Una parola aggiunta da una persona: anche la parola italiana (se c'è) e cosa vuol dire.
+    $('corr-parola').hidden = !q!.unit!.added;
+    $('r-c-italiano').hidden = !!q!.unit!.local;
+    $<HTMLInputElement>('c-italiano').value = q!.unit!.text;
+    $<HTMLTextAreaElement>('c-cosa').value = p.means ?? '';
     $<HTMLTextAreaElement>('correzione').value = p.text;
     // Una scheda con più forme si corregge a caselle: tutte, le vuote comprese, e il verbo.
     campiCorr = null;
@@ -413,7 +424,7 @@ function pick(i: number, fuoco = true) {
   $('t-approva').textContent = p.voice ? `Approva ${t} e voce` : 'Approva';
   $('b-senza-voce').firstChild!.textContent = `Approva ${laForma()}, rifiuta la voce `;
   $('dd-senza-voce').textContent = `approva ${laForma()}, rifiuta la voce`;
-  $('dd-correggi').textContent = frasi() ? 'correggi e approva' : 'correggi la grafia e approva';
+  $('dd-correggi').textContent = frasi() || q.unit!.added ? 'correggi e approva' : 'correggi la grafia e approva';
   $('t-senza-voce').textContent = `Approva ${laForma()}, rifiuta la voce`;
   $('t-ok-voce').textContent = `Approva ${laForma()}, rifiuta la voce`;
   if (haCampi(q.card) && p.forms?.length) {
@@ -442,6 +453,7 @@ function pick(i: number, fuoco = true) {
     $('t-gia').hidden = !ci;
     $('gia').hidden = !ci;
   }
+  if (!p.saying && q.unit!.added) righeSignificato($('detto-righe'), p.means);
   avvisi();
   setMode('decidi');
 }
@@ -477,6 +489,13 @@ function render() {
     $('sezione').textContent = occhielloCorso(q!.card);
     paragrafoEsempio($('esempio'), { ...u, example: null }, [q!.card.kind === 'phrase' ? (q!.card.situation ?? '') : descriviCategoria(categoriaCorso(q!.card, u))]);
   }
+  if (u.added) {
+    // «Aggiungi una parola»: la parola italiana nuova, o la parola che in italiano non c'è.
+    $('sezione').textContent = occhielloParola(!!u.local);
+    $('esempio').replaceChildren(mk('span', 'cat', `${u.context} · aggiunta da ${q!.proposals[0]?.author ?? 'una persona'}`));
+    $('esempio').hidden = false;
+    $('b-sposta').textContent = testoUnisci(!!u.local);
+  } else $('b-sposta').textContent = 'Sposta su un altro significato';
   $('di-macondo').hidden = archivio;
   $('nota').textContent = u.note || u.context || '—';
   $('nota-box').hidden = !(u.note || u.context);
@@ -578,6 +597,10 @@ async function decidi(path: string, body: unknown, msg: string) {
   } finally { busy = false; }
 }
 
+/** Le correzioni a parola italiana e significato di una parola aggiunta da una persona, se ci sono. */
+const parolaCorretta = () => !q?.unit?.added ? {} : correzioniParola(q.unit.local ? '' : $<HTMLInputElement>('c-italiano').value, $<HTMLTextAreaElement>('c-cosa').value,
+  { italiano: q.unit.text, cosa: prop().means ?? '' });
+
 const nome = () => (prop()?.saying ? prop().text : q?.unit?.text ?? '');
 const approva = () => {
   if (!q?.unit || !prop()) return;
@@ -592,7 +615,7 @@ const conferma = () => {
     // «voice» serve se la grafia alla fine è rimasta la stessa, «voiceSays» se è cambiata.
     const resta = dice || (!!prop().saying && correzione() === prop().text);
     const voce = prop().voice ? { voiceSays: dice, voice: resta ? 'approve' : 'reject', voiceReason: resta ? null : 'Dice un\'altra parola.' } : {};
-    return decidi('approve', { text: correzione(), ...voce, ...(prop().saying ? italianiCorretti() : {}), ...stesso() }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
+    return decidi('approve', { text: correzione(), ...voce, ...(prop().saying ? italianiCorretti() : {}), ...parolaCorretta(), ...stesso() }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
   }
   if (modo === 'voce' && !$<HTMLButtonElement>('ok-voce').disabled)
     return decidi('approve', { voice: 'reject', voiceReason: $<HTMLTextAreaElement>('motivo-voce').value.trim(), ...stesso() }, `Approvata ${laForma()} di ${chi()} per «${nome()}», senza voce. Ecco la prossima.`);
@@ -694,7 +717,7 @@ function rigaElenco(i: Item) {
   const parolaIt = mk('span', 'it');
   if (diFrasi(i.project)) parolaIt.append(i.unitText, mk('small', '', i.project === 'frasi' ? `Frase · ${i.section}` : TIPO[i.section ?? ''] ?? ''));
   else if (i.project === 'corso') parolaIt.append(i.unitText, mk('small', '', `Corso · ${i.section ?? ''}`));
-  else if (i.allowsVariants) parolaIt.append(i.unitText, mk('small', '', i.context));
+  else if (i.allowsVariants) parolaIt.append(i.unitText, mk('small', '', i.project === 'locali' ? `${i.context} · senza italiano` : i.context), ...(i.means ? [mk('small', '', `«${i.means}»`)] : []));
   else parolaIt.append(`«${i.unitText}»`, mk('small', '', `${i.project === 'macondo' ? 'Macondo' : i.project} · ${i.section ?? 'Altro'}`));
   const luogo = i.place ? mk('span', '', i.place) : mk('span', '', mk('span', 'nessuna', '—'));
   const persona = mk('span', '', i.fromSource ? (i.wikimedia ? 'Wikizionario, non rivista' : 'fonte scritta') : i.own ? `${i.author} (tu)` : i.author);
@@ -1024,6 +1047,11 @@ function correggiApprovata(si: boolean) {
     return;
   }
   $('st-err').hidden = true;
+  // Una parola aggiunta da una persona: anche la parola italiana (se c'è) e cosa vuol dire.
+  $('st-parola').hidden = !storia.unit.added;
+  $('r-st-italiano').hidden = !!storia.unit.local;
+  $<HTMLInputElement>('st-italiano').value = storia.unit.text;
+  $<HTMLTextAreaElement>('st-cosa').value = storia.means ?? '';
   $('st-corr-voce').hidden = !haVoci();
   $<HTMLInputElement>('st-voce-dice').checked = false;
   scriviSpuntaStoria();
@@ -1053,10 +1081,12 @@ async function salvaGrafia() {
   const errore = (m: string) => { $('st-err').textContent = m; $('st-err').hidden = false; };
   if (errs.length) return errore(lunga && errs[0] === 'too_long' ? `Troppo lunga: al massimo ${MAX_FRASE} caratteri.` : errorMessage(errs[0], storia.unit.text, text, parola));
   const voiceSays = haVoci() ? $<HTMLInputElement>('st-voce-dice').checked : null;
-  const r = await api<{ approvedId: string }>(`/v1/proposals/${storia.approvedId}/correct`, { body: { text, voiceSays } });
+  const parolaNuova = !storia.unit.added ? {} : correzioniParola(storia.unit.local ? '' : $<HTMLInputElement>('st-italiano').value, $<HTMLTextAreaElement>('st-cosa').value,
+    { italiano: storia.unit.text, cosa: storia.means ?? '' });
+  const r = await api<{ approvedId: string }>(`/v1/proposals/${storia.approvedId}/correct`, { body: { text, voiceSays, ...parolaNuova } });
   if (r.ok) { location.href = indirizzo('storia', { proposta: r.data.approvedId, ...filtriElenco() }); return; }
   const codice = (r.data as any)?.error;
-  errore(codice === 'unchanged' ? 'È la stessa grafia di prima.' : codice === 'duplicate_variant' ? 'Questa grafia c\'è già per lo stesso paese.'
+  errore(codice === 'unchanged' ? 'È la stessa grafia di prima.' : codice === 'unit_exists' ? 'Questa parola italiana c\'è già: usa «Uniscila a un\'altra parola».' : codice === 'duplicate_variant' ? 'Questa grafia c\'è già per lo stesso paese.'
     : codice === 'own_proposal' ? 'È una tua proposta: la corregge un altro curatore.' : 'Non sono riuscito a salvare. Riprova.');
 }
 

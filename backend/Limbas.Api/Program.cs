@@ -220,6 +220,7 @@ app.MapAdmin();
 app.MapPublic();
 app.MapArchive();
 app.MapPhrases();
+app.MapWords();
 
 app.Run();
 return 0;

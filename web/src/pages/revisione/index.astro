@@ -31,8 +31,8 @@ import '../../styles/corsi.css';
       <section class="colonna-it" aria-labelledby="frase">
         <div class="occhiello" id="sezione"></div>
         <h1 class="frase-it" id="frase" style="margin-bottom:12px"></h1>
-        <dl class="righe-it" id="detto-righe" hidden></dl>
         <p class="es-it" id="esempio"></p>
+        <dl class="righe-it" id="detto-righe" hidden></dl>
         <button type="button" class="link-btn link-piccolo" id="b-sposta" hidden>Sposta su un altro significato</button>
         <div class="pannello p-sposta" id="p-sposta" hidden></div>
         <div id="di-macondo" hidden>
@@ -85,6 +85,14 @@ import '../../styles/corsi.css';
             <input id="c-lettera" class="campo-motivo" maxlength="300" />
             <label class="etichetta" for="c-uso">Quando si usa</label>
             <textarea id="c-uso" class="campo-motivo" rows="2" maxlength="500"></textarea>
+          </div>
+          <div id="corr-parola" class="corr-detto" hidden>
+            <div id="r-c-italiano">
+              <label class="etichetta" for="c-italiano">Parola italiana</label>
+              <input id="c-italiano" class="campo-motivo" maxlength="80" autocomplete="off" />
+            </div>
+            <label class="etichetta" for="c-cosa">Cosa vuol dire</label>
+            <textarea id="c-cosa" class="campo-motivo" rows="3" maxlength="500"></textarea>
           </div>
           <div id="corr-voce" hidden>
             <label class="spunta"><input type="checkbox" id="voce-dice" /> <span id="t-voce-dice"></span></label>
@@ -162,6 +170,14 @@ import '../../styles/corsi.css';
         <div id="st-campi" hidden></div>
         <div id="st-err" class="errore" role="alert" style="margin-top:12px;" hidden></div>
         <p class="piccolo" style="margin:10px 0 0;">La grafia di prima resta nella storia.</p>
+        <div id="st-parola" class="corr-detto" hidden>
+          <div id="r-st-italiano">
+            <label class="etichetta" for="st-italiano">Parola italiana</label>
+            <input id="st-italiano" class="campo-motivo" maxlength="80" autocomplete="off" />
+          </div>
+          <label class="etichetta" for="st-cosa">Cosa vuol dire</label>
+          <textarea id="st-cosa" class="campo-motivo" rows="3" maxlength="500"></textarea>
+        </div>
         <div id="st-corr-voce" hidden>
           <label class="spunta"><input type="checkbox" id="st-voce-dice" /> <span id="st-t-voce-dice"></span></label>
           <p class="piccolo" style="margin:6px 0 0 32px;">Senza la spunta le voci non restano: si rifiutano con «dice un'altra parola».</p>

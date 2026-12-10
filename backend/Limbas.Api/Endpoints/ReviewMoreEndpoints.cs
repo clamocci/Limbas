@@ -19,7 +19,7 @@ public static partial class ReviewEndpoints
     private const string MovedPrefix = "spostata:";
 
     /// <summary>`VoiceSays`: se la forma ha delle voci, dicono proprio la grafia corretta?</summary>
-    public record CorrectRequest(string? Text, bool? VoiceSays = null, Dictionary<string, string?>? Forms = null);
+    public record CorrectRequest(string? Text, bool? VoiceSays = null, Dictionary<string, string?>? Forms = null, string? Italian = null, string? Meaning = null);
     public record MoveRequest(Guid? UnitId);
     public record HistoryLine(DateTimeOffset at, string what, string who, bool curator, string text, string? place, string? reason, bool self,
         string? from, string? voice, string? voiceReason, string? report);
@@ -42,7 +42,7 @@ public static partial class ReviewEndpoints
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
             var mine = await db.Curators.Where(c => c.UserId == user.Id).Select(c => c.LanguageCode).ToListAsync(ct);
             var waiting = await db.Proposals.AsNoTracking()
-                .Where(p => mine.Contains(p.LanguageCode) && p.Status == ProposalStatus.Pending && db.Units.Any(u => u.Id == p.UnitId && u.Active))
+                .Where(p => mine.Contains(p.LanguageCode) && p.Status == ProposalStatus.Pending && db.Units.Any(u => u.Id == p.UnitId && (u.Active || u.AddedByPeople)))
                 .GroupBy(p => p.LanguageCode).Select(g => new { g.Key, Count = g.Count(), Oldest = g.Min(p => p.CreatedAt) }).ToListAsync(ct);
             var since = clock.GetUtcNow().AddHours(-24);
             var decided = await db.ProposalEvents.CountAsync(e => e.ActorId == user.Id
@@ -88,7 +88,7 @@ public static partial class ReviewEndpoints
             var search = (q ?? "").Trim();
             var pattern = "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
 
-            var scope = db.Proposals.AsNoTracking().Where(p => p.LanguageCode == language && db.Units.Any(u => u.Id == p.UnitId && u.Active));
+            var scope = db.Proposals.AsNoTracking().Where(p => p.LanguageCode == language && db.Units.Any(u => u.Id == p.UnitId && (u.Active || u.AddedByPeople)));
             var filtered = scope.Where(p =>
                 (project == null || db.Units.Any(u => u.Id == p.UnitId && db.Projects.Any(pr => pr.Id == u.ProjectId && pr.Slug == project)))
                 && (place == null || p.Place == place)
@@ -117,7 +117,7 @@ public static partial class ReviewEndpoints
             var units = await (from u in db.Units.AsNoTracking()
                                join pr in db.Projects on u.ProjectId equals pr.Id
                                where unitIds.Contains(u.Id)
-                               select new { u.Id, u.Text, u.Context, u.Section, pr.Slug, pr.AllowsVariants }).ToDictionaryAsync(u => u.Id, ct);
+                               select new { u.Id, u.Text, u.Context, u.Section, pr.Slug, pr.AllowsVariants, Added = u.AddedByPeople }).ToDictionaryAsync(u => u.Id, ct);
             var authorIds = scope.Where(p => p.AuthorId != null && !p.AuthorNameHidden).Select(p => p.AuthorId!.Value).Distinct();
             var shown = await db.Users.AsNoTracking().Where(u => authorIds.Contains(u.Id) && u.ShowName && u.Nickname != null && u.Id != user!.Id)
                 .OrderBy(u => u.Nickname).Select(u => new { id = u.Id, name = u.Nickname }).ToListAsync(ct);
@@ -127,6 +127,7 @@ public static partial class ReviewEndpoints
             var shared = await db.AnotherCuratorAsync(user!.Id, language, ct);
             var pageIds = page.Select(p => p.Id).ToList();
             var meant = await db.Sayings.AsNoTracking().Where(d => pageIds.Contains(d.ProposalId)).ToDictionaryAsync(d => d.ProposalId, d => d.Meaning, ct);
+            var wordMeans = await WordMeanings(db, pageIds, ct);
             var recorded = await db.Recordings.AsNoTracking().Where(r => pageIds.Contains(r.ProposalId) || pageIds.Contains(r.SubmittedProposalId))
                 .OrderByDescending(r => r.CreatedAt).ToListAsync(ct);
             // Le schede del corso con più forme: la scheda e le forme di ciascuna proposta.
@@ -152,7 +153,7 @@ public static partial class ReviewEndpoints
                     return new
                     {
                         id = p.Id, text = p.Text, place = p.Place, createdAt = p.CreatedAt, decidedAt = p.DecidedAt,
-                        unitText = meant.GetValueOrDefault(p.Id, u.Text), context = PhraseProjects.Context(u.Slug, u.Context), section = u.Section, project = u.Slug, allowsVariants = u.AllowsVariants,
+                        unitText = meant.GetValueOrDefault(p.Id, u.Text), means = wordMeans.GetValueOrDefault(p.Id), added = u.Added, context = PhraseProjects.Context(u.Slug, u.Context), section = u.Section, project = u.Slug, allowsVariants = u.AllowsVariants,
                         fromImport = p.Origin == ProposalOrigin.Import,
                         // «Fonte scritta» solo ciò che è entrato già approvato: le frasi dell'app in attesa (o decise) sono dell'app.
                         fromSource = p.Origin == ProposalOrigin.Import && p.CuratorId == null && p.Status == ProposalStatus.Approved,
@@ -285,12 +286,13 @@ public static partial class ReviewEndpoints
                 unit = new
                 {
                     id = unit.Id, text = meaning ?? unit.Text, context = PhraseProjects.Context(project.Slug, unit.Context), section = unit.Section,
-                    project = project.Slug, allowsVariants = project.AllowsVariants,
+                    project = project.Slug, allowsVariants = project.AllowsVariants, added = unit.AddedByPeople, local = project.Slug == WordProjects.Local,
                     example = project.AllowsVariants ? Examples.Find(unit.Text, unit.Context) : null,
                     meanings = project.AllowsVariants && !isSaying ? await OtherMeanings(db, unit, ct) : [],
                 },
                 approved,
                 card = card is null ? null : CourseView.CardDto(card),
+                means = (await WordMeanings(db, [shownId], ct)).GetValueOrDefault(shownId),
                 approvedId = live?.Id,
                 source = approved.Where(f => byId.ContainsKey(f.id)).Select(f => f.source).FirstOrDefault(x => x != null),
                 // L'attribuzione resta nella storia anche quando la forma importata è stata tolta o corretta.
@@ -307,7 +309,7 @@ public static partial class ReviewEndpoints
 
         // Correggere la grafia di una forma già approvata: la vecchia resta nella storia, la nuova prende il suo posto.
         app.MapPost("/v1/proposals/{id:guid}/correct", async (Guid id, CorrectRequest req, HttpContext ctx, AuthService auth,
-            LimbasDb db, TimeProvider clock, Limbas.Infrastructure.Audio.AudioStore store, CancellationToken ct) =>
+            LimbasDb db, TimeProvider clock, Limbas.Infrastructure.Audio.AudioStore store, Microsoft.Extensions.Caching.Memory.IMemoryCache cache, CancellationToken ct) =>
         {
             var (user, error, proposal) = await Decide(id, ctx, auth, db, ct, requirePending: false, notOwn: false);
             if (error is not null) return error;
@@ -333,12 +335,21 @@ public static partial class ReviewEndpoints
             {
                 check = CourseView.CheckText(slug, card?.Card.Kind ?? (slug == CourseProject.Slug ? await CourseView.KindOfUnitAsync(db, unit.Id, ct) : null), proposal.IsVariant, unit.Text, req.Text ?? "");
                 if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
-                if (check.Normalized == proposal.Text) return Results.Json(new { error = "unchanged" }, statusCode: 409);
+                if (check.Normalized == proposal.Text && req.Italian is null && req.Meaning is null) return Results.Json(new { error = "unchanged" }, statusCode: 409);
             }
             var now = clock.GetUtcNow();
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await LockUnit(db, proposal.UnitId, proposal.LanguageCode, ct);
+            // Una parola aggiunta da una persona: anche la parola italiana e cosa vuol dire.
+            string? wordMeaning = null;
+            if (slug != PhraseProjects.Sayings && slug != CourseProject.Slug)
+            {
+                var unitRow = await db.Units.SingleAsync(u => u.Id == proposal.UnitId, ct);
+                var (m, wordRefused) = await WordEdits(db, unitRow, slug, req.Italian, req.Meaning, ct);
+                if (wordRefused is not null) return wordRefused;
+                wordMeaning = m;
+            }
             var rows = (await db.Proposals.Where(p => p.UnitId == proposal.UnitId && p.LanguageCode == proposal.LanguageCode && p.Status == ProposalStatus.Approved).ToListAsync(ct))
                 .Where(p => string.Equals(p.Text, proposal.Text, StringComparison.OrdinalIgnoreCase)).ToList();
             if (rows.Count == 0) return Results.Json(new { error = "not_approved" }, statusCode: 409);
@@ -384,6 +395,7 @@ public static partial class ReviewEndpoints
                 var oldId = rows[i].Id;
                 if (await db.Sayings.AsNoTracking().SingleOrDefaultAsync(d => d.ProposalId == oldId, ct) is { } detail)
                     db.Sayings.Add(detail.For(replacements[i].Id));
+                await CopyMeaning(db, oldId, replacements[i].Id, wordMeaning, ct);
                 if (newForms is not null) db.ProposalForms.AddRange(newForms.Select(f => new ProposalForm { ProposalId = replacements[i].Id, Key = f.Key, Text = f.Value }));
                 db.ProposalEvents.Add(Event(replacements[i].Id, null, ProposalStatus.Approved, user!.Id, $"correzione:{rows[i].Id}", now));
             }
@@ -416,13 +428,14 @@ public static partial class ReviewEndpoints
             await CourseChoices.PruneAsync(db, ct);
             await tx.CommitAsync(ct);
             foreach (var file in files) store.Delete(file);
+            PublicEndpoints.Forget(cache, now);
             return Results.Ok(new { approvedId = replacements[0].Id });
         });
 
         // La proposta è finita sul significato sbagliato della stessa parola italiana («questo» pronome o determinante).
         // In attesa si sposta da sola; approvata si sposta con tutte le righe della stessa grafia. La storia la segue.
         app.MapPost("/v1/proposals/{id:guid}/move", async (Guid id, MoveRequest req, HttpContext ctx, AuthService auth,
-            LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+            LimbasDb db, TimeProvider clock, Microsoft.Extensions.Caching.Memory.IMemoryCache cache, CancellationToken ct) =>
         {
             var (user, error, proposal) = await Decide(id, ctx, auth, db, ct, requirePending: false, notOwn: false);
             if (error is not null) return error;
@@ -432,7 +445,11 @@ public static partial class ReviewEndpoints
             // Una scheda del corso con più forme è di una sola parola: non ha altri significati.
             if (unit.ProjectId == CourseProject.Id && await CourseView.ByUnitAsync(db, unit.Id, ct) is { HasFields: true })
                 return Results.Json(new { error = "invalid_meaning" }, statusCode: 422);
-            if (!proposal!.IsVariant || unit.ProjectId == PhraseProjects.SayingsId || target is null || !target.Active || target.Id == unit.Id || target.ProjectId != unit.ProjectId || target.Text != unit.Text)
+            // Una parola aggiunta da una persona si unisce a una parola dell'archivio che c'è già (anche scritta in un altro modo, anche se
+            // era una parola «locale»); le altre si spostano solo sull'altro significato della stessa parola.
+            var toExisting = unit.AddedByPeople && target is not null && target.ProjectId == PublicEndpoints.ArchiveId;
+            if (!proposal!.IsVariant || unit.ProjectId == PhraseProjects.SayingsId || target is null || !target.Active || target.Id == unit.Id
+                || (!toExisting && (target.ProjectId != unit.ProjectId || target.Text != unit.Text)))
                 return Results.Json(new { error = "invalid_meaning" }, statusCode: 422);
             var language = proposal.LanguageCode;
             var now = clock.GetUtcNow();
@@ -479,6 +496,7 @@ public static partial class ReviewEndpoints
             // Spostata su un altro significato, non è più la forma del corso di questo.
             await CourseChoices.PruneAsync(db, ct);
             await tx.CommitAsync(ct);
+            PublicEndpoints.Forget(cache, now);
             return Results.NoContent();
         });
 
