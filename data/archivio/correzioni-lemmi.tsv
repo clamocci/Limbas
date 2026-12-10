@@ -1,5 +1,5 @@
 # Correzioni a mano dell'elenco dei lemmi (le legge costruisci-lemmi.py). Ogni riga dice perché.
-# azione: escludi (toglie il lemma, anche dalle prime 3000) | tieni (resta nonostante le regole automatiche) | aggiungi (parola italiana che Morph-it! non ha) | genere (cambia nome m <-> nome f, la riga resta dov'è)
+# azione: escludi (toglie il lemma, anche dalle prime 3000) | tieni (resta nonostante le regole automatiche) | aggiungi (parola italiana che Morph-it! non ha) | genere (cambia nome m <-> nome f, la riga resta dov'è) | unisci (la riga sparisce, frequenza e forme passano alla riga della categoria in `forme`)
 # categoria: quella dell'elenco, oppure * per tutte. forme: per `aggiungi`, le forme del corpus da sommare (separate da spazio), «-» se nessuna; per `genere`, la categoria giusta (categoria = quella sbagliata di oggi).
 azione	lemma	categoria	forme	motivo
 escludi	vistare	verbo	-	«visto» è il participio di vedere, che Morph-it! non elenca: nasceva da lì un verbo raro
@@ -22,6 +22,8 @@ escludi	musicare	verbo	-	nato da «musica»
 escludi	collare	verbo	-	nato da «collo» e «colla»
 escludi	impronto	aggettivo	-	aggettivo che non esiste: nato da «impronta» e «impronte»
 escludi	secondare	verbo	-	nato da «secondo», «secondi», «seconda»
+escludi	corpicino	nome m	-	alterato di «corpo» (-ino): la regola degli alterati non lo vedeva perché «corpo» non è tre volte più frequente
+escludi	magrolino	aggettivo	-	alterato di «magro» (-ino): la regola degli alterati non lo vedeva
 tieni	poker	*	-	prestito entrato nell'italiano e nei dizionari
 tieni	cocktail	*	-	prestito entrato nell'italiano e nei dizionari
 tieni	jeans	*	-	prestito entrato nell'italiano e nei dizionari
@@ -274,3 +276,17 @@ genere	azione	nome m	nome f	nome femminile: Morph-it! lo elenca anche come masch
 genere	età	nome m	nome f	nome femminile: Morph-it! lo elenca anche come maschile
 genere	budello	nome f	nome m	maschile (plurale «budelli» o «le budella»): il plurale in -a lo aveva fatto femminile
 genere	calcagno	nome f	nome m	maschile (plurale «calcagni» o «i calcagna»): il plurale in -a lo aveva fatto femminile
+unisci	braccio	nome f	nome m	«braccia» è il plurale di «braccio» (nome maschile): non è una seconda parola femminile
+unisci	dito	nome f	nome m	«dita» è il plurale di «dito» (nome maschile): non è una seconda parola femminile
+unisci	osso	nome f	nome m	«ossa» è il plurale di «osso» (nome maschile): non è una seconda parola femminile
+unisci	uovo	nome f	nome m	«uova» è il plurale di «uovo» (nome maschile): non è una seconda parola femminile
+unisci	orecchio	nome f	nome m	«orecchie» è il plurale di «orecchio» (nome maschile): non è una seconda parola femminile
+unisci	migliaio	nome f	nome m	«migliaia» è il plurale di «migliaio» (nome maschile): non è una seconda parola femminile
+unisci	centinaio	nome f	nome m	«centinaia» è il plurale di «centinaio» (nome maschile): non è una seconda parola femminile
+unisci	miglio	nome f	nome m	«miglia» è il plurale di «miglio» (nome maschile): non è una seconda parola femminile
+unisci	labbro	nome f	nome m	«labbra» è il plurale di «labbro» (nome maschile): non è una seconda parola femminile
+unisci	ginocchio	nome f	nome m	«ginocchia» è il plurale di «ginocchio» (nome maschile): non è una seconda parola femminile
+unisci	lenzuolo	nome f	nome m	«lenzuola» è il plurale di «lenzuolo» (nome maschile): non è una seconda parola femminile
+unisci	corno	nome f	nome m	«corna» è il plurale di «corno» (nome maschile): non è una seconda parola femminile
+unisci	fondamento	nome f	nome m	«fondamenta» è il plurale di «fondamento» (nome maschile): non è una seconda parola femminile
+unisci	ciglio	nome f	nome m	«ciglia» è il plurale di «ciglio» (nome maschile): non è una seconda parola femminile

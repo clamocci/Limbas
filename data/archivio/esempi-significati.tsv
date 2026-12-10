@@ -79,8 +79,6 @@ rosso	aggettivo	ho un maglione *rosso*
 rosso	nome m	il semaforo segna *rosso*	
 poliziotto	aggettivo	un cane *poliziotto*	
 poliziotto	nome m	un *poliziotto* ci ha fermati	
-braccio	nome m	mi fa male il *braccio*	
-braccio	nome f	ho le *braccia* stanche	La riga «nome f» è il plurale «le braccia»: da decidere se è una voce a sé
 fortunato	aggettivo	oggi sono stato *fortunato*	
 fortunato	nome m	chi è il *fortunato* che ha vinto?	
 nemico	aggettivo	l'esercito *nemico*	
@@ -97,26 +95,18 @@ matto	aggettivo	sei diventato *matto*?
 matto	nome m	guida come un *matto*	
 maestro	aggettivo	non abbattere il muro *maestro*	
 maestro	nome m	il *maestro* è entrato in classe	
-dito	nome f	si lecca le *dita*	La riga «nome f» è il plurale «le dita»: da decidere se è una voce a sé
-dito	nome m	mi sono tagliato un *dito*	
 ridicolo	aggettivo	quel cappello è *ridicolo*	
 ridicolo	nome m	così cadi nel *ridicolo*	
 dritto	aggettivo	va' sempre per la strada *dritta*	
 dritto	nome m	questo è il *dritto* della stoffa	
 onesto	aggettivo	è un commerciante *onesto*	
 onesto	nome m	l'*onesto* non ha niente da nascondere	
-osso	nome f	ho le *ossa* rotte	La riga «nome f» è il plurale «le ossa»: da decidere se è una voce a sé
-osso	nome m	il cane rosicchia un *osso*	
-uovo	nome f	ho comprato sei *uova*	La riga «nome f» è il plurale «le uova»: da decidere se è una voce a sé
-uovo	nome m	mangio un *uovo*	
 ovvio	aggettivo	la risposta è *ovvia*	
 ovvio	nome m	non fa che ripetere l'*ovvio*	
 tedesco	aggettivo	una macchina *tedesca*	
 tedesco	nome m	in albergo c'è un *tedesco*	
 magnifico	aggettivo	è una giornata *magnifica*	
 magnifico	nome m		Come nome si usa quasi solo nei titoli («il Magnifico»): da togliere o da confermare
-orecchio	nome f	il cane ha le *orecchie* lunghe	La riga «nome f» è il plurale «le orecchie»: da decidere se è una voce a sé
-orecchio	nome m	mi fa male un *orecchio*	
 adulto	aggettivo	un comportamento *adulto*	
 adulto	nome m	per firmare serve un *adulto*	
 buio	aggettivo	la stanza è *buia*	

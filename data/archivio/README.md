@@ -5,7 +5,7 @@ Elenco dei lemmi italiani più usati, ricavato da fonti libere, da proporre ai v
 | File | Che cos'è |
 |---|---|
 | `lemmi-10000.tsv` | I 10000 lemmi per frequenza, con le note. Le prime 3000 righe sono il **nucleo** (`Unit.Core`): l'elenco da tradurre per primo e il «N di 3000» del sito; le altre sono parole in più |
-| `correzioni-lemmi.tsv` | Esclusioni e aggiunte a mano, ognuna col suo motivo (azioni `escludi`, `tieni`, `aggiungi`); lo legge `costruisci-lemmi.py` |
+| `correzioni-lemmi.tsv` | Esclusioni e aggiunte a mano, ognuna col suo motivo (azioni `escludi`, `tieni`, `aggiungi`, `genere`, `unisci`); lo legge `costruisci-lemmi.py` |
 | `lemmi-500.tsv` | I primi 500 fra le parole piene (nomi, verbi, aggettivi, avverbi), senza volgarità né parole grammaticali: il primo pacchetto da tradurre |
 | `costruisci-lemmi.py` | Come si ottengono (si può rifare) |
 | `scarica-fonti.sh` | Scarica le due fonti in `data/archivio/fonti/` (fuori da git) |
@@ -34,7 +34,7 @@ Le parole di tutti i giorni e del sardo che il corpus non vede (corpo, cucina, c
 
 # Esempi d'uso dei significati (`esempi-significati.tsv`)
 
-**Da rileggere.** Per ogni parola che in `lemmi-10000.tsv` ha più categorie (73 parole, 148 righe, tutte nel nucleo) un esempio **italiano**
+**Da rileggere.** Per ogni parola che in `lemmi-10000.tsv` ha più categorie (68 parole, 138 righe, tutte nel nucleo) un esempio **italiano**
 di uso quotidiano, con la parola fra asterischi: il sito lo mostra evidenziata nella pagina della parola, per far
 scegliere il significato. Nessuna frase sarda.
 

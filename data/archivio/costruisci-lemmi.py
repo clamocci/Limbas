@@ -21,7 +21,7 @@ Dopo il passo 4 si applicano le regole di qualità e `correzioni-lemmi.tsv` (ved
    di un altro lemma più frequente; non ha lettere straniere né finisce in consonante (salvo `tieni`); non è un alterato
    di una parola più frequente (gattino/gatto);
  - le correzioni possono escludere (`escludi`), tenere nonostante le regole (`tieni`) o aggiungere (`aggiungi`) una parola
-   che le fonti non hanno (Morph-it! non conosce, per esempio, «capra»), o cambiare il genere di un nome (`genere`: nella colonna
+   che le fonti non hanno (Morph-it! non conosce, per esempio, «capra»), o unire due righe dello stesso lemma (`unisci`), o cambiare il genere di un nome (`genere`: nella colonna
    `forme` la categoria giusta; la riga resta dov'è). Un `genere` cambia l'identità dell'unità nel database: va con una migration
    che sposta la riga (vedi `GenereDeiNomi`).
 Il risultato è una proposta da rivedere a mano: il corpus è fatto di sottotitoli, quindi pende verso il parlato.
@@ -143,7 +143,7 @@ def sostenuto(x):
     n = lemtot[x[0]]
     return sum(q for q, f in forme_di[x] if all(lemtot[y[0]] <= n for y in cand[f] if y[0] != x[0]))
 
-correzioni = {"escludi": {}, "tieni": {}, "aggiungi": {}, "genere": {}}
+correzioni = {"escludi": {}, "tieni": {}, "aggiungi": {}, "genere": {}, "unisci": {}}
 with open(Path(__file__).with_name("correzioni-lemmi.tsv"), encoding="utf-8") as f:
     rd = csv.reader((r for r in f if not r.startswith("#")), delimiter="\t", quoting=csv.QUOTE_NONE)
     assert next(rd) == ["azione", "lemma", "categoria", "forme", "motivo"], "intestazione di correzioni-lemmi.tsv"
@@ -152,6 +152,18 @@ with open(Path(__file__).with_name("correzioni-lemmi.tsv"), encoding="utf-8") as
         correzioni[r[0]][(r[1], r[2])] = r[3]
 def in_correzioni(tabella, x):
     return (x[0], x[1]) in correzioni[tabella] or (x[0], "*") in correzioni[tabella]
+# «unisci»: la riga indicata (categoria) sparisce e la sua frequenza e le sue forme passano alla riga della categoria scritta in `forme`
+# (lo stesso lemma). Serve ai nomi come «dito», il cui plurale in -a («dita») nasce come un secondo lemma femminile. Le posizioni si
+# ricalcolano e l'elenco si riempie con le righe successive, come sempre.
+for (lemma, da), a in correzioni["unisci"].items():
+    sorg, dest = (lemma, da), (lemma, a)
+    if sorg not in tot or dest not in tot: sys.exit(f"correzioni-lemmi.tsv: unisci «{lemma}»: servono sia «{da}» sia «{a}»")
+    tot[dest] += tot.pop(sorg)
+    unite = defaultdict(float)
+    for q, f in forme_di[dest] + forme_di.pop(sorg): unite[f] += q      # una forma comune a tutte e due si somma, non si ripete
+    forme_di[dest] = [(q, f) for f, q in unite.items()]
+    amb[dest] += amb.pop(sorg, 0.0)
+righe = sorted(((x, n) for x, n in tot.items() if x in tenute), key=lambda kv: -kv[1]) if correzioni["unisci"] else righe
 corpus = {}
 with open(fonti / "it_50k.txt", encoding="utf-8") as f:
     for riga in f:
