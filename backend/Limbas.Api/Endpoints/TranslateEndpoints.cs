@@ -24,7 +24,8 @@ public static class TranslateEndpoints
         {
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
             // I modi di dire in attesa li vede solo chi li ha mandati: di qui non si sfogliano.
-            if (project is null || project.Slug == PhraseProjects.Sayings) return Results.NotFound(new { error = "not_found" });
+            // Le schede del corso hanno la loro strada (/v1/course): di qui non si sfogliano.
+            if (project is null || project.Slug == PhraseProjects.Sayings || project.Slug == CourseProject.Slug) return Results.NotFound(new { error = "not_found" });
 
             var units = await db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active)
                 .Select(u => new { u.Id, u.Section }).ToListAsync(ct);
@@ -63,7 +64,7 @@ public static class TranslateEndpoints
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
             var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == language, ct);
-            if (project is null || lang is null || !lang.ListedIn(project) || project.Slug == PhraseProjects.Sayings) return Results.NotFound(new { error = "not_found" });
+            if (project is null || lang is null || !lang.ListedIn(project) || project.Slug == PhraseProjects.Sayings || project.Slug == CourseProject.Slug) return Results.NotFound(new { error = "not_found" });
             if (!lang.OpenIn(project)) return Results.Json(new { error = "language_closed" }, statusCode: 403);
 
             // Con le varianti una parola resta proponibile anche se ha già una forma approvata; non lo è più per chi ha già una sua proposta (in attesa o approvata).
@@ -247,9 +248,13 @@ public static class TranslateEndpoints
                                   Supports = db.Supports.Count(s => s.ProposalId == p.Id),
                                   Corrected = db.Proposals.Where(c => c.OriginalProposalId == p.Id && c.Status == ProposalStatus.Approved)
                                       .Select(c => c.Text).FirstOrDefault(),
+                                  CorrectedId = db.Proposals.Where(c => c.OriginalProposalId == p.Id && c.Status == ProposalStatus.Approved)
+                                      .Select(c => (Guid?)c.Id).FirstOrDefault(),
                               }).ToListAsync(ct);
             // La voce mandata con ciascuna proposta, e quelle finite in una forma che c'era già.
             var ids = mine.Select(p => p.Id).ToList();
+            var cards = await CourseView.ByUnitsAsync(db, mine.Where(p => p.Project == CourseProject.Slug).Select(p => p.UnitId), ct);
+            var forms = await CourseView.FormsAsync(db, ids.Concat(mine.Where(p => p.CorrectedId != null).Select(p => p.CorrectedId!.Value)), ct);
             var voices = (await db.Recordings.AsNoTracking().Where(r => ids.Contains(r.SubmittedProposalId)).ToListAsync(ct))
                 .ToDictionary(r => r.SubmittedProposalId);
             return Results.Ok(mine.Select(p =>
@@ -257,8 +262,13 @@ public static class TranslateEndpoints
                 var context = PhraseProjects.Context(p.Project, p.Context);
                 var voice = voices.GetValueOrDefault(p.Id);
                 var added = p.Status == ProposalStatus.Superseded && voice is { Status: RecordingStatus.Approved or RecordingStatus.Removed };
+                var card = cards.GetValueOrDefault(p.UnitId);
                 return new
                 {
+                    // Una scheda con più forme: la scheda e le forme scritte (e quelle corrette, se un curatore le ha cambiate).
+                    card = card is null ? null : CourseView.CardDto(card),
+                    forms = CourseView.FormsDto(card, forms.GetValueOrDefault(p.Id)),
+                    correctedForms = p.CorrectedId is { } cid ? CourseView.FormsDto(card, forms.GetValueOrDefault(cid)) : [],
                     id = p.Id, unitId = p.UnitId, project = p.Project, place = p.Place, unitText = p.UnitText, context, language = p.LanguageCode, text = p.Text,
                     status = p.Corrected != null ? "approved_corrected" : added ? "approved" : p.Status.ToString().ToLowerInvariant(),
                     correctedText = p.Corrected, rejectionReason = p.RejectionReason, createdAt = p.CreatedAt,
@@ -301,37 +311,51 @@ public static class TranslateEndpoints
     /// <summary>Una proposta controllata e pronta da scrivere.</summary>
     internal sealed record Draft(Guid UnitId, string Language, bool Variants, string Text, string? Place, IReadOnlyList<string> Warnings);
 
+    /// <summary>I controlli che precedono ogni proposta: la frase esiste, la lingua è aperta, il limite orario. Restituisce frase, lingua e progetto.</summary>
+    internal static async Task<(Unit?, Language?, Project?, IResult?)> Preflight(LimbasDb db, Guid id, string? language, User user, DateTimeOffset now, CancellationToken ct)
+    {
+        var unit = await db.Units.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.Active, ct);
+        var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == (language ?? ""), ct);
+        if (unit is null || lang is null) return (null, null, null, Results.NotFound(new { error = "not_found" }));
+        var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == unit.ProjectId, ct);
+        if (!lang.ListedIn(project)) return (null, null, null, Results.NotFound(new { error = "not_found" }));
+        if (!lang.OpenIn(project)) return (null, null, null, Results.Json(new { error = "language_closed" }, statusCode: 403));
+
+        if (await db.Proposals.CountAsync(p => p.AuthorId == user.Id && p.CreatedAt > now.AddHours(-1), ct) >= MaxProposalsPerHour)
+            return (null, null, null, Results.Json(new { error = "too_many_requests" }, statusCode: 429));
+        return (unit, lang, project, null);
+    }
+
+    /// <summary>«Dove si dice così»: facoltativo, e solo un comune dell'elenco; nei progetti senza varianti si ignora.</summary>
+    internal static (string? Place, IResult? Refused) ResolvePlace(bool variants, string? comune, string? placeName)
+    {
+        var named = !string.IsNullOrWhiteSpace(comune) ? comune : placeName;
+        if (!variants || string.IsNullOrWhiteSpace(named)) return (null, null);
+        var place = Comuni.Find(named)?.Name;
+        return place is null ? (null, Results.Json(new { error = "invalid_text", errors = new[] { "comune" } }, statusCode: 422)) : (place, null);
+    }
+
     /// <summary>I controlli comuni a chi manda solo il testo e a chi manda anche la voce: frase, lingua, limite, grafia e paese.</summary>
     internal static async Task<(Draft?, IResult?)> Prepare(LimbasDb db, Guid id, string? language, string? text, string? comune, string? placeName,
         User user, DateTimeOffset now, CancellationToken ct)
     {
-        var unit = await db.Units.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.Active, ct);
-        var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == (language ?? ""), ct);
-        if (unit is null || lang is null) return (null, Results.NotFound(new { error = "not_found" }));
-        var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == unit.ProjectId, ct);
-        if (!lang.ListedIn(project)) return (null, Results.NotFound(new { error = "not_found" }));
-        if (!lang.OpenIn(project)) return (null, Results.Json(new { error = "language_closed" }, statusCode: 403));
-
-        if (await db.Proposals.CountAsync(p => p.AuthorId == user.Id && p.CreatedAt > now.AddHours(-1), ct) >= MaxProposalsPerHour)
-            return (null, Results.Json(new { error = "too_many_requests" }, statusCode: 429));
+        var (unit, lang, project, refused) = await Preflight(db, id, language, user, now, ct);
+        if (refused is not null) return (null, refused);
 
         // Un modo di dire vuole anche significato e fonte: si manda solo da POST /v1/sayings.
-        if (project.Slug == PhraseProjects.Sayings) return (null, Results.Json(new { error = "use_sayings" }, statusCode: 422));
+        if (project!.Slug == PhraseProjects.Sayings) return (null, Results.Json(new { error = "use_sayings" }, statusCode: 422));
+        // Una scheda con più forme (verbo, nome, aggettivo) si compila da POST /v1/course/cards/{id}/proposals.
+        var kind = project.Slug == CourseProject.Slug ? await CourseView.KindOfUnitAsync(db, unit!.Id, ct) : null;
+        if (kind is not null && CourseRules.HasFields(kind)) return (null, Results.Json(new { error = "use_course" }, statusCode: 422));
         var variants = project.AllowsVariants;
-        var check = TextRules.For(project.Slug, variants, unit.Text, text ?? "");
+        var check = CourseView.CheckText(project.Slug, kind, variants, unit!.Text, text ?? "");
         if (!check.Ok) return (null, Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422));
         if (!variants && check.Normalized == TextRules.Normalize(unit.Text))
             return (null, Results.Json(new { error = "invalid_text", errors = new[] { "same_as_source" } }, statusCode: 422));
 
-        // «Dove si dice così»: facoltativo, e solo un comune dell'elenco; negli altri progetti si ignora.
-        string? place = null;
-        var named = !string.IsNullOrWhiteSpace(comune) ? comune : placeName;
-        if (variants && !string.IsNullOrWhiteSpace(named))
-        {
-            place = Comuni.Find(named)?.Name;
-            if (place is null) return (null, Results.Json(new { error = "invalid_text", errors = new[] { "comune" } }, statusCode: 422));
-        }
-        return (new Draft(id, lang.Code, variants, check.Normalized, place, check.Warnings), null);
+        var (place, bad) = ResolvePlace(variants, comune, placeName);
+        if (bad is not null) return (null, bad);
+        return (new Draft(id, lang!.Code, variants, check.Normalized, place, check.Warnings), null);
     }
 
     /// <summary>La proposta in attesa e la sua prima riga di storia; salva chi chiama.</summary>

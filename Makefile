@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.local.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova token parole forme forme-wikimedia frasario carica e2e
+.PHONY: help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova token parole forme forme-wikimedia frasario corso carica e2e
 
 help: ## Mostra i comandi disponibili
 	@grep -hE '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -85,6 +85,13 @@ forme-wikimedia: ## Carica le forme Wikimedia (CC BY-SA 4.0) delle sette lingue 
 	  docker cp "data/archivio/wikimedia/$$l.tsv" "limbas-api:/tmp/wikimedia-$$l.tsv" || exit 1; \
 	  printf '%-11s ' "$$l"; $(COMPOSE) exec -T -e Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning api dotnet Limbas.Api.dll load-forms "/tmp/wikimedia-$$l.tsv" "$$l" || exit 1; \
 	done
+
+CORSO ?= data/corsi/lezione-1
+
+corso: ## Carica una lezione dei corsi come schede (CORSO=data/corsi/lezione-1), dopo 'make parole'; ricaricabile
+	@test -d "$(CORSO)" || { echo "Cartella non trovata: $(CORSO)."; exit 1; }
+	@docker exec -u root limbas-api sh -c 'rm -rf /tmp/corso && mkdir /tmp/corso' && docker cp "$(CORSO)" limbas-api:/tmp/corso/
+	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-course "/tmp/corso/$(notdir $(patsubst %/,%,$(CORSO)))"
 
 carica: ## Carica le frasi di prova:  TOKEN=lmb_... make carica  [FILE=...] [FORCE=1]
 	@test -n "$(TOKEN)" || { echo "Manca TOKEN: prima 'make token'."; exit 1; }

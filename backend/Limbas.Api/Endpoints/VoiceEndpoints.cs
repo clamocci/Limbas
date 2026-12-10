@@ -227,6 +227,8 @@ public static class VoiceEndpoints
                 recording: req.RecordingId, language: fresh.LanguageCode, proposal: id,
                 detail: $"{(where is null ? "" : "da " + where + " ")}di «{fresh.Text}» ({unit.Text})", reason: reason);
             await db.SaveChangesAsync(ct);
+            // Tolta la forma, non è più quella del corso.
+            await CourseChoices.PruneAsync(db, ct);
             await tx.CommitAsync(ct);
             foreach (var file in files) store.Delete(file);
             PublicEndpoints.Forget(cache, now);

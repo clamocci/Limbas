@@ -32,6 +32,7 @@ public static class ReservedForms
             p.Status = ProposalStatus.Removed;
         }
         await db.SaveChangesAsync(ct);
+        await CourseChoices.PruneAsync(db, ct);
         return rows.Count;
     }
 }

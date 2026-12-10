@@ -37,7 +37,14 @@ public static class PublicEndpoints
     /// Un significato nella pagina di una parola: serve l'id della frase per proporre.
     /// `Example` è un uso italiano con la parola fra asterischi, solo per le parole con più categorie (null se non c'è).
     /// </summary>
-    public record Meaning(Guid UnitId, string Italian, string Category, string? Example, IReadOnlyList<Form> Forms);
+    public record Meaning(Guid UnitId, string Italian, string Category, string? Example, IReadOnlyList<Form> Forms)
+    {
+        /// <summary>Per i verbi: una tabella per lingua e tempo, solo complete (la scelta del corso, altrimenti la prima approvata).</summary>
+        public IReadOnlyList<VerbTable> Tenses { get; init; } = [];
+    }
+    /// <summary>`Label` è la persona («io», «lui, lei»).</summary>
+    public record TableForm(string Key, string Label, string Text);
+    public record VerbTable(string Tense, string Language, string LanguageName, string Infinitive, IReadOnlyList<TableForm> Forms);
     public record Latest(string Italian, string Text, string Language, string LanguageName, string? Place, DateTimeOffset ApprovedAt, Credit? Credit = null);
     /// <summary>Una persona in classifica, con la lingua in cui ha più frasi approvate nel periodo.</summary>
     public record Leader(string Name, int Approved, string Language, string LanguageName);
@@ -111,10 +118,11 @@ public static class PublicEndpoints
             if (ids.Count == 0) return Results.NotFound(new { error = "unknown_word" });
             Cache(ctx);
             var entries = await Entries(db, ids, VoiceEndpoints.Published(config), ct, withAuthors: true);
+            var tables = await VerbTables(db, ids, ct);
             return Results.Ok(new
             {
                 results = entries.Select((e, i) => new Meaning(ids[i], e.Italian, e.Category,
-                    ids.Count > 1 ? Examples.Find(e.Italian, e.Category) : null, e.Forms)),
+                    ids.Count > 1 ? Examples.Find(e.Italian, e.Category) : null, e.Forms) { Tenses = tables.GetValueOrDefault(ids[i]) ?? [] }),
             });
         });
 
@@ -131,6 +139,45 @@ public static class PublicEndpoints
             Cache(ctx);
             return Results.Ok(Comuni.All.Select(c => new { name = c.Name, province = c.Province, language = c.Language, lat = c.Lat, lon = c.Lon }));
         });
+    }
+
+    /// <summary>
+    /// Le tabelle dei verbi del corso per parola dell'archivio: per ogni tempo e lingua una sola, completa, che è la scelta del corso
+    /// (se vale ancora) o la prima approvata. Le altre forme del verbo non c'entrano: restano nell'elenco delle forme.
+    /// </summary>
+    private static async Task<Dictionary<Guid, List<VerbTable>>> VerbTables(LimbasDb db, List<Guid> wordUnitIds, CancellationToken ct)
+    {
+        var cards = await db.CourseCards.AsNoTracking().Where(c => c.Kind == CourseProject.Verb && c.WordUnitId != null && wordUnitIds.Contains(c.WordUnitId.Value)).ToListAsync(ct);
+        if (cards.Count == 0) return [];
+        var cardIds = cards.Select(c => c.Id).ToList();
+        var fields = (await db.CourseFields.AsNoTracking().Where(f => cardIds.Contains(f.CardId)).OrderBy(f => f.Position).ToListAsync(ct)).ToLookup(f => f.CardId);
+        var unitIds = cards.Select(c => c.UnitId).ToList();
+        var approved = await (from p in db.Proposals.AsNoTracking()
+                              join l in db.Languages on p.LanguageCode equals l.Code
+                              where unitIds.Contains(p.UnitId) && p.Status == ProposalStatus.Approved
+                              orderby p.DecidedAt, p.Text
+                              select new { p.Id, p.UnitId, p.LanguageCode, LanguageName = l.Name }).ToListAsync(ct);
+        var ids = approved.Select(p => p.Id).ToList();
+        var written = (await db.ProposalForms.AsNoTracking().Where(f => ids.Contains(f.ProposalId)).ToListAsync(ct)).ToLookup(f => f.ProposalId);
+        var chosen = (await db.CourseChoices.AsNoTracking().Where(c => unitIds.Contains(c.UnitId)).ToListAsync(ct)).ToDictionary(c => (c.UnitId, c.LanguageCode), c => c.ProposalId);
+
+        var result = new Dictionary<Guid, List<VerbTable>>();
+        foreach (var card in cards.OrderBy(c => c.Position))
+        {
+            var keys = fields[card.Id].Select(f => f.Key).ToList();
+            var complete = approved.Where(p => p.UnitId == card.UnitId && CourseRules.IsComplete(keys, written[p.Id].Select(f => f.Key))).ToList();
+            foreach (var language in complete.GroupBy(p => p.LanguageCode).OrderBy(g => g.First().LanguageName, StringComparer.Ordinal))
+            {
+                var pick = chosen.TryGetValue((card.UnitId, language.Key), out var c) ? language.FirstOrDefault(p => p.Id == c) : null;
+                pick ??= language.First();
+                var forms = written[pick.Id].ToDictionary(f => f.Key, f => f.Text);
+                result.TryAdd(card.WordUnitId!.Value, []);
+                result[card.WordUnitId!.Value].Add(new VerbTable(card.Tense ?? CourseProject.Present, language.Key, pick.LanguageName,
+                    forms.GetValueOrDefault(CourseProject.Infinitive, ""),
+                    fields[card.Id].Select(f => new TableForm(f.Key, CourseProject.Person(f.Key) ?? f.Label, forms[f.Key])).ToList()));
+            }
+        }
+        return result;
     }
 
     /// <summary>Minuscole e senza accenti (decomposizione NFD, segni diacritici tolti): la stessa regola per l'indice e per la domanda.</summary>

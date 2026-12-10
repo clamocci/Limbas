@@ -111,6 +111,24 @@ if (args is ["load-words", var wordsFile])
     }
 }
 
+// `dotnet Limbas.Api.dll load-course /cartella`: una lezione dei corsi (parole.tsv, verbi.tsv, frasi.tsv) come schede (si può rilanciare).
+if (args is ["load-course", var courseDirectory])
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<LimbasDb>().Database.MigrateAsync();
+    try
+    {
+        var r = await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Macondo.CourseLoader>().LoadAsync(courseDirectory);
+        Console.WriteLine($"Schede {r.Cards}, nuove {r.NewCards}, parole aggiunte all'archivio {r.NewWords}.");
+        return 0;
+    }
+    catch (Limbas.Infrastructure.Macondo.SourceException e)
+    {
+        Console.Error.WriteLine($"{e.Code}: {System.Text.Json.JsonSerializer.Serialize(e.Details)}");
+        return 1;
+    }
+}
+
 // `dotnet Limbas.Api.dll load-forms /file.tsv sdc`: forme già note da una fonte scritta, approvate (si può rilanciare).
 if (args is ["load-forms", var formsFile, var formsLanguage])
 {
@@ -194,6 +212,8 @@ app.MapSocial();
 app.MapTranslate();
 app.MapReview();
 app.MapReviewMore();
+app.MapReviewCourse();
+app.MapCourse();
 app.MapVoices();
 app.MapInvitations();
 app.MapAdmin();

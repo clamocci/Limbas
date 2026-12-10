@@ -31,6 +31,10 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<SayingDetail> Sayings => Set<SayingDetail>();
     public DbSet<BookPermission> BookPermissions => Set<BookPermission>();
+    public DbSet<CourseCard> CourseCards => Set<CourseCard>();
+    public DbSet<CourseField> CourseFields => Set<CourseField>();
+    public DbSet<ProposalForm> ProposalForms => Set<ProposalForm>();
+    public DbSet<CourseChoice> CourseChoices => Set<CourseChoice>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -145,7 +149,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
                 new Project { Id = new Guid("00000000-0000-0000-0000-00000000a001"), Slug = "macondo", Name = "Macondo" },
                 new Project { Id = new Guid("00000000-0000-0000-0000-00000000a002"), Slug = "archivio", Name = "Archivio delle parole", AllowsVariants = true, AllLanguages = true },
                 new Project { Id = PhraseProjects.SayingsId, Slug = PhraseProjects.Sayings, Name = "Modi di dire e proverbi", AllowsVariants = true, AllLanguages = true },
-                new Project { Id = PhraseProjects.DailyId, Slug = PhraseProjects.Daily, Name = "Frasi di tutti i giorni", AllowsVariants = true, AllLanguages = true });
+                new Project { Id = PhraseProjects.DailyId, Slug = PhraseProjects.Daily, Name = "Frasi di tutti i giorni", AllowsVariants = true, AllLanguages = true },
+                new Project { Id = CourseProject.Id, Slug = CourseProject.Slug, Name = "Corsi di lingua", AllowsVariants = true, AllLanguages = true });
         });
 
         b.Entity<ProjectSection>(e =>
@@ -282,6 +287,53 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.Key).HasMaxLength(420);
             e.Property(x => x.Note).HasMaxLength(500);
             e.HasIndex(x => x.Key).IsUnique();
+        });
+
+        b.Entity<CourseCard>(e =>
+        {
+            e.ToTable("course_cards", t => t.HasCheckConstraint("ck_course_cards_kind", "\"Kind\" IN ('word','noun','adjective','verb','phrase')"));
+            e.Property(x => x.Theme).HasMaxLength(80);
+            e.Property(x => x.Kind).HasMaxLength(20);
+            e.Property(x => x.Tense).HasMaxLength(20);
+            e.Property(x => x.Situation).HasMaxLength(300);
+            // Una scheda per unità: è così che si riconosce al ricaricamento.
+            e.HasIndex(x => x.UnitId).IsUnique();
+            e.HasIndex(x => new { x.Lesson, x.Position });
+            e.HasIndex(x => x.WordUnitId);
+            e.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Unit>().WithMany().HasForeignKey(x => x.WordUnitId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CourseField>(e =>
+        {
+            e.ToTable("course_fields");
+            e.HasKey(x => new { x.CardId, x.Key });
+            e.Property(x => x.Key).HasMaxLength(10);
+            e.Property(x => x.Label).HasMaxLength(120);
+            e.Property(x => x.Hint).HasMaxLength(120);
+            e.Property(x => x.Example).HasMaxLength(300);
+            e.HasOne<CourseCard>().WithMany().HasForeignKey(x => x.CardId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ProposalForm>(e =>
+        {
+            e.ToTable("proposal_forms");
+            e.HasKey(x => new { x.ProposalId, x.Key });
+            e.Property(x => x.Key).HasMaxLength(10);
+            e.Property(x => x.Text).HasMaxLength(80);
+            e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<CourseChoice>(e =>
+        {
+            e.ToTable("course_choices");
+            e.HasKey(x => new { x.UnitId, x.LanguageCode });
+            e.Property(x => x.LanguageCode).HasMaxLength(LanguageCodeLength);
+            e.HasIndex(x => x.ProposalId);
+            e.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ChosenById).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<Skip>(e =>

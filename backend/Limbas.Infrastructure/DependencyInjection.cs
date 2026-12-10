@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<SourceImporter>();
         services.AddScoped<WordLoader>();
+        services.AddScoped<CourseLoader>();
         services.AddScoped<CatalogBuilder>();
         services.AddScoped<AuthService>();
         services.AddSingleton<SocialConfig>();

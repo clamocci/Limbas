@@ -63,6 +63,116 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.ToTable("book_permissions", "limbas");
                 });
 
+            modelBuilder.Entity("Limbas.Domain.CourseCard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Lesson")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Situation")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Tense")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Theme")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("WordUnitId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UnitId")
+                        .IsUnique();
+
+                    b.HasIndex("WordUnitId");
+
+                    b.HasIndex("Lesson", "Position");
+
+                    b.ToTable("course_cards", "limbas", t =>
+                        {
+                            t.HasCheckConstraint("ck_course_cards_kind", "\"Kind\" IN ('word','noun','adjective','verb','phrase')");
+                        });
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CourseChoice", b =>
+                {
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LanguageCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("ChosenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ChosenById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UnitId", "LanguageCode");
+
+                    b.HasIndex("ChosenById");
+
+                    b.HasIndex("LanguageCode");
+
+                    b.HasIndex("ProposalId");
+
+                    b.ToTable("course_choices", "limbas");
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CourseField", b =>
+                {
+                    b.Property<Guid>("CardId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Example")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Hint")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("CardId", "Key");
+
+                    b.ToTable("course_fields", "limbas");
+                });
+
             modelBuilder.Entity("Limbas.Domain.Curator", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -389,6 +499,14 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                             AllowsVariants = true,
                             Name = "Frasi di tutti i giorni",
                             Slug = "frasi"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000a005"),
+                            AllLanguages = true,
+                            AllowsVariants = true,
+                            Name = "Corsi di lingua",
+                            Slug = "corso"
                         });
                 });
 
@@ -772,6 +890,25 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProposalId");
 
                     b.ToTable("proposal_events", "limbas");
+                });
+
+            modelBuilder.Entity("Limbas.Domain.ProposalForm", b =>
+                {
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("ProposalId", "Key");
+
+                    b.ToTable("proposal_forms", "limbas");
                 });
 
             modelBuilder.Entity("Limbas.Domain.Recording", b =>
@@ -1252,6 +1389,56 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.ToTable("users", "limbas");
                 });
 
+            modelBuilder.Entity("Limbas.Domain.CourseCard", b =>
+                {
+                    b.HasOne("Limbas.Domain.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Limbas.Domain.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("WordUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CourseChoice", b =>
+                {
+                    b.HasOne("Limbas.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ChosenById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Limbas.Domain.Language", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Limbas.Domain.Proposal", null)
+                        .WithMany()
+                        .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Limbas.Domain.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CourseField", b =>
+                {
+                    b.HasOne("Limbas.Domain.CourseCard", null)
+                        .WithMany()
+                        .HasForeignKey("CardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Limbas.Domain.Curator", b =>
                 {
                     b.HasOne("Limbas.Domain.Language", null)
@@ -1340,6 +1527,15 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ProposalId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.ProposalForm", b =>
+                {
+                    b.HasOne("Limbas.Domain.Proposal", null)
+                        .WithMany()
+                        .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

@@ -57,7 +57,20 @@ public class WordLoader(LimbasDb db, SourceImporter importer)
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == ProjectSlug, ct)
             ?? throw new InvalidOperationException($"Progetto '{ProjectSlug}' inesistente.");
         var upload = Parse(await File.ReadAllLinesAsync(path, Encoding.UTF8, ct));
-        return await importer.ImportAsync(project, upload, force: false, ct);
+        return await importer.ImportAsync(project, WithCourseWords(upload, await CourseWordsAsync(project.Id, ct)), force: false, ct);
+    }
+
+    /// <summary>Le parole che una lezione chiede e che non sono nell'elenco (porta, latte, olio, uno): senza, il caricamento le spegnerebbe.</summary>
+    private async Task<List<SourceUnit>> CourseWordsAsync(Guid archiveId, CancellationToken ct) =>
+        await (from u in db.Units.AsNoTracking()
+               where u.ProjectId == archiveId && u.Active && db.CourseCards.Any(c => c.WordUnitId == u.Id)
+               select new SourceUnit(u.Text, u.Context, u.Section, u.Note, u.Priority, new List<SourceKey>(), u.Screen, u.MaxLength)).ToListAsync(ct);
+
+    /// <summary>L'elenco più le parole della lezione che non ci sono: con quelle già nell'elenco non cambia niente.</summary>
+    internal static SourceUpload WithCourseWords(SourceUpload upload, IEnumerable<SourceUnit> course)
+    {
+        var listed = upload.Units!.Select(u => (u.Text, u.Context ?? "")).ToHashSet();
+        return upload with { Units = upload.Units!.Concat(course.Where(c => !listed.Contains((c.Text, c.Context ?? "")))).ToList() };
     }
 
     private const string ReservedHeader = "lemma\tcategoria\tforma\tpagina";

@@ -19,7 +19,7 @@ public static partial class ReviewEndpoints
     private const string MovedPrefix = "spostata:";
 
     /// <summary>`VoiceSays`: se la forma ha delle voci, dicono proprio la grafia corretta?</summary>
-    public record CorrectRequest(string? Text, bool? VoiceSays = null);
+    public record CorrectRequest(string? Text, bool? VoiceSays = null, Dictionary<string, string?>? Forms = null);
     public record MoveRequest(Guid? UnitId);
     public record HistoryLine(DateTimeOffset at, string what, string who, bool curator, string text, string? place, string? reason, bool self,
         string? from, string? voice, string? voiceReason, string? report);
@@ -27,7 +27,11 @@ public static partial class ReviewEndpoints
     public record ReasonItem(string? Label, string? Text);
     public record ReasonsRequest(string? Language, List<ReasonItem>? Items);
     public record VoiceRef(Guid id, string place, double seconds);
-    public record ApprovedForm(string text, string? place, bool fromSource, Guid id, IReadOnlyList<VoiceRef> voices, string? source, Credit? credit);
+    public record ApprovedForm(string text, string? place, bool fromSource, Guid id, IReadOnlyList<VoiceRef> voices, string? source, Credit? credit)
+    {
+        /// <summary>Le forme di una scheda del corso con più forme; vuoto per tutte le altre.</summary>
+        public IReadOnlyList<object> Forms { get; init; } = [];
+    }
 
     public static void MapReviewMore(this IEndpointRouteBuilder app)
     {
@@ -125,6 +129,9 @@ public static partial class ReviewEndpoints
             var meant = await db.Sayings.AsNoTracking().Where(d => pageIds.Contains(d.ProposalId)).ToDictionaryAsync(d => d.ProposalId, d => d.Meaning, ct);
             var recorded = await db.Recordings.AsNoTracking().Where(r => pageIds.Contains(r.ProposalId) || pageIds.Contains(r.SubmittedProposalId))
                 .OrderByDescending(r => r.CreatedAt).ToListAsync(ct);
+            // Le schede del corso con più forme: la scheda e le forme di ciascuna proposta.
+            var cards = await CourseView.ByUnitsAsync(db, page.Where(p => units[p.UnitId].Slug == CourseProject.Slug).Select(p => p.UnitId), ct);
+            var forms = await CourseView.FormsAsync(db, cards.Count == 0 ? [] : pageIds, ct);
 
             return Results.Ok(new
             {
@@ -155,6 +162,8 @@ public static partial class ReviewEndpoints
                         blocked = own && shared && p.Status == ProposalStatus.Pending,
                         voiceSeconds = recorded.FirstOrDefault(r => r.ProposalId == p.Id || r.SubmittedProposalId == p.Id) is { } v ? v.DurationMs / 1000.0 : (double?)null,
                         suspended = a?.IsSuspended == true,
+                        card = cards.TryGetValue(p.UnitId, out var card) ? CourseView.CardDto(card) : null,
+                        forms = CourseView.FormsDto(cards.GetValueOrDefault(p.UnitId), forms.GetValueOrDefault(p.Id)),
                     };
                 }),
             });
@@ -257,6 +266,12 @@ public static partial class ReviewEndpoints
             lines = [.. lines.OrderBy(l => l.at)];
 
             var approved = await ApprovedForms(db, unit.Id, target.LanguageCode, ct);
+            var card = project.Slug == CourseProject.Slug ? await CourseView.ByUnitAsync(db, unit.Id, ct) : null;
+            if (card is { HasFields: true })
+            {
+                var written = await CourseView.FormsAsync(db, approved.Select(a => a.id), ct);
+                approved = approved.Select(a => a with { Forms = CourseView.FormsDto(card, written.GetValueOrDefault(a.id)) }).ToList();
+            }
             var live = byId.Values.Where(p => p.Status == ProposalStatus.Approved).OrderByDescending(p => p.DecidedAt).FirstOrDefault();
             var shared = await db.AnotherCuratorAsync(user!.Id, target.LanguageCode, ct);
             var rootAuthor = live is null ? null : live.OriginalProposalId is { } r && byId.TryGetValue(r, out var root) ? root.AuthorId : live.AuthorId;
@@ -275,6 +290,7 @@ public static partial class ReviewEndpoints
                     meanings = project.AllowsVariants && !isSaying ? await OtherMeanings(db, unit, ct) : [],
                 },
                 approved,
+                card = card is null ? null : CourseView.CardDto(card),
                 approvedId = live?.Id,
                 source = approved.Where(f => byId.ContainsKey(f.id)).Select(f => f.source).FirstOrDefault(x => x != null),
                 // L'attribuzione resta nella storia anche quando la forma importata è stata tolta o corretta.
@@ -298,9 +314,27 @@ public static partial class ReviewEndpoints
             if (proposal!.Status != ProposalStatus.Approved) return Results.Json(new { error = "not_approved" }, statusCode: 409);
             var unit = await db.Units.AsNoTracking().SingleAsync(u => u.Id == proposal.UnitId, ct);
             var slug = (await TextAndProject(db, unit.Id, ct)).Slug;
-            var check = TextRules.For(slug, proposal.IsVariant, unit.Text, req.Text ?? "");
-            if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
-            if (check.Normalized == proposal.Text) return Results.Json(new { error = "unchanged" }, statusCode: 409);
+            var card = slug == CourseProject.Slug ? await CourseView.ByUnitAsync(db, unit.Id, ct) : null;
+            if (card is not { HasFields: true } && req.Forms is not null) return Results.Json(new { error = "no_fields" }, statusCode: 422);
+            TextCheck check;
+            Dictionary<string, string>? newForms = null;
+            if (card is { HasFields: true })
+            {
+                // Una scheda con più forme si corregge per forme: il testo nuovo è il riassunto.
+                if (!string.IsNullOrWhiteSpace(req.Text)) return Results.Json(new { error = "use_forms" }, statusCode: 422);
+                var fc = CourseRules.Check(card.Card.Kind, unit.Text, card.Keys, req.Forms);
+                if (!fc.Ok) return Results.Json(new { error = "invalid_forms", errors = fc.Errors }, statusCode: 422);
+                var written = await db.ProposalForms.AsNoTracking().Where(f => f.ProposalId == proposal.Id).ToListAsync(ct);
+                if (CourseRules.Same(fc.Forms, written.ToDictionary(f => f.Key, f => f.Text))) return Results.Json(new { error = "unchanged" }, statusCode: 409);
+                newForms = fc.Forms;
+                check = new TextCheck(fc.Summary, [], []);
+            }
+            else
+            {
+                check = CourseView.CheckText(slug, card?.Card.Kind ?? (slug == CourseProject.Slug ? await CourseView.KindOfUnitAsync(db, unit.Id, ct) : null), proposal.IsVariant, unit.Text, req.Text ?? "");
+                if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
+                if (check.Normalized == proposal.Text) return Results.Json(new { error = "unchanged" }, statusCode: 409);
+            }
             var now = clock.GetUtcNow();
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -350,6 +384,7 @@ public static partial class ReviewEndpoints
                 var oldId = rows[i].Id;
                 if (await db.Sayings.AsNoTracking().SingleOrDefaultAsync(d => d.ProposalId == oldId, ct) is { } detail)
                     db.Sayings.Add(detail.For(replacements[i].Id));
+                if (newForms is not null) db.ProposalForms.AddRange(newForms.Select(f => new ProposalForm { ProposalId = replacements[i].Id, Key = f.Key, Text = f.Value }));
                 db.ProposalEvents.Add(Event(replacements[i].Id, null, ProposalStatus.Approved, user!.Id, $"correzione:{rows[i].Id}", now));
             }
             var files = new List<string?>();
@@ -372,10 +407,13 @@ public static partial class ReviewEndpoints
                 var (was, became) = (rows[i].Id, replacements[i].Id);
                 await db.SaveChangesAsync(ct);
                 await db.Reports.Where(r => r.ProposalId == was && r.ClosedAt == null).ExecuteUpdateAsync(s => s.SetProperty(r => r.ProposalId, became), ct);
+                // La forma del corso resta quella, con la grafia nuova.
+                await CourseChoices.FollowAsync(db, was, became, ct);
             }
             db.Record(now, user!.Id, StaffActionKinds.FormCorrected, language: proposal.LanguageCode, proposal: replacements[0].Id,
                 detail: $"«{Short(proposal.Text)}» → «{Short(check.Normalized)}»");
             await db.SaveChangesAsync(ct);
+            await CourseChoices.PruneAsync(db, ct);
             await tx.CommitAsync(ct);
             foreach (var file in files) store.Delete(file);
             return Results.Ok(new { approvedId = replacements[0].Id });
@@ -391,6 +429,9 @@ public static partial class ReviewEndpoints
             var unit = await db.Units.AsNoTracking().SingleAsync(u => u.Id == proposal!.UnitId, ct);
             var target = await db.Units.AsNoTracking().SingleOrDefaultAsync(u => u.Id == req.UnitId, ct);
             // Un modo di dire non ha «altri significati»: due unità con lo stesso significato non sono la stessa parola.
+            // Una scheda del corso con più forme è di una sola parola: non ha altri significati.
+            if (unit.ProjectId == CourseProject.Id && await CourseView.ByUnitAsync(db, unit.Id, ct) is { HasFields: true })
+                return Results.Json(new { error = "invalid_meaning" }, statusCode: 422);
             if (!proposal!.IsVariant || unit.ProjectId == PhraseProjects.SayingsId || target is null || !target.Active || target.Id == unit.Id || target.ProjectId != unit.ProjectId || target.Text != unit.Text)
                 return Results.Json(new { error = "invalid_meaning" }, statusCode: 422);
             var language = proposal.LanguageCode;
@@ -435,6 +476,8 @@ public static partial class ReviewEndpoints
             db.Record(now, user!.Id, StaffActionKinds.MeaningMoved, language: language, proposal: chosen.Id,
                 detail: $"«{Short(chosen.Text)}» per «{Short(unit.Text)}»: da {unit.Context} a {target.Context}");
             await db.SaveChangesAsync(ct);
+            // Spostata su un altro significato, non è più la forma del corso di questo.
+            await CourseChoices.PruneAsync(db, ct);
             await tx.CommitAsync(ct);
             return Results.NoContent();
         });

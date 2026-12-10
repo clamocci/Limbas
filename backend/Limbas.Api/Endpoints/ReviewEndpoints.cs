@@ -20,9 +20,11 @@ public static partial class ReviewEndpoints
     /// <remarks>
     /// Solo per i modi di dire: `Join` = «è lo stesso proverbio» di quell'unità, `Separate` = non è lo stesso di quello suggerito;
     /// `Meaning`, `Literal`, `Usage` = le correzioni del curatore (assenti = com'erano).
+    /// Solo per le schede del corso con più forme: `Forms` = le forme corrette (chiave → testo), al posto di `Text`.
     /// </remarks>
     public record ApproveRequest(string? Text, string? Voice = null, string? VoiceReason = null, bool? VoiceSays = null,
-        Guid? Join = null, bool? Separate = null, string? Meaning = null, string? Literal = null, string? Usage = null);
+        Guid? Join = null, bool? Separate = null, string? Meaning = null, string? Literal = null, string? Usage = null,
+        Dictionary<string, string?>? Forms = null);
     /// <summary>La proposta ha cambiato unità approvandola: serve per «Annulla».</summary>
     private const string JoinedPrefix = "unito:";
     private const string VoicePrefix = "voce:";
@@ -80,9 +82,16 @@ public static partial class ReviewEndpoints
                                     where ids.Contains(s.ProposalId) select new { s.ProposalId, u.Nickname, u.ShowName }).ToListAsync(ct);
             var voices = await db.Recordings.AsNoTracking().Where(r => ids.Contains(r.ProposalId) && r.Status == RecordingStatus.Pending).ToDictionaryAsync(r => r.ProposalId, ct);
             var approved = await ApprovedForms(db, next.Id, language, ct);
-            var current = approved.Select(a => a.text).FirstOrDefault();
             var uses = await db.UnitKeys.CountAsync(k => k.UnitId == next.Id, ct);
             var proj = await db.Projects.AsNoTracking().Where(pr => pr.Id == next.ProjectId).Select(pr => new { pr.Slug, pr.AllowsVariants }).SingleAsync(ct);
+            // Una scheda del corso: le proposte con più forme portano le loro forme e si controllano campo per campo.
+            var card = proj.Slug == CourseProject.Slug ? await CourseView.ByUnitAsync(db, next.Id, ct) : null;
+            var forms = card is { HasFields: true } ? await CourseView.FormsAsync(db, ids.Concat(approved.Select(a => a.id)), ct) : [];
+            if (card is { HasFields: true }) approved = approved.Select(a => a with { Forms = CourseView.FormsDto(card, forms.GetValueOrDefault(a.id)) }).ToList();
+            var current = approved.Select(a => a.text).FirstOrDefault();
+            TextCheck Checked(Proposal p) => card is { HasFields: true }
+                ? Flatten(CourseRules.Check(card.Card.Kind, next.Text, card.Keys, CourseView.AsInput(forms.GetValueOrDefault(p.Id))))
+                : CourseView.CheckText(proj.Slug, card?.Card.Kind, proj.AllowsVariants, next.Text, p.Text);
             var meanings = proj.AllowsVariants && proj.Slug != PhraseProjects.Sayings ? await OtherMeanings(db, next, ct) : [];
             var sayings = proj.Slug == PhraseProjects.Sayings ? await SayingsInQueue(db, next.Id, language, props, ct) : null;
             // Quasi doppioni: grafie diverse solo per accenti, apostrofi, trattini o spazi, fra approvate e in attesa.
@@ -99,6 +108,7 @@ public static partial class ReviewEndpoints
                     example = proj.AllowsVariants ? Examples.Find(next.Text, next.Context) : null,
                     meanings,
                 },
+                card = card is null ? null : CourseView.CardDto(card),
                 currentApproved = current,
                 approved,
                 proposals = props.Select(p => new
@@ -110,9 +120,10 @@ public static partial class ReviewEndpoints
                     own = p.AuthorId == user!.Id,
                     supports = supporters.Count(s => s.ProposalId == p.Id),
                     supporters = supporters.Where(s => s.ProposalId == p.Id).Take(5).Select(s => s.ShowName && s.Nickname != null ? s.Nickname : "una persona"),
-                    muchLonger = p.Text.Length > next.Text.Length * 2 + 20,
-                    check = TextRules.For(proj.Slug, proj.AllowsVariants, next.Text, p.Text).Errors,
-                    warnings = proj.AllowsVariants ? TextRules.For(proj.Slug, true, next.Text, p.Text).Warnings : [],
+                    muchLonger = card is not { HasFields: true } && p.Text.Length > next.Text.Length * 2 + 20,
+                    check = Checked(p).Errors,
+                    warnings = proj.AllowsVariants ? Checked(p).Warnings : [],
+                    forms = CourseView.FormsDto(card, forms.GetValueOrDefault(p.Id)),
                     saying = sayings?.GetValueOrDefault(p.Id),
                     near = Near(p.Text),
                     voice = voices.TryGetValue(p.Id, out var v) ? new { id = v.Id, seconds = v.DurationMs / 1000.0, place = v.Place, otherSpeaker = v.OtherSpeaker } : null,
@@ -133,19 +144,39 @@ public static partial class ReviewEndpoints
             if (error is not null) return error;
             var now = clock.GetUtcNow();
             var (unitText, slug) = await TextAndProject(db, proposal!.UnitId, ct);
+            var card = slug == CourseProject.Slug ? await CourseView.ByUnitAsync(db, proposal.UnitId, ct) : null;
+            if (card is not { HasFields: true } && req.Forms is not null) return Results.Json(new { error = "no_fields" }, statusCode: 422);
 
             string? corrected = null;
-            if (!string.IsNullOrWhiteSpace(req.Text))
+            Dictionary<string, string>? correctedForms = null;
+            if (card is { HasFields: true })
             {
-                var check = TextRules.For(slug, proposal!.IsVariant, unitText, req.Text);
-                if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
-                corrected = check.Normalized;
-                if (corrected == proposal!.Text) corrected = null;       // «correzione» uguale all'originale: è un'approvazione semplice
+                // Una scheda con più forme si approva e si corregge per forme, mai per testo: il testo è il riassunto.
+                if (!string.IsNullOrWhiteSpace(req.Text)) return Results.Json(new { error = "use_forms" }, statusCode: 422);
+                var written = await db.ProposalForms.AsNoTracking().Where(f => f.ProposalId == id).ToListAsync(ct);
+                var check = CourseRules.Check(card.Card.Kind, unitText, card.Keys, req.Forms ?? CourseView.AsInput(written));
+                if (!check.Ok) return Results.Json(new { error = "invalid_forms", errors = check.Errors }, statusCode: 422);
+                if (req.Forms is not null && !CourseRules.Same(check.Forms, written.ToDictionary(f => f.Key, f => f.Text)))
+                {
+                    correctedForms = check.Forms;
+                    corrected = check.Summary;
+                }
             }
+            else
+            {
+                var kind = card?.Card.Kind ?? (slug == CourseProject.Slug ? await CourseView.KindOfUnitAsync(db, proposal.UnitId, ct) : null);
+                if (!string.IsNullOrWhiteSpace(req.Text))
+                {
+                    var check = CourseView.CheckText(slug, kind, proposal.IsVariant, unitText, req.Text);
+                    if (!check.Ok) return Results.Json(new { error = "invalid_text", errors = check.Errors }, statusCode: 422);
+                    corrected = check.Normalized;
+                    if (corrected == proposal.Text) corrected = null;       // «correzione» uguale all'originale: è un'approvazione semplice
+                }
 
-            if (corrected is null && string.IsNullOrWhiteSpace(req.Text)
-                && !TextRules.For(slug, proposal!.IsVariant, unitText, proposal.Text).Ok)
-                return Results.Json(new { error = "invalid_text" }, statusCode: 422);
+                if (corrected is null && string.IsNullOrWhiteSpace(req.Text)
+                    && !CourseView.CheckText(slug, kind, proposal.IsVariant, unitText, proposal.Text).Ok)
+                    return Results.Json(new { error = "invalid_text" }, statusCode: 422);
+            }
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             // Una sola decisione alla volta per frase: due approvazioni insieme vanno in fila.
@@ -220,6 +251,7 @@ public static partial class ReviewEndpoints
                 };
                 db.Proposals.Add(approved);
                 if (detail is not null) db.Sayings.Add(detail.For(approved.Id));
+                if (correctedForms is not null) db.ProposalForms.AddRange(correctedForms.Select(f => new ProposalForm { ProposalId = approved.Id, Key = f.Key, Text = f.Value }));
                 await db.SaveChangesAsync(ct);
             }
 
@@ -244,6 +276,7 @@ public static partial class ReviewEndpoints
             if (fresh.AuthorId == user.Id)       // unico curatore della lingua: permesso, ma segnato
                 db.Record(now, user.Id, StaffActionKinds.SelfDecision, language: fresh.LanguageCode, proposal: approved.Id, detail: approved.Text);
             await db.SaveChangesAsync(ct);
+            await CourseChoices.PruneAsync(db, ct);
             await tx.CommitAsync(ct);
             return Results.Ok(new { approvedId = approved.Id, corrected = corrected is not null });
         });
@@ -349,10 +382,15 @@ public static partial class ReviewEndpoints
                          && e.At >= decidedAt && e.Reason!.StartsWith(JoinedPrefix)).ToListAsync(ct))
                 (await db.Proposals.SingleAsync(x => x.Id == e.ProposalId, ct)).UnitId = Guid.Parse(e.Reason![JoinedPrefix.Length..]);
             await db.SaveChangesAsync(ct);
+            // Una forma che non è più approvata non è più la forma del corso.
+            await CourseChoices.PruneAsync(db, ct);
             await tx.CommitAsync(ct);
             return Results.NoContent();
         });
     }
+
+    /// <summary>Gli errori e gli avvisi di una scheda compilata, nella forma del controllo di un testo.</summary>
+    private static TextCheck Flatten(CourseFormsCheck c) => new(c.Summary, CourseView.Flat(c.Errors).ToList(), CourseView.Flat(c.Warnings).ToList());
 
     private static IQueryable<Proposal> SameForm(LimbasDb db, Guid unitId, string language, string text, string? place, Guid except)
     {

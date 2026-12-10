@@ -16,7 +16,8 @@ public class CatalogBuilder(LimbasDb db)
     {
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
         var lang = await db.Languages.AsNoTracking().SingleOrDefaultAsync(l => l.Code == language, ct);
-        if (project is null || lang is null || !lang.ListedIn(project)) return null;
+        // Il corso non è un catalogo: le sue schede si leggono solo da /v1/course.
+        if (project is null || lang is null || !lang.ListedIn(project) || project.Slug == CourseProject.Slug) return null;
 
         var approved = await (
             from p in db.Proposals
