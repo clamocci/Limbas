@@ -6,7 +6,7 @@
 
 ## Sulla VM di Macondo (temporanea)
 
-Come è fatto: Coolify costruisce e avvia cinque contenitori da `deploy/docker-compose.coolify.yml` (database, API, sito, **gate** e **proxy**).
+Come è fatto: Coolify scarica da GHCR (le costruisce e le carica `scripts/release-develop.sh` dal tuo Mac) e avvia cinque contenitori da `deploy/docker-compose.coolify.yml` (database, API, sito, **gate** e **proxy**).
 Il certificato lo fa Traefik di Coolify; Caddy (il `proxy`) ascolta solo in HTTP dentro la rete e non pubblica porte. **Tutto il sito sta dietro
 una pagina «Entra»** (nome utente e password, il servizio `gate`) riservata alle persone che scegli tu: non è l'account di Limbas, quello
 resta il link via email. Solo tre cose sono aperte senza accesso: `PUT /api/v1/projects/<progetto>/source` (ha il suo token),
@@ -28,7 +28,7 @@ compare nell'indirizzo della risorsa in Coolify; usarlo nel `grep` (`grep '^api-
 ### 0. Controlli prima di cominciare ([VM], solo lettura)
 
 ```bash
-free -h                      # RAM libera: almeno 3 GB liberi durante la costruzione (dotnet + node), poi ne servono ~1,8 GB
+free -h                      # RAM libera: ne servono ~1,8 GB per Limbas (la costruzione delle immagini non avviene sulla VM)
 df -h /                      # disco: almeno 10 GB liberi
 docker ps --format '{{.Names}}' | wc -l
 docker network ls
@@ -36,7 +36,7 @@ docker network inspect coolify --format '{{range .IPAM.Config}}{{.Subnet}}{{end}
 docker network ls -q | xargs docker network inspect --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}' | tr ' ' '\n' | sort -u
 ```
 Si vede: la sottorete di `coolify` e l'elenco di quelle usate. La sottorete di Limbas (`LIMBAS_SUBNET`, proposta `10.213.80.0/24`) **non deve comparire in quell'elenco**:
-se compare, sceglierne un'altra (`10.213.81.0/24`, …). Se la RAM libera è sotto 3 GB, rimandare la costruzione a un'ora tranquilla.
+se compare, sceglierne un'altra (`10.213.81.0/24`, …). Se la RAM libera è sotto 2 GB, non cominciare.
 
 ### 1. DNS ([Aruba], già fatto)
 
