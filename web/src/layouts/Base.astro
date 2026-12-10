@@ -14,11 +14,14 @@ const navItems = [
   { key: 'frasi', href: '/frasi/', label: 'Frasi e proverbi' },
   { key: 'atlante', href: '/atlante/', label: 'Atlante' },
 ];
+// Icone fisse del sito (mai dati dell'utente): tracciati dentro un svg 24×24.
+const icona = (d: string, n: number) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const contribuisci = [
-  { href: '/parole/', label: 'Traduci le parole', desc: 'Una parola alla volta, nella tua lingua.' },
-  { href: '/traduci/', label: 'Traduci Macondo', desc: "Le frasi di un'app, una alla volta, anche dal telefono." },
-  { href: '/frasi/aggiungi/', label: 'Aggiungi un proverbio', desc: 'O un modo di dire del tuo paese, con la voce di chi lo dice.' },
+  { href: '/parole/', label: 'Traduci le parole', desc: 'Una parola alla volta, nella tua lingua.', d: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>' },
+  { href: '/traduci/', label: 'Traduci Macondo', desc: "Le frasi di un'app, una alla volta, anche dal telefono.", d: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9.5 8h5M9.5 11.5h3"/><path d="M11 18.5h2"/>' },
+  { href: '/frasi/aggiungi/', label: 'Aggiungi un proverbio', desc: 'O un modo di dire del tuo paese, con la voce di chi lo dice.', d: '<path d="M21 14a2 2 0 0 1-2 2H8l-5 4.5V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8.5 11.5c1.2-.6 1.7-1.6 1.7-3.5H8v2h2M14 11.5c1.2-.6 1.7-1.6 1.7-3.5h-2.2v2h2"/>' },
 ];
+const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
 ---
 <!doctype html>
 <html lang="it">
@@ -81,18 +84,22 @@ const contribuisci = [
     .nav-btn.attiva { color:#1C1A17; border-bottom-color:#A9522C; }
     .nav-btn svg { color:#9A9184; transition:transform .15s; }
     .contrib.aperto .nav-btn svg { transform:rotate(180deg); }
-    .menu-contrib { position:absolute; right:-14px; top:calc(100% + 14px); width:330px; background:#FCFAF5; border:1px solid #DFD8CD; border-radius:8px; box-shadow:0 10px 30px rgba(28,26,23,.10); padding:6px 0; z-index:30; }
+    .menu-contrib { position:absolute; right:-14px; top:calc(100% + 14px); width:360px; background:#FCFAF5; border:1px solid #DFD8CD; border-radius:8px; box-shadow:0 10px 30px rgba(28,26,23,.10); padding:0; z-index:30; }
     .menu-contrib::before { content:''; position:absolute; left:0; right:0; top:-16px; height:16px; }
-    .menu-contrib [role=menuitem] { display:block; padding:10px 16px; color:#1C1A17; border-bottom:0; }
+    .menu-contrib [role=menuitem] { display:flex; align-items:flex-start; gap:16px; padding:15px 18px; color:#1C1A17; border-bottom:0; white-space:normal; }
+    .menu-contrib [role=menuitem]:first-child { border-radius:7px 7px 0 0; }
     .menu-contrib [role=menuitem]:hover, .menu-contrib [role=menuitem]:focus { background:#EFEAE1; outline:none; color:#1C1A17; }
     .menu-contrib [role=menuitem]:focus-visible { box-shadow:inset 3px 0 0 #A9522C; }
+    .menu-contrib .mc-ic { flex:none; display:inline-flex; color:#A9522C; margin-top:1px; }
+    .menu-contrib .mc-tx { flex:1; min-width:0; }
     .menu-contrib b { display:block; font-weight:600; font-size:14.5px; }
-    .menu-contrib small { display:block; font-size:12.5px; color:#6B655C; margin-top:2px; line-height:1.4; }
-    .menu-contrib .mu-linea { border-top:1px solid #E4DED4; margin:6px 0; }
-    .menu-contrib a.tutti { font-size:13.5px; color:#A9522C; }
+    .menu-contrib small { display:block; font-size:12.5px; color:#6B655C; margin-top:2px; line-height:1.4; text-wrap:balance; }
+    .menu-contrib hr { border:0; border-top:1px solid #E4DED4; margin:0; }
+    .menu-contrib a.tutti { align-items:center; justify-content:space-between; min-height:46px; padding:0 18px; font-size:13.5px; font-weight:600; color:#A9522C; border-radius:0 0 7px 7px; }
     /* Il pannello del telefono: le tre voci e, sotto l'etichetta «Contribuisci», le azioni */
     #menu-pannello .mp-et { font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#9A9184; padding:18px 0 6px; border-bottom:1px solid #E4DED4; }
-    #menu-pannello a.mp-sub { padding-left:14px; }
+    #menu-pannello a.mp-sub { display:flex; align-items:center; gap:14px; padding-left:14px; }
+    #menu-pannello .mc-ic { display:inline-flex; color:#A9522C; flex:none; }
     /* Il bottone dell'utente e il suo menu (si apre al passaggio del mouse, al clic e da tastiera) */
     .utente-menu { position:relative; display:flex; align-items:center; }
     button.utente { font:inherit; font-size:13.5px; background:none; border:none; border-left:1px solid #DFD8CD; cursor:pointer; color:#1C1A17; padding-right:0; }
@@ -162,9 +169,8 @@ const contribuisci = [
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
           </button>
           <div id="contrib-menu" class="menu-contrib" role="menu" aria-label="Contribuisci" hidden>
-            {contribuisci.map((c) => <a role="menuitem" tabindex="-1" href={c.href}><b>{c.label}</b><small>{c.desc}</small></a>)}
-            <div class="mu-linea" role="separator"></div>
-            <a role="menuitem" class="tutti" tabindex="-1" href="/contribuisci/">Tutti i modi di contribuire</a>
+            {contribuisci.map((c) => <><a role="menuitem" tabindex="-1" href={c.href}><span class="mc-ic" set:html={icona(c.d, 21)}></span><span class="mc-tx"><b>{c.label}</b><small>{c.desc}</small></span></a><hr role="separator" /></>)}
+            <a role="menuitem" class="tutti" tabindex="-1" href="/contribuisci/">Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
           </div>
         </span>
         </span>
@@ -194,7 +200,7 @@ const contribuisci = [
         <div id="pannello-voci">
           {navItems.map((item) => <a href={item.href}>{item.label}</a>)}
           <div class="mp-et">Contribuisci</div>
-          {contribuisci.map((c) => <a class="mp-sub" href={c.href}>{c.label}</a>)}
+          {contribuisci.map((c) => <a class="mp-sub" href={c.href}><span class="mc-ic" set:html={icona(c.d, 20)}></span>{c.label}</a>)}
         </div>
         <div id="mp-utente" class="mp-utente" hidden>
           <div class="mp-chi"><span id="mp-tondo" class="utente-tondo"></span><span><b id="mp-nome"></b><small id="mp-email"></small></span></div>
