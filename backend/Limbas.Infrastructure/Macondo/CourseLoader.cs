@@ -64,7 +64,7 @@ public class CourseLoader(LimbasDb db)
             category = category.Trim();
             var found = archiveUnits.FirstOrDefault(u => u.Text == text && u.Context == category);
             if (found is not null) { found.Active = true; return found; }
-            // Fuori dall'elenco delle 3000: si aggiunge in fondo (priorità 0), con la sezione che le spetta.
+            // Fuori dall'elenco dei lemmi: si aggiunge in fondo (priorità 0, fuori dal nucleo), con la sezione che le spetta.
             found = new Unit { Id = Guid.NewGuid(), ProjectId = archive.Id, Text = text, Context = category, Section = WordLoader.SectionOf(category), Priority = 0, Active = true };
             db.Units.Add(found);
             archiveUnits.Add(found);

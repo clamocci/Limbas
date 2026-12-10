@@ -51,7 +51,7 @@ public partial class VariantiApiTests : IDisposable
         db.Curators.ExecuteDelete();
     }
 
-    public void Dispose() => _factory.Dispose();
+    public void Dispose() { _factory.Dispose(); SpegniLeNuove(); }
 
     // ---- aiuti ----------------------------------------------------------------------------
 
@@ -360,10 +360,10 @@ public partial class VariantiApiTests : IDisposable
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
         {
-            var f = Path.Combine(d.FullName, "data", "archivio", "lemmi-3000.tsv");
+            var f = Path.Combine(d.FullName, "data", "archivio", "lemmi-10000.tsv");
             if (File.Exists(f)) return f;
         }
-        throw new FileNotFoundException("lemmi-3000.tsv");
+        throw new FileNotFoundException("lemmi-10000.tsv");
     }
 
     [Fact]
@@ -400,7 +400,7 @@ public partial class VariantiApiTests : IDisposable
     {
         var file = Tsv();
         var righe = File.ReadAllLines(file).Skip(1).Count(l => !string.IsNullOrWhiteSpace(l));
-        Assert.Equal(3000, righe);
+        Assert.Equal(10000, righe);
 
         async Task<Limbas.Contracts.SourceResult> Run()
         {
@@ -417,20 +417,38 @@ public partial class VariantiApiTests : IDisposable
         Assert.Equal(0, seconda.Added + seconda.Reactivated + seconda.Deactivated);
         Assert.Equal(righe, seconda.Unchanged);
 
-        // la prima parola ha la priorità più alta, l'ultima la più bassa; sezioni plurali; nessuna chiave
+        // il nucleo sono le prime 3000 righe; la prima parola ha la priorità più alta; sezioni plurali; nessuna chiave
         var prime = unita.OrderByDescending(u => u.Priority).First();
+        var core = File.ReadAllLines(file).Skip(1).Take(WordLoader.CoreCount).Select(l => l.Split('\t')).Select(r => (r[1], r[2])).ToHashSet();
+        Assert.Equal(WordLoader.CoreCount, unita.Count(u => u.Core));
+        Assert.All(unita, u => Assert.Equal(core.Contains((u.Text, u.Context)), u.Core));
         Assert.Equal("essere", prime.Text);
         Assert.Equal("verbo", prime.Context);
         Assert.Equal("Verbi", prime.Section);
         var volgari = File.ReadAllLines(file).Skip(1).Select(l => l.Split('\t')).Where(r => r.Length > 4 && r[4] == "volgare").Select(r => r[1]).ToHashSet();
         Assert.NotEmpty(volgari);
-        Assert.True(unita.Where(u => volgari.Contains(u.Text)).Max(u => u.Priority) < unita.Where(u => !volgari.Contains(u.Text)).Min(u => u.Priority));   // le volgari in fondo
-        Assert.Equal(righe, unita.Max(u => u.Priority));
+        // tutto il nucleo prima delle altre; dentro ciascun gruppo le volgari in fondo
+        Assert.True(unita.Where(u => u.Core).Min(u => u.Priority) > unita.Where(u => !u.Core).Max(u => u.Priority));
+        foreach (var gruppo in new[] { true, false })
+        {
+            var qui = unita.Where(u => u.Core == gruppo).ToList();
+            Assert.True(qui.Where(u => volgari.Contains(u.Text)).Max(u => u.Priority) < qui.Where(u => !volgari.Contains(u.Text)).Min(u => u.Priority));
+        }
+        Assert.Equal(unita.Max(u => u.Priority), prime.Priority);
         Assert.Null(prime.Note);
         Assert.Equal(0, await check.UnitKeys.CountAsync(k => k.ProjectId == prime.ProjectId));
         Assert.All(unita.Where(u => u.Context.StartsWith("nome")), u => Assert.Equal("Nomi", u.Section));
         Assert.Contains(unita, u => u.Section == "Aggettivi");
         Assert.DoesNotContain(unita, u => string.IsNullOrEmpty(u.Section));
+        await SvuotaArchivio();
+    }
+
+    /// <summary>Il database è condiviso: le diecimila parole non restano attive per gli altri test, che caricano pochi file e fermerebbero il caricamento (too_many_removed).</summary>
+    internal async Task SvuotaArchivio()
+    {
+        await using var db = _pg.NewDb();
+        await db.Units.Where(u => u.ProjectId == new Guid("00000000-0000-0000-0000-00000000a002") && u.Active)
+            .ExecuteUpdateAsync(x => x.SetProperty(u => u.Active, false).SetProperty(u => u.Core, false));
     }
 
     [Fact]

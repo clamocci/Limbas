@@ -27,15 +27,21 @@ public static class TranslateEndpoints
             // Le schede del corso hanno la loro strada (/v1/course): di qui non si sfogliano.
             if (project is null || project.Slug == PhraseProjects.Sayings || project.Slug == CourseProject.Slug) return Results.NotFound(new { error = "not_found" });
 
-            // Le parole che il corso ha aggiunto all'archivio (priorità 0: la lista delle 3000 ha rango diverso da zero, anche negativo per le parole sconsigliate) non contano né a numeratore né a denominatore.
+            // Nell'archivio «N di 3000» e le barre per categoria contano solo il nucleo (Unit.Core): le altre parole dell'elenco e quelle
+            // che il corso ha aggiunto non entrano né al numeratore né al denominatore. `inArchive` conta invece tutte le parole con una forma approvata.
             var archive = project.Slug == "archivio";
-            var units = await db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active && (!archive || u.Priority != 0))
+            var units = await db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active && (!archive || u.Core))
                 .Select(u => new { u.Id, u.Section }).ToListAsync(ct);
             var languages = (await db.Languages.AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct)).Where(l => l.ListedIn(project)).ToList();
             var proposals = await db.Proposals.AsNoTracking()
-                .Where(p => db.Units.Any(u => u.Id == p.UnitId && u.ProjectId == project.Id && u.Active && (!archive || u.Priority != 0))
+                .Where(p => db.Units.Any(u => u.Id == p.UnitId && u.ProjectId == project.Id && u.Active && (!archive || u.Core))
                             && (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Pending))
                 .Select(p => new { p.UnitId, p.LanguageCode, p.Status }).ToListAsync(ct);
+            // Tutte le parole dell'archivio (nucleo o no, del corso comprese) con almeno una forma approvata, per lingua.
+            var inArchive = !archive ? [] : (await db.Proposals.AsNoTracking()
+                .Where(p => p.Status == ProposalStatus.Approved && db.Units.Any(u => u.Id == p.UnitId && u.ProjectId == project.Id && u.Active))
+                .Select(p => new { p.UnitId, p.LanguageCode }).Distinct().ToListAsync(ct))
+                .GroupBy(p => p.LanguageCode).ToDictionary(g => g.Key, g => g.Count());
 
             var defined = await db.ProjectSections.AsNoTracking().Where(x => x.ProjectId == project.Id && x.Active).ToListAsync(ct);
             var result = new List<object>();
@@ -50,6 +56,7 @@ public static class TranslateEndpoints
                 {
                     code = l.Code, name = l.Name, open = l.OpenIn(project),
                     total = units.Count, approved = approved.Count, pending = pending.Except(approved).Count(),
+                    inArchive = archive ? inArchive.GetValueOrDefault(l.Code) : approved.Count,
                     sections,
                     contributors = l.OpenIn(project) ? await catalog.ContributorsAsync(project.Id, l.Code, ct) : [],
                     people = l.OpenIn(project) ? (await catalog.ContributorPeopleAsync(project.Id, l.Code, ct)).Select(p => new { name = p.Name, avatar = p.Avatar }).ToList() : [],
@@ -91,7 +98,8 @@ public static class TranslateEndpoints
                 return Results.NotFound(new { error = "section_not_found" });
 
             var remaining = await notSkipped.CountAsync(ct);
-            var unit = await notSkipped.OrderByDescending(u => u.Priority).ThenBy(u => u.Text).FirstOrDefaultAsync(ct);
+            // Prima tutto il nucleo (Unit.Core), poi le altre; dentro ciascun gruppo, per priorità.
+            var unit = await notSkipped.OrderByDescending(u => u.Core).ThenByDescending(u => u.Priority).ThenBy(u => u.Text).FirstOrDefaultAsync(ct);
             var skippedOnly = false;
             if (unit is null)       // finite le altre, si ripropongono le saltate
             {
@@ -99,7 +107,7 @@ public static class TranslateEndpoints
                 unit = await (from u in candidates
                               join s in db.Skips on u.Id equals s.UnitId
                               where s.LanguageCode == language && s.UserId == user.Id
-                              orderby s.SkippedAt, u.Priority descending
+                              orderby s.SkippedAt, u.Core descending, u.Priority descending
                               select u).FirstOrDefaultAsync(ct);
                 skippedOnly = unit is not null;
             }

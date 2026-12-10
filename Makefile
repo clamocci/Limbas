@@ -62,9 +62,9 @@ script: ## Genera lo script SQL delle migrazioni per gli altri ambienti
 token: ## Crea il token di caricamento di Macondo (si vede una volta sola)
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll project-token macondo | grep '^lmb_'
 
-parole: ## Carica i lemmi dell'archivio nel database locale (FILE=data/archivio/lemmi-3000.tsv); ricaricabile
-	@test -f "$(or $(FILE),data/archivio/lemmi-3000.tsv)" || { echo "File non trovato."; exit 1; }
-	@docker cp "$(or $(FILE),data/archivio/lemmi-3000.tsv)" limbas-api:/tmp/parole.tsv
+parole: ## Carica i lemmi dell'archivio nel database locale (FILE=data/archivio/lemmi-10000.tsv); ricaricabile
+	@test -f "$(or $(FILE),data/archivio/lemmi-10000.tsv)" || { echo "File non trovato."; exit 1; }
+	@docker cp "$(or $(FILE),data/archivio/lemmi-10000.tsv)" limbas-api:/tmp/parole.tsv
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-words /tmp/parole.tsv
 
 forme: ## Carica le forme in sassarese dallo standard ortografico (proprietà riservata: solo in locale); ricaricabile

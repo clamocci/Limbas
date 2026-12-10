@@ -24,6 +24,6 @@ for v in verbi:
     if fuori: errori.append(f"esempio {v['verbo']} {v['persona']}: {sorted(fuori)}")
 campi = sum(max(1, len(p['forme_da_chiedere'].split(' / '))) for p in parole)
 print(f'{len(parole)} parole ({campi} campi), {len({v["verbo"] for v in verbi})} verbi ({len(verbi)} campi), {len(frasi)} frasi: {campi + len(verbi) + len(frasi)} risposte per lingua')
-lemmi = {r['lemma'] for r in csv.DictReader((Q / '../../archivio/lemmi-3000.tsv').open(encoding='utf-8'), delimiter='\t', quoting=csv.QUOTE_NONE)}
+lemmi = [r['lemma'] for r in csv.DictReader((Q / '../../archivio/lemmi-10000.tsv').open(encoding='utf-8'), delimiter='\t', quoting=csv.QUOTE_NONE)][:3000]   # il nucleo
 print('non sono nelle 3000:', [p['parola'] for p in parole if p['parola'] not in lemmi] or 'nessuna')
 print('\n'.join(errori) or 'tutto a posto'); raise SystemExit(bool(errori))

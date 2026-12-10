@@ -112,7 +112,7 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
   token del punto 7. **Mai senza `FILE`**: il predefinito è `data/demo/macondo-source.json`, che sono frasi di prova.
 - **Elenco delle parole** (facoltativo, quando è chiarita la licenza di Morph-it!):
   ```bash
-  docker cp data/archivio/lemmi-3000.tsv limbas-api:/tmp/parole.tsv
+  docker cp data/archivio/lemmi-10000.tsv limbas-api:/tmp/parole.tsv
   docker compose -f deploy/docker-compose.prod.yml exec -T api dotnet Limbas.Api.dll load-words /tmp/parole.tsv
   ```
 - **Forme Wikimedia** (facoltative, dopo l'elenco delle parole; CC BY-SA 4.0; solo Incubator, liste Swadesh e Wikizionario

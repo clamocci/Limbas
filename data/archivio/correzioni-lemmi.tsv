@@ -1,0 +1,267 @@
+# Correzioni a mano dell'elenco dei lemmi (le legge costruisci-lemmi.py). Ogni riga dice perché.
+# azione: escludi (toglie il lemma, anche dalle prime 3000) | tieni (resta nonostante le regole automatiche) | aggiungi (parola italiana che Morph-it! non ha)
+# categoria: quella dell'elenco, oppure * per tutte. forme: per `aggiungi`, le forme del corpus da sommare (separate da spazio), «-» se nessuna.
+azione	lemma	categoria	forme	motivo
+escludi	vistare	verbo	-	«visto» è il participio di vedere, che Morph-it! non elenca: nasceva da lì un verbo raro
+escludi	volgere	verbo	-	nato da «volta» (nome) e «volto»: la frequenza è di altre parole
+escludi	figliare	verbo	-	nato da «figlia» e «figli»: la frequenza è dei nomi
+escludi	librare	verbo	-	nato da «libri» e «libro»: la frequenza è del nome
+escludi	amicare	verbo	-	verbo che non esiste, nato da «amico» e «amica»
+escludi	numerare	verbo	-	nato da «numero» e «numeri»: la frequenza è del nome
+escludi	capere	verbo	-	verbo che non esiste (da «capo», «capi»)
+escludi	lucere	verbo	-	verbo letterario nato da «luce» e «luci»
+escludi	piare	verbo	-	nato da «piano» e «pino»
+escludi	solere	verbo	-	nato da «sola», «solito», «soglia»
+escludi	solare	verbo	-	«solare» come verbo non c'è: nasce da «sola», «solo», «soli»
+escludi	orare	verbo	-	verbo raro nato da «oro» e «ora»
+escludi	oliare	verbo	-	nato da «olio» e «oli»
+escludi	tonare	verbo	-	nato da «tono» e «toni»
+escludi	uccellare	verbo	-	nato da «uccello» e «uccelli»
+escludi	argentare	verbo	-	nato da «argento»
+escludi	musicare	verbo	-	nato da «musica»
+escludi	collare	verbo	-	nato da «collo» e «colla»
+escludi	impronto	aggettivo	-	aggettivo che non esiste: nato da «impronta» e «impronte»
+escludi	secondare	verbo	-	nato da «secondo», «secondi», «seconda»
+tieni	poker	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	cocktail	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	jeans	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	jet	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	web	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	bowling	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	hobby	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	jazz	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	software	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	yogurt	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	box	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	bikini	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	relax	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	derby	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	rugby	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	kimono	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	kayak	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	nylon	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	kiwi	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	supermarket	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	pub	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	festival	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	tennis	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	alcool	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	blog	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	gin	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	dossier	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	musical	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	bonus	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	monitor	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	poster	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	container	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	scanner	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	design	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	quiz	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	tram	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	tutor	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	gel	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	forum	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	ananas	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	scooter	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	gol	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	goal	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	match	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	bouquet	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	cabaret	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	valzer	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	clan	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	budget	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	curriculum	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	toast	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	spot	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	buffet	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	hangar	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	timer	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	status	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	rap	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	blues	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	flash	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	post	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	campus	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	mail	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	shopping	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	server	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	sponsor	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	master	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	camper	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	wurstel	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	bungalow	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	hacker	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	marketing	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	fax	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	snob	*	-	prestito entrato nell'italiano e nei dizionari
+tieni	rossetto	*	-	parola a sé, non un semplice alterato
+tieni	libretto	*	-	parola a sé, non un semplice alterato
+tieni	padrino	*	-	parola a sé, non un semplice alterato
+tieni	madrina	*	-	parola a sé, non un semplice alterato
+tieni	navetta	*	-	parola a sé, non un semplice alterato
+tieni	centralino	*	-	parola a sé, non un semplice alterato
+tieni	casella	*	-	parola a sé, non un semplice alterato
+tieni	cortina	*	-	parola a sé, non un semplice alterato
+tieni	modella	*	-	parola a sé, non un semplice alterato
+tieni	pastello	*	-	parola a sé, non un semplice alterato
+tieni	fornello	*	-	parola a sé, non un semplice alterato
+tieni	quartetto	*	-	parola a sé, non un semplice alterato
+tieni	cornetta	*	-	parola a sé, non un semplice alterato
+tieni	lametta	*	-	parola a sé, non un semplice alterato
+tieni	stampella	*	-	parola a sé, non un semplice alterato
+tieni	scaletta	*	-	parola a sé, non un semplice alterato
+tieni	cartuccia	*	-	parola a sé, non un semplice alterato
+tieni	carretto	*	-	parola a sé, non un semplice alterato
+tieni	villetta	*	-	parola a sé, non un semplice alterato
+tieni	cartina	*	-	parola a sé, non un semplice alterato
+tieni	granello	*	-	parola a sé, non un semplice alterato
+tieni	folletto	*	-	parola a sé, non un semplice alterato
+tieni	mazzetta	*	-	parola a sé, non un semplice alterato
+tieni	cuscinetto	*	-	parola a sé, non un semplice alterato
+tieni	tavoletta	*	-	parola a sé, non un semplice alterato
+tieni	mascherina	*	-	parola a sé, non un semplice alterato
+tieni	lattina	*	-	parola a sé, non un semplice alterato
+tieni	cartellino	*	-	parola a sé, non un semplice alterato
+tieni	motorino	*	-	parola a sé, non un semplice alterato
+tieni	tappetino	*	-	parola a sé, non un semplice alterato
+tieni	secondino	*	-	parola a sé, non un semplice alterato
+tieni	mercatino	*	-	parola a sé, non un semplice alterato
+aggiungi	zero	aggettivo	zero zeri	numero cardinale, frequenza dalla forma
+aggiungi	sei	pronome	sette	numero; «sei» è anche una forma di essere, frequenza stimata come quella di «sette»
+aggiungi	sette	pronome	sette	numero: la ripartizione automatica lo attribuiva a «setta»
+aggiungi	undici	pronome	undici	numero
+aggiungi	dodici	pronome	dodici	numero
+aggiungi	tredici	pronome	tredici	numero
+aggiungi	quattordici	pronome	quattordici	numero
+aggiungi	quindici	pronome	quindici	numero
+aggiungi	sedici	pronome	sedici	numero
+aggiungi	diciassette	pronome	diciassette	numero
+aggiungi	diciotto	pronome	diciotto diciott'	numero
+aggiungi	diciannove	pronome	diciannove	numero
+aggiungi	venti	pronome	venti	numero; la ripartizione lo attribuiva a «vento»
+aggiungi	trenta	pronome	trenta trent'	numero
+aggiungi	quaranta	pronome	quaranta quarant'	numero
+aggiungi	cinquanta	pronome	cinquanta cinquant'	numero
+aggiungi	sessanta	pronome	sessanta sessant'	numero
+aggiungi	settanta	pronome	settanta settant'	numero
+aggiungi	ottanta	pronome	ottanta ottant'	numero
+aggiungi	novanta	pronome	novanta	numero
+aggiungi	uno	pronome	uno	numero e articolo indeterminativo: la lezione 1 del corso lo chiede come pronome (al posto del nome «uno»)
+aggiungi	arancione	aggettivo	arancione arancioni	colore
+aggiungi	azzurro	aggettivo	azzurro azzurri azzurra	colore
+aggiungi	rosa	aggettivo	rosa	colore (frequenza dalla forma, che è anche il fiore)
+aggiungi	rosa	nome f	rose	il fiore
+aggiungi	sopracciglio	nome m	sopracciglio sopracciglia	parte del corpo
+aggiungi	collo	nome m	collo colli	parte del corpo
+aggiungi	mento	nome m	mento	parte del corpo (la ripartizione lo attribuiva a «mente»)
+aggiungi	anca	nome f	anca	parte del corpo; Morph-it! non l'ha
+aggiungi	genero	nome m	genero	parente (la ripartizione lo attribuiva a «generare»)
+aggiungi	genitore	nome m	genitori genitore	parente; Morph-it! non l'ha
+aggiungi	neonato	nome m	neonato neonati	persona
+aggiungi	capra	nome f	capra capre	animale domestico; Morph-it! non ha «capra» né «capre»
+aggiungi	capretto	nome m	-	animale domestico
+aggiungi	gallo	nome m	gallo galli	animale domestico (la ripartizione lo attribuiva ad altro)
+aggiungi	riso	nome m	riso	cibo
+aggiungi	latte	nome m	latte	cibo (la ripartizione lo attribuiva a «latta»)
+aggiungi	olio	nome m	olio oli	cibo
+aggiungi	sale	nome m	sale	cibo (la ripartizione lo attribuiva a «salire»)
+aggiungi	aglio	nome m	aglio	cibo; Morph-it! non l'ha
+aggiungi	frutta	nome f	frutta	cibo
+aggiungi	torta	nome f	torta torte	cibo
+aggiungi	gelato	nome m	gelato gelati	cibo
+aggiungi	noce	nome f	noce noci	cibo; Morph-it! non l'ha
+aggiungi	mandorla	nome f	mandorla mandorle	cibo; Morph-it! non l'ha
+aggiungi	cece	nome m	ceci	cibo; Morph-it! non l'ha
+aggiungi	pisello	nome m	pisello piselli	cibo; Morph-it! non l'ha
+aggiungi	spinaci	nome m	spinaci	cibo, solo plurale; Morph-it! non l'ha
+aggiungi	zucchina	nome f	zucchina zucchine	cibo; Morph-it! non l'ha
+aggiungi	fungo	nome m	fungo funghi	cibo; Morph-it! non l'ha
+aggiungi	aceto	nome m	aceto	cibo; Morph-it! non l'ha
+aggiungi	oliva	nome f	oliva olive	cibo; Morph-it! non l'ha
+aggiungi	ricotta	nome f	ricotta	formaggio
+aggiungi	pecorino	nome m	-	formaggio
+aggiungi	bottarga	nome f	-	cibo sardo; Morph-it! non l'ha
+aggiungi	martello	nome m	martello martelli	attrezzo
+aggiungi	chiodo	nome m	chiodo chiodi	attrezzo
+aggiungi	pialla	nome f	-	attrezzo; Morph-it! non l'ha
+aggiungi	trapano	nome m	trapano	attrezzo
+aggiungi	vanga	nome f	vanga	attrezzo; Morph-it! non l'ha
+aggiungi	rastrello	nome m	rastrello	attrezzo
+aggiungi	forbici	nome f	forbici	attrezzo, solo plurale; Morph-it! non l'ha
+aggiungi	lima	nome f	lima	attrezzo; Morph-it! non l'ha
+aggiungi	filo	nome m	filo fili	attrezzo e cucito
+aggiungi	zappa	nome f	zappa	attrezzo
+aggiungi	porta	nome f	porta porte	casa (la ripartizione lo attribuiva a «portare»; la frequenza dalle forme include il verbo)
+aggiungi	letto	nome m	letto letti	casa (la ripartizione lo attribuiva a «leggere»; la frequenza dalle forme include il participio)
+aggiungi	bagno	nome m	bagno bagni	casa
+aggiungi	muro	nome m	muro muri	casa
+aggiungi	cancello	nome m	cancello cancelli	casa
+aggiungi	soffitto	nome m	soffitto soffitti	casa
+aggiungi	coperta	nome f	coperta coperte	casa
+aggiungi	pantalone	nome m	pantaloni	vestito, quasi sempre al plurale; Morph-it! non l'ha
+aggiungi	vestito	nome m	vestito vestiti	vestito
+aggiungi	nuvola	nome f	nuvola nuvole	tempo
+aggiungi	temporale	nome m	temporale temporali	tempo
+aggiungi	mirto	nome m	-	pianta e liquore sardo
+aggiungi	mietere	verbo	-	lavoro dei campi
+aggiungi	mietitura	nome f	mietitura	lavoro dei campi; Morph-it! non l'ha
+aggiungi	sughero	nome m	sughero	prodotto sardo
+aggiungi	zappare	verbo	-	lavoro dei campi
+aggiungi	vendemmia	nome f	-	lavoro dei campi
+aggiungi	lievito	nome m	lievito	cucina
+aggiungi	gregge	nome m	gregge greggi	pastorizia
+aggiungi	ovile	nome m	ovile	pastorizia; Morph-it! non l'ha
+aggiungi	pascolo	nome m	pascolo pascoli	pastorizia
+aggiungi	uliveto	nome m	-	campagna
+aggiungi	frantoio	nome m	-	campagna
+aggiungi	mulino	nome m	mulino mulini	campagna
+aggiungi	semina	nome f	semina	lavoro dei campi
+aggiungi	raccolto	nome m	raccolto raccolti	lavoro dei campi
+aggiungi	potatura	nome f	-	lavoro dei campi
+aggiungi	castagno	nome m	-	albero
+aggiungi	ghianda	nome f	ghianda	campagna; Morph-it! non l'ha
+aggiungi	lentisco	nome m	-	arbusto sardo; Morph-it! non l'ha
+aggiungi	nuraghe	nome m	-	simbolo della Sardegna
+aggiungi	campo	nome m	campo campi	campagna
+aggiungi	orzo	nome m	orzo	cereale; Morph-it! non l'ha
+aggiungi	avena	nome f	avena	cereale; Morph-it! non l'ha
+aggiungi	ramo	nome m	ramo rami	albero
+aggiungi	frutto	nome m	frutto frutti	albero
+aggiungi	mosto	nome m	-	vino
+aggiungi	botte	nome f	botte botti	vino
+escludi	uno	nome m	-	il corso lo chiede come pronome (uno / una): resta quello, senza un secondo «uno» nome
+aggiungi	carciofo	nome m	carciofo carciofi	cibo sardo (era nell'elenco prima del taglio a 10000)
+escludi	blue	aggettivo	-	parola inglese (il colore è «blu»)
+escludi	maitre	nome m	-	parola francese
+escludi	toto	nome m	-	non è una parola: nasce da «totò» e dal «toto»-qualcosa
+escludi	satellitare	nome m	-	aggettivo usato come nome: la categoria è sbagliata
+escludi	stupidire	verbo	-	nato dall'aggettivo «stupida/stupidita»
+escludi	stacciare	verbo	-	nato da «stacci» (stai + ci)
+escludi	fiorellino	nome m	-	alterato di «fiore»
+escludi	successone	nome m	-	accrescitivo di «successo»
+escludi	omone	nome m	-	accrescitivo di «uomo»
+escludi	omaccione	nome m	-	accrescitivo di «uomo»
+escludi	famigliola	nome f	-	alterato di «famiglia»
+escludi	frecciatina	nome f	-	alterato di «frecciata»
+escludi	passeggiatina	nome f	-	alterato di «passeggiata»
+escludi	rue	nome f	-	parola francese
+escludi	mouse	nome m	-	parola inglese
+escludi	shuttle	nome m	-	parola inglese
+escludi	entourage	nome m	-	parola francese
+escludi	cliché	nome m	-	parola francese
+tieni	bue	*	-	parola italiana comune: finisce in «ue» ma non è straniera
+escludi	home	nome m	-	parola inglese
+escludi	inumare	verbo	-	nato da «inumano»
+escludi	libare	verbo	-	nato da «Libano»
+escludi	minatorio	aggettivo	-	nato da «minatori» (chi lavora in miniera)
+escludi	infero	nome m	-	nato da «inferi»
+escludi	maschione	nome m	-	accrescitivo di «maschio»
+escludi	faccione	nome m	-	accrescitivo di «faccia»
+escludi	sassolino	nome m	-	alterato di «sasso»
+escludi	perla	aggettivo	-	«perla» è un nome (l'aggettivo è «perlaceo»)
+escludi	vallare	verbo	-	nato da «vallo», che è un nome
+escludi	disparte	avverbio	-	esiste solo in «in disparte»
+escludi	ola	nome f	-	parola spagnola («ole» è l'esclamazione)
+escludi	capofitto	aggettivo	-	esiste solo in «a capofitto»
+escludi	mezzora	nome f	-	scrittura rara di «mezz'ora» (due parole)

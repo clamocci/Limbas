@@ -107,7 +107,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
     import { sigla } from '../lib/sigla';
 
     type Sezione = { name: string; displayName: string; description: string | null; total: number; approved: number; missing: number; upcoming: boolean; expected: number | null };
-    type Lang = { code: string; name: string; open: boolean; total: number; approved: number; pending: number;
+    type Lang = { code: string; name: string; open: boolean; total: number; approved: number; inArchive?: number; pending: number;
       sections: Sezione[]; contributors: string[];
       people?: { name: string; avatar: string | null }[] };
 
@@ -148,7 +148,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
     }
 
     function contoLingua(l: Lang) {
-      if (parole) return l.approved === 0 ? 'ancora nessuna parola' : l.approved === 1 ? '1 parola nell\'archivio' : `${l.approved} parole nell'archivio`;
+      if (parole) { const n = l.inArchive ?? l.approved; return n === 0 ? 'ancora nessuna parola' : n === 1 ? '1 parola nell\'archivio' : `${n} parole nell'archivio`; }
       return `${l.approved} ${cose} pronte su ${l.total}`;
     }
 

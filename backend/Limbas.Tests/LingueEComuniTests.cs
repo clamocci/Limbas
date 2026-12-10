@@ -142,10 +142,11 @@ public class LingueEComuniTests : IDisposable
     public void Ogni_significato_delle_parole_con_piu_categorie_ha_una_riga_di_esempio()
     {
         var radice = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(radice.FullName, "data", "archivio", "lemmi-3000.tsv"))) radice = radice.Parent!;
+        while (!File.Exists(Path.Combine(radice.FullName, "data", "archivio", "lemmi-10000.tsv"))) radice = radice.Parent!;
         string[][] Righe(string name) => File.ReadAllLines(Path.Combine(radice.FullName, "data", "archivio", name)).Skip(1).Select(l => l.Split('\t')).ToArray();
 
-        var attese = Righe("lemmi-3000.tsv").GroupBy(r => r[1]).Where(g => g.Count() > 1)
+        // Gli esempi sono per le parole del nucleo (le prime 3000 righe): fuori, la pagina della parola mostra solo il nome grammaticale.
+        var attese = Righe("lemmi-10000.tsv").Take(3000).GroupBy(r => r[1]).Where(g => g.Count() > 1)
             .SelectMany(g => g.Select(r => (r[1], r[2]))).ToList();
         var esempi = Righe("esempi-significati.tsv");
         Assert.Equal(attese.Order(), esempi.Select(r => (r[0], r[1])).Order());

@@ -12,7 +12,16 @@ Passi:
  3. trasforma ogni forma nel suo lemma. Una forma ambigua («porta»: nome, verbo portare…) si divide fra i
     candidati in proporzione a quanto sono frequenti le loro forme NON ambigue (un solo ricalcolo);
  4. somma per lemma e categoria, ordina, segna le volgarità e le parole grammaticali.
-Scrive lemmi-3000.tsv (i primi 3000) e lemmi-500.tsv (i primi 500 fra le parole piene, senza volgarità).
+Scrive lemmi-10000.tsv (i primi 10000, di cui i primi 3000 sono il «nucleo» che i volontari vedono come obiettivo) e
+lemmi-500.tsv (i primi 500 fra le parole piene, senza volgarità).
+
+Dopo il passo 4 si applicano le regole di qualità e `correzioni-lemmi.tsv` (vedi README):
+ - le prime 3000 righe del vecchio elenco restano com'erano, salvo le esclusioni scritte nelle correzioni;
+ - oltre quelle, una riga entra solo se: la categoria non è incerta; il lemma non è sostenuto solo da forme che sono anche
+   di un altro lemma più frequente; non ha lettere straniere né finisce in consonante (salvo `tieni`); non è un alterato
+   di una parola più frequente (gattino/gatto);
+ - le correzioni possono escludere (`escludi`), tenere nonostante le regole (`tieni`) o aggiungere (`aggiungi`) una parola
+   che le fonti non hanno (Morph-it! non conosce, per esempio, «capra»).
 Il risultato è una proposta da rivedere a mano: il corpus è fatto di sottotitoli, quindi pende verso il parlato.
 """
 import csv, re, sys, unicodedata
@@ -121,8 +130,107 @@ def voce(x, n):
     if amb[x] / n > 0.9: nota.append("categoria incerta")   # quasi tutta la frequenza viene da forme ambigue
     forme = [f for _, f in sorted(forme_di[x], reverse=True)[:4]]
     return (x, n, ",".join(nota), forme)
-tutte = [voce(x, n) for x, n in righe]
-scrivi("lemmi-3000.tsv", tutte[:3000])
+
+# 5. regole di qualità e correzioni
+NUCLEO = 3000
+TOTALE = 10000
+lemtot = defaultdict(float)
+for x, n in tot.items(): lemtot[x[0]] += n
+def sostenuto(x):
+    """Frequenza delle forme di x che non sono anche di un altro lemma più frequente. Zero = lemma nato solo da forme altrui."""
+    n = lemtot[x[0]]
+    return sum(q for q, f in forme_di[x] if all(lemtot[y[0]] <= n for y in cand[f] if y[0] != x[0]))
+
+correzioni = {"escludi": {}, "tieni": {}, "aggiungi": {}}
+with open(Path(__file__).with_name("correzioni-lemmi.tsv"), encoding="utf-8") as f:
+    rd = csv.reader((r for r in f if not r.startswith("#")), delimiter="\t", quoting=csv.QUOTE_NONE)
+    assert next(rd) == ["azione", "lemma", "categoria", "forme", "motivo"], "intestazione di correzioni-lemmi.tsv"
+    for r in rd:
+        if len(r) != 5 or r[0] not in correzioni or not r[4].strip(): sys.exit(f"correzioni-lemmi.tsv: riga sbagliata o senza motivo: {r}")
+        correzioni[r[0]][(r[1], r[2])] = r[3]
+def in_correzioni(tabella, x):
+    return (x[0], x[1]) in correzioni[tabella] or (x[0], "*") in correzioni[tabella]
+corpus = {}
+with open(fonti / "it_50k.txt", encoding="utf-8") as f:
+    for riga in f:
+        p_ = riga.split()
+        if len(p_) == 2: corpus[norm(p_[0])] = int(p_[1])
+def somma_forme(forme):
+    return sum(corpus.get(f, 0) for f in forme.split() if f != "-")
+
+VOCALI = set("aeiouàèéìòù")
+STRANIERE = set("jkwxy")
+def alterato_di(x, n):
+    """gattino → gatto: un alterato di una parola più frequente, della stessa categoria."""
+    l = x[0]
+    for suf in ("ino", "ina", "etto", "etta", "ello", "ella", "uccio", "uccia", "accio", "accia", "otto", "otta", "ucolo", "ellino", "ellina", "atina"):
+        if l.endswith(suf) and len(l) - len(suf) >= 3:
+            radice = l[: -len(suf)]
+            for fin in "oae":
+                base = (radice + fin, x[1])
+                if base != x and tot.get(base, 0) >= 3 * n: return True
+            if x[1] == "verbo": continue
+    return False
+
+def passa_le_regole(x, n):
+    if in_correzioni("tieni", x): return True
+    if amb[x] / n > 0.9: return False                                 # categoria incerta
+    if sostenuto(x) <= 0: return False                                # nato solo da forme di un altro lemma
+    l = x[0]
+    if l.startswith("ecco") or re.search(r"(.)\1\1", l): return False        # «eccone», «ahhh»: combinazioni, non lemmi
+    principale = max(forme_di[x])[1] if forme_di[x] else l
+    if principale in npr and principale != l: return False                   # sostenuto soprattutto da un nome proprio (libare ← Libano)
+    if len(l) < 3 and x[1] in ("nome m", "nome f", "verbo", "aggettivo"): return False
+    if STRANIERE & set(l) or l.endswith(("é", "ée")): return False   # lettere o accento che l'italiano non usa
+    if x[1] in ("nome m", "nome f", "aggettivo") and l[-1] not in VOCALI: return False   # parole straniere (trailer, tapis)
+    if alterato_di(x, n): return False
+    return True
+
+# il «vecchio ordine»: i primi 3000 di prima restano, salvo le esclusioni
+tenute_righe = []
+riviste = set()          # righe «tieni» riviste a mano: niente nota di categoria incerta; con le forme indicate, frequenza da quelle
+for i, (x, n) in enumerate(righe, 1):
+    if in_correzioni("escludi", x): continue
+    if i <= NUCLEO: tenute_righe.append((x, n, False)); continue
+    if not passa_le_regole(x, n): continue
+    forme = correzioni["tieni"].get(x, "-")
+    if in_correzioni("tieni", x): riviste.add(x)
+    if forme != "-": n = float(somma_forme(forme))
+    tenute_righe.append((x, n, False))
+# le aggiunte a mano: frequenza = somma delle forme del corpus indicate, mai inventata; sostituiscono la riga automatica
+# (che aveva una frequenza troppo bassa o era stata scartata), tranne nelle prime 3000 che restano com'erano
+nucleo_prima = {x for x, _, _ in tenute_righe[:NUCLEO]}
+for (lemma, cat), forme in correzioni["aggiungi"].items():
+    x = (lemma, cat)
+    if x in nucleo_prima: continue
+    n = somma_forme(forme) or 1
+    for f in forme.split():
+        if f != "-": forme_di[x].append((corpus.get(f, 0), f))
+    amb[x] = 0.0
+    tenute_righe = [r for r in tenute_righe if r[0] != x]
+    tenute_righe.append((x, float(n), True))
+tenute_righe.sort(key=lambda r: -r[1])
+# una riga del vecchio nucleo che le aggiunte spingono oltre la posizione 3000 vale come le altre: se non passa le regole, esce
+vecchio_nucleo = nucleo_prima
+dopo = []
+for r in tenute_righe:
+    if len(dopo) >= NUCLEO and r[0] in vecchio_nucleo and not r[2] and not passa_le_regole(r[0], r[1]): continue
+    dopo.append(r)
+tenute_righe = dopo
+# i 10000: le aggiunte restano sempre, il taglio toglie le ultime delle altre
+forzate = sum(1 for r in tenute_righe if r[2])
+da_tenere, altre = [], 0
+for r in tenute_righe:
+    if r[2]: da_tenere.append(r)
+    elif altre < TOTALE - forzate: da_tenere.append(r); altre += 1
+tutte = []
+for x, n, a_mano in da_tenere:
+    v = voce(x, n)
+    nota = v[2]
+    if x in riviste: nota = ",".join(t for t in nota.split(",") if t and t != "categoria incerta") or "rivista a mano"
+    if a_mano and not nota: nota = "aggiunta a mano"
+    tutte.append((v[0], v[1], nota, v[3]))
+scrivi("lemmi-10000.tsv", tutte[:TOTALE])
 cinquecento = [v for v in tutte if not ({"volgare", "grammaticale"} & set(v[2].split(",")))][:500]
 scrivi("lemmi-500.tsv", cinquecento)
-print(f"lemmi distinti: {len(tutte)}; scritti: 3000 e {len(cinquecento)}")
+print(f"lemmi distinti: {len(righe)}; scritti: {min(len(tutte), TOTALE)} e {len(cinquecento)}")

@@ -1259,6 +1259,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasDefaultValue("");
 
+                    b.Property<bool>("Core")
+                        .HasColumnType("boolean");
+
                     b.Property<int?>("MaxLength")
                         .HasColumnType("integer");
 

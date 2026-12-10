@@ -746,7 +746,7 @@ public class CorsiApiTests : IDisposable
         await using var db = _pg.NewDb();
         var archive = await db.Projects.SingleAsync(p => p.Slug == "archivio");
         var progress = (await J(await anon.GetAsync("/v1/projects/archivio/progress"))).GetProperty("languages").EnumerateArray().Single(l => l.GetProperty("code").GetString() == "sdc");
-        Assert.Equal(await db.Units.CountAsync(x => x.ProjectId == archive.Id && x.Active && x.Priority != 0), progress.GetProperty("total").GetInt32());
+        Assert.Equal(await db.Units.CountAsync(x => x.ProjectId == archive.Id && x.Active && x.Core), progress.GetProperty("total").GetInt32());
     }
 
     [Fact]
@@ -769,6 +769,51 @@ public class CorsiApiTests : IDisposable
         await ApproveOk(cur, await PostText(author, u.Word, _tag + "ciaoxx"));
         Assert.Equal(before, await Count());
         await using var db = _pg.NewDb();
-        Assert.Equal(0, (await db.Units.SingleAsync(x => x.Id == u.Word)).Priority);
+        var word = await db.Units.SingleAsync(x => x.Id == u.Word);
+        Assert.Equal(0, word.Priority);
+        Assert.False(word.Core);
+    }
+
+    [Fact]
+    public async Task Parole_e_corso_ripetuti_in_qualunque_ordine_non_cambiano_niente_e_non_duplicano_porta_latte_olio_uno()
+    {
+        var lemmi = Path.Combine(TrovaArchivio(), "lemmi-10000.tsv");
+        await File.WriteAllTextAsync(Path.Combine(_dir, "parole.tsv"),
+            "tema\tparola\tcategoria\tforme_da_chiedere\nCasa\tporta\tnome f\t\nCibo\tlatte\tnome m\t\nCibo\tolio\tnome m\t\nNumeri\tuno\tpronome\t\n");
+        await File.WriteAllTextAsync(Path.Combine(_dir, "verbi.tsv"), "verbo\tpersona\tpresente\tesempio\n");
+        await File.WriteAllTextAsync(Path.Combine(_dir, "frasi.tsv"), "n\tfrase\tsituazione\n");
+
+        async Task Parole() { await using var db = _pg.NewDb(); await new WordLoader(db, new SourceImporter(db, TimeProvider.System)).LoadAsync(lemmi); }
+        async Task Corso() { await using var db = _pg.NewDb(); await new CourseLoader(db).LoadAsync(_dir); }
+        async Task<string> Stato()
+        {
+            await using var db = _pg.NewDb();
+            var righe = await db.Units.AsNoTracking().Where(u => u.ProjectId == new Guid("00000000-0000-0000-0000-00000000a002") && u.Active)
+                .OrderBy(u => u.Text).ThenBy(u => u.Context).Select(u => $"{u.Text}|{u.Context}|{u.Section}|{u.Priority}|{u.Core}").ToListAsync();
+            return $"{righe.Count}:{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', righe))))}";
+        }
+
+        await Parole(); await Corso();
+        var primo = await Stato();
+        await Parole(); await Corso();
+        Assert.Equal(primo, await Stato());                       // la seconda volta non cambia niente
+        await Corso(); await Parole();
+        Assert.Equal(primo, await Stato());                       // e l'ordine non conta
+
+        await using var db = _pg.NewDb();
+        var quattro = await db.Units.AsNoTracking().Where(u => u.ProjectId == new Guid("00000000-0000-0000-0000-00000000a002") && u.Active
+            && ((u.Text == "porta" && u.Context == "nome f") || (u.Text == "latte" && u.Context == "nome m") || (u.Text == "olio" && u.Context == "nome m") || (u.Text == "uno" && u.Context == "pronome"))).ToListAsync();
+        Assert.Equal(4, quattro.Count);                           // una riga sola ciascuna: nessun duplicato
+        Assert.All(quattro, u => Assert.True(u.Core));            // sono nel nucleo, non parole aggiunte dal corso
+        Assert.Equal(4, await db.Units.CountAsync(u => u.ProjectId == new Guid("00000000-0000-0000-0000-00000000a002") && u.Active && (u.Text == "porta" || u.Text == "latte" || u.Text == "olio" || u.Text == "uno")));
+        await db.Units.Where(u => u.ProjectId == new Guid("00000000-0000-0000-0000-00000000a002") && u.Active)   // il database è condiviso
+            .ExecuteUpdateAsync(x => x.SetProperty(u => u.Active, false).SetProperty(u => u.Core, false));
+    }
+
+    private static string TrovaArchivio()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "data", "archivio", "lemmi-10000.tsv"))) return Path.Combine(d.FullName, "data", "archivio");
+        throw new FileNotFoundException("lemmi-10000.tsv");
     }
 }

@@ -25,7 +25,10 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
     private const int MaxLetters = 1_000;
     private const int MaxSectionLength = 80;
 
-    public async Task<SourceResult> ImportAsync(Project project, SourceUpload upload, bool force, CancellationToken ct, string? section = null)
+    /// <param name="core">Solo il caricamento dell'elenco delle parole lo passa: le unità con questo testo e contesto sono il nucleo (<see cref="Unit.Core"/>),
+    /// tutte le altre no. Il caricamento di Macondo non lo passa e non tocca il campo.</param>
+    public async Task<SourceResult> ImportAsync(Project project, SourceUpload upload, bool force, CancellationToken ct, string? section = null,
+        IReadOnlySet<(string Text, string Context)>? core = null)
     {
         section = string.IsNullOrWhiteSpace(section) ? null : section.Trim();
         if (section?.Length > MaxSectionLength) throw new SourceException("invalid_payload", new[] { "section troppo lunga" });
@@ -74,7 +77,7 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
         foreach (var i in incoming)
             foreach (var k in i.Keys) wantedKeys[(k.App, k.Key)] = (i.Text, i.Context);
 
-        foreach (var u in toDeactivate) { u.Active = false; }
+        foreach (var u in toDeactivate) { u.Active = false; if (core is not null) u.Core = false; }
         foreach (var u in units.Where(u => InScope(u) || !u.Active))       // le chiavi delle unità spente si liberano ovunque
         {
             var stale = u.Keys.Where(k => !u.Active
@@ -102,6 +105,7 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
             unit.Screen = i.Screen;
             unit.MaxLength = i.MaxLength;
             unit.Priority = i.Priority;
+            if (core is not null) unit.Core = core.Contains((i.Text, i.Context));
             var have = unit.Keys.Select(k => (k.App, k.Key)).ToHashSet();
             foreach (var k in i.Keys.Where(k => !have.Contains((k.App, k.Key))))
                 db.UnitKeys.Add(new UnitKey { Id = Guid.NewGuid(), UnitId = unit.Id, ProjectId = project.Id, App = k.App, Key = k.Key });

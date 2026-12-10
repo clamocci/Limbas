@@ -8,7 +8,7 @@
   Eros Zanchetta (Università di Trento e Bologna), usato secondo la licenza
   **[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)** (è a doppia licenza: si sceglie questa).
 
-L'elenco finale contiene solo lemma, categoria e conteggi derivati.
+L'elenco finale (`lemmi-10000.tsv`, 10000 lemmi) contiene solo lemma, categoria e conteggi derivati; le righe aggiunte a mano (`correzioni-lemmi.tsv`, nota `aggiunta a mano`) sono scelte nostre e non vengono dalle fonti.
 
 ## Da verificare prima di pubblicarlo
 Le due fonti hanno versioni diverse di CC BY-SA (4.0 e 2.0). Il corpus di Limbas è CC BY-SA 4.0: **prima di mettere
@@ -48,7 +48,7 @@ protetto di Antonino Rubattu (`docs/Da fare/2026-12-07-fonti-parole/verifica-lic
 file che lo cita e in produzione l'API non parte se il database ne contiene. Una forma che c'è anche lì resta solo se
 una delle fonti in tabella la dà da sé, ed è attribuita a quella.
 
-**Modifiche fatte** (7/12/2026): estratti solo gli abbinamenti fra un lemma di `lemmi-3000.tsv` e una forma di cui la fonte
+**Modifiche fatte** (7/12/2026): estratti solo gli abbinamenti fra un lemma di `lemmi-10000.tsv` e una forma di cui la fonte
 dichiara la varietà; dall'Incubator presa la prima forma del campo (senza il plurale e senza il grassetto); righe uguali di
 più fonti unite in una. Nessuna grafia corretta. Nessun parlante le ha ancora riviste. I contributi anteriori a giugno 2023
 possono essere in CC BY-SA 3.0, che permette di ridistribuire l'adattamento in 4.0.

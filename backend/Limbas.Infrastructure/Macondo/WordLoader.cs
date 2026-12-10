@@ -10,12 +10,19 @@ using Microsoft.EntityFrameworkCore;
 namespace Limbas.Infrastructure.Macondo;
 
 /// <summary>
-/// Carica l'elenco dei lemmi (data/archivio/lemmi-3000.tsv) nel progetto «archivio» con lo stesso importatore di Macondo.
-/// Unità: testo = lemma, contesto = categoria, sezione = categoria al plurale, priorità decrescente dalla posizione.
+/// Carica l'elenco dei lemmi (data/archivio/lemmi-10000.tsv) nel progetto «archivio» con lo stesso importatore di Macondo.
+/// Unità: testo = lemma, contesto = categoria, sezione = categoria al plurale. Le prime <see cref="CoreCount"/> righe sono il nucleo
+/// (<see cref="Unit.Core"/>): hanno la priorità più alta e sono le sole che contano in «N di 3000»; le altre vengono dopo.
 /// </summary>
 public class WordLoader(LimbasDb db, SourceImporter importer)
 {
     public const string ProjectSlug = "archivio";
+    /// <summary>Quante righe dell'elenco, dall'alto, sono il nucleo che i volontari vedono come obiettivo.</summary>
+    public const int CoreCount = 3000;
+
+    // Priorità: il nucleo prima (nell'ordine dell'elenco), poi le altre; le volgari in fondo al proprio gruppo; le parole che il corso aggiunge
+    // all'archivio (priorità 0) restano fra le altre e le volgari non del nucleo, come prima. «Più alta = prima».
+    private const int CoreBase = 2_000_000, CoreVulgarBase = 1_500_000, OtherBase = 1_000_000;
 
     /// <summary>Plurale leggibile della categoria: «nome m» e «nome f» stanno insieme in «Nomi».</summary>
     public static string SectionOf(string category) => category.Trim().ToLowerInvariant() switch
@@ -43,9 +50,12 @@ public class WordLoader(LimbasDb db, SourceImporter importer)
             var r = rows[i];
             if (r.Length < 3 || string.IsNullOrWhiteSpace(r[1]) || string.IsNullOrWhiteSpace(r[2]))
                 throw new SourceException("invalid_payload", new[] { $"riga {i + 2}: lemma o categoria mancante" });
-            // Le parole con nota «volgare» si caricano come le altre ma in fondo: priorità sotto lo zero, sotto ogni altra (che parte da 1).
+            // Le parole con nota «volgare» si caricano come le altre ma in fondo al loro gruppo: quelle del nucleo dopo le altre del nucleo,
+            // le altre sotto lo zero (sotto ogni altra, anche le parole del corso).
             var volgare = r.Length > 4 && r[4].Trim().Equals("volgare", StringComparison.OrdinalIgnoreCase);
-            units.Add(new SourceUnit(r[1].Trim(), r[2].Trim(), SectionOf(r[2]), null, volgare ? -i : rows.Count - i, []));
+            var core = i < CoreCount;
+            var priority = core ? (volgare ? CoreVulgarBase : CoreBase) - i : volgare ? -i : OtherBase - i;
+            units.Add(new SourceUnit(r[1].Trim(), r[2].Trim(), SectionOf(r[2]), null, priority, []));
         }
         // La revisione cambia solo se cambia l'elenco.
         var revision = "lemmi-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines)))).ToLowerInvariant()[..12];
@@ -57,7 +67,8 @@ public class WordLoader(LimbasDb db, SourceImporter importer)
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == ProjectSlug, ct)
             ?? throw new InvalidOperationException($"Progetto '{ProjectSlug}' inesistente.");
         var upload = Parse(await File.ReadAllLinesAsync(path, Encoding.UTF8, ct));
-        return await importer.ImportAsync(project, WithCourseWords(upload, await CourseWordsAsync(project.Id, ct)), force: false, ct);
+        var core = upload.Units!.Take(CoreCount).Select(u => (TextRules.Normalize(u.Text), TextRules.Normalize(u.Context ?? ""))).ToHashSet();
+        return await importer.ImportAsync(project, WithCourseWords(upload, await CourseWordsAsync(project.Id, ct)), force: false, ct, core: core);
     }
 
     /// <summary>Le parole che una lezione chiede e che non sono nell'elenco (porta, latte, olio, uno): senza, il caricamento le spegnerebbe.</summary>

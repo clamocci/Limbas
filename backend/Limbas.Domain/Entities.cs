@@ -192,6 +192,8 @@ public class Unit
     /// <summary>Quante lettere ci stanno più o meno: solo un'indicazione per chi traduce, mai un tetto. Nullo = nessun limite noto.</summary>
     public int? MaxLength { get; set; }
     public int Priority { get; set; }
+    /// <summary>Fa parte del nucleo da tradurre (le prime 3000 parole dell'archivio): solo queste contano in «N di 3000» e nelle barre per categoria, e /next le propone per prime.</summary>
+    public bool Core { get; set; }
     public bool Active { get; set; } = true;
     public List<UnitKey> Keys { get; set; } = [];
 }

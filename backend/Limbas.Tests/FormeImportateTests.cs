@@ -21,7 +21,7 @@ public class FormeImportateTests(PostgresFixture pg)
     private static string Cartella()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
-            if (File.Exists(Path.Combine(d.FullName, "data", "archivio", "lemmi-3000.tsv"))) return Path.Combine(d.FullName, "data", "archivio");
+            if (File.Exists(Path.Combine(d.FullName, "data", "archivio", "lemmi-10000.tsv"))) return Path.Combine(d.FullName, "data", "archivio");
         throw new DirectoryNotFoundException("data/archivio");
     }
 
@@ -31,7 +31,7 @@ public class FormeImportateTests(PostgresFixture pg)
     {
         await using var db = pg.NewDb();
         var loader = new WordLoader(db, new SourceImporter(db, TimeProvider.System));
-        await loader.LoadAsync(Path.Combine(Archivio, "lemmi-3000.tsv"));
+        await loader.LoadAsync(Path.Combine(Archivio, "lemmi-10000.tsv"));
         return await run(loader);
     }
 
