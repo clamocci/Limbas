@@ -1,0 +1,83 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Un pezzo di «Cultura»: una filastrocca, un canto, una ninna nanna o una curiosità: /cultura/pezzo/?id=… (GET /api/v1/culture/{id}).
+// Mockup approvati: docs/Da fare/2026-12-10-cultura/mockup/02-canto.html e 04-curiosita.html.
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/frasi.css';
+import '../../../styles/cultura.css';
+---
+<Base title="Cultura" active="cultura">
+  <div class="wrap frasi">
+    <a class="torna" href="/cultura/">← Cultura</a>
+    <p class="stato" id="stato" role="status">Carico…</p>
+    <div id="pagina" hidden>
+      <div class="tipo-t" id="tipo"></div>
+      <h1 class="cu-tit" id="titolo"></h1>
+      <div class="meta" id="meta"></div>
+      <p class="cu-intro" id="intro" hidden></p>
+      <div class="cu-canto" id="canto" hidden></div>
+      <ul class="cu-fig" id="figure" hidden></ul>
+      <dl class="dati" id="dati" style="margin-top:0;border-top:0"></dl>
+    </div>
+  </div>
+
+  <script>
+    import { api } from '../../../lib/traduci';
+    import { $, mk } from '../../../lib/staff';
+    import { chipLingua, cita, colore, conCitazioni, idValido, licenzaELink, occhiello, type Pezzo } from '../../../lib/cultura';
+
+    const id = new URLSearchParams(location.search).get('id');
+
+    function riga(nome: string, ...contenuto: (Node | string)[]) {
+      return mk('div', '', mk('dt', '', nome), mk('dd', '', ...contenuto));
+    }
+
+    function disegna(p: Pezzo) {
+      document.title = `${p.title} · Limbas`;
+      $('pagina').style.setProperty('--c', colore(p.language.code));
+      $('tipo').textContent = occhiello(p.kind, p.when);
+      $('titolo').textContent = p.title;
+      $('meta').replaceChildren(chipLingua(p.language), ...(p.place ? [mk('span', '', p.place)] : []));
+      if (p.intro) { $('intro').replaceChildren(...conCitazioni(p.intro)); $('intro').hidden = false; }
+
+      // i versi: il testo e la traduzione stanno riga per riga (sul telefono una sotto l'altra)
+      if (p.verses.length) {
+        $('canto').replaceChildren(...p.verses.map((v) => mk('p', '', mk('i', '', v.text), mk('span', '', v.translation))));
+        $('canto').hidden = false;
+      }
+      // le figure di una curiosità: il nome e che cosa è
+      if (p.figures.length) {
+        $('figure').replaceChildren(...p.figures.map((f) => mk('li', '', mk('b', '', f.text), mk('span', '', ...conCitazioni(f.translation)))));
+        $('figure').hidden = false;
+      }
+
+      const righe: HTMLElement[] = [];
+      if (p.alternative.length) {
+        const dd = mk('i');
+        dd.style.cssText = 'font-family:Bodoni Moda,serif;font-size:19px;color:var(--c)';
+        dd.textContent = p.alternative.map((r) => r.text).join(' ');
+        righe.push(riga('Se non aprivano', dd, '\n' + p.alternative.map((r) => r.translation).join(' ')));
+      }
+      if (p.words.length) {
+        const dd: (Node | string)[] = [];
+        p.words.forEach((w, i) => dd.push(i ? ' · ' : '', mk('b', '', w.text), ' ' + w.translation));
+        righe.push(riga('Parole', ...dd));
+      }
+      const origine = riga('Da dove viene', cita(p.source) + (p.note ? ' ' + p.note : ''), licenzaELink(p.source));
+      righe.push(origine);
+      $('dati').replaceChildren(...righe);
+    }
+
+    async function carica() {
+      const r = idValido(id) ? await api<Pezzo>('/v1/culture/' + id) : null;
+      if (!r || r.status === 404) { $('stato').textContent = 'Questa pagina non c\'è, o non è pubblicata.'; return; }
+      if (!r.ok || !r.data) { $('stato').textContent = 'Non riesco a caricare la pagina, riprova fra poco.'; return; }
+      // gli indovinelli hanno la loro pagina
+      if (r.data.kind === 'indovinelli') { location.replace('/cultura/indovinelli/'); return; }
+      disegna(r.data);
+      $('stato').hidden = true;
+      $('pagina').hidden = false;
+    }
+    carica();
+  </script>
+</Base>

@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<SourceImporter>();
         services.AddScoped<WordLoader>();
         services.AddScoped<CourseLoader>();
+        services.AddScoped<CultureLoader>();
         services.AddScoped<CatalogBuilder>();
         services.AddScoped<AuthService>();
         services.AddSingleton<SocialConfig>();

@@ -17,7 +17,7 @@ endif
 PROVE := docker compose -f deploy/docker-compose.prove.yml
 
 .DEFAULT_GOAL := help
-.PHONY: prove-su prove-giu help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova pulisci-prove token parole forme forme-wikimedia frasario corso carica e2e
+.PHONY: prove-su prove-giu help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova pulisci-prove token parole forme forme-wikimedia frasario corso cultura carica e2e
 
 help: ## Mostra i comandi disponibili
 	@grep -hE '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -107,6 +107,13 @@ corso: ## Carica una lezione dei corsi come schede (CORSO=data/corsi/lezione-1),
 	@test -d "$(CORSO)" || { echo "Cartella non trovata: $(CORSO)."; exit 1; }
 	@docker exec -u root $(API_CT) sh -c 'rm -rf /tmp/corso && mkdir /tmp/corso' && docker cp "$(CORSO)" $(API_CT):/tmp/corso/
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-course "/tmp/corso/$(notdir $(patsubst %/,%,$(CORSO)))"
+
+CULTURA ?= data/cultura
+
+cultura: ## Carica i contenuti di «Cultura» (CULTURA=data/cultura: cartella o file .json); ricaricabile, un elemento tolto dal file si spegne
+	@test -e "$(CULTURA)" || { echo "Non trovato: $(CULTURA)."; exit 1; }
+	@docker exec -u root $(API_CT) sh -c 'rm -rf /tmp/cultura && mkdir /tmp/cultura' && docker cp "$(CULTURA)" $(API_CT):/tmp/cultura/
+	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-culture "/tmp/cultura/$(notdir $(patsubst %/,%,$(CULTURA)))"
 
 carica: ## Carica le frasi di prova:  TOKEN=lmb_... make carica  [FILE=...] [FORCE=1]
 	@test -n "$(TOKEN)" || { echo "Manca TOKEN: prima 'make token'."; exit 1; }

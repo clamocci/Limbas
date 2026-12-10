@@ -32,4 +32,6 @@ export default async function globalSetup() {
   make('parole', 'forme-wikimedia', 'forme');
   // Modi di dire e proverbi inventati (segnati [ESEMPIO]), con la fonte «proprietà riservata» che i test cercano: il frasario vero sta fuori dal repository.
   make('frasario', 'FRASARIO=e2e/fixtures/frasario-prove.tsv');
+  // «Cultura»: i testi veri di data/cultura (verificati sulla pagina originale), gli stessi che l'ambiente di sviluppo carica con `make cultura`.
+  make('cultura');
 }

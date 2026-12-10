@@ -129,6 +129,25 @@ if (args is ["load-course", var courseDirectory])
     }
 }
 
+// `dotnet Limbas.Api.dll load-culture /cartella`: i contenuti di «Cultura» (file .json) con fonte e verificato: true; si può rilanciare.
+if (args is ["load-culture", var cultureFile])
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<LimbasDb>().Database.MigrateAsync();
+    try
+    {
+        var r = await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Macondo.CultureLoader>().LoadAsync(cultureFile);
+        Console.WriteLine($"Aggiunti {r.Added}, aggiornati {r.Updated}, invariati {r.Unchanged}, spenti {r.SwitchedOff}, ignorati {r.Ignored.Count}.");
+        foreach (var i in r.Ignored) Console.WriteLine($"  ignorato: {i.File} · {i.Id} · {i.Reason}");
+        return 0;
+    }
+    catch (Limbas.Infrastructure.Macondo.SourceException e)
+    {
+        Console.Error.WriteLine($"{e.Code}: {System.Text.Json.JsonSerializer.Serialize(e.Details)}");
+        return 1;
+    }
+}
+
 // `dotnet Limbas.Api.dll load-forms /file.tsv sdc`: forme già note da una fonte scritta, approvate (si può rilanciare).
 if (args is ["load-forms", var formsFile, var formsLanguage])
 {
@@ -221,6 +240,7 @@ app.MapPublic();
 app.MapArchive();
 app.MapPhrases();
 app.MapWords();
+app.MapCulture();
 
 app.Run();
 return 0;

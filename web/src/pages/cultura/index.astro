@@ -1,0 +1,83 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// «Cultura»: il contenuto del momento (lo decide il server dal calendario), gli indovinelli e le curiosità.
+// Mockup approvato: docs/Da fare/2026-12-10-cultura/mockup/01-cultura.html. Dati: GET /api/v1/culture.
+import Base from '../../layouts/Base.astro';
+import '../../styles/frasi.css';
+import '../../styles/cultura.css';
+---
+<Base title="Cultura" active="cultura">
+  <div class="wrap frasi">
+    <h1 class="tit">Cultura</h1>
+    <p class="sotto">Canti, filastrocche, indovinelli e storie, nelle lingue di Sardegna.</p>
+    <p class="stato" id="stato" role="status">Carico…</p>
+    <div id="pagina" hidden>
+      <a class="cu-apre" id="apre" hidden></a>
+      <section id="ind-sez" hidden>
+        <h2 class="cu-h">Indovinelli</h2>
+        <div id="ind"></div>
+        <a class="cu-vai" href="/cultura/indovinelli/">Tutti gli indovinelli →</a>
+      </section>
+      <section id="cur-sez" hidden>
+        <h2 class="cu-h">Curiosità</h2>
+        <ul class="cu-cur" id="cur"></ul>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    import { api } from '../../lib/traduci';
+    import { $, mk } from '../../lib/staff';
+    import { chipLingua, colore, elencoIndovinelli, indirizzoPezzo, occhiello, type Panoramica } from '../../lib/cultura';
+
+    /** Nell'elenco bastano due indovinelli: gli altri stanno nella loro pagina. */
+    const QUANTI = 2;
+
+    function disegna(p: Panoramica) {
+      const f = p.featured;
+      if (f) {
+        const a = $<HTMLAnchorElement>('apre');
+        a.href = indirizzoPezzo(f.id);
+        a.style.setProperty('--c', colore(f.language.code));
+        const cosa = f.kind === 'filastrocca' ? 'la filastrocca' : f.kind === 'canto' ? 'il canto' : 'la ninna nanna';
+        const testo = mk('div', '', mk('p', 'cu-et', occhiello(f.kind, f.when)), mk('h2', '', f.title));
+        if (f.preview) testo.append(mk('p', 'cu-t', f.preview));
+        testo.append(chipLingua(f.language), mk('br'), mk('span', 'cu-vai', `Leggi ${cosa} →`));
+        const versi = mk('p', 'cu-versi');
+        f.verses.forEach((v, i) => versi.append(i ? mk('br') : '', i === f.verses.length - 1 && f.moreVerses ? v.replace(/[,.;:]+$/, '') + '…' : v));
+        a.replaceChildren(testo, versi);
+        a.hidden = false;
+      }
+      const righe = p.riddles.flatMap((s) => s.riddles.map((r) => ({ r, lingua: s.language.code })));
+      if (righe.length) {
+        // una lista per lingua, come nella pagina degli indovinelli: qui in tutto QUANTI
+        const box = $('ind');
+        let rimasti = QUANTI;
+        p.riddles.forEach((s, i) => {
+          if (rimasti <= 0) return;
+          const prese = s.riddles.slice(0, rimasti);
+          rimasti -= prese.length;
+          box.append(elencoIndovinelli(prese, s.language.code, `ind${i}`));
+        });
+        $('ind-sez').hidden = false;
+      }
+      if (p.curiosities.length) {
+        $('cur').replaceChildren(...p.curiosities.map((c) => {
+          const a = mk('a', '', mk('b', '', c.title));
+          if (c.preview) a.append(mk('span', '', c.preview));
+          a.href = indirizzoPezzo(c.id);
+          return mk('li', '', a);
+        }));
+        $('cur-sez').hidden = false;
+      }
+      if (!f && !righe.length && !p.curiosities.length) { $('stato').textContent = 'Ancora niente da leggere.'; return; }
+      $('stato').hidden = true;
+      $('pagina').hidden = false;
+    }
+
+    api<Panoramica>('/v1/culture').then((r) => {
+      if (!r.ok || !r.data) { $('stato').textContent = 'Non riesco a caricare la pagina, riprova fra poco.'; return; }
+      disegna(r.data);
+    });
+  </script>
+</Base>

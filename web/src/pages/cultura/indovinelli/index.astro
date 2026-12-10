@@ -1,0 +1,40 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Gli indovinelli: la domanda si legge subito, la risposta si scopre con un tocco. Mockup approvato: docs/Da fare/2026-12-10-cultura/mockup/03-indovinelli.html.
+// Dati: GET /api/v1/culture (le raccolte di indovinelli, una per fonte).
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/frasi.css';
+import '../../../styles/cultura.css';
+---
+<Base title="Indovinelli" active="cultura">
+  <div class="wrap frasi">
+    <a class="torna" href="/cultura/">← Cultura</a>
+    <h1 class="cu-tit">Indovinelli</h1>
+    <p class="sotto">Prova a rispondere prima di guardare.</p>
+    <p class="stato" id="stato" role="status">Carico…</p>
+    <div id="raccolte"></div>
+    <noscript><p class="cu-vuoto">Per leggere gli indovinelli serve JavaScript.</p></noscript>
+  </div>
+
+  <script>
+    import { api } from '../../../lib/traduci';
+    import { $, mk } from '../../../lib/staff';
+    import { chipLingua, cita, collegamentoEsterno, elencoIndovinelli, type Panoramica } from '../../../lib/cultura';
+
+    api<Panoramica>('/v1/culture').then((r) => {
+      if (!r.ok || !r.data) { $('stato').textContent = 'Non riesco a caricare la pagina, riprova fra poco.'; return; }
+      if (!r.data.riddles.length) { $('stato').textContent = 'Ancora nessun indovinello.'; return; }
+      $('stato').hidden = true;
+      $('raccolte').replaceChildren(...r.data.riddles.map((s, i) => {
+        const testa = mk('div', 'cu-testa', chipLingua(s.language), ...(s.place ? [mk('span', 'lng', s.place)] : []));
+        testa.style.marginTop = '28px';
+        const fonte = mk('p', 'fonte-una', 'Fonte: ', mk('b', '', s.source.author), cita(s.source, false).slice(s.source.author.length), ` · ${s.source.license} · `,
+          collegamentoEsterno('Vedi la pagina originale ↗', s.source.pageImage));
+        fonte.style.marginTop = '16px';
+        const spazio = mk('div');
+        spazio.style.height = '12px';
+        return mk('section', '', testa, spazio, elencoIndovinelli(s.riddles, s.language.code, `r${i}`), fonte);
+      }));
+    });
+  </script>
+</Base>

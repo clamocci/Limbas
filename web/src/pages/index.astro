@@ -8,6 +8,7 @@ import CosaMacondo from '../components/CosaMacondo.astro';
 import { SARDEGNA_PATH } from '../lib/sardegna-path.ts';
 import { projectSardegna } from '../lib/sardegna-projection.ts';
 import { COLORE_LINGUA, NOME_BREVE, NOME_LINGUA } from '../lib/lingue.ts';
+import '../styles/cultura.css';
 
 // Scena della mappa: le stesse misure del mockup.
 const W = 1120, H = 476, S = 0.7;
@@ -107,6 +108,20 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         <a class="vai" id="d-aggiungi" href="/frasi/aggiungi/">Aggiungi come si dice da te <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
       </section>
     </div>
+
+    <!-- «Cultura»: una fascia sola, con il contenuto del momento (lo sceglie il server dal calendario). Senza un elemento non c'è. -->
+    <section id="cultura-sez" aria-labelledby="cu-t" style="margin-top:56px" hidden>
+      <h2 class="wk" id="cu-t">Cultura</h2>
+      <div class="cu-home" id="cu-home">
+        <div>
+          <p class="cu-et" id="cu-et" style="margin-top:18px"></p>
+          <h3 id="cu-titolo"></h3>
+          <p class="cu-t" id="cu-testo" hidden></p>
+          <a class="cu-vai" id="cu-vai" href="/cultura/"></a>
+        </div>
+        <p class="cu-versi" id="cu-versi"></p>
+      </div>
+    </section>
 
     <div class="due clas" id="clas">
       <section aria-labelledby="as" id="ascolta-sez" hidden>
@@ -350,6 +365,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     import { tastoVoce } from '../lib/ascolta';
     import { apriCondividi } from '../lib/condividi-parola';
     import { libera, notaFonti, rigaFonte, testoRiservato, type Credito } from '../lib/fonte';
+    import { indirizzoPezzo, occhiello, type Panoramica } from '../lib/cultura';
 
     type Form = { text: string; language: string; languageName: string; place: string | null; credit?: Credito | null };
     type Entry = { italian: string; category: string; forms: Form[]; local?: boolean; means?: string | null };
@@ -647,6 +663,20 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         notaFonti($('nota-ultime'), voci.map((v) => ({ credit: v.credit })), { libere: !libereDette });
       } else $('voci-vuote').hidden = false;
     }
+
+    // La fascia «Cultura»: compare solo se il server ha un elemento in evidenza; se non risponde, la home resta com'è.
+    api<Panoramica>('/v1/culture').then((r) => {
+      const f = r.ok ? r.data?.featured : null;
+      if (!f) return;
+      $('cu-home').style.setProperty('--c', colore(f.language.code));
+      $('cu-et').textContent = occhiello(f.kind, f.when);
+      $('cu-titolo').textContent = f.title;
+      if (f.preview) { $('cu-testo').textContent = f.preview; $('cu-testo').hidden = false; }
+      $('cu-vai').textContent = `Leggi ${f.kind === 'filastrocca' ? 'la filastrocca' : f.kind === 'canto' ? 'il canto' : 'la ninna nanna'} →`;
+      $<HTMLAnchorElement>('cu-vai').href = indirizzoPezzo(f.id);
+      f.verses.forEach((v, i) => $('cu-versi').append(i ? document.createElement('br') : '', i === f.verses.length - 1 && f.moreVerses ? v.replace(/[,.;:]+$/, '') + '…' : v));
+      $('cultura-sez').hidden = false;
+    });
 
     api<Home>('/v1/home').then((r) => (r.ok && r.data ? riempi(r.data) : errore()));
   </script>

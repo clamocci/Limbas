@@ -4,14 +4,15 @@ import Logo from '../components/Logo.astro';
 
 interface Props {
   title: string;
-  active?: 'parole' | 'frasi' | 'atlante' | 'contribuisci' | '';
+  active?: 'parole' | 'frasi' | 'cultura' | 'atlante' | 'contribuisci' | '';
 }
 const { title, active = '' } = Astro.props;
 
-// Tre voci per leggere e un menu per contribuire (mockup 01 e 02 della revisione della UI). «Parole» sta ancora su /archivio/.
+// Quattro voci per leggere e un menu per contribuire (mockup 01 e 02 della revisione della UI). «Parole» sta ancora su /archivio/.
 const navItems = [
   { key: 'parole', href: '/archivio/', label: 'Parole' },
   { key: 'frasi', href: '/frasi/', label: 'Frasi e proverbi' },
+  { key: 'cultura', href: '/cultura/', label: 'Cultura' },
   { key: 'atlante', href: '/atlante/', label: 'Atlante' },
 ];
 // Icone fisse del sito (mai dati dell'utente): tracciati dentro un svg 24×24.

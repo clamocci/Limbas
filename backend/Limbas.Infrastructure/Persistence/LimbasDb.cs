@@ -35,6 +35,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<CourseCard> CourseCards => Set<CourseCard>();
     public DbSet<CourseField> CourseFields => Set<CourseField>();
     public DbSet<ProposalForm> ProposalForms => Set<ProposalForm>();
+    public DbSet<CultureItem> CultureItems => Set<CultureItem>();
+    public DbSet<CultureLine> CultureLines => Set<CultureLine>();
     public DbSet<CourseChoice> CourseChoices => Set<CourseChoice>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -344,6 +346,51 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.ChosenById).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CultureItem>(e =>
+        {
+            e.ToTable("culture_items", t =>
+            {
+                t.HasCheckConstraint("ck_culture_items_kind", "\"Kind\" IN ('filastrocca','canto','ninna-nanna','indovinelli','curiosita')");
+                t.HasCheckConstraint("ck_culture_items_license", "\"License\" IN ('pubblico dominio','CC BY-SA 4.0','permesso scritto')");
+                t.HasCheckConstraint("ck_culture_items_period", "(\"PeriodFrom\" IS NULL) = (\"PeriodTo\" IS NULL)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(80);
+            e.Property(x => x.Kind).HasMaxLength(20);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.LanguageCode).HasMaxLength(LanguageCodeLength);
+            e.Property(x => x.Place).HasMaxLength(120);
+            e.Property(x => x.PeriodFrom).HasMaxLength(5);
+            e.Property(x => x.PeriodTo).HasMaxLength(5);
+            e.Property(x => x.When).HasMaxLength(80);
+            e.Property(x => x.Intro).HasMaxLength(4000);
+            e.Property(x => x.Preview).HasMaxLength(500);
+            e.Property(x => x.Note).HasMaxLength(1000);
+            e.Property(x => x.SourceAuthor).HasMaxLength(200);
+            e.Property(x => x.SourceWork).HasMaxLength(300);
+            e.Property(x => x.SourcePublisher).HasMaxLength(200);
+            e.Property(x => x.SourcePage).HasMaxLength(40);
+            e.Property(x => x.SourceImageUrl).HasMaxLength(500);
+            e.Property(x => x.SourceCopyUrl).HasMaxLength(500);
+            e.Property(x => x.License).HasMaxLength(30);
+            e.Property(x => x.SourceFile).HasMaxLength(200);
+            e.HasIndex(x => new { x.Active, x.Kind });
+            e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CultureLine>(e =>
+        {
+            e.ToTable("culture_lines", t => t.HasCheckConstraint("ck_culture_lines_role", "\"Role\" IN ('verse','alt','word','figure','riddle')"));
+            e.HasKey(x => new { x.ItemId, x.Role, x.Position });
+            e.Property(x => x.ItemId).HasMaxLength(80);
+            e.Property(x => x.Role).HasMaxLength(10);
+            e.Property(x => x.Text).HasMaxLength(1000);
+            e.Property(x => x.Translation).HasMaxLength(1000);
+            e.Property(x => x.Answer).HasMaxLength(500);
+            e.Property(x => x.AnswerTranslation).HasMaxLength(500);
+            e.HasOne<CultureItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Skip>(e =>

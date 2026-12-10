@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* «Cultura»: solo ciò che «Frasi e proverbi» non ha già (mockup approvato: docs/Da fare/2026-12-10-cultura/mockup). Colori, caratteri e righe sono quelli di frasi.css. */
+.cu-apre { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 72px; align-items: center; padding: 40px 0 44px; border-bottom: 1px solid #DFD8CD; color: inherit; }
+.cu-et { font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #6B655C; margin: 0; }
+.cu-apre h2, .cu-home h3 { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: clamp(34px, 4vw, 48px); line-height: 1.08; margin: 10px 0 12px; color: #1C1A17; }
+.cu-apre p.cu-t { font-size: 16.5px; line-height: 1.6; color: #3A362F; margin: 0 0 12px; max-width: 520px; }
+.cu-apre p.cu-versi, .cu-home p.cu-versi { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-style: italic; font-size: clamp(22px, 2.5vw, 30px); line-height: 1.45; color: var(--c); margin: 0 !important; }
+.cu-vai { font-weight: 600; font-size: 15.5px; color: #A9522C; display: inline-flex; min-height: 44px; align-items: center; }
+.frasi .cu-h { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: 28px; margin: 44px 0 12px; }
+.cu-testa { display: flex; align-items: center; gap: 20px; }
+.cu-ind { list-style: none; margin: 0; padding: 0; border-top: 1px solid #1C1A17; }
+.cu-ind > li { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 8px 48px; align-items: center; padding: 22px 0; border-bottom: 1px solid #DFD8CD; }
+.cu-ind .cu-dom { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-style: italic; font-size: 23px; line-height: 1.4; color: var(--c); margin: 0; }
+.cu-ind .cu-it { font-size: 15.5px; line-height: 1.55; color: #3A362F; margin: 6px 0 0; }
+.frasi .cu-scopri { min-height: 44px; padding: 0 20px; border: 1.5px solid #A9522C; border-radius: 8px; background: none; color: #A9522C; font-weight: 600; font-size: 14.5px; justify-self: start; }
+.cu-risp b { display: block; font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: 24px; color: var(--c); }
+.cu-risp span { font-size: 15px; color: #3A362F; }
+.cu-cur { list-style: none; margin: 0; padding: 0; border-top: 1px solid #1C1A17; }
+.cu-cur a { display: block; padding: 18px 0; border-bottom: 1px solid #DFD8CD; color: inherit; }
+.cu-cur b { display: block; font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: 22px; line-height: 1.25; color: #1C1A17; }
+.cu-cur span { display: block; font-size: 15.5px; line-height: 1.55; color: #6B655C; margin-top: 4px; }
+.frasi .cu-tit { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: clamp(40px, 5vw, 60px); line-height: 1.05; margin: 10px 0 14px; }
+.cu-intro { font-size: 18px; line-height: 1.65; color: #3A362F; max-width: 700px; margin: 20px 0 0; }
+.cu-canto { margin: 34px 0 0; border-top: 1px solid #1C1A17; border-bottom: 1px solid #DFD8CD; padding: 24px 0; }
+.cu-canto p { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 48px; align-items: baseline; margin: 0; padding: 5px 0; }
+.cu-canto i { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-size: 24px; line-height: 1.4; color: var(--c); }
+.cu-canto span { font-size: 16.5px; line-height: 1.5; color: #3A362F; }
+.cu-testo { max-width: 700px; }
+.cu-testo p { font-size: 18px; line-height: 1.7; color: #3A362F; margin: 0 0 18px; }
+.cu-fig { list-style: none; margin: 30px 0 0; padding: 0; border-top: 1px solid #1C1A17; }
+.cu-fig li { display: grid; grid-template-columns: 300px minmax(0, 620px); gap: 4px 40px; padding: 18px 0; border-bottom: 1px solid #DFD8CD; align-items: baseline; }
+.cu-fig b { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: 25px; line-height: 1.2; color: var(--c); }
+.cu-fig span { font-size: 16.5px; line-height: 1.6; color: #3A362F; }
+.cu-home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 64px; align-items: center; padding: 8px 0 0; }
+.cu-home p.cu-t { font-size: 16px; line-height: 1.6; color: #3A362F; margin: 0 0 8px; }
+.cu-home h3 { font-size: 36px; }
+@media (max-width: 860px) {
+  .cu-apre, .cu-home { grid-template-columns: 1fr; padding: 26px 0 28px; }
+  .cu-ind > li, .cu-fig li { grid-template-columns: 1fr; }
+  .cu-canto p { grid-template-columns: 1fr; padding: 7px 0; }
+  .cu-canto i { font-size: 22px; }
+}
+main .cu-home p.cu-versi { font-size: 27px; line-height: 1.45; color: var(--c); }
+main .cu-home p.cu-et { font-size: 11px; color: #6B655C; }
+
+/* gli indovinelli: la colonna a destra tiene il bottone e, scoperta, la risposta */
+.cu-ind .cu-lato { min-width: 0; }
+.frasi .cu-scopri[aria-expanded="true"] { border: 0; padding: 0; min-height: 36px; font-size: 13.5px; font-weight: 400; color: #6B655C; text-decoration: underline; text-underline-offset: 3px; }
+.cu-ind .cu-risp { margin-bottom: 2px; }
+.cu-vuoto { font-size: 16px; line-height: 1.55; color: #3A362F; margin: 26px 0 0; max-width: 660px; }
+.cu-vai.fuori { margin-top: 4px; }
+.cu-cur a:hover b { color: #A9522C; }
+.cu-apre:hover h2 { color: #A9522C; }
+.cu-fonte a { text-decoration: underline; text-underline-offset: 2px; }
