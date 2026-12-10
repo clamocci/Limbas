@@ -58,7 +58,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
             <p class="piccolo" style="margin:18px 0 0; text-align:center;">— oppure scrivi la tua —</p>
           </div>
 
-          <label class="etichetta" for="testo" id="lbl-testo">Come lo diresti?</label>
+          <label class="lbl-lingua" for="testo" id="lbl-testo">Come lo diresti?</label>
           <textarea id="testo" class="area" rows="3" placeholder="scrivi come ti viene…" autocapitalize={parole ? 'none' : 'sentences'} spellcheck="false" aria-describedby="err conta"></textarea>
           <div id="campi-corso" hidden></div>
           <div class="inserisci" id="inserisci" hidden>
@@ -138,9 +138,16 @@ const inizio = parole ? '/parole/' : '/traduci/';
     <p class="errore" id="v-errore" style="margin-top:36px;" hidden></p>
   </div>
 
+  <style is:global>
+    .lbl-lingua { display: block; font-family: var(--serif); font-size: 24px; line-height: 1.25; color: var(--inchiostro); margin: 0 0 14px; text-transform: none; letter-spacing: 0; }
+    .lbl-lingua .lbl-nome { font-weight: 600; color: var(--l, var(--inchiostro)); white-space: nowrap; }
+    .lbl-lingua .lbl-pal { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--l, var(--inchiostro)); margin-right: 7px; vertical-align: 0.12em; }
+    @media (max-width: 640px) { .lbl-lingua { font-size: 22px; } }
+  </style>
+
   <script>
     import { campoComune, PAESE_DALL_ELENCO } from '../lib/comuni';
-    import { NOME_LINGUA } from '../lib/lingue';
+    import { COLORE_LINGUA, NOME_LINGUA } from '../lib/lingue';
     import { api, checkFor, checkPhrase, errorMessage, MAX_FRASE, MAX_PAROLA, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../lib/traduci';
     import { creaCampi, haCampi, mostraCasellaVerbo, righeForme, type Campi, type SchedaCorso } from '../lib/corso-campi';
     import { altreDieci, contaUna, obiettivo, PAROLE_AL_GIORNO, riallinea } from '../lib/obiettivo';
@@ -285,6 +292,20 @@ const inizio = parole ? '/parole/' : '/traduci/';
       a.href = `/parole/parola/?lingua=${encodeURIComponent(lingua)}`;
     }
 
+    /** «Come lo diresti in ● sassarese?»: la lingua in cui si traduce, nel suo colore e col suo pallino. */
+    function etichettaLingua() {
+      const et = $('lbl-testo');
+      const nome = document.createElement('span');
+      nome.className = 'lbl-nome';
+      nome.style.setProperty('--l', COLORE_LINGUA[lingua] ?? 'var(--inchiostro)');
+      const pal = document.createElement('i');
+      pal.className = 'lbl-pal';
+      pal.setAttribute('aria-hidden', 'true');
+      nome.append(pal, langName.toLowerCase());
+      et.textContent = '';
+      et.append('Come lo diresti in ', nome, '?');
+    }
+
     async function load() {
       fail('');
       const q = inLezione ? `/v1/course/next?language=${encodeURIComponent(lingua)}&lesson=${encodeURIComponent(lezione!)}`
@@ -329,7 +350,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
         b.addEventListener('click', () => insertAtCursor(area, c));
         ins.append(b);
       }
-      $('lbl-testo').textContent = `Come lo diresti in ${langName}?`;
+      etichettaLingua();
       renderProposals(r.data.proposals);
       const gia: { text: string; place: string | null; wikimedia?: boolean }[] = r.data.approved ?? [];
       // Una scheda con più forme dice cosa c'è già a sinistra, con il verbo o le forme dell'archivio.
