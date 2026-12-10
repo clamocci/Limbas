@@ -937,7 +937,7 @@ posizione	lemma	categoria	frequenza	nota	forme_viste
 936	spegnere	verbo	18578		spento spegni spegnere spegnete
 937	mica	avverbio	18564		mica
 938	accendere	verbo	18554		acceso accendere accesa accendi
-939	informazione	nome m	18546	categoria incerta	informazioni informazione
+939	informazione	nome f	18546	categoria incerta	informazioni informazione
 940	treno	nome m	18540		treno treni
 941	concentrare	verbo	18534		concentrati concentrato concentrarmi concentrarti
 942	fiore	nome m	18530		fiori fiore fior
@@ -1467,7 +1467,7 @@ posizione	lemma	categoria	frequenza	nota	forme_viste
 1466	sano	aggettivo	9858	categoria incerta	sano sana sani sane
 1467	grato	aggettivo	9842		grato grata grati grate
 1468	complimentare	verbo	9839	categoria incerta	complimenti complimento complimentarmi
-1469	azione	nome m	9829	categoria incerta	azione azioni
+1469	azione	nome f	9829	categoria incerta	azione azioni
 1470	annunciare	verbo	9827		annuncio annunciare annunciato annunci
 1471	fruttare	verbo	9822	categoria incerta	frutta frutto frutti fruttato
 1472	tasca	nome f	9816		tasca tasche
@@ -2292,7 +2292,7 @@ posizione	lemma	categoria	frequenza	nota	forme_viste
 2291	salsa	nome f	5249	categoria incerta	salsa salse
 2292	tradimento	nome m	5247		tradimento tradimenti
 2293	barba	nome f	5245		barba barbe
-2294	età	nome m	5240	categoria incerta	età
+2294	età	nome f	5240	categoria incerta	età
 2295	eroina	nome f	5237		eroina
 2296	sabbia	nome f	5236	categoria incerta	sabbia sabbie
 2297	temperatura	nome f	5236		temperatura temperature
@@ -5085,7 +5085,7 @@ posizione	lemma	categoria	frequenza	nota	forme_viste
 5084	degnare	verbo	1042		degna degno degnato degni
 5085	lucertola	nome f	1040		lucertola lucertole
 5086	poppa	nome f	1040		poppa poppe
-5087	budello	nome f	1039		budella
+5087	budello	nome m	1039		budella
 5088	minoranza	nome f	1038		minoranza minoranze
 5089	socia	nome f	1037		socia
 5090	cartellino	nome m	1037	rivista a mano	cartellino cartellini
@@ -5117,7 +5117,7 @@ posizione	lemma	categoria	frequenza	nota	forme_viste
 5116	pantera	nome f	1020		pantera pantere
 5117	cresta	nome f	1018		cresta
 5118	orma	nome f	1018		orme
-5119	calcagno	nome f	1017		calcagna
+5119	calcagno	nome m	1017		calcagna
 5120	atletico	aggettivo	1017		atletica atletico
 5121	tramare	verbo	1016		tramando trama tramare tramato
 5122	ripieno	aggettivo	1016		ripieno ripieni ripiene

@@ -21,7 +21,9 @@ Dopo il passo 4 si applicano le regole di qualità e `correzioni-lemmi.tsv` (ved
    di un altro lemma più frequente; non ha lettere straniere né finisce in consonante (salvo `tieni`); non è un alterato
    di una parola più frequente (gattino/gatto);
  - le correzioni possono escludere (`escludi`), tenere nonostante le regole (`tieni`) o aggiungere (`aggiungi`) una parola
-   che le fonti non hanno (Morph-it! non conosce, per esempio, «capra»).
+   che le fonti non hanno (Morph-it! non conosce, per esempio, «capra»), o cambiare il genere di un nome (`genere`: nella colonna
+   `forme` la categoria giusta; la riga resta dov'è). Un `genere` cambia l'identità dell'unità nel database: va con una migration
+   che sposta la riga (vedi `GenereDeiNomi`).
 Il risultato è una proposta da rivedere a mano: il corpus è fatto di sottotitoli, quindi pende verso il parlato.
 """
 import csv, re, sys, unicodedata
@@ -141,7 +143,7 @@ def sostenuto(x):
     n = lemtot[x[0]]
     return sum(q for q, f in forme_di[x] if all(lemtot[y[0]] <= n for y in cand[f] if y[0] != x[0]))
 
-correzioni = {"escludi": {}, "tieni": {}, "aggiungi": {}}
+correzioni = {"escludi": {}, "tieni": {}, "aggiungi": {}, "genere": {}}
 with open(Path(__file__).with_name("correzioni-lemmi.tsv"), encoding="utf-8") as f:
     rd = csv.reader((r for r in f if not r.startswith("#")), delimiter="\t", quoting=csv.QUOTE_NONE)
     assert next(rd) == ["azione", "lemma", "categoria", "forme", "motivo"], "intestazione di correzioni-lemmi.tsv"
@@ -230,6 +232,15 @@ for x, n, a_mano in da_tenere:
     if x in riviste: nota = ",".join(t for t in nota.split(",") if t and t != "categoria incerta") or "rivista a mano"
     if a_mano and not nota: nota = "aggiunta a mano"
     tutte.append((v[0], v[1], nota, v[3]))
+# «genere»: la riga resta dov'è (stessa posizione, stesso lemma) e cambia solo la categoria, scritta nella colonna `forme`.
+# Se la categoria nuova esiste già per quel lemma la riga sarebbe un doppione: si ferma, non si decide da soli.
+for (lemma, vecchia), nuova in correzioni["genere"].items():
+    if nuova not in ("nome m", "nome f") or vecchia not in ("nome m", "nome f"): sys.exit(f"correzioni-lemmi.tsv: genere vale solo fra nome m e nome f: {lemma}")
+    if any(v[0] == (lemma, nuova) for v in tutte): sys.exit(f"correzioni-lemmi.tsv: «{lemma}» ha già la riga «{nuova}»: sarebbe un doppione")
+    trovate = [i for i, v in enumerate(tutte) if v[0] == (lemma, vecchia)]
+    if len(trovate) != 1: sys.exit(f"correzioni-lemmi.tsv: «{lemma}» «{vecchia}» non c'è nell'elenco")
+    v = tutte[trovate[0]]
+    tutte[trovate[0]] = ((lemma, nuova), v[1], v[2], v[3])
 scrivi("lemmi-10000.tsv", tutte[:TOTALE])
 cinquecento = [v for v in tutte if not ({"volgare", "grammaticale"} & set(v[2].split(",")))][:500]
 scrivi("lemmi-500.tsv", cinquecento)

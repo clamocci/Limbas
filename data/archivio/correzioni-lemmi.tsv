@@ -1,6 +1,6 @@
 # Correzioni a mano dell'elenco dei lemmi (le legge costruisci-lemmi.py). Ogni riga dice perché.
-# azione: escludi (toglie il lemma, anche dalle prime 3000) | tieni (resta nonostante le regole automatiche) | aggiungi (parola italiana che Morph-it! non ha)
-# categoria: quella dell'elenco, oppure * per tutte. forme: per `aggiungi`, le forme del corpus da sommare (separate da spazio), «-» se nessuna.
+# azione: escludi (toglie il lemma, anche dalle prime 3000) | tieni (resta nonostante le regole automatiche) | aggiungi (parola italiana che Morph-it! non ha) | genere (cambia nome m <-> nome f, la riga resta dov'è)
+# categoria: quella dell'elenco, oppure * per tutte. forme: per `aggiungi`, le forme del corpus da sommare (separate da spazio), «-» se nessuna; per `genere`, la categoria giusta (categoria = quella sbagliata di oggi).
 azione	lemma	categoria	forme	motivo
 escludi	vistare	verbo	-	«visto» è il participio di vedere, che Morph-it! non elenca: nasceva da lì un verbo raro
 escludi	volgere	verbo	-	nato da «volta» (nome) e «volto»: la frequenza è di altre parole
@@ -269,3 +269,8 @@ escludi	colonello	nome m	-	grafia sbagliata di «colonnello», che c'è già
 escludi	citta	nome f	-	«città» scritta senza accento (i sottotitoli non lo portano): doppione di «città»
 escludi	sè	pronome	-	grafia sbagliata di «sé» (con l'accento giusto), che c'è già
 escludi	cafè	nome m	-	grafia sbagliata di «caffè», che c'è già
+genere	informazione	nome m	nome f	nome femminile: Morph-it! lo elenca anche come maschile
+genere	azione	nome m	nome f	nome femminile: Morph-it! lo elenca anche come maschile
+genere	età	nome m	nome f	nome femminile: Morph-it! lo elenca anche come maschile
+genere	budello	nome f	nome m	maschile (plurale «budelli» o «le budella»): il plurale in -a lo aveva fatto femminile
+genere	calcagno	nome f	nome m	maschile (plurale «calcagni» o «i calcagna»): il plurale in -a lo aveva fatto femminile
