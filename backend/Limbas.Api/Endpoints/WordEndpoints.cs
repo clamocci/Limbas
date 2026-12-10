@@ -17,7 +17,7 @@ namespace Limbas.Api.Endpoints;
 /// </summary>
 public static class WordEndpoints
 {
-    public record Meaning(Guid Id, string Category, string? Example);
+    public record Meaning(Guid Id, string Category, string? Example, string? Text = null);
 
     public static void MapWords(this IEndpointRouteBuilder app)
     {
@@ -26,9 +26,9 @@ public static class WordEndpoints
         {
             var text = TextRules.Normalize(q?.Trim() ?? "").ToLowerInvariant();
             if (text.Length < 2 || text.Length > TextRules.MaxWordLength) return Results.BadRequest(new { error = "invalid_query" });
-            var pattern = text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-            var found = await db.Units.AsNoTracking()
-                .Where(u => u.ProjectId == ArchiveId && u.Active && EF.Functions.ILike(u.Text, pattern))
+            var pattern = PublicEndpoints.Fold(text).Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            var found = await db.Units.FromSqlInterpolated($"""SELECT * FROM limbas.units WHERE "ProjectId" = {ArchiveId} AND unaccent(lower("Text")) LIKE {pattern}""")
+                .AsNoTracking().Where(u => u.Active)
                 .OrderBy(u => u.Text.Length).ThenBy(u => u.Text).ThenBy(u => u.Context).Take(30)
                 .Select(u => new { u.Id, u.Text, u.Context }).ToListAsync(ct);
             PublicEndpoints.Cache(ctx);
@@ -84,6 +84,9 @@ public static class WordEndpoints
 
     private static Guid ArchiveId => PublicEndpoints.ArchiveId;
 
+    /// <summary>L'elenco ha «nome m» e «nome f»: il modulo dice «nome».</summary>
+    private static bool SameCategory(string context, string category) => context == category || (category == "nome" && context.StartsWith("nome", StringComparison.Ordinal));
+
     private static IResult Bad(params string[] errors) => Results.Json(new { error = "invalid_text", errors }, statusCode: 422);
 
     /// <summary>
@@ -133,35 +136,52 @@ public static class WordEndpoints
             if (italian.Length == 0) return No(Bad("italian"));
             if (TextRules.CheckWord("", italian) is { Ok: false } badWord) return No(Bad([.. badWord.Errors.Select(e => "italian_" + e)]));
 
-            var known = await db.Units.AsNoTracking().Where(u => u.ProjectId == ArchiveId && u.Text.ToLower() == italian)
-                .Select(u => new { u.Id, u.Context, u.Active, u.AddedByPeople }).ToListAsync(ct);
-            var live = known.Where(u => u.Active).ToList();
-            Guid? picked = Guid.TryParse(Field("unitId"), out var wanted) ? wanted : null;
-            if (live.Count > 0)
+            // La parola si confronta senza accenti e maiuscole (come la pagina): «eta» è «età». Se una è identica, vince.
+            var folded = PublicEndpoints.Fold(italian);
+            var cands = await db.Units.FromSqlInterpolated($"""SELECT * FROM limbas.units WHERE "ProjectId" = {ArchiveId} AND unaccent(lower("Text")) = {folded}""")
+                .AsNoTracking().Select(u => new { u.Id, u.Text, u.Context, u.Active, u.AddedByPeople }).ToListAsync(ct);
+            var exact = cands.Where(u => u.Text.ToLowerInvariant() == italian).ToList();
+            if (exact.Count > 0) cands = exact;
+            var live = cands.Where(u => u.Active).ToList();
+            var newMeaning = Field("newMeaning") == "true";
+            Guid? unit = null;
+            if (Guid.TryParse(Field("unitId"), out var wanted))
             {
-                // Con più significati serve quello scelto.
-                if (picked is not null && live.All(u => u.Id != picked)) return No(Results.Json(new { error = "invalid_text", errors = new[] { "unitId" } }, statusCode: 422));
-                if (picked is null && live.Count > 1)
-                    return No(Results.Json(new
-                    {
-                        error = "meaning_required",
-                        meanings = live.OrderBy(u => u.Context).Select(u => new Meaning(u.Id, u.Context, Examples.Find(italian, u.Context))),
-                    }, statusCode: 409));
-                unitId = picked ?? live[0].Id;
+                // L'unità scelta dalla pagina: una parola accesa dell'archivio che, senza accenti, è questa.
+                var chosen = await db.Units.AsNoTracking().SingleOrDefaultAsync(u => u.Id == wanted && u.ProjectId == ArchiveId && u.Active, ct);
+                if (chosen is null || PublicEndpoints.Fold(chosen.Text) != folded) return No(Results.Json(new { error = "invalid_text", errors = new[] { "unitId" } }, statusCode: 422));
+                if (!newMeaning) unit = chosen.Id;
             }
-            else
+            if (newMeaning)
             {
-                // Una parola uguale in attesa: la forma si aggiunge a quella (se dice che parola è, quella con la stessa categoria).
-                var waiting = known.Where(u => u.AddedByPeople && (category.Length == 0 || u.Context == category)).ToList();
-                if (waiting.Count == 1 || (waiting.Count > 1 && category.Length == 0)) unitId = waiting.OrderBy(u => u.Context).First().Id;
+                // «Intendo un altro significato»: serve dire che parola è e cosa vuol dire, perché il curatore la distingua dalle altre.
+                if (meaning is null) return No(Bad("meaning"));
+                if (category.Length == 0) return No(Bad("category"));
+                var same = live.Where(u => SameCategory(u.Context, category)).OrderBy(u => u.Context).FirstOrDefault();
+                if (same is not null) unit = same.Id;
+            }
+            else if (unit is null && live.Count > 1)
+                return No(Results.Json(new
+                {
+                    error = "meaning_required",
+                    meanings = live.OrderBy(u => u.Text).ThenBy(u => u.Context).Select(u => new Meaning(u.Id, u.Context, Examples.Find(u.Text, u.Context), u.Text)),
+                }, statusCode: 409));
+            else if (unit is null && live.Count == 1) unit = live[0].Id;
+
+            if (unit is null)
+            {
+                // Nessuna parola accesa: una uguale in attesa, o una dell'elenco spenta (si riprende: da qui passa dal curatore), oppure nuova.
+                var waiting = cands.Where(u => !u.Active && (category.Length == 0 || SameCategory(u.Context, category))).OrderBy(u => u.Context).ToList();
+                if (waiting.Count == 1 || (waiting.Count > 1 && category.Length == 0)) unit = waiting[0].Id;
                 else
                 {
                     if (category.Length == 0) return No(Bad("category"));
-                    // Una parola dell'elenco spenta (tolta dall'elenco) non si riporta in vita da qui.
-                    if (known.Any(u => !u.AddedByPeople && u.Context == category)) return No(Bad("italian"));
-                    unitId = await EnsureUnit(db, ArchiveId, italian, category, ct);
+                    unit = await EnsureUnit(db, ArchiveId, italian, category, ct);
                 }
+                // Una parola dell'elenco spenta diventa «aggiunta da una persona»: spenta finché non ha una forma approvata, e il caricamento non la tocca più.
+                await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE limbas.units SET "AddedByPeople" = TRUE WHERE "Id" = {unit.Value} AND NOT "Active" AND NOT "AddedByPeople" """, ct);
             }
+            unitId = unit.Value;
         }
         return (new TranslateEndpoints.Draft(unitId, lang.Code, true, check.Normalized, place, check.Warnings), meaning, null);
     }

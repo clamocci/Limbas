@@ -4,7 +4,7 @@
 // Le forme inventate hanno il prefisso «e2e» e il run: nessuna è una parola sarda vera.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { invitaCuratore, signIn, signUp, uniqueEmail } from '../helpers';
-import { ADMIN } from '../ambiente';
+import { ADMIN, psql } from '../ambiente';
 
 const lettere = () => Array.from({ length: 6 }, () => 'abcdefghilmnopqrstuvz'[Math.floor(Math.random() * 21)]).join('');
 
@@ -243,4 +243,66 @@ test('da tastiera: le righe si percorrono con Tab e le frecce, e gli errori li l
   for (const id of ['err-lingua', 'err-forma', 'err-italiano']) await expect(v.locator('#' + id)).toHaveAttribute('role', 'alert');
   await expect(v.locator('#err-invio')).toBeVisible();
   await expect(v.locator('#forma')).toHaveAttribute('aria-describedby', /err-forma/);
+});
+
+test('«Intendo un altro significato»: con un significato solo e con più significati, serve cosa vuol dire e nasce un\'altra parola', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const opt = test.info().project.use;
+  const run = lettere();
+  const v = await (await browser.newContext(opt)).newPage();
+  await signUp(v, 'agg');
+  for (const [parola, tipo] of [['inviare', 'Nome'], ['questo', 'Verbo']] as const) {       // «inviare» ha un significato, «questo» due
+    const forma = `e2e${run}${parola}`;
+    await compila(v, forma, { italiano: parola });
+    if (parola === 'inviare') await v.getByRole('button', { name: 'Intendo un altro significato' }).click();
+    else await v.locator('#significati label', { hasText: 'Un altro significato' }).click();
+    await expect(v.locator('#ap-nota')).toContainText(`Aggiungi un altro significato di «${parola}».`);
+    await expect(v.locator('#cosa-facoltativo')).toBeHidden();
+    await v.getByRole('radio', { name: tipo, exact: true }).check();
+    await v.getByRole('button', { name: 'Manda la proposta' }).click();
+    await expect(v.getByText(/Scrivi cosa vuol dire/)).toBeVisible();      // senza, non passa
+    await v.locator('#significato').fill(`Un altro senso ${run} [ESEMPIO].`);
+    await v.getByRole('button', { name: 'Manda la proposta' }).click();
+    await expect(v.locator('#grazie')).toBeVisible();
+    // la forma è su una parola nuova in attesa (categoria scelta), non su quella che c'era
+    expect(psql(`SELECT count(*) FROM limbas.units u JOIN limbas.proposals p ON p."UnitId" = u."Id" WHERE p."Text" = '${forma}' AND u."AddedByPeople" AND NOT u."Active" AND u."Context" = '${tipo.toLowerCase()}'`)).toBe('1');
+  }
+});
+
+test('una parola dell\'elenco spenta si può aggiungere: passa dal curatore e poi è pubblica', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const opt = test.info().project.use;
+  const run = lettere();
+  const parola = `e2e${run}oliare`;
+  const forma = `e2e${run}oliata`;
+  psql(`INSERT INTO limbas.units ("Id","ProjectId","Text","Context","Section","Priority","Active","Core","AddedByPeople") VALUES (gen_random_uuid(),'00000000-0000-0000-0000-00000000a002','${parola}','verbo','Verbi',0,false,false,false)`);
+  const v = await (await browser.newContext(opt)).newPage();
+  await signUp(v, 'agg');
+  await compila(v, forma, { italiano: parola });
+  await expect(v.locator('#ap-nota')).toContainText('Su Limbas non c\'è ancora: la aggiungi tu.');
+  await v.getByRole('radio', { name: 'Verbo', exact: true }).check();
+  await v.getByRole('button', { name: 'Manda la proposta' }).click();
+  await expect(v.locator('#grazie')).toBeVisible();
+  expect(psql(`SELECT "AddedByPeople"::text || count(*) OVER () FROM limbas.units WHERE "Text" = '${parola}'`)).toBe('true1');
+  const anon = await (await browser.newContext(opt)).newPage();
+  await anon.goto(`/parola/?p=${parola}`);
+  await expect(anon.locator('#stato')).toContainText('Questa parola non è nell\'archivio.');
+  const cur = await curatore(browser, opt);
+  await approva(cur, forma);
+  await anon.goto(`/parola/?p=${parola}`);
+  await expect(anon.locator('#categorie')).toContainText(forma);
+});
+
+test('una parola scritta senza accento è riconosciuta: «eta» è «età» e la forma va lì', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const opt = test.info().project.use;
+  const forma = `e2e${lettere()}etta`;
+  const v = await (await browser.newContext(opt)).newPage();
+  await signUp(v, 'agg');
+  await compila(v, forma, { italiano: 'eta' });
+  await expect(v.locator('#ap-nota')).toContainText(/età, .*c'è già: la tua parola si aggiunge lì/);
+  await expect(v.locator('#r-tipo')).toBeHidden();
+  await v.getByRole('button', { name: 'Manda la proposta' }).click();       // subito: la pagina aspetta i suggerimenti, non decide sui dati di prima
+  await expect(v.locator('#grazie')).toBeVisible();
+  expect(psql(`SELECT u."Text" FROM limbas.units u JOIN limbas.proposals p ON p."UnitId" = u."Id" WHERE p."Text" = '${forma}'`)).toBe('età');
 });

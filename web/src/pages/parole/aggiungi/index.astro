@@ -132,7 +132,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
     import { NOME_LINGUA } from '../../../lib/lingue';
     import { $, errore, spegniModulo } from '../../../lib/modulo';
 
-    type Significato = { id: string; category: string; example: string | null };
+    type Significato = { id: string; category: string; example: string | null; text?: string };
     type Parola = { text: string; meanings: Significato[] };
 
     // Solo createElement e textContent: né il server né l'indirizzo passano da innerHTML.
@@ -163,7 +163,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       $('piccolo-si').textContent = senza ? 'La scrivi tu.' : 'Scrivila qui sotto.';
       $('r-tipo').hidden = !nuova;
       $('r-cosa').hidden = !nuova;
-      $('cosa-facoltativo').hidden = senza;
+      $('cosa-facoltativo').hidden = senza || (scritto && uguali.length > 0 && scelta === 'nuovo');      // un altro significato: serve, per distinguerlo
     }
 
     function nota() {
@@ -175,21 +175,26 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       n.replaceChildren();
       const testo = valore('italiano');
       if (!testo) return;
-      if (uguali.length === 1 && scelta !== 'nuovo') {
-        const u = uguali[0];
-        n.append(el('b', '', testo), `, ${u.category}, c'è già: la tua parola si aggiunge lì. `);
-        const altro = el('button', 'link', 'Intendo un altro significato');
-        altro.type = 'button';
-        altro.addEventListener('click', () => { scelta = 'nuovo'; nota(); vesti(); $<HTMLInputElement>('significato').focus(); });
-        n.append(altro);
+      const come = uguali[0]?.text ?? testo;           // la parola com'è scritta in archivio («età», non «eta»)
+      const indietro = (testoBottone: string, fai: () => void) => {
+        const b = el('button', 'link', testoBottone);
+        b.type = 'button';
+        b.addEventListener('click', fai);
+        return b;
+      };
+      if (uguali.length > 0 && scelta === 'nuovo') {
+        n.append(`Aggiungi un altro significato di «${come}». `,
+          indietro('Torna a quello che c\'è', () => { scelta = uguali.length === 1 ? uguali[0].id : ''; nota(); vesti(); }));
+      } else if (uguali.length === 1) {
+        n.append(el('b', '', come), `, ${uguali[0].category}, c'è già: la tua parola si aggiunge lì. `,
+          indietro('Intendo un altro significato', () => { scelta = 'nuovo'; nota(); vesti(); $<HTMLInputElement>('significato').focus(); }));
       } else if (uguali.length > 1) {
         n.textContent = `«${testo}» ha più significati: scegli quello che intendi.`;
         box.replaceChildren();
-        for (const u of uguali) box.append(opzione(u.id, u.category, u.example));
+        const diverse = new Set(uguali.map((u) => u.text)).size > 1;
+        for (const u of uguali) box.append(opzione(u.id, u.category, u.example, diverse ? u.text : undefined));
         box.append(opzione('nuovo', 'Un altro significato', null));
         box.hidden = false;
-      } else if (uguali.length === 1) {
-        n.textContent = 'Su Limbas non c\'è ancora: la aggiungi tu.';
       } else {
         n.textContent = 'Su Limbas non c\'è ancora: la aggiungi tu.';
         const altre = vicine.filter((p) => piega(p.text) !== piega(testo)).slice(0, 5);
@@ -208,7 +213,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       }
     }
 
-    function opzione(id: string, categoria: string, esempio: string | null) {
+    function opzione(id: string, categoria: string, esempio: string | null, parola?: string) {
       const input = el('input');
       input.type = 'radio';
       input.name = 'significato-scelto';
@@ -216,6 +221,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       input.checked = scelta === id;
       input.addEventListener('change', () => { scelta = id; nota(); vesti(); });
       const testo = el('span');
+      if (parola) testo.append(el('b', '', parola));
       if (esempio) { const es = el('span', 'es'); es.append(...pezziEsempio(esempio)); testo.append(es); }
       testo.append(el('span', 'cat', id === 'nuovo' ? categoria : descriviCategoria(categoria)));
       const l = el('label');
@@ -223,25 +229,27 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       return l;
     }
 
-    /** Le parole italiane che ci sono (solo quelle accese: una in attesa non si vede) e quelle che cominciano così. */
+    /** Le parole italiane che ci sono (solo quelle accese: una in attesa non si vede) e quelle che cominciano così. Senza accenti, come il server. */
     let attesa = 0;
-    function cercaItaliano() {
-      const mio = ++turno;
+    async function aggiorna() {
       clearTimeout(attesa);
+      const mio = ++turno;
       const testo = valore('italiano');
       errore('err-italiano', '');
-      if (testo.length < 2) { uguali = []; vicine = []; scelta = ''; nota(); vesti(); return; }
-      attesa = window.setTimeout(async () => {
-        const r = await api<{ words: Parola[] }>('/v1/words/suggest?q=' + encodeURIComponent(testo));
-        if (mio !== turno) return;
-        const parole = r.ok ? r.data.words ?? [] : [];
-        const preso = parole.find((p) => piega(p.text) === piega(testo));
-        uguali = preso?.meanings ?? [];
-        vicine = parole;
-        if (!uguali.some((u) => u.id === scelta) && scelta !== 'nuovo') scelta = uguali.length === 1 ? uguali[0].id : '';
-        nota();
-        vesti();
-      }, 250);
+      if (testo.length < 2) { uguali = []; vicine = []; if (scelta !== 'nuovo') scelta = ''; return; }
+      const r = await api<{ words: Parola[] }>('/v1/words/suggest?q=' + encodeURIComponent(testo));
+      if (mio !== turno) return;
+      const parole = r.ok ? r.data.words ?? [] : [];
+      const pari = parole.filter((p) => piega(p.text) === piega(testo));
+      const identiche = pari.filter((p) => p.text.toLowerCase() === testo.toLowerCase());     // se una è identica, vince
+      uguali = (identiche.length ? identiche : pari).flatMap((p) => p.meanings.map((m) => ({ ...m, text: p.text })));
+      vicine = parole;
+      if (uguali.length === 0) scelta = '';
+      else if (scelta !== 'nuovo' && !uguali.some((u) => u.id === scelta)) scelta = uguali.length === 1 ? uguali[0].id : '';
+    }
+    function cercaItaliano() {
+      clearTimeout(attesa);
+      attesa = window.setTimeout(async () => { await aggiorna(); nota(); vesti(); }, 250);
       nota();
       vesti();
     }
@@ -289,6 +297,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       const lingua = scelto('lingua');
       const testo = valore('forma');
       const senza = scelto('ital') === 'no';
+      if (scelto('ital') === 'si') await aggiorna();          // si decide sui dati di adesso, non su quelli di prima
       const comune = await campoPaese.leggi();
       const sua = voce.voce();
       let manca = false;
@@ -306,6 +315,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
         if (brutto) segna('err-italiano', brutto === 'empty' ? 'Scrivi la parola italiana, oppure scegli «Non c\'è una parola uguale».' : brutto === 'too_long' ? `Al massimo ${MAX_PAROLA} caratteri.` : 'Non vanno i segni < > { } né gli a capo.');
         else if (uguali.length > 1 && !scelta) segna('err-italiano', 'Scegli quale significato intendi.');
         nuova = uguali.length === 0 || scelta === 'nuovo';
+        if (nuova && uguali.length > 0 && !valore('significato')) segna('err-significato', 'Scrivi cosa vuol dire: serve per distinguerla dalle altre.');
       }
       if (nuova && !scelto('tipo')) segna('err-tipo', 'Scegli che parola è.');
       if (senza && !valore('significato')) segna('err-significato', 'Scrivi cosa vuol dire: senza una parola italiana serve per capirla.');
@@ -320,7 +330,9 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       if (senza) dati.set('none', 'true');
       else {
         dati.set('italian', it);
-        if (!nuova && uguali.length > 1) dati.set('unitId', scelta);
+        // Se la pagina ha riconosciuto una parola che c'è, manda sempre la sua unità (anche con un solo significato): il server confronta senza accenti.
+        if (uguali.length > 0 && !nuova) dati.set('unitId', uguali.length === 1 ? uguali[0].id : scelta);
+        else if (uguali.length > 0) { dati.set('newMeaning', 'true'); dati.set('unitId', uguali[0].id); }
       }
       if (nuova) { dati.set('category', scelto('tipo')); if (valore('significato')) dati.set('meaning', valore('significato')); }
       if (sua) {

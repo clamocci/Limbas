@@ -597,6 +597,94 @@ public class AggiungiParolaTests : IDisposable
         await db.Proposals.Where(p => p.Id == other).ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProposalStatus.Rejected));
         Assert.True((await db.Units.AsNoTracking().SingleAsync(u => u.Id == plain)).Active);
     }
+
+    // ---- «altro significato», parole dell'elenco spente, accenti ---------------------------------
+
+    [Fact]
+    public async Task Intendo_un_altro_significato_crea_o_ritrova_l_unita_con_quella_categoria_e_vuole_cosa_vuol_dire()
+    {
+        var (a, _) = await SignIn("a");
+        var word = _run + "altro";
+        var existing = await ActiveArchiveUnit(word, "nome f");
+        Dictionary<string, string> Other(string cat, string? cosa, string? unit = null)
+        {
+            var f = Italian("[ESEMPIO] " + word + "x" + cat, word, cat, cosa, unit); f["newMeaning"] = "true"; return f;
+        }
+        // un significato solo: senza cosa vuol dire non passa, e non finisce in quello che c'è
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Add(a, Other("verbo", null, existing.ToString()))).StatusCode);
+        var p1 = await Created(await Add(a, Other("verbo", "Fare [ESEMPIO].", existing.ToString())));
+        var u1 = await UnitOf(p1);
+        Assert.NotEqual(existing, u1.Id);
+        Assert.Equal("verbo", u1.Context);
+        Assert.True(u1.AddedByPeople);
+        Assert.False(u1.Active);
+        // la stessa categoria di una parola accesa («nome» = «nome f»): la proposta va lì e il significato resta sulla proposta
+        var p2 = await Created(await Add(a, Other("nome", "Un altro nome [ESEMPIO].", existing.ToString())));
+        Assert.Equal(existing, (await UnitOf(p2)).Id);
+        await using (var db = _pg.NewDb()) Assert.Equal("Un altro nome [ESEMPIO].", (await db.WordDetails.SingleAsync(d => d.ProposalId == p2)).Meaning);
+        // con più significati accesi non si torna a meaning_required
+        await ActiveArchiveUnit(word, "aggettivo");
+        var p3 = await Created(await Add(a, Other("altro", "Ancora [ESEMPIO].")));
+        Assert.Equal("altro", (await UnitOf(p3)).Context);
+        Assert.Equal(HttpStatusCode.Conflict, (await Add(a, Italian("[ESEMPIO] " + word + "y", word))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Una_parola_dell_elenco_spenta_si_puo_aggiungere_e_diventa_aggiunta_da_una_persona()
+    {
+        var users = new List<HttpClient>();
+        for (var i = 0; i < 5; i++) users.Add((await SignIn("o" + i)).Client);
+        var (cur, _) = await SignIn("c", curator: true);
+        var word = _run + "oliare";
+        Guid off;
+        await using (var db = _pg.NewDb())
+        {
+            var u = new Unit { Id = off = Guid.NewGuid(), ProjectId = ArchiveId, Text = word, Context = "verbo", Section = "Verbi", Active = false };
+            db.Units.Add(u);
+            await db.SaveChangesAsync();
+        }
+        Assert.Empty(await WhereVisible(word));
+        var results = await Task.WhenAll(users.Select((c, i) => Add(c, Italian("[ESEMPIO] " + word + i, word, category: ""))));
+        Assert.All(results, r => Assert.Equal(HttpStatusCode.Created, r.StatusCode));
+        await using (var db = _pg.NewDb())
+        {
+            Assert.Equal(1, await db.Units.CountAsync(u => u.ProjectId == ArchiveId && u.Text == word));
+            var u = await db.Units.SingleAsync(x => x.Id == off);
+            Assert.True(u.AddedByPeople);
+            Assert.False(u.Active);
+            Assert.Equal(5, await db.Proposals.CountAsync(p => p.UnitId == off));
+        }
+        Assert.Empty(await WhereVisible(word));
+        var id = (await Task.WhenAll(users.Take(1).Select(async c => await c.GetFromJsonAsync<JsonElement>("/v1/me/proposals")))).First()[0].GetProperty("id").GetString()!;
+        Assert.Equal(HttpStatusCode.OK, (await Approve(cur, Guid.Parse(id))).StatusCode);
+        Assert.Contains("word", await WhereVisible(word));
+    }
+
+    [Fact]
+    public async Task Le_parole_si_confrontano_senza_accenti_e_vince_la_identica()
+    {
+        var (a, _) = await SignIn("a");
+        var eta = await ActiveArchiveUnit(_run + "età");
+        var anon = NewClient();
+        var s = await J(await anon.GetAsync($"/v1/words/suggest?q={Uri.EscapeDataString(_run + "eta")}"));
+        Assert.Equal(_run + "età", s.GetProperty("words")[0].GetProperty("text").GetString());
+        // «eta» senza unitId e con unitId: va sulla parola che c'è, senza chiedere la categoria
+        var p1 = await Created(await Add(a, Italian("[ESEMPIO] " + _run + "e1", _run + "eta", category: "")));
+        Assert.Equal(eta, (await UnitOf(p1)).Id);
+        var p2 = await Created(await Add(a, Italian("[ESEMPIO] " + _run + "e2", _run + "eta", category: "", unitId: eta.ToString())));
+        Assert.Equal(eta, (await UnitOf(p2)).Id);
+        // un'unità di un'altra parola non vale come unitId
+        var altra = await ActiveArchiveUnit(_run + "altra");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Add(a, Italian("[ESEMPIO] " + _run + "e3", _run + "eta", unitId: altra.ToString()))).StatusCode);
+        // pero e però: «pero» è quella identica
+        var pero = await ActiveArchiveUnit(_run + "pero");
+        await ActiveArchiveUnit(_run + "però");
+        var p3 = await Created(await Add(a, Italian("[ESEMPIO] " + _run + "e4", _run + "pero", category: "")));
+        Assert.Equal(pero, (await UnitOf(p3)).Id);
+        var res = await Add(a, Italian("[ESEMPIO] " + _run + "e5", _run + "pèro", category: ""));
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);      // né identica né una sola: serve scegliere
+        Assert.Equal(2, (await J(res)).GetProperty("meanings").GetArrayLength());
+    }
 }
 
 internal static class FormExtensions
