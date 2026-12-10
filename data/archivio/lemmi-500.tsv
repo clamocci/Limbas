@@ -434,68 +434,68 @@ posizione	lemma	categoria	frequenza	nota	forme_viste
 433	milione	nome m	39640		milioni milione
 434	giurare	verbo	39500		giuro giurato giurare giura
 435	città	nome f	39454		città
-436	citta	nome f	39401		citta
-437	unica	nome f	39365	categoria incerta	unica uniche
-438	battere	verbo	39286		battuta battere battute battuto
-439	crescere	verbo	39212		crescere cresciuto cresciuta crescendo
-440	medico	aggettivo	39105	categoria incerta	medico medici medica mediche
-441	tranquillo	aggettivo	39053	categoria incerta	tranquillo tranquilla tranquilli tranquille
-442	campo	nome m	38900	aggiunta a mano	campo campi campo campi
-443	ringraziare	verbo	38862		ringrazio ringraziare ringraziarti ringrazia
-444	accadere	verbo	38820		accaduto accada accadere accade
-445	scorrere	verbo	38652		scorsa scorso scorre scorrere
-446	valere	verbo	38596		vale valga valere valgono
-447	revisione	nome f	38578		revisione revisioni
-448	assassinare	verbo	38551		assassino assassini assassinato assassina
-449	speciale	aggettivo	38515		speciale speciali
-450	nascere	verbo	38415		nato nate nata nascere
-451	campare	verbo	38293	categoria incerta	campo campi campare campa
-452	perfetto	aggettivo	38195	categoria incerta	perfetto perfetta perfetti perfette
-453	arrabbiare	verbo	38154		arrabbiato arrabbiata arrabbiare arrabbiati
-454	chiave	nome f	38149		chiave chiavi
-455	ottenere	verbo	38026		ottenere ottenuto ottiene ottieni
-456	convincere	verbo	37992		convinto convincere convinta convincente
-457	meritare	verbo	37982		merito merita meriti meritano
-458	new	aggettivo	37800		new
-459	cielo	nome m	37748		cielo cieli ciel
-460	cantare	verbo	37620		cantare canta canto cantante
-461	bambina	nome f	37485		bambina bambine
-462	giornata	nome f	37478		giornata giornate
-463	combattere	verbo	37430		combattere combattuto combattendo combatti
-464	buttare	verbo	37384		buttato butta buttare butto
-465	pace	nome f	37262		pace
-466	bagno	nome m	37262	aggiunta a mano	bagno bagni bagno bagni
-467	contro	avverbio	37032	categoria incerta	contro
-468	gruppo	nome m	36920		gruppo gruppi
-469	prigione	nome f	36781		prigione prigioni
-470	rischiare	verbo	36780		rischio rischi rischiare rischiato
-471	colpo	nome m	36459		colpo colpi
-472	assolutamente	avverbio	36177		assolutamente
-473	temere	verbo	36156		temo tema temere temevo
-474	futuro	aggettivo	36034	categoria incerta	futuro futura futuri future
-475	consigliare	verbo	35985		consiglio consigli consigliato consiglia
-476	cura	nome f	35974		cura cure
-477	semplice	aggettivo	35836	categoria incerta	semplice semplici semplicissimo semplicissima
-478	intenzione	nome f	35740		intenzione intenzioni
-479	piuttosto	avverbio	35583		piuttosto
-480	fingere	verbo	35479		finta fingere finto fingendo
-481	incidere	verbo	35451	categoria incerta	incidente incidenti inciso incidere
-482	intero	aggettivo	35448		intero intera interi intere
-483	aria	nome f	35336		aria arie
-484	carta	nome f	35190		carta carte
-485	invitare	verbo	35107		invitato invito invitati invitata
-486	baciare	verbo	35090		bacio baci baciato baciare
-487	servizio	nome m	35089		servizio servizi
-488	contento	aggettivo	35042	categoria incerta	contento contenta contenti contente
-489	regalare	verbo	34869		regalo regali regalato regalino
-490	veloce	aggettivo	34769		veloce veloci velocissimo velocissima
-491	spaventare	verbo	34656		spaventato spaventata spaventa spaventare
-492	ritornare	verbo	34537		ritorno ritornare ritorna ritorni
-493	scendere	verbo	34437		scendere scendi sceso scende
-494	giù	avverbio	34239		giù
-495	camera	nome f	34224		camera camere
-496	errore	nome m	34159		errore errori
-497	capello	nome m	34144		capelli capello
-498	benissimo	avverbio	34101		benissimo
-499	musica	nome f	34077	categoria incerta	musica musiche
-500	nave	nome f	34038		nave navi
+436	unica	nome f	39365	categoria incerta	unica uniche
+437	battere	verbo	39286		battuta battere battute battuto
+438	crescere	verbo	39212		crescere cresciuto cresciuta crescendo
+439	medico	aggettivo	39105	categoria incerta	medico medici medica mediche
+440	tranquillo	aggettivo	39053	categoria incerta	tranquillo tranquilla tranquilli tranquille
+441	campo	nome m	38900	aggiunta a mano	campo campi campo campi
+442	ringraziare	verbo	38862		ringrazio ringraziare ringraziarti ringrazia
+443	accadere	verbo	38820		accaduto accada accadere accade
+444	scorrere	verbo	38652		scorsa scorso scorre scorrere
+445	valere	verbo	38596		vale valga valere valgono
+446	revisione	nome f	38578		revisione revisioni
+447	assassinare	verbo	38551		assassino assassini assassinato assassina
+448	speciale	aggettivo	38515		speciale speciali
+449	nascere	verbo	38415		nato nate nata nascere
+450	campare	verbo	38293	categoria incerta	campo campi campare campa
+451	perfetto	aggettivo	38195	categoria incerta	perfetto perfetta perfetti perfette
+452	arrabbiare	verbo	38154		arrabbiato arrabbiata arrabbiare arrabbiati
+453	chiave	nome f	38149		chiave chiavi
+454	ottenere	verbo	38026		ottenere ottenuto ottiene ottieni
+455	convincere	verbo	37992		convinto convincere convinta convincente
+456	meritare	verbo	37982		merito merita meriti meritano
+457	new	aggettivo	37800		new
+458	cielo	nome m	37748		cielo cieli ciel
+459	cantare	verbo	37620		cantare canta canto cantante
+460	bambina	nome f	37485		bambina bambine
+461	giornata	nome f	37478		giornata giornate
+462	combattere	verbo	37430		combattere combattuto combattendo combatti
+463	buttare	verbo	37384		buttato butta buttare butto
+464	pace	nome f	37262		pace
+465	bagno	nome m	37262	aggiunta a mano	bagno bagni bagno bagni
+466	contro	avverbio	37032	categoria incerta	contro
+467	gruppo	nome m	36920		gruppo gruppi
+468	prigione	nome f	36781		prigione prigioni
+469	rischiare	verbo	36780		rischio rischi rischiare rischiato
+470	colpo	nome m	36459		colpo colpi
+471	assolutamente	avverbio	36177		assolutamente
+472	temere	verbo	36156		temo tema temere temevo
+473	futuro	aggettivo	36034	categoria incerta	futuro futura futuri future
+474	consigliare	verbo	35985		consiglio consigli consigliato consiglia
+475	cura	nome f	35974		cura cure
+476	semplice	aggettivo	35836	categoria incerta	semplice semplici semplicissimo semplicissima
+477	intenzione	nome f	35740		intenzione intenzioni
+478	piuttosto	avverbio	35583		piuttosto
+479	fingere	verbo	35479		finta fingere finto fingendo
+480	incidere	verbo	35451	categoria incerta	incidente incidenti inciso incidere
+481	intero	aggettivo	35448		intero intera interi intere
+482	aria	nome f	35336		aria arie
+483	carta	nome f	35190		carta carte
+484	invitare	verbo	35107		invitato invito invitati invitata
+485	baciare	verbo	35090		bacio baci baciato baciare
+486	servizio	nome m	35089		servizio servizi
+487	contento	aggettivo	35042	categoria incerta	contento contenta contenti contente
+488	regalare	verbo	34869		regalo regali regalato regalino
+489	veloce	aggettivo	34769		veloce veloci velocissimo velocissima
+490	spaventare	verbo	34656		spaventato spaventata spaventa spaventare
+491	ritornare	verbo	34537		ritorno ritornare ritorna ritorni
+492	scendere	verbo	34437		scendere scendi sceso scende
+493	giù	avverbio	34239		giù
+494	camera	nome f	34224		camera camere
+495	errore	nome m	34159		errore errori
+496	capello	nome m	34144		capelli capello
+497	benissimo	avverbio	34101		benissimo
+498	musica	nome f	34077	categoria incerta	musica musiche
+499	nave	nome f	34038		nave navi
+500	cena	nome f	33946	categoria incerta	cena cene
