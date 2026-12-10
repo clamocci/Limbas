@@ -35,6 +35,12 @@ make prove-giu    # fermarlo e buttare i suoi dati
 make token AMBIENTE=prove    # i comandi che caricano dati (token, parole, forme, corso, carica, frasario) agiscono su quello scelto
 ```
 
+Il sito delle prove sta **dietro l'accesso riservato** (`deploy/gate`), come sulla VM di Macondo (`docker-compose.coolify.yml`): il proxy usa le stesse regole
+(`deploy/caddy/riservato.caddy`). Il `global-setup` crea l'utente `e2e`, fa l'accesso e scrive il cookie in `e2e/.gate-stato.json` (fuori da git), da cui partono tutti i
+contesti del browser; `e2e/tests/gate.spec.ts` prova il gate stesso (senza credenziali, errori, limite, utente tolto, eccezioni, IP). Un test che esce da Limbas
+azzerando i cookie usa `esciDaLimbas` (`e2e/helpers.ts`), che lascia il cookie dell'accesso. `GET /__e2e/eco` (solo prove) rimanda le intestazioni che l'API riceverebbe;
+la rete `limbas-prove-traefik` (10.213.78.0/24) fa le veci di quella di Coolify per provare l'IP del visitatore.
+
 Il `global-setup` degli E2E rifiuta di partire se `LIMBAS_URL`, `LIMBAS_MAIL`, `LIMBAS_DB_CONTAINER`, `POSTGRES_DB` o `AMBIENTE`
 puntano altrove (il sito vero, `limbas_dev`, il contenitore di sviluppo) e controlla che il database interrogato sia `limbas_prove`.
 Con `LIMBAS_PROVE_RIUSA=1` non lo ricrea (per rilanciare un solo test mentre lo si scrive). I limiti sui link d'accesso restano

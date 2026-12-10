@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { expect, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { MAIL, psql } from './ambiente';
 
 export const uniqueEmail = (tag: string) => `${tag}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@esempio.it`;
@@ -107,3 +107,6 @@ export async function invitaCuratore(adm: Page, cur: Page, email: string, lingua
 export async function senzaLezioni(page: Page) {
   await page.route('**/api/v1/course/lessons*', (r) => r.fulfill({ status: 404, json: { error: 'not_found' } }));
 }
+
+/** Esce da Limbas (toglie i cookie del sito) ma resta dentro l'accesso riservato: senza il suo cookie il sito delle prove non si apre. */
+export const esciDaLimbas = (context: BrowserContext) => context.clearCookies({ name: /^(?!(__Host-)?limbas_accesso$)/ });

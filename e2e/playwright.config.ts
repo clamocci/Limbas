@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { defineConfig, devices } from '@playwright/test';
-import { BASE, rifiutaSeNonProve } from './ambiente';
+import { BASE, GATE_STATO, rifiutaSeNonProve } from './ambiente';
 
 // Gli E2E girano solo sull'ambiente delle prove (deploy/docker-compose.prove.yml): il cluster di sviluppo non si tocca.
 rifiutaSeNonProve();
@@ -16,6 +16,7 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: BASE,
+    storageState: GATE_STATO,   // il cookie dell'accesso riservato (global-setup); chi prova il gate da anonimo lo toglie
     trace: 'retain-on-failure',
   },
   projects: [

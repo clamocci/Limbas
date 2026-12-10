@@ -2,6 +2,7 @@
 // L'ambiente delle prove: un cluster separato (deploy/docker-compose.prove.yml) con database, cartelle dei file, posta e
 // indirizzo propri. Gli E2E non parlano mai con altro: i nomi stanno qui, scritti, e una variabile che li cambia fa fermare tutto.
 import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
 
 export const HOST = 'prove.limbas.localhost:8090';
 export const BASE = `http://${HOST}`;
@@ -10,6 +11,9 @@ export const DB_CONTAINER = 'limbas-prove-db';
 export const DB_NAME = 'limbas_prove';
 export const DB_USER = 'limbas_api_user';
 export const ADMIN = 'admin@limbas.localhost';
+/** Il sito dell'ambiente delle prove sta dietro l'accesso riservato, come sulla VM di Macondo: serve un cookie del gate (global-setup). */
+export const GATE_CONTAINER = 'limbas-prove-gate';
+export const GATE_STATO = resolve(__dirname, '.gate-stato.json');
 
 /** Rifiuta di partire se qualcosa punta altrove: il sito vero, limbas_dev, il contenitore del database di sviluppo. */
 export function rifiutaSeNonProve(): void {
@@ -35,4 +39,19 @@ export function verificaDatabase(): void {
 /** SQL sul database delle prove, sempre e solo quello. */
 export function psql(sql: string): string {
   return execFileSync('docker', ['exec', DB_CONTAINER, 'psql', '-U', DB_USER, '-d', DB_NAME, '-At', '-c', sql], { encoding: 'utf8' }).trim();
+}
+
+/** Gestione degli utenti dell'accesso riservato, dentro il contenitore del gate delle prove (mai altro). */
+export function gateUtenti(...args: string[]): string {
+  return execFileSync('docker', ['exec', '-u', 'node', GATE_CONTAINER, 'node', 'utenti.mjs', ...args], { encoding: 'utf8' }).trim();
+}
+
+/** Crea (o ricrea) un utente dell'accesso con una password nuova e la ritorna. */
+export function gateNuovoUtente(nome: string): string {
+  try { gateUtenti('togli', nome); } catch { /* non c'era */ }
+  const out = gateUtenti('aggiungi', nome, '--genera');
+  const m = out.match(/Password \(si vede una volta sola\): (\S+)/);
+  if (!m) throw new Error('Password dell\'accesso non ottenuta: ' + out);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1200);   // il gate rilegge il file degli utenti ogni secondo
+  return m[1];
 }

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { BASE, rifiutaSeNonProve, verificaDatabase } from './ambiente';
+import { writeFileSync } from 'node:fs';
+import { BASE, GATE_STATO, HOST, gateNuovoUtente, rifiutaSeNonProve, verificaDatabase } from './ambiente';
 
 // Prima di ogni giro: l'ambiente delle prove si ricrea da zero (database e cartelle dei file nuovi), poi si caricano i dati che
 // servono ai test. Mai il cluster di sviluppo: se qualcosa punta altrove ci si ferma prima di toccare qualunque cosa.
@@ -22,6 +23,22 @@ export default async function globalSetup() {
     await new Promise((r) => setTimeout(r, 1000));
   }
   verificaDatabase();
+
+  // L'accesso riservato: il sito sta dietro il gate. Un utente per i test, un cookie, e tutti i contesti del browser partono da lì.
+  // (Il gate vede subito un utente appena aggiunto.)
+  const pw = gateNuovoUtente('e2e');
+  let cookie = '';
+  for (let i = 0; i < 20 && !cookie; i++) {
+    const r = await fetch(`${BASE}/_accesso/entra`, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ utente: 'e2e', password: pw }) });
+    cookie = r.headers.get('set-cookie')?.split(';')[0] ?? '';
+    if (!cookie) await new Promise((ok) => setTimeout(ok, 1000));
+  }
+  if (!cookie) throw new Error('Accesso riservato delle prove: nessun cookie dal gate.');
+  const [name, ...value] = cookie.split('=');
+  writeFileSync(GATE_STATO, JSON.stringify({
+    cookies: [{ name, value: value.join('='), domain: HOST.split(':')[0], path: '/', expires: Math.floor(Date.now() / 1000) + 29 * 24 * 3600, httpOnly: true, secure: true, sameSite: 'Lax' }],
+    origins: [],
+  }));
 
   const token = make('token').trim();
   if (!token.startsWith('lmb_')) throw new Error('Token non ottenuto dall\'ambiente delle prove:\n' + token);

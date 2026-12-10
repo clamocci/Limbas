@@ -41,3 +41,6 @@ backups/
 
 # Fonti scaricate da data/archivio/scarica-fonti.sh (si rigenerano)
 data/archivio/fonti/
+
+# E2E: il cookie dell accesso riservato delle prove (lo scrive global-setup)
+e2e/.gate-stato.json

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Accesso con Google, Apple e Macondo, col doppio locale (`make up-social`): nessun account vero.
 import { expect, test, type Page } from '@playwright/test';
-import { uniqueEmail } from '../helpers';
+import { esciDaLimbas, uniqueEmail } from '../helpers';
 
 // Da /entra/ senza pagina di partenza, dopo l'accesso si va alla Home.
 const HOME = (u: URL) => u.host === HOST && u.pathname === '/';
@@ -36,7 +36,7 @@ for (const provider of ['google', 'apple', 'macondo'] as const) {
     expect(me.email).toBe(email);
 
     // Esce e rientra: il profilo è completo, si va dritti alla destinazione. Apple la seconda volta non manda l'email.
-    await context.clearCookies();
+    await esciDaLimbas(context);
     await viaProvider(page, provider, email, { senzaEmail: provider === 'apple' });
     await expect(page).toHaveURL(HOME);
     expect((await (await page.request.get('/api/v1/me')).json()).email).toBe(email);
@@ -53,13 +53,13 @@ test('un indirizzo già registrato col link via email si collega all\'utente esi
   const email = uniqueEmail('collega');
   await viaProvider(page, 'google', email);
   await completaProfilo(page);
-  await context.clearCookies();
+  await esciDaLimbas(context);
   await viaProvider(page, 'apple', email);      // altro provider, stessa email verificata: stesso utente, profilo già completo
   await expect(page).toHaveURL(HOME);
   expect((await (await page.request.get('/api/v1/me')).json()).email).toBe(email);
 
   // Macondo non aggancia un account già confermato: chi lo possiede entra con il link via email.
-  await context.clearCookies();
+  await esciDaLimbas(context);
   await viaProvider(page, 'macondo', email);
   await expect(page).toHaveURL(/\/entra\/\?errore=usa_email/);
   expect((await page.request.get('/api/v1/me')).status()).toBe(401);

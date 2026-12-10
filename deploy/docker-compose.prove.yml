@@ -39,10 +39,13 @@ services:
       - "8090:8090"       # la stessa porta dentro e fuori: il browser e il contenitore dell'API usano lo stesso indirizzo
     volumes:
       - ./caddy/Caddyfile.prove:/etc/caddy/Caddyfile:ro
+      - ./caddy/riservato.caddy:/etc/caddy/riservato.caddy:ro
+    depends_on: [gate]
     networks:
       prove:
         # Il doppio dei provider di accesso risponde allo stesso indirizzo dal browser e dal contenitore dell'API.
         aliases: [accesso.prove.limbas.localhost]
+      traefik-finto: {}
 
   api:
     build:
@@ -66,6 +69,7 @@ services:
       Web__AllowedOrigins: "http://prove.limbas.localhost:8090"
       RateLimits__AuthPerHour: "1000"     # i test fanno molti accessi dallo stesso IP
       Admin__Email: "admin@limbas.localhost"
+      Proxy__TrustedNetworks: "10.213.79.0/24"     # come in esercizio: solo il proxy dice l'IP vero
       # Il doppio locale di Google, Apple e Macondo è sempre acceso qui: chiavi finte, mai in produzione.
       Auth__Google__ClientId: finto-google
       Auth__Google__ClientSecret: finto-segreto
@@ -83,6 +87,29 @@ services:
       - avatars:/var/limbas/avatars
     depends_on:
       db: { condition: service_healthy }
+    networks: [prove]
+
+  # L'accesso riservato: davanti al sito, come sulla VM di Macondo (docker-compose.coolify.yml). Il segreto qui è solo di prova.
+  gate:
+    build:
+      context: ..
+      dockerfile: deploy/gate/Dockerfile
+    image: limbas-prove-gate
+    container_name: limbas-prove-gate
+    environment:
+      GATE_SECRET: segreto-solo-per-le-prove-limbas-non-usare-altrove
+      GATE_COOKIE_INSICURO: "${GATE_COOKIE_INSICURO:-0}"
+    volumes:
+      - gate_dati:/dati
+    networks: [prove]
+
+  # Rimanda le intestazioni ricevute: serve a provare che nessuno può falsificare il suo IP.
+  eco:
+    image: node:22-alpine
+    container_name: limbas-prove-eco
+    command: ["node", "/app/eco.mjs"]
+    volumes:
+      - ../e2e/helpers/eco.mjs:/app/eco.mjs:ro
     networks: [prove]
 
   oidc-finto:
@@ -109,7 +136,17 @@ volumes:
   db_data:
   audio:
   avatars:
+  gate_dati:
 
 networks:
   prove:
     name: limbas-prove
+    ipam:
+      config:
+        - subnet: 10.213.79.0/24
+  # Fa le veci della rete di Coolify dove sta Traefik: solo per provare l'IP del visitatore.
+  traefik-finto:
+    name: limbas-prove-traefik
+    ipam:
+      config:
+        - subnet: 10.213.78.0/24

@@ -1,8 +1,18 @@
 # Proxy dell'ambiente delle prove (docker-compose.prove.yml): gli stessi instradamenti di Caddyfile, con nomi *.prove.limbas.localhost e porta 8090.
+# Dietro l'accesso riservato (servizio `gate`), come in esercizio: le regole stanno in riservato.caddy, le stesse di Caddyfile.coolify.
+# Traefik qui non c'è: la rete `traefik-finto` (10.213.78.0/24) ne fa le veci per le prove sull'IP del visitatore, e solo la sua metà
+# alta (10.213.78.128/25) è «fidata»: il cancello della rete (.1), da cui arrivano le richieste del computer, no.
 {
 	admin off
 	auto_https off
+	servers {
+		trusted_proxies static 10.213.78.128/25
+		# Con una catena di indirizzi vale l'ultimo che non è fidato (quello che il proxy ha visto davvero), non il primo, scritto da chi chiama.
+		trusted_proxies_strict
+	}
 }
+
+import /etc/caddy/riservato.caddy
 
 (nonancora) {
 	handle_errors {
@@ -27,21 +37,16 @@
 	}
 }
 
-# Sito pubblico
+# Sito, dietro l'accesso riservato
 http://prove.limbas.localhost:8090 {
 	import nonancora
-	# Come in produzione (Caddyfile.prod), così le prove in locale le esercitano.
-	header {
-		Permissions-Policy "microphone=(self), camera=(), geolocation=()"
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+	# Solo prove: ripete le intestazioni che l'API riceverebbe (passa dallo stesso `visitatore` di tutte le altre rotte).
+	handle /__e2e/eco {
+		reverse_proxy eco:8080 {
+			import visitatore
+		}
 	}
-	# D8: l'API si chiama su /api dello stesso host; Caddy toglie /api e inoltra.
-	handle_path /api/* {
-		reverse_proxy api:8080
-	}
-	handle {
-		reverse_proxy web:4321
-	}
+	import sito
 }
 
 # L'API anche su un nome suo (il sito la chiama su /api dello stesso host)
