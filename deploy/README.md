@@ -20,6 +20,27 @@ make up-app                          # tutto, applicazioni comprese
 I nomi `*.localhost` li risolvono i browser da soli su 127.0.0.1: non serve toccare
 `/etc/hosts` né installare certificati.
 
+## L'ambiente delle prove (E2E)
+
+Le prove nel browser non girano mai sul cluster di sviluppo: hanno un cluster loro, `deploy/docker-compose.prove.yml`
+(progetto compose `limbas-prove`), con database `limbas_prove`, cartelle dei file (voci, immagini) e posta propri, e un
+indirizzo proprio, `http://prove.limbas.localhost:8090` (anche `mail.`, `api.` e `accesso.prove.limbas.localhost:8090`: il doppio
+locale di Google, Apple e Macondo è sempre acceso lì, con chiavi finte). Nessun file lo legge da `deploy/.env`: nomi, porte e
+password sono scritti, così una variabile di sviluppo non lo punta a `limbas_dev`.
+
+```bash
+make e2e          # lo ricrea da zero (database nuovo, volumi nuovi), carica i dati che servono ai test e lancia Playwright
+make prove-su     # solo ricrearlo
+make prove-giu    # fermarlo e buttare i suoi dati
+make token AMBIENTE=prove    # i comandi che caricano dati (token, parole, forme, corso, carica, frasario) agiscono su quello scelto
+```
+
+Il `global-setup` degli E2E rifiuta di partire se `LIMBAS_URL`, `LIMBAS_MAIL`, `LIMBAS_DB_CONTAINER`, `POSTGRES_DB` o `AMBIENTE`
+puntano altrove (il sito vero, `limbas_dev`, il contenitore di sviluppo) e controlla che il database interrogato sia `limbas_prove`.
+Con `LIMBAS_PROVE_RIUSA=1` non lo ricrea (per rilanciare un solo test mentre lo si scrive). I limiti sui link d'accesso restano
+quelli di sviluppo (`RateLimits__AuthPerHour`, mille all'ora). I modi di dire e i proverbi delle prove sono inventati
+(`e2e/fixtures/frasario-prove.tsv`, segnati [ESEMPIO]): il frasario vero sta fuori dal repository.
+
 ## Note
 
 - **Porta 15433**, non 15432: quella è di un altro progetto e i due devono poter girare insieme.
@@ -29,7 +50,7 @@ I nomi `*.localhost` li risolvono i browser da soli su 127.0.0.1: non serve tocc
   non è avviato, invece di un errore.
 - Le registrazioni vivono nel volume `audio`, mai nella cartella di build; si ascoltano solo attraverso l'API.
   In locale la pubblicazione è accesa (`Voices__Publish`), in produzione è spenta di default.
-- `make pulisci-prove` toglie gli account di prova (email `@esempio.it`, quelli degli E2E) e ciò che ne dipende,
+- `make pulisci-prove` (sul database di sviluppo; gli E2E non ne hanno più bisogno) toglie gli account di prova (email `@esempio.it`, quelli degli E2E) e ciò che ne dipende,
   dopo una copia di sicurezza; con `PROVA=1` conta soltanto. Il lavoro è in `deploy/pulizia/pulisci-prove.sql`
   (una sola transazione: se le righe da conservare cambiano, si annulla da sola) e il comando toglie anche i file
   di voci e immagini rimasti senza riga. Un database che non sia `limbas_dev` è rifiutato.

@@ -574,10 +574,20 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("00000000-0000-0000-0000-00000000b003"),
                             Active = true,
-                            Description = "Le voci del menu e i bottoni che tornano ovunque: Salva, Annulla, Chiudi.",
+                            Description = "Le voci del menu e i bottoni di ogni pagina.",
                             DisplayName = "Menu e bottoni",
                             Name = "Menu",
                             Priority = 90,
+                            ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-00000000b021"),
+                            Active = true,
+                            Description = "Le parole che tornano in tutta l'app: Salva, Annulla, Chiudi.",
+                            DisplayName = "Parole comuni",
+                            Name = "Parole comuni",
+                            Priority = 88,
                             ProjectId = new Guid("00000000-0000-0000-0000-00000000a001")
                         },
                         new

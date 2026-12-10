@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
 import { goToPhraseWithPlaceholder, signUp } from '../helpers';
-
+import { BASE } from '../ambiente';
 const run = Date.now().toString(36);
 
 test('un volontario entra con il link, propone, sbaglia un segnaposto, salta e un altro sostiene la proposta', async ({ browser }) => {
@@ -130,6 +130,6 @@ test('un indirizzo esterno in «next» non porta fuori dal sito', async ({ page 
     await page.goto('/entra/?next=' + encodeURIComponent(evil), { waitUntil: 'commit' }).catch(() => {});
     // già entrato: viene mandato via da /entra/, ma sempre su limbas.localhost (anche /%09/… resta un percorso nostro)
     await page.waitForURL((u) => !u.pathname.startsWith('/entra'), { timeout: 15_000 });
-    expect(new URL(page.url()).origin).toBe('http://limbas.localhost');
+    expect(new URL(page.url()).origin).toBe(BASE);
   }
 });

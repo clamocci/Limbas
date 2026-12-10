@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { linkFromMail, senzaLezioni, signIn, signUp, uniqueEmail, invitaCuratore } from '../helpers';
+import { ADMIN, BASE } from '../ambiente';
 
-const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
-const BASE = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
 
 /** Rete di sicurezza: ritira dal lato API ogni proposta in attesa dell'account della prova (è nuovo: sono tutte sue), qualunque sia l'esito. */
 async function ritiraTutto(ctx: BrowserContext, run: string) {

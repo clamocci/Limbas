@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { signIn, uniqueEmail, invitaCuratore } from '../helpers';
+import { ADMIN, BASE } from '../ambiente';
 
-const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
-const BASE = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
 
 // «Frasi e proverbi»: dal modulo alla pagina pubblica. I testi sono [ESEMPIO] e vengono tolti nel «finally».
 // Il microfono è quello finto di Chromium; serve Voices__Publish=true, com'è nel compose locale.

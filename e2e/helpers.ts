@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { execFileSync } from 'node:child_process';
 import { expect, type Page } from '@playwright/test';
-
-const MAIL = process.env.LIMBAS_MAIL ?? 'http://mail.limbas.localhost';
+import { MAIL, psql } from './ambiente';
 
 export const uniqueEmail = (tag: string) => `${tag}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@esempio.it`;
 
@@ -85,8 +83,7 @@ export async function signIn(page: Page, email: string, nickname = 'E2E ' + Math
 
 /** Solo in locale: azzera i link già mandati a un indirizzo, per non toccare il limite orario (5 all'ora) fra una prova e l'altra. */
 export function resetLinks(email: string) {
-  execFileSync('docker', ['exec', process.env.LIMBAS_DB_CONTAINER ?? 'limbas-db', 'psql', '-U', process.env.POSTGRES_USER ?? 'limbas_api_user', '-d', process.env.POSTGRES_DB ?? 'limbas_dev', '-c',
-    `DELETE FROM limbas.login_tokens WHERE "UserId" IN (SELECT "Id" FROM limbas.users WHERE "NormalizedEmail" = '${email.replace(/'/g, '')}')`], { stdio: 'ignore' });
+  psql(`DELETE FROM limbas.login_tokens WHERE "UserId" IN (SELECT "Id" FROM limbas.users WHERE "NormalizedEmail" = '${email.replace(/'/g, '')}')`);
 }
 
 /** L'amministratore invita da /amministrazione/, il curatore (già entrato) apre il link e accetta le regole. */

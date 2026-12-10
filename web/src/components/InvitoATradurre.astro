@@ -90,7 +90,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
           <div class="ordine">
             <span class="etichetta">In che ordine arrivano</span>
             <ol>
-              <li><b>Ciò che vede chiunque apre l'app</b><small>Accesso, Home, Menu e bottoni, Chat: i messaggi.</small></li>
+              <li><b>Ciò che vede chiunque apre l'app</b><small>Accesso, Home, Menu e bottoni, Parole comuni, Chat: i messaggi.</small></li>
               <li><b>I moduli più usati</b><small>Chat: gruppi, eventi e chiamate · Promemoria · Calendario · Notifiche · Spesa · Note · Bilancio · Ricette · Impostazioni</small></li>
               <li><b>Gli altri moduli</b><small>Piano alimentare · Allenamento · Club del libro · Annunci · Ciclo</small></li>
             </ol>
@@ -322,8 +322,9 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
       const vista = tutteInArrivo ? arrivo : arrivo.slice(0, IN_VISTA);
       for (const s of vista) {
         const li = el('li');
+        // Senza un conteggio vero (la chat dei messaggi non l'ha) non si scrive nessun numero: «0 frasi» sarebbe falso.
         li.append(el('span', undefined, s.displayName),
-          el('span', 'mono', `${(s.expected ?? 0).toLocaleString('it-IT')} frasi`), el('span', 'arr', 'in arrivo'));
+          el('span', 'mono', s.expected ? `${s.expected.toLocaleString('it-IT')} frasi` : ''), el('span', 'arr', 'in arrivo'));
         ul.append(li);
       }
       const resto = arrivo.slice(IN_VISTA);

@@ -34,7 +34,8 @@ public static class MacondoSections
         // Ciò che vede chiunque apre l'app: già caricato.
         S(1, "Accesso", "Accesso", "La porta d'ingresso: entrare, uscire, la password dimenticata.", 100),
         S(2, "Home", "Home", "La prima pagina: il saluto e cosa c'è di nuovo oggi.", 95),
-        S(3, "Menu", "Menu e bottoni", "Le voci del menu e i bottoni che tornano ovunque: Salva, Annulla, Chiudi.", 90),
+        S(3, "Menu", "Menu e bottoni", "Le voci del menu e i bottoni di ogni pagina.", 90),
+        S(21, "Parole comuni", "Parole comuni", "Le parole che tornano in tutta l'app: Salva, Annulla, Chiudi.", 88),
         S(4, "Chat", "Chat: i messaggi", "Scrivere, mandare e ricevere messaggi con una persona.", 85),
         // I moduli più usati.
         S(5, "Chat: gruppi", "Chat: gruppi", "Creare un gruppo, invitare e gestire le persone.", 80, 214),

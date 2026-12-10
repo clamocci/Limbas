@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type BrowserContext } from '@playwright/test';
 import { linkFromMail, signIn, uniqueEmail, invitaCuratore } from '../helpers';
+import { ADMIN, BASE } from '../ambiente';
 
-const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
-const BASE = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
 
 // La pagina di una parola: aggiungere come si dice, la parte scritta (la voce sta in voci.spec.ts). Usa la parola vera «questo», che ha due
 // significati; le forme scritte qui sono [ESEMPIO] e non vengono mai approvate (si ritirano o si rifiutano).

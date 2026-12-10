@@ -685,6 +685,120 @@
         }
       ],
       "screen": "la notifica sul telefono"
+    },
+    {
+      "text": "Avanti",
+      "context": "",
+      "section": "Parole comuni",
+      "note": "Parola che torna in tutta l'app.",
+      "priority": 88,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "PAROLE.NEXT"
+        },
+        {
+          "app": "webapp",
+          "key": "PAROLE.NEXT"
+        }
+      ],
+      "screen": "un pulsante o un'etichetta che compare in molte pagine",
+      "maxLength": 8
+    },
+    {
+      "text": "Indietro",
+      "context": "",
+      "section": "Parole comuni",
+      "note": "Parola che torna in tutta l'app.",
+      "priority": 88,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "PAROLE.BACK"
+        },
+        {
+          "app": "webapp",
+          "key": "PAROLE.BACK"
+        }
+      ],
+      "screen": "un pulsante o un'etichetta che compare in molte pagine",
+      "maxLength": 10
+    },
+    {
+      "text": "Ricerca",
+      "context": "",
+      "section": "Parole comuni",
+      "note": "Parola che torna in tutta l'app.",
+      "priority": 88,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "PAROLE.SEARCH"
+        },
+        {
+          "app": "webapp",
+          "key": "PAROLE.SEARCH"
+        }
+      ],
+      "screen": "un pulsante o un'etichetta che compare in molte pagine",
+      "maxLength": 10
+    },
+    {
+      "text": "Modifica",
+      "context": "",
+      "section": "Parole comuni",
+      "note": "Parola che torna in tutta l'app.",
+      "priority": 88,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "PAROLE.EDIT"
+        },
+        {
+          "app": "webapp",
+          "key": "PAROLE.EDIT"
+        }
+      ],
+      "screen": "un pulsante o un'etichetta che compare in molte pagine",
+      "maxLength": 10
+    },
+    {
+      "text": "Elimina",
+      "context": "",
+      "section": "Parole comuni",
+      "note": "Parola che torna in tutta l'app.",
+      "priority": 88,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "PAROLE.DELETE"
+        },
+        {
+          "app": "webapp",
+          "key": "PAROLE.DELETE"
+        }
+      ],
+      "screen": "un pulsante o un'etichetta che compare in molte pagine",
+      "maxLength": 10
+    },
+    {
+      "text": "Altro",
+      "context": "",
+      "section": "Parole comuni",
+      "note": "Parola che torna in tutta l'app.",
+      "priority": 88,
+      "keys": [
+        {
+          "app": "ionic",
+          "key": "PAROLE.OTHER"
+        },
+        {
+          "app": "webapp",
+          "key": "PAROLE.OTHER"
+        }
+      ],
+      "screen": "un pulsante o un'etichetta che compare in molte pagine",
+      "maxLength": 8
     }
   ],
   "existing": [

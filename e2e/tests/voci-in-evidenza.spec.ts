@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 
 test.beforeAll(() => {
   // Ripetibile: non aggiunge niente se le parole e le forme ci sono già.
-  execSync('make -s parole forme-wikimedia', { cwd: resolve(__dirname, '../..'), stdio: 'pipe' });
+  execSync('make -s parole forme-wikimedia AMBIENTE=prove', { cwd: resolve(__dirname, '../..'), stdio: 'pipe' });
 });
 
 const HOME = {

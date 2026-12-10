@@ -4,19 +4,20 @@ import { expect, test, type Page } from '@playwright/test';
 import { uniqueEmail } from '../helpers';
 
 // Da /entra/ senza pagina di partenza, dopo l'accesso si va alla Home.
-const HOME = (u: URL) => u.host === 'limbas.localhost' && u.pathname === '/';
+const HOME = (u: URL) => u.host === HOST && u.pathname === '/';
 const nickname = () => `Social ${Date.now().toString(36).slice(-4)}`;
 
 /** Dalla pagina /entra/ al provider finto, e di nuovo al sito. */
 async function viaProvider(page: Page, provider: 'google' | 'apple' | 'macondo', email: string, opts: { senzaEmail?: boolean; annulla?: boolean } = {}) {
   await page.goto('/entra/');
   await page.locator(`[data-testid="accedi-${provider}"]`).click();
-  await expect(page).toHaveURL(new RegExp(`accesso\\.limbas\\.localhost/${provider}/authorize`));
+  await expect(page).toHaveURL(new RegExp(`accesso\\.${HOST.replace(/[.]/g, '\\.')}/${provider}/authorize`));
   await page.getByTestId('finto-email').fill(email);
   if (opts.senzaEmail) await page.getByTestId('finto-senza-email').check();
   await page.getByTestId(opts.annulla ? 'finto-annulla' : 'finto-entra').click();
 }
 
+import { HOST } from '../ambiente';
 async function completaProfilo(page: Page) {
   await expect(page.getByRole('heading', { name: 'Come vuoi farti chiamare?' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Soprannome' }).fill(nickname());

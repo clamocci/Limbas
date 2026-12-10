@@ -1,0 +1,115 @@
+# Ambiente delle prove (E2E): un secondo cluster, in tutto separato da quello di sviluppo.
+# Database proprio (limbas_prove), cartelle dei file proprie (volumi di questo progetto), posta propria e indirizzo
+# proprio: http://prove.limbas.localhost:8090. Si butta giù e si ricrea da zero a ogni giro (`make prove-su`).
+# Niente qui legge deploy/.env: nomi, porte e password sono scritti, così una variabile di sviluppo non lo punta a limbas_dev.
+name: limbas-prove
+
+services:
+
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: limbas-prove-db
+    environment:
+      POSTGRES_DB: limbas_prove
+      POSTGRES_USER: limbas_api_user
+      POSTGRES_PASSWORD: limbas_prove_password
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U limbas_api_user -d limbas_prove"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [prove]
+
+  mail:
+    image: axllent/mailpit:latest
+    container_name: limbas-prove-mail
+    environment:
+      MP_MAX_MESSAGES: 500
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    networks: [prove]
+
+  proxy:
+    image: caddy:2-alpine
+    container_name: limbas-prove-proxy
+    ports:
+      - "8090:8090"       # la stessa porta dentro e fuori: il browser e il contenitore dell'API usano lo stesso indirizzo
+    volumes:
+      - ./caddy/Caddyfile.prove:/etc/caddy/Caddyfile:ro
+    networks:
+      prove:
+        # Il doppio dei provider di accesso risponde allo stesso indirizzo dal browser e dal contenitore dell'API.
+        aliases: [accesso.prove.limbas.localhost]
+
+  api:
+    build:
+      context: ..
+      dockerfile: backend/Limbas.Api/Dockerfile
+    image: limbas-prove-api
+    container_name: limbas-prove-api
+    mem_limit: 768m
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Database__MigrateOnStartup: "true"
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=limbas_prove;Username=limbas_api_user;Password=limbas_prove_password"
+      Audio__StoragePath: /var/limbas/audio
+      Avatars__StoragePath: /var/limbas/avatars
+      Voices__Publish: "true"
+      Smtp__Host: mail
+      Smtp__Port: 1025
+      PublicBaseUrl: http://api.prove.limbas.localhost:8090
+      Web__BaseUrl: http://prove.limbas.localhost:8090
+      Web__AllowedOrigins: "http://prove.limbas.localhost:8090"
+      RateLimits__AuthPerHour: "1000"     # i test fanno molti accessi dallo stesso IP
+      Admin__Email: "admin@limbas.localhost"
+      # Il doppio locale di Google, Apple e Macondo è sempre acceso qui: chiavi finte, mai in produzione.
+      Auth__Google__ClientId: finto-google
+      Auth__Google__ClientSecret: finto-segreto
+      Auth__Google__Authority: http://accesso.prove.limbas.localhost:8090/google
+      Auth__Apple__ClientId: finto.apple
+      Auth__Apple__TeamId: TEAM000001
+      Auth__Apple__KeyId: KEY0000001
+      Auth__Apple__PrivateKey: "${AUTH_APPLE_PRIVATE_KEY:-}"
+      Auth__Apple__Authority: http://accesso.prove.limbas.localhost:8090/apple
+      Auth__Macondo__ClientId: finto.macondo
+      Auth__Macondo__ClientSecret: finto-segreto
+      Auth__Macondo__Authority: http://accesso.prove.limbas.localhost:8090/macondo
+    volumes:
+      - audio:/var/limbas/audio
+      - avatars:/var/limbas/avatars
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [prove]
+
+  oidc-finto:
+    image: node:22-alpine
+    container_name: limbas-prove-oidc
+    command: ["node", "/app/oidc-finto.mjs"]
+    environment:
+      PORT: 8080
+      PUBLIC_BASE: http://accesso.prove.limbas.localhost:8090
+    volumes:
+      - ../e2e/helpers/oidc-finto.mjs:/app/oidc-finto.mjs:ro
+    networks: [prove]
+
+  web:
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
+    image: limbas-prove-web
+    container_name: limbas-prove-web
+    depends_on: [api]
+    networks: [prove]
+
+volumes:
+  db_data:
+  audio:
+  avatars:
+
+networks:
+  prove:
+    name: limbas-prove

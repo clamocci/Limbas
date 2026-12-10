@@ -4,8 +4,8 @@
 import { deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { goToPhraseWithPlaceholder, signIn, signUp } from '../helpers';
+import { ADMIN } from '../ambiente';
 
-const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
 
 /** Un PNG vero, colorato a fasce, della misura che si vuole: nessun file nel repository. */
 function png(w: number, h: number): Buffer {

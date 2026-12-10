@@ -244,3 +244,23 @@ test('home: «Traduci una frase» ha testo scuro sul giallo (contrasto leggibile
   await expect(b).toBeVisible();
   await expect(b).toHaveCSS('color', 'rgb(28, 26, 23)');
 });
+
+test('«in arrivo» senza un numero vero non scrive «0 frasi», e «Parole comuni» ha la sua descrizione', async ({ page }) => {
+  const sez = (name: string, displayName: string, expected: number | null, description: string | null, upcoming: boolean) =>
+    ({ name, displayName, description, priority: 1, total: upcoming ? 0 : 3, approved: 0, missing: upcoming ? 0 : 3, upcoming, expected });
+  const lingua = { code: 'sdc', name: 'Sassarese', open: true, total: 3, approved: 0, pending: 0, inArchive: 0, contributors: [], people: [], sections: [
+    sez('Menu', 'Menu e bottoni', null, 'Le voci del menu e i bottoni di ogni pagina.', false),
+    sez('Parole comuni', 'Parole comuni', null, 'Le parole che tornano in tutta l\'app: Salva, Annulla, Chiudi.', false),
+    sez('Chat', 'Chat: i messaggi', null, 'Scrivere, mandare e ricevere messaggi con una persona.', true),
+    sez('Chat: gruppi', 'Chat: gruppi', 214, 'Creare un gruppo.', true),
+  ] };
+  await page.route('**/api/v1/projects/macondo/progress', (r) => r.fulfill({ json: { project: 'macondo', languages: [lingua] } }));
+  await page.goto('/traduci/?lingua=sdc');
+  const riga = page.locator('#cats > .cat', { hasText: 'Parole comuni' });
+  await expect(riga).toContainText('Le parole che tornano in tutta l\'app: Salva, Annulla, Chiudi.');
+  await expect(page.locator('#cats > .cat', { hasText: 'Menu e bottoni' })).not.toContainText('Salva');
+  // la chat dei messaggi non ha un conteggio: niente numero; i gruppi sì
+  await expect(page.locator('#arrivo li', { hasText: 'Chat: i messaggi' })).not.toContainText('frasi');
+  await expect(page.locator('#arrivo li', { hasText: 'Chat: i messaggi' })).toContainText('in arrivo');
+  await expect(page.locator('#arrivo li', { hasText: 'Chat: gruppi' })).toContainText('214 frasi');
+});

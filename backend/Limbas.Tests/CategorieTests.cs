@@ -306,8 +306,12 @@ public class CategorieTests : IDisposable
         await using var db = _pg.NewDb();
         var s = await db.ProjectSections.AsNoTracking().Where(x => x.ProjectId == MacondoSections.ProjectId).ToListAsync();
         Assert.Equal(MacondoSections.Seed.Length, s.Count);
-        Assert.Equal(["Accesso", "Chat", "Home", "Menu"], s.Where(x => x.ExpectedCount is null).Select(x => x.Name).Order());
+        Assert.Equal(["Accesso", "Chat", "Home", "Menu", "Parole comuni"], s.Where(x => x.ExpectedCount is null).Select(x => x.Name).Order());
         Assert.Equal("Menu e bottoni", s.Single(x => x.Name == "Menu").DisplayName);
+        // «Parole comuni» ha la sua descrizione e «Menu e bottoni» non la ripete
+        Assert.Equal("Le parole che tornano in tutta l'app: Salva, Annulla, Chiudi.", s.Single(x => x.Name == "Parole comuni").Description);
+        Assert.DoesNotContain("Salva", s.Single(x => x.Name == "Menu").Description);
+        Assert.All(s, x => Assert.False(string.IsNullOrWhiteSpace(x.Description)));
         Assert.DoesNotContain(s, x => x.Name.Contains("Business", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(s.Count, s.Select(x => x.Name).Distinct().Count());
         Assert.Equal(1323, s.Single(x => x.Name == "Impostazioni").ExpectedCount);

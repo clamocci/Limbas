@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
 import { goToPhraseWithPlaceholder, signIn, signUp, uniqueEmail, invitaCuratore } from '../helpers';
+import { ADMIN, BASE as API } from '../ambiente';
 
-const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
-const API = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
 
 async function propose(page: import('@playwright/test').Page, tag: string) {
   await goToPhraseWithPlaceholder(page);

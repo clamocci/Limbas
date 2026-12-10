@@ -1,0 +1,61 @@
+# Proxy dell'ambiente delle prove (docker-compose.prove.yml): gli stessi instradamenti di Caddyfile, con nomi *.prove.limbas.localhost e porta 8090.
+{
+	admin off
+	auto_https off
+}
+
+(nonancora) {
+	handle_errors {
+		@giu expression {err.status_code} in [502, 503, 504]
+		respond @giu <<HTML
+			<!doctype html><meta charset=utf-8>
+			<title>Limbas — servizio non avviato</title>
+			<style>
+			 body{font:16px/1.6 system-ui,sans-serif;background:#F7F4EE;color:#1C1A17;
+			      display:grid;place-items:center;height:100vh;margin:0}
+			 div{max-width:44ch;padding:0 24px}
+			 h1{font-weight:500;letter-spacing:.02em;font-size:22px;margin:0 0 12px}
+			 code{background:#EFE9DF;padding:2px 6px;border-radius:2px;font-size:14px}
+			 p{color:#6B655C;margin:0 0 10px}
+			</style>
+			<div>
+			 <h1>Questo pezzo non è ancora avviato</h1>
+			 <p>L'infrastruttura è in piedi, ma il servizio dietro questo indirizzo non risponde.</p>
+			 <p>Per avviarlo: <code>make prove-su</code></p>
+			</div>
+			HTML 503
+	}
+}
+
+# Sito pubblico
+http://prove.limbas.localhost:8090 {
+	import nonancora
+	# Come in produzione (Caddyfile.prod), così le prove in locale le esercitano.
+	header {
+		Permissions-Policy "microphone=(self), camera=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+	}
+	# D8: l'API si chiama su /api dello stesso host; Caddy toglie /api e inoltra.
+	handle_path /api/* {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy web:4321
+	}
+}
+
+# L'API anche su un nome suo (il sito la chiama su /api dello stesso host)
+http://api.prove.limbas.localhost:8090 {
+	import nonancora
+	reverse_proxy api:8080
+}
+
+# Doppio locale di Google, Apple e Macondo: solo prove
+http://accesso.prove.limbas.localhost:8090 {
+	import nonancora
+	reverse_proxy oidc-finto:8080
+}
+
+http://mail.prove.limbas.localhost:8090 {
+	reverse_proxy mail:8025
+}

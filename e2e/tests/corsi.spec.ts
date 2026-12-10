@@ -8,14 +8,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { signUp } from '../helpers';
+import { psql } from '../ambiente';
 
 const PREFISSO = 'zzcorso';
 const LINGUA = 'sdc';
 const LEZIONE = 98;
 const lettere = () => Array.from({ length: 6 }, () => 'abcdefghilmnopqrstuvz'[Math.floor(Math.random() * 21)]).join('');
-
-const psql = (sql: string) => execFileSync('docker', ['exec', process.env.LIMBAS_DB_CONTAINER ?? 'limbas-db', 'psql', '-U', process.env.POSTGRES_USER ?? 'limbas_api_user',
-  '-d', process.env.POSTGRES_DB ?? 'limbas_dev', '-At', '-c', sql], { encoding: 'utf8' }).trim();
 
 /** Toglie tutto ciò che la prova ha creato: le parole col prefisso e ciò che vi pende, gli utenti di prova. */
 function pulisci(emails: string[]) {
@@ -60,7 +58,7 @@ test('corsi: nome, verbo e frase dalla lezione, il curatore corregge e sceglie, 
   const nuova = async () => { const c = await browser.newContext(opt); contesti.push(c); return c.newPage(); };
   try {
     pulisci([]);                                    // un residuo di una prova caduta
-    execFileSync('make', ['-C', join(__dirname, '..', '..'), 'corso', `CORSO=${lezione}`], { stdio: 'ignore' });
+    execFileSync('make', ['-C', join(__dirname, '..', '..'), 'corso', `CORSO=${lezione}`, 'AMBIENTE=prove'], { stdio: 'ignore' });
 
     // ---- il volontario: nome, verbo, frase -------------------------------------------------------------
     const v = await nuova();

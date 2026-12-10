@@ -5,12 +5,12 @@ import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { expect, test, type BrowserContext } from '@playwright/test';
 import { linkFromMail, uniqueEmail } from '../helpers';
+import { BASE } from '../ambiente';
 
-const BASE = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
 type Mine = { id: string; unitId: string; text: string; status: string; language: string; place: string | null };
 
 test.beforeAll(() => {
-  execSync('make -s parole forme-wikimedia', { cwd: resolve(__dirname, '../..'), stdio: 'pipe' });
+  execSync('make -s parole forme-wikimedia AMBIENTE=prove', { cwd: resolve(__dirname, '../..'), stdio: 'pipe' });
 });
 
 async function ritiraTutto(ctx: BrowserContext) {
