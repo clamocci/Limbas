@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Il sito di Limbas dietro l'accesso riservato (servizio `gate`). Lo importano Caddyfile.coolify (esercizio, dietro Traefik)
+# e Caddyfile.prove (ambiente delle prove): le regole provate sono le stesse che vanno in rete.
+
+(sicurezza) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		# Il microfono serve solo al sito stesso, per registrare una voce.
+		Permissions-Policy "microphone=(self), camera=(), geolocation=()"
+		# `blob:` serve a riascoltare la registrazione prima di mandarla; `unsafe-inline` per gli script che Astro mette in pagina.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+		# Il sito è riservato: nessun motore di ricerca lo indicizza (vale anche per le risposte dell'API e del gate).
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+}
+
+# Verso l'API, il sito e il gate: l'IP del visitatore è uno solo, quello che Caddy ha stabilito.
+# Con `trusted_proxies` (opzioni globali) Caddy crede a X-Forwarded-For solo se la richiesta arriva da Traefik; da chiunque altro
+# lo butta e usa l'indirizzo vero della connessione. `{client_ip}` è il visitatore, mai un valore scritto da chi chiama.
+(visitatore) {
+	header_up X-Forwarded-For {client_ip}
+}
+
+(sito) {
+	import sicurezza
+	encode gzip
+
+	# Visibile a tutti, anche a chi non è entrato: vieta tutto.
+	@robots path /robots.txt
+	handle @robots {
+		header Content-Type "text/plain; charset=utf-8"
+		respond <<TXT
+			User-agent: *
+			Disallow: /
+			TXT 200
+	}
+
+	# La pagina «Entra», «Esci», i caratteri e la verifica stanno nel gate e non chiedono l'accesso a se stessi.
+	handle /_accesso/* {
+		reverse_proxy gate:8080 {
+			import visitatore
+		}
+	}
+
+	# Le uniche eccezioni, esatte (metodo e percorso): niente `..`, niente `%`, niente punti nei segmenti.
+	#  - PUT del file sorgente di un progetto: ha il suo token;
+	#  - GET dei cataloghi: pubblici per costruzione;
+	#  - GET dello stato di salute.
+	@sorgente {
+		method PUT
+		path_regexp ^/api/v1/projects/[A-Za-z0-9_-]+/source$
+	}
+	@cataloghi {
+		method GET HEAD
+		path_regexp ^/api/v1/catalogs(/[A-Za-z0-9_-]+)+$
+	}
+	@salute {
+		method GET HEAD
+		path_regexp ^/api/health$
+	}
+	handle @sorgente {
+		uri strip_prefix /api
+		reverse_proxy api:8080 {
+			import visitatore
+		}
+	}
+	handle @cataloghi {
+		uri strip_prefix /api
+		reverse_proxy api:8080 {
+			import visitatore
+		}
+	}
+	handle @salute {
+		uri strip_prefix /api
+		reverse_proxy api:8080 {
+			import visitatore
+		}
+	}
+
+	# Tutto il resto, API compresa, solo dopo la verifica del gate. Chi sta navigando va alla pagina «Entra» e poi torna dov'era;
+	# chi chiama l'API riceve un 401 senza corpo utile.
+	handle {
+		forward_auth gate:8080 {
+			uri /_accesso/verifica
+			@negato status 401
+			handle_response @negato {
+				# Il gate dice sempre dove mandare chi sta navigando, e «no» a chi chiama l'API (nessun invio a una pagina HTML).
+				@vai expression `{rp.header.X-Accesso-Vai} != 'no'`
+				redir @vai {rp.header.X-Accesso-Vai} 303
+				respond "Serve l'accesso." 401
+			}
+		}
+		handle_path /api/* {
+			reverse_proxy api:8080 {
+				import visitatore
+			}
+		}
+		handle {
+			reverse_proxy web:4321 {
+				import visitatore
+			}
+		}
+	}
+}
