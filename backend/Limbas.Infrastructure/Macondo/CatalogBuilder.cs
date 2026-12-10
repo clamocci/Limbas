@@ -23,26 +23,32 @@ public class CatalogBuilder(LimbasDb db)
             from p in db.Proposals
             join u in db.Units on p.UnitId equals u.Id
             where u.ProjectId == project.Id && u.Active && p.LanguageCode == language && p.Status == ProposalStatus.Approved && !p.IsVariant
-            select new { p.Id, p.UnitId, p.Text, p.AuthorId, p.OriginalProposalId, p.AuthorNameHidden, p.CuratorId }
+            select new { p.Id, p.UnitId, p.Text, SourceText = u.Text, p.AuthorId, p.OriginalProposalId, p.AuthorNameHidden, p.CuratorId }
         ).AsNoTracking().ToListAsync(ct);
 
         var unitIds = approved.Select(a => a.UnitId).ToList();
         var keys = await db.UnitKeys.AsNoTracking().Where(k => unitIds.Contains(k.UnitId)).ToListAsync(ct);
         var textByUnit = approved.ToDictionary(a => a.UnitId, a => a.Text);
+        var sourceByUnit = approved.ToDictionary(a => a.UnitId, a => a.SourceText);
 
         var entries = new SortedDictionary<string, SortedDictionary<string, string>>(StringComparer.Ordinal);
+        var sources = new SortedDictionary<string, SortedDictionary<string, string>>(StringComparer.Ordinal);
         foreach (var k in keys)
         {
             if (!entries.TryGetValue(k.App, out var app))
+            {
                 entries[k.App] = app = new SortedDictionary<string, string>(StringComparer.Ordinal);
+                sources[k.App] = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            }
             app[k.Key] = textByUnit[k.UnitId];
+            sources[k.App][k.Key] = sourceByUnit[k.UnitId];
         }
 
         var contributors = await ContributorsAsync(project.Id, language, ct);
 
         var json = JsonSerializer.Serialize(entries);
         var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
-        return new CatalogResponse(slug, language, revision, project.SourceRevision, entries, contributors);
+        return new CatalogResponse(slug, language, revision, project.SourceRevision, entries, contributors, sources);
     }
 
     /// <summary>Ringraziamenti: chi ha proposto (e, se corretta, l'autore dell'originale), solo con il consenso.</summary>

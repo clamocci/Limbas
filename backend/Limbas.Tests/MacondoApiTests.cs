@@ -320,6 +320,47 @@ public class MacondoApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Il_catalogo_dice_da_quale_italiano_viene_ogni_traduzione_e_lo_segue_se_cambia()
+    {
+        await PutOk(Upload(
+        [
+            Unit("Zeta {{name}}", null, ("webapp", "Z.KEY"), ("ionic", "Z.KEY")),
+            Unit("Alfa à \"caffè\"", null, ("ionic", "A.KEY")),
+            Unit("Senza traduzione", null, ("ionic", "S.KEY")),
+        ]));
+        await Approve("ionic", "Z.KEY", "sdc", "[ESEMPIO] Zeta");
+        await Approve("ionic", "A.KEY", "sdc", "[ESEMPIO] Alfa");
+
+        var cat = await Catalog("sdc");
+        var sources = cat.GetProperty("sources");
+        Assert.Equal(["ionic", "webapp"], sources.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["A.KEY", "Z.KEY"], sources.GetProperty("ionic").EnumerateObject().Select(p => p.Name));
+        Assert.Equal("Alfa à \"caffè\"", sources.GetProperty("ionic").GetProperty("A.KEY").GetString());
+        Assert.Equal("Zeta {{name}}", sources.GetProperty("ionic").GetProperty("Z.KEY").GetString());
+        Assert.Equal("Zeta {{name}}", sources.GetProperty("webapp").GetProperty("Z.KEY").GetString());
+
+        // Ogni chiave di entries sta in sources, e viceversa: stessa forma.
+        foreach (var app in cat.GetProperty("entries").EnumerateObject())
+            Assert.Equal(app.Value.EnumerateObject().Select(p => p.Name), sources.GetProperty(app.Name).EnumerateObject().Select(p => p.Name));
+        Assert.Equal(cat.GetProperty("entries").EnumerateObject().Count(), sources.EnumerateObject().Count());
+
+        // Le sorgenti coprono l'ETag: cambia l'italiano di una frase (stessa chiave) e il catalogo non risponde 304.
+        var client = _factory.CreateClient();
+        var etag = (await client.GetAsync($"/v1/catalogs/{_slug}/sdc/latest")).Headers.ETag!.Tag;
+        await using (var db = _pg.NewDb())
+        {
+            var unitId = await db.UnitKeys.Where(k => k.ProjectId == _projectId && k.App == "ionic" && k.Key == "A.KEY").Select(k => k.UnitId).SingleAsync();
+            (await db.Units.SingleAsync(u => u.Id == unitId)).Text = "Alfa cambiata";
+            await db.SaveChangesAsync();
+        }
+        var req = new HttpRequestMessage(HttpMethod.Get, $"/v1/catalogs/{_slug}/sdc/latest");
+        req.Headers.IfNoneMatch.Add(new EntityTagHeaderValue(etag));
+        var res = await client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal("Alfa cambiata", (await Json(res)).GetProperty("sources").GetProperty("ionic").GetProperty("A.KEY").GetString());
+    }
+
+    [Fact]
     public async Task Il_catalogo_ha_un_ETag_e_risponde_304_se_non_e_cambiato()
     {
         await PutOk(Upload([Unit("Ciao", null, ("ionic", "K"))]));
@@ -344,7 +385,9 @@ public class MacondoApiTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/v1/catalogs/non-esiste/sdc/latest")).StatusCode);
         var vuoto = await client.GetAsync($"/v1/catalogs/{_slug}/sdc/latest");       // lingua valida, nessuna approvata
         Assert.Equal(HttpStatusCode.OK, vuoto.StatusCode);
-        Assert.Empty((await Json(vuoto)).GetProperty("entries").EnumerateObject());
+        var corpo = await Json(vuoto);
+        Assert.Empty(corpo.GetProperty("entries").EnumerateObject());
+        Assert.Empty(corpo.GetProperty("sources").EnumerateObject());
     }
 
     [Fact]

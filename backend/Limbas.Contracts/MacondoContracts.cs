@@ -21,4 +21,7 @@ public record CatalogResponse(
     string Revision,
     string? SourceRevision,
     SortedDictionary<string, SortedDictionary<string, string>> Entries,
-    List<string> Contributors);
+    List<string> Contributors,
+    // Stessa forma di Entries: per ogni chiave, il testo italiano da cui viene la traduzione approvata (quello di oggi della frase).
+    // Serve a chi riscrive le traduzioni nelle app: se l'italiano è cambiato nel frattempo, la traduzione vecchia non si scrive.
+    SortedDictionary<string, SortedDictionary<string, string>> Sources);
