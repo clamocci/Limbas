@@ -172,7 +172,7 @@ richiesta che non sia GET, HEAD o OPTIONS e a ogni `/api/v1/auth/…` (anche in 
 come prima, e in cima al sito compare una fascia che dice «sola lettura», senza «Contribuisci» né «Entra». Il ruolo si legge dal file a ogni verifica, mai dal cookie: `ruolo` lo cambia subito per le sessioni già aperte,
 `togli` e `cambia` le chiudono. **Limite**: una password condivisa si cambia per tutti (`cambia ospite` fa uscire tutti quelli che la usavano, e va ridata a ciascuno): per questo l'utente in sola lettura
 vale per un gruppo che si fida, non per il pubblico. Il blocco è del proxy, la fascia è solo cortesia (un cookie `limbas_lettura`, non segreto).
-Dopo un aggiornamento che porta questa funzione vanno ricostruiti e riavviati **gate, proxy e web** (punto 11): finché il proxy è quello vecchio, il ruolo non blocca niente.
+Dopo un aggiornamento che porta questa funzione vanno ricostruiti e riavviati **gate, proxy e web** (punti 5 bis e 14): finché il proxy è quello vecchio, il ruolo non blocca niente.
 Si vede: «Utente aggiunto: maria». Provare da una finestra privata: `https://limbas.example/` › nome e password › si entra nel sito. Cinque errori in dieci minuti
 fermano quell'indirizzo per un po' (anche con la password giusta): riprovare dopo. Gli utenti stanno nel volume `limbas_gate_dati` e sono nelle copie di sicurezza.
 
