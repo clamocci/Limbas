@@ -40,7 +40,7 @@ se compare, sceglierne un'altra (`10.213.81.0/24`, …). Se la RAM libera è sot
 
 ### 1. DNS ([Aruba], già fatto)
 
-Record A `limbas` → `vm.example`, nessun IPv6. Controllo: `dig +short limbas.example` deve dire `vm.example` (può servire un'ora). Se non risponde ancora:
+Record A `limbas` → `<IP-della-VM>`, nessun IPv6. Controllo: `dig +short limbas.example` deve dire `<IP-della-VM>` (può servire un'ora). Se non risponde ancora:
 aspettare, il certificato non si può ottenere prima.
 
 ### 2. La casella di posta
@@ -58,7 +58,7 @@ Si vede: nessun errore e la posta in arrivo. Se `Authentication failed`: utente 
 
 1. **[Coolify]** Keys & Tokens › Private Keys › Add › «Generate new ED25519»; nome `limbas-deploy`; salvare. Copiare la **chiave pubblica** mostrata.
 2. **[GitHub]** repository `clamocci/Limbas` › Settings › Deploy keys › Add deploy key: titolo `coolify-vm-macondo`, incollare la chiave pubblica, **lasciare vuota** «Allow write access», Add key.
-3. Il codice di cui sopra deve essere su GitHub: **[Mac]** `cd ~/repos/Limbas && git push origin develop` (lo fai tu: nessun commit è stato spinto).
+3. Il codice deve essere su GitHub, ramo `develop`: **[Mac]** `cd ~/repos/Limbas && git push origin develop`. Coolify legge da lì il file `deploy/docker-compose.coolify.yml`.
 
 Si vede: la chiave compare nell'elenco delle Deploy keys. Se poi Coolify dice `Permission denied (publickey)`: la chiave incollata non è quella giusta, o è stata aggiunta a un altro repository.
 
@@ -80,6 +80,8 @@ L'elenco commentato è in `deploy/.env.coolify.example` (non si copia sul server
 | Variabile | Valore |
 |---|---|
 | `LIMBAS_DOMAIN` | `limbas.example` |
+| `LIMBAS_IMAGES` | `ghcr.io/` + il tuo nome GitHub in minuscolo (dove `scripts/release-develop.sh` carica le immagini) |
+| `LIMBAS_TAG` | `develop` |
 | `LIMBAS_SUBNET` | `10.213.80.0/24` (o quella scelta al punto 0) |
 | `CADDY_TRUSTED_PROXIES` | la sottorete di `coolify` del punto 0 (`10.0.2.0/24`) |
 | `POSTGRES_PASSWORD` | `openssl rand -base64 32` |
@@ -94,11 +96,25 @@ I segreti si generano sul tuo computer (`openssl rand -base64 32`) e si incollan
 Le altre variabili (database, `AUTH_*`, limiti) hanno già un valore adatto. Se si dimentica una variabile obbligatoria, il Deploy si ferma con
 «Manca NOME_DELLA_VARIABILE»: aggiungerla e rifare il Deploy.
 
+### 5 bis. Le immagini, dal Mac (una volta, poi a ogni rilascio)
+
+Le immagini **non si costruiscono sulla VM** (picchi di memoria che Macondo non deve sentire): le costruisci sul Mac e le carichi su GHCR con `scripts/release-develop.sh`, come per Macondo.
+
+1. **[Mac]** `cp scripts/.deploy.env.example scripts/.deploy.env` e compilarlo (il file non si versiona: il repository è pubblico). Servono:
+   - `GHCR_TOKEN`: GitHub › Settings › Developer settings › Personal access tokens, con il solo permesso `write:packages`;
+   - `COOLIFY_WEBHOOK_URL`: **[Coolify]** la risorsa Limbas › Webhooks › «Deploy Webhook» (il link che finisce con `/api/v1/deploy?uuid=…`);
+   - `COOLIFY_WEBHOOK_TOKEN`: **[Coolify]** Keys & Tokens › API tokens › nuovo, con il permesso di deploy;
+   - facoltativi: `LIMBAS_BACKUP_CMD`, `LIMBAS_HEALTH_URL` (`https://limbas.example/api/health`).
+2. **[Mac]** la prima volta soltanto le immagini, senza deploy: `scripts/release-develop.sh --build-only` (con i test: aggiungere `--skip-tests` per saltarli).
+   Si vede: cinque immagini `limbas-api`, `-web`, `-gate`, `-db`, `-proxy` sotto il tuo nome su GitHub › Packages. Sul Mac (ARM) la costruzione per x86 è lenta: 15–30 minuti la prima volta.
+3. **[GitHub]** ogni pacchetto › Package settings › Change visibility › **Public**. Il codice è open source e le immagini contengono solo codice e l'elenco dei comuni: così la VM le scarica senza credenziali.
+   (Se preferisci tenerle private: **[VM]** `docker login ghcr.io -u NOME` con un token di sola lettura `read:packages`, una volta.)
+
 ### 6. Deploy
 
-**[Coolify]** Deploy, e guardare il log. La prima volta costruisce API, sito, database e gate: 5–10 minuti, con picchi di memoria.
-Si vede: in fondo «Deployment finished» e i cinque contenitori `Up`. Se si ferma con `Out of memory` / `Killed`: rifare il Deploy a VM più scarica;
-se con un errore di `compose` (rete, sottorete): sottorete già usata → cambiare `LIMBAS_SUBNET`; se con «Manca …»: variabile mancante.
+**[Coolify]** Deploy, e guardare il log. La prima volta scarica le cinque immagini (circa 1 GB) e non costruisce niente.
+Si vede: in fondo «Deployment finished» e i cinque contenitori `Up`. Se si ferma con `pull access denied` / `manifest unknown`: l'immagine non c'è o il pacchetto non è pubblico (punto 5 bis);
+con un errore di `compose` (rete, sottorete): sottorete già usata → cambiare `LIMBAS_SUBNET`; con «Manca …»: variabile mancante.
 
 ### 7. Controlli
 
@@ -205,7 +221,7 @@ corrisponde: `docker ps` e correggere `LIMBAS_UUID`. Il ripristino è quello del
 
 ### 14. Aggiornare
 
-Prima una copia (punto 13), poi **[Mac]** `git push origin develop` e **[Coolify]** Redeploy. Le migration si applicano da sole all'avvio. Il Redeploy **non** porta variabili o volumi
+Prima **[Mac]** `git push origin develop`, poi `scripts/release-develop.sh`: prova il codice, costruisce solo le immagini cambiate, le carica, fa il backup (se hai messo `LIMBAS_BACKUP_CMD`) e avvia il deploy su Coolify. Con `--deploy-only` rifà solo backup e deploy; `--skip-tests` salta i test; `--dry-run` mostra cosa farebbe. In alternativa, a mano: copia (punto 13) e **[Coolify]** Redeploy. Le migration si applicano da sole all'avvio. Il Redeploy **non** porta variabili o volumi
 nuovi del compose: se un aggiornamento ne aggiunge, il messaggio di commit lo dice e vanno aggiunti a mano in Coolify (come per Macondo). Si vede: la pagina «Entra» e `/api/health` tornano `ok`.
 
 ### 15. Passare alla VM nuova

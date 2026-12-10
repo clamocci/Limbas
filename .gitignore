@@ -44,3 +44,6 @@ data/archivio/fonti/
 
 # E2E: il cookie dell accesso riservato delle prove (lo scrive global-setup)
 e2e/.gate-stato.json
+
+# Il deploy da questo computer: segreti e indirizzi di chi rilascia (scripts/.deploy.env.example è il modello versionato)
+scripts/.deploy.env
