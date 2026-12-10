@@ -22,8 +22,6 @@ case "$DB" in limbas_dev|limbas_copia_prova) ;; *) echo "Rifiuto di partire: il 
 prova=off; [ -n "${PROVA:-}" ] && [ "${PROVA}" != "0" ] && prova=on
 minuti="${ORFANI_MINUTI:-2}"
 
-psqldb() { compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d $DB -X -q -v ON_ERROR_STOP=1 $*"; }
-
 [ "$(compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d $DB -At -c 'select current_database()'" | tr -d '\r')" = "$DB" ] \
   || { echo "Il database $DB non risponde: il cluster è acceso? (make up)" >&2; exit 2; }
 
@@ -46,21 +44,30 @@ files() { # files <audio|avatars> <comando sh con $D = la cartella>
 }
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 
-orfani() { # orfani <audio|avatars> <query dei nomi di file con riga>  -> stampa i file senza riga
+# orfani <audio|avatars> <query dei nomi di file che hanno una riga>: scrive in $tmp/<nome>.orfani i file senza riga.
+# Niente sostituzioni di comando: ogni passo ha il suo esito controllato, e un elenco che non si è potuto
+# leggere interrompe tutto PRIMA che si cancelli un file (un elenco vuoto per errore farebbe passare per orfano ogni file).
+orfani() {
   local nome="$1" query="$2"
-  compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d $DB -X -At" <<< "$query" | tr -d '\r' | sort -u > "$tmp/$nome.righe"
-  files "$nome" "cd \"\$D\" 2>/dev/null && find . -maxdepth 1 -type f -mmin +$minuti | sed 's|^\./||'" | tr -d '\r' | sort -u > "$tmp/$nome.dischi"
-  comm -13 "$tmp/$nome.righe" "$tmp/$nome.dischi" | grep -E '^[A-Za-z0-9][A-Za-z0-9._-]*$' || true
+  compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d $DB -X -At -v ON_ERROR_STOP=1" <<< "$query" > "$tmp/$nome.grezzo" \
+    || { echo "ERRORE: non riesco a leggere dal database i file di $nome. Non è stato tolto nessun file." >&2; return 1; }
+  tr -d '\r' < "$tmp/$nome.grezzo" | sort -u > "$tmp/$nome.righe"
+  files "$nome" "cd \"\$D\" && find . -maxdepth 1 -type f -mmin +$minuti | sed 's|^\./||'" > "$tmp/$nome.grezzo2" \
+    || { echo "ERRORE: non riesco a leggere la cartella dei file di $nome. Non è stato tolto nessun file." >&2; return 1; }
+  tr -d '\r' < "$tmp/$nome.grezzo2" | sort -u > "$tmp/$nome.dischi"
+  # Sui file di una cartella con righe in tabella ma nessuna sul disco (o viceversa) non c'è niente di strano: conta l'esito dei comandi.
+  comm -13 "$tmp/$nome.righe" "$tmp/$nome.dischi" | { grep -E '^[A-Za-z0-9][A-Za-z0-9._-]*$' || true; } > "$tmp/$nome.orfani"
 }
 
-audio="$(orfani audio 'select "FileName" from limbas.recordings where "FileName" is not null')"
-immagini="$(orfani avatars 'select "AvatarFile" || '"'"'.jpg'"'"' from limbas.users where "AvatarFile" is not null')"
-na=0; [ -z "$audio" ] || na=$(printf '%s\n' "$audio" | wc -l | tr -d ' ')
-ni=0; [ -z "$immagini" ] || ni=$(printf '%s\n' "$immagini" | wc -l | tr -d ' ')
+# Prima si calcolano tutti e due gli elenchi; solo dopo si cancella.
+orfani audio 'select "FileName" from limbas.recordings where "FileName" is not null' || exit 1
+orfani avatars 'select "AvatarFile" || '"'"'.jpg'"'"' from limbas.users where "AvatarFile" is not null' || exit 1
+na="$(wc -l < "$tmp/audio.orfani" | tr -d ' ')"
+ni="$(wc -l < "$tmp/avatars.orfani" | tr -d ' ')"
 if [ "$prova" = on ]; then
   echo "== File senza riga (non toccati): voci $na, immagini $ni"
 else
-  [ -z "$audio" ] || printf '%s\n' "$audio" | files audio 'while IFS= read -r f; do rm -f -- "$D/$f"; done'
-  [ -z "$immagini" ] || printf '%s\n' "$immagini" | files avatars 'while IFS= read -r f; do rm -f -- "$D/$f"; done'
+  [ "$na" -eq 0 ] || files audio 'while IFS= read -r f; do rm -f -- "$D/$f"; done' < "$tmp/audio.orfani"
+  [ "$ni" -eq 0 ] || files avatars 'while IFS= read -r f; do rm -f -- "$D/$f"; done' < "$tmp/avatars.orfani"
   echo "== File senza riga tolti: voci $na, immagini $ni"
 fi
