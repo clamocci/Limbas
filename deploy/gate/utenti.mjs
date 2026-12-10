@@ -6,18 +6,21 @@
 //   node utenti.mjs elenca
 // Il file è GATE_UTENTI (predefinito /dati/utenti.json, il volume del servizio).
 import { randomBytes } from 'node:crypto';
-import { createInterface } from 'node:readline';
 import * as u from './src/utenti.mjs';
 
 const file = process.env.GATE_UTENTI ?? '/dati/utenti.json';
 const [cmd, nome, ...opzioni] = process.argv.slice(2);
 
+let righeStdin = null;   // senza terminale (una pipe) le righe si leggono tutte insieme, una per domanda
+
 function chiediNascosta(domanda) {
   return new Promise((ok, no) => {
     if (!process.stdin.isTTY) {
-      const rl = createInterface({ input: process.stdin });
-      rl.once('line', (riga) => { rl.close(); ok(riga); });
-      rl.once('close', () => ok(''));
+      if (righeStdin) return ok(righeStdin.shift() ?? '');
+      let dati = '';
+      process.stdin.setEncoding('utf8');
+      process.stdin.on('data', (c) => { dati += c; });
+      process.stdin.on('end', () => { righeStdin = dati.split(/\r?\n/); ok(righeStdin.shift() ?? ''); });
       return;
     }
     process.stdout.write(domanda);

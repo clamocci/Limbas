@@ -1,5 +1,242 @@
 # Messa in rete
 
+> **Dove andare:** per mettere Limbas online sulla VM di Macondo (soluzione temporanea, `https://limbas.example`) leggere la sezione
+> «Sulla VM di Macondo (temporanea)» qui sotto. Il resto del file descrive la messa in rete su un server proprio (compose `prod`) e vale
+> anche per la VM nuova, con le differenze dette alla fine della sezione.
+
+## Sulla VM di Macondo (temporanea)
+
+Come è fatto: Coolify costruisce e avvia cinque contenitori da `deploy/docker-compose.coolify.yml` (database, API, sito, **gate** e **proxy**).
+Il certificato lo fa Traefik di Coolify; Caddy (il `proxy`) ascolta solo in HTTP dentro la rete e non pubblica porte. **Tutto il sito sta dietro
+una pagina «Entra»** (nome utente e password, il servizio `gate`) riservata alle persone che scegli tu: non è l'account di Limbas, quello
+resta il link via email. Solo tre cose sono aperte senza accesso: `PUT /api/v1/projects/<progetto>/source` (ha il suo token),
+`GET /api/v1/catalogs/…` e `GET /api/health`. Ogni risposta dice `noindex` e `robots.txt` vieta tutto.
+Ogni contenitore ha un tetto di memoria e di CPU, così Limbas non toglie risorse a Macondo. **Il compose e le variabili di Macondo non si toccano mai.**
+
+Dove si scrive: `[Mac]` sul tuo computer, `[VM]` collegato alla VM (ssh), `[Coolify]` nell'interfaccia web.
+Dove un nome dipende da Coolify, c'è il comando per trovarlo; qui si chiama `$API`, `$DB`, `$GATE`:
+
+```bash
+# [VM] i nomi dei contenitori (Coolify li genera, con un identificativo lungo dopo il nome del servizio)
+docker ps --format '{{.Names}}' | grep -E '^(db|api|web|gate|proxy)-'
+API=$(docker ps --format '{{.Names}}' | grep '^api-' | head -1);   DB=$(docker ps --format '{{.Names}}' | grep '^db-' | head -1)
+GATE=$(docker ps --format '{{.Names}}' | grep '^gate-' | head -1)
+```
+Se la VM ospita altri servizi con un nome che inizia per `api-` (Macondo): l'identificativo della risorsa Limbas (la parte dopo il trattino) è quello che
+compare nell'indirizzo della risorsa in Coolify; usarlo nel `grep` (`grep '^api-<identificativo>'`) e controllare con `docker ps` che ce ne sia uno solo.
+
+### 0. Controlli prima di cominciare ([VM], solo lettura)
+
+```bash
+free -h                      # RAM libera: almeno 3 GB liberi durante la costruzione (dotnet + node), poi ne servono ~1,8 GB
+df -h /                      # disco: almeno 10 GB liberi
+docker ps --format '{{.Names}}' | wc -l
+docker network ls
+docker network inspect coolify --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'     # la rete di Coolify: oggi 10.0.2.0/24
+docker network ls -q | xargs docker network inspect --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}' | tr ' ' '\n' | sort -u
+```
+Si vede: la sottorete di `coolify` e l'elenco di quelle usate. La sottorete di Limbas (`LIMBAS_SUBNET`, proposta `10.213.80.0/24`) **non deve comparire in quell'elenco**:
+se compare, sceglierne un'altra (`10.213.81.0/24`, …). Se la RAM libera è sotto 3 GB, rimandare la costruzione a un'ora tranquilla.
+
+### 1. DNS ([Aruba], già fatto)
+
+Record A `limbas` → `vm.example`, nessun IPv6. Controllo: `dig +short limbas.example` deve dire `vm.example` (può servire un'ora). Se non risponde ancora:
+aspettare, il certificato non si può ottenere prima.
+
+### 2. La casella di posta
+
+Serve la casella `support@macondoapp.eu` (da cui partono i link d'accesso) con le sue credenziali SMTP: server (per Aruba di solito `smtps.aruba.it`: **controllare nel pannello**),
+porta `587`, STARTTLS, utente (di solito l'indirizzo), password. Prova (da [Mac], inviando una riga a un indirizzo tuo):
+```bash
+curl --ssl-reqd --url 'smtp://SERVER:587' --user 'support@macondoapp.eu' --mail-from support@macondoapp.eu --mail-rcpt TU@ESEMPIO.IT \
+  -T <(printf 'From: Limbas <support@macondoapp.eu>\nTo: TU@ESEMPIO.IT\nSubject: prova\n\nprova\n')
+```
+Si vede: nessun errore e la posta in arrivo. Se `Authentication failed`: utente o password sbagliati. Controllare anche che il dominio abbia SPF/DKIM per quella casella
+(altrimenti i link finiscono nello spam). `ADMIN_EMAIL` è un indirizzo **personale e diverso** da questa casella.
+
+### 3. Chiave di sola lettura su GitHub e in Coolify
+
+1. **[Coolify]** Keys & Tokens › Private Keys › Add › «Generate new ED25519»; nome `limbas-deploy`; salvare. Copiare la **chiave pubblica** mostrata.
+2. **[GitHub]** repository `clamocci/Limbas` › Settings › Deploy keys › Add deploy key: titolo `coolify-vm-macondo`, incollare la chiave pubblica, **lasciare vuota** «Allow write access», Add key.
+3. Il codice di cui sopra deve essere su GitHub: **[Mac]** `cd ~/repos/Limbas && git push origin develop` (lo fai tu: nessun commit è stato spinto).
+
+Si vede: la chiave compare nell'elenco delle Deploy keys. Se poi Coolify dice `Permission denied (publickey)`: la chiave incollata non è quella giusta, o è stata aggiunta a un altro repository.
+
+### 4. La risorsa in Coolify
+
+**[Coolify]** Projects › (nuovo progetto `Limbas`, ambiente `production`) › New Resource › **Private Repository (with Deploy Key)** ›
+server `localhost` › chiave `limbas-deploy` › Repository `git@github.com:clamocci/Limbas.git` › Branch `develop` › Build Pack **Docker Compose** ›
+Base Directory `/` › Docker Compose Location `/deploy/docker-compose.coolify.yml` › Continue.
+Poi, nella pagina della risorsa:
+- **Domains** del servizio **`proxy`**: `https://limbas.example:80` (il `:80` dice a Traefik la porta del contenitore). Gli altri servizi **senza dominio**.
+- Lasciare **spento** «Connect to Predefined Network»: il compose collega già il `proxy` alla rete `coolify`. Se più avanti Traefik risponde `Bad Gateway`
+  o `no available server`, accenderlo e rifare il Deploy (poi controllare che `CADDY_TRUSTED_PROXIES` sia ancora la rete di Traefik).
+- Se Coolify segnala che la rete esterna `coolify` non si trova: `docker network ls | grep coolify` sulla VM e mettere il nome vero in `COOLIFY_NETWORK`.
+
+### 5. Le variabili ([Coolify], Environment Variables, una per una)
+
+L'elenco commentato è in `deploy/.env.coolify.example` (non si copia sul server). Da inserire:
+
+| Variabile | Valore |
+|---|---|
+| `LIMBAS_DOMAIN` | `limbas.example` |
+| `LIMBAS_SUBNET` | `10.213.80.0/24` (o quella scelta al punto 0) |
+| `CADDY_TRUSTED_PROXIES` | la sottorete di `coolify` del punto 0 (`10.0.2.0/24`) |
+| `POSTGRES_PASSWORD` | `openssl rand -base64 32` |
+| `GATE_SECRET` | `openssl rand -base64 32` (firma i cookie dell'accesso; cambiarlo fa uscire tutti) |
+| `ADMIN_EMAIL` | il tuo indirizzo personale |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | quelli della casella (punto 2) |
+| `SMTP_FROM` | `Limbas <support@macondoapp.eu>` |
+| `SMTP_PORT` / `SMTP_USE_TLS` | `587` / `true` |
+| `VOICES_PUBLISH` / `ALLOW_RESERVED_FORMS` | `false` / `false` |
+
+I segreti si generano sul tuo computer (`openssl rand -base64 32`) e si incollano: **non si scrivono in nessun file del repository né in chat**.
+Le altre variabili (database, `AUTH_*`, limiti) hanno già un valore adatto. Se si dimentica una variabile obbligatoria, il Deploy si ferma con
+«Manca NOME_DELLA_VARIABILE»: aggiungerla e rifare il Deploy.
+
+### 6. Deploy
+
+**[Coolify]** Deploy, e guardare il log. La prima volta costruisce API, sito, database e gate: 5–10 minuti, con picchi di memoria.
+Si vede: in fondo «Deployment finished» e i cinque contenitori `Up`. Se si ferma con `Out of memory` / `Killed`: rifare il Deploy a VM più scarica;
+se con un errore di `compose` (rete, sottorete): sottorete già usata → cambiare `LIMBAS_SUBNET`; se con «Manca …»: variabile mancante.
+
+### 7. Controlli
+
+```bash
+# [VM]
+docker ps --format '{{.Names}}\t{{.Status}}' | grep -E '^(db|api|web|gate|proxy)-'     # cinque contenitori Up (db e gate «healthy»)
+# [Mac]
+curl -s https://limbas.example/api/health                      # {"status":"ok"}  (senza accesso: è una delle tre eccezioni)
+curl -sI https://limbas.example/ | head -5                     # 303 e «location: /_accesso/entra?next=%2F»
+curl -s https://limbas.example/robots.txt                      # User-agent: *  Disallow: /
+curl -s -o /dev/null -w '%{http_code}\n' https://limbas.example/api/v1/home      # 401
+curl -vI https://limbas.example/ 2>&1 | grep -iE 'issuer|subject:'               # certificato Let's Encrypt per limbas.example
+```
+Dal browser: `https://limbas.example/` porta alla pagina «Entra» (stile del sito, nome utente e password).
+Se no: `404 page not found` o certificato «TRAEFIK DEFAULT CERT» = Traefik non ha ancora il dominio (controllare il punto 4 e aspettare un minuto);
+`Bad Gateway` = vedi il punto 4 (rete); `502` dal proxy = `docker logs $(docker ps --format '{{.Names}}' | grep '^proxy-')`; `{"status":"ok"}` assente = guardare `docker logs $API`
+(la migration del database parte da sola, per circa un minuto riprova se il database non c'è ancora).
+
+### 8. Gli utenti dell'accesso ([VM])
+
+Le persone che possono aprire il sito. La password si digita (due volte, senza che si veda) oppure si lascia generare e si legge una volta sola:
+```bash
+docker exec -it -u node $GATE node utenti.mjs aggiungi maria            # chiede la password due volte
+docker exec    -u node $GATE node utenti.mjs aggiungi giovanni --genera # la stampa una volta sola: passarla alla persona
+docker exec    -u node $GATE node utenti.mjs elenca
+docker exec -it -u node $GATE node utenti.mjs cambia maria              # le sessioni aperte di Maria finiscono
+docker exec    -u node $GATE node utenti.mjs togli maria                # perde la sessione entro un secondo
+```
+**Sempre `-u node`**: il file degli utenti è di quell'utente, e senza il gate non lo legge. Nomi in minuscolo (lettere, cifre, `.`, `-`, `_`).
+Si vede: «Utente aggiunto: maria». Provare da una finestra privata: `https://limbas.example/` › nome e password › si entra nel sito. Cinque errori in dieci minuti
+fermano quell'indirizzo per un po' (anche con la password giusta): riprovare dopo. Gli utenti stanno nel volume `limbas_gate_dati` e sono nelle copie di sicurezza.
+
+### 9. Primo ingresso e curatori
+
+Entrati dall'accesso, aprire `https://limbas.example/entra/`, scrivere `ADMIN_EMAIL`, aprire il link che arriva (vale 30 minuti, una volta sola; arriva a quell'indirizzo,
+da `support@macondoapp.eu`). Poi **Amministrazione** › nominare i curatori delle lingue. I curatori e i collaboratori entrano come sempre col link via email,
+**ma devono anche avere un utente dell'accesso** (punto 8), altrimenti non aprono il sito.
+Se il link non arriva: spam; poi `docker logs $API | grep -i smtp`.
+
+### 10. Il token di Macondo
+
+```bash
+docker exec $API dotnet Limbas.Api.dll project-token macondo | grep '^lmb_'      # [VM] si vede una volta sola: salvarlo in un gestore di password
+```
+Rifarlo invalida il precedente.
+
+### 11. Caricare i dati ([VM], dentro il contenitore dell'API)
+
+Il database nasce **vuoto**. Mai una copia di `limbas_dev` (account di prova e forme riservate). Prima portare i file sulla VM (`[Mac]`, solo queste cartelle):
+```bash
+cd ~/repos/Limbas && rsync -av data/cultura data/archivio/wikimedia UTENTE@VM:~/limbas-dati/
+```
+- **Cultura** (sicuro, indipendente dal resto):
+  ```bash
+  docker exec -u root $API sh -c 'rm -rf /tmp/cultura && mkdir /tmp/cultura' && docker cp ~/limbas-dati/cultura $API:/tmp/cultura/
+  docker exec $API dotnet Limbas.Api.dll load-culture /tmp/cultura/cultura
+  ```
+- **Frasi di Macondo**: dal Mac, dopo il punto 12 (`manda.mjs`, con il token del punto 10).
+- **Elenco delle parole italiane e forme Wikimedia**: **NON ancora.** L'elenco (`data/archivio/lemmi-10000.tsv`) viene da Morph-it!, e **la sua licenza non è chiarita**
+  (vedi `PRODUZIONE.md`, «Elenco delle parole»); le forme Wikimedia si agganciano a quell'elenco. Dubbio: mettere online un elenco di cui non si ha la licenza.
+  Finché non è risolto, queste due righe restano da non eseguire:
+  ```bash
+  # SOLO dopo aver chiarito la licenza di Morph-it!
+  docker cp ~/limbas-dati/../lemmi-10000.tsv $API:/tmp/parole.tsv && docker exec $API dotnet Limbas.Api.dll load-words /tmp/parole.tsv
+  for l in src sro nuorese sdc sdn algherese tabarchino; do
+    docker cp ~/limbas-dati/wikimedia/$l.tsv $API:/tmp/wikimedia-$l.tsv && docker exec $API dotnet Limbas.Api.dll load-forms /tmp/wikimedia-$l.tsv $l
+  done
+  ```
+  (per `lemmi-10000.tsv` copiare prima anche quel file: `rsync -av data/archivio/lemmi-10000.tsv UTENTE@VM:~/limbas-dati/`).
+- **Mai**: `sassarese-standard.tsv`, il frasario, né `ALLOW_RESERVED_FORMS=true`: sono forme di proprietà riservata e l'API le rifiuta (`reserved_not_allowed`).
+Si vede: `load-culture` stampa i conteggi; la pagina `/cultura/` (da dentro l'accesso) li mostra.
+
+### 12. Collegare Macondo ([Mac])
+
+Le frasi vanno e vengono tra Macondo e Limbas con `scripts/limbas/manda.mjs` e `prendi.mjs` (nel repository Macondo). Passano per le due eccezioni dell'accesso
+(`PUT …/source` e `GET /catalogs/…`), quindi non servono cookie.
+```bash
+export LIMBAS_URL=https://limbas.example/api
+cd ~/repos/Macondo
+LIMBAS_TOKEN='lmb_…' node scripts/limbas/manda.mjs --prova      # numeri e dieci frasi, non manda niente
+LIMBAS_TOKEN='lmb_…' node scripts/limbas/manda.mjs              # poi, se i numeri tornano
+node scripts/limbas/prendi.mjs --prova
+```
+**Attività notturna** (`~/Library/LaunchAgents/eu.macondoapp.limbas-frasi.plist`): oggi lavora sul Limbas locale con il token in `~/.config/limbas/token`.
+Per puntarla sulla VM: (1) salvare il token locale (`cp ~/.config/limbas/token ~/.config/limbas/token.locale`) e scrivere in `~/.config/limbas/token` quello del punto 10;
+(2) nel plist, in `EnvironmentVariables`, impostare `LIMBAS_URL` a `https://limbas.example/api` (aggiungere la chiave se manca); (3) ricaricarla:
+`launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/eu.macondoapp.limbas-frasi.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/eu.macondoapp.limbas-frasi.plist`.
+Per tornare al Limbas locale: ripristinare il token (`mv ~/.config/limbas/token.locale ~/.config/limbas/token`) e togliere `LIMBAS_URL` dal plist. Si vede: al giro
+successivo `~/Library/Logs` (o il log scelto nel plist) dice che ha mandato le frasi; una risposta `Limbas non risponde` o `401` = URL o token sbagliati.
+
+### 13. Copia di sicurezza notturna ([VM])
+
+```bash
+# una volta: la cartella e il crontab
+sudo mkdir -p /var/backups/limbas && sudo chown $USER /var/backups/limbas && chmod 700 /var/backups/limbas
+git clone git@github.com:clamocci/Limbas.git ~/limbas-scripts    # solo per avere lo script (usare la stessa deploy key o una chiave tua); oppure: scp deploy/backup/backup-coolify.sh
+crontab -e   # aggiungere la riga:
+15 3 * * * cd ~/limbas-scripts && LIMBAS_UUID=<identificativo> BACKUP_DIR=/var/backups/limbas BACKUP_RSYNC=utente@altro-host:/percorso/ deploy/backup/backup-coolify.sh >> /var/log/limbas-backup.log 2>&1
+```
+`LIMBAS_UUID` è la parte dopo il trattino nei nomi dei contenitori (punto 7). Lo script copia database, voci, immagini e utenti dell'accesso, ne controlla la lettura e tiene 14 giorni.
+**La copia fuori dalla VM** (`BACKUP_RSYNC`, o `scp` dal Mac: `rsync -av UTENTE@VM:/var/backups/limbas/ ~/Backup/limbas/`) è ciò che salva da un disco perso: fare almeno questa, a mano, una volta alla settimana.
+Prova subito: `LIMBAS_UUID=… BACKUP_DIR=/var/backups/limbas ~/limbas-scripts/deploy/backup/backup-coolify.sh` deve finire con quattro file `limbas-….*`. Se dice «ne trovo 0/2»: il nome non
+corrisponde: `docker ps` e correggere `LIMBAS_UUID`. Il ripristino è quello della sezione «Ripristino vero» più sotto, con `docker exec` al posto di `docker compose exec`.
+
+### 14. Aggiornare
+
+Prima una copia (punto 13), poi **[Mac]** `git push origin develop` e **[Coolify]** Redeploy. Le migration si applicano da sole all'avvio. Il Redeploy **non** porta variabili o volumi
+nuovi del compose: se un aggiornamento ne aggiunge, il messaggio di commit lo dice e vanno aggiunti a mano in Coolify (come per Macondo). Si vede: la pagina «Entra» e `/api/health` tornano `ok`.
+
+### 15. Passare alla VM nuova
+
+1. Sulla VM vecchia: copia fresca (punto 13) e portarla sul Mac (`rsync`).
+2. Sulla VM nuova: o la stessa procedura con Coolify (punti 3–7), o `docker-compose.prod.yml` con la sezione più sotto; con il database vuoto avviato, **ripristino**
+   (sezione «Ripristino vero») dei quattro file, compreso `limbas-….-accesso.tar` dentro `/dati` del gate (`docker exec -i -u node $GATE tar -C /dati -xf - < limbas-….-accesso.tar`):
+   gli utenti dell'accesso si ritrovano, e con lo **stesso `GATE_SECRET`** le sessioni restano valide.
+3. Controllare sulla VM nuova (stessi controlli del punto 7, con `curl --resolve limbas.example:443:IP_NUOVO …`).
+4. **Cambiare il DNS** (record A `limbas` → IP nuovo, su Aruba), aspettare, rifare i controlli; poi aggiornare `LIMBAS_URL` se cambia l'indirizzo, e **solo dopo** spegnere la VM vecchia (punto 16).
+
+### 16. Spegnere tutto
+
+**[Coolify]** la risorsa Limbas › Stop (i dati restano nei volumi). Per toglierla davvero: copia fresca (punto 13), poi Delete e, se si vuole liberare il disco, «Delete volumes».
+Sulla VM: `docker volume ls | grep limbas` per controllare cosa resta. Togliere il record A di `limbas` su Aruba, il cron di backup (`crontab -e`), la deploy key su GitHub e quella in Coolify.
+Se si spegne solo per un po': basta Stop, e Start per riprendere.
+
+### Cosa non va, in breve
+
+| Sintomo | Causa probabile |
+|---|---|
+| Tutti vedono «Entra» ma nessuno entra | utente non creato (punto 8) o `-u node` dimenticato: `docker exec -u node $GATE node utenti.mjs elenca` |
+| «Troppi tentativi» | cinque errori in dieci minuti da quell'indirizzo: aspettare |
+| Dopo il Redeploy tutti devono rientrare | `GATE_SECRET` cambiato |
+| I limiti di accesso per IP scattano su tutti insieme | l'IP del visitatore non arriva: `CADDY_TRUSTED_PROXIES` non è la rete di Traefik |
+| Il sito è lento o l'API si riavvia | `docker stats --no-stream` e `docker inspect -f '{{.State.OOMKilled}}' $API`: se `true`, alzare `API_MEM_LIMIT` (con la RAM libera della VM sotto controllo) |
+
+---
+
+## Su un server proprio (compose `prod`)
+
 Cosa serve prima di cominciare (sono le decisioni **A4** e **A5** del piano):
 un server Linux con Docker e almeno 2 GB di memoria, un dominio con il record DNS verso il server,
 e un servizio che invia la posta (SMTP) per quel dominio.
