@@ -83,25 +83,41 @@
 
 	# Tutto il resto, API compresa, solo dopo la verifica del gate. Chi sta navigando va alla pagina «Entra» e poi torna dov'era;
 	# chi chiama l'API riceve un 401 senza corpo utile.
+	# `route` tiene l'ordine scritto: prima si toglie ciò che il visitatore potrebbe aver scritto, poi la verifica, poi il blocco della sola lettura.
 	handle {
-		forward_auth gate:8080 {
-			uri /_accesso/verifica
-			@negato status 401
-			handle_response @negato {
-				# Il gate dice sempre dove mandare chi sta navigando, e «no» a chi chiama l'API (nessun invio a una pagina HTML).
-				@vai expression `{rp.header.X-Accesso-Vai} != 'no'`
-				redir @vai {rp.header.X-Accesso-Vai} 303
-				respond "Serve l'accesso." 401
+		route {
+			# X-Accesso-Ruolo e X-Accesso-Cookie li scrive solo il gate (copy_headers cancella comunque ciò che arriva): mai il visitatore.
+			request_header -X-Accesso-Ruolo
+			request_header -X-Accesso-Cookie
+			forward_auth gate:8080 {
+				uri /_accesso/verifica
+				copy_headers X-Accesso-Ruolo X-Accesso-Cookie
+				@negato status 401
+				handle_response @negato {
+					# Il gate dice sempre dove mandare chi sta navigando, e «no» a chi chiama l'API (nessun invio a una pagina HTML).
+					@vai expression `{rp.header.X-Accesso-Vai} != 'no'`
+					redir @vai {rp.header.X-Accesso-Vai} 303
+					respond "Serve l'accesso." 401
+				}
 			}
-		}
-		handle_path /api/* {
-			reverse_proxy api:8080 {
-				import visitatore
+			# Il cookie che avvisa l'interfaccia (solo cortesia): lo scrive o lo toglie il gate, il proxy lo porta al browser.
+			@cortesia header X-Accesso-Cookie *
+			header @cortesia +Set-Cookie "{http.request.header.X-Accesso-Cookie}"
+			# Sola lettura: nessuna scrittura (ogni metodo che non sia GET, HEAD, OPTIONS) e nessun accesso con un account Limbas
+			# (tutto `/api/v1/auth/` tranne l'elenco dei provider: `<provider>/start` e il callback avviano un accesso, anche con GET).
+			# Il percorso si confronta senza distinguere maiuscole e tollera `//` e `./` fra i segmenti, che l'API non distingue.
+			@lettura expression `{http.request.header.X-Accesso-Ruolo} == 'lettura' && (!({http.request.method} in ['GET', 'HEAD', 'OPTIONS']) || ({http.request.uri.path}.matches('(?i)^/+api/+(\\./+)*v1/+(\\./+)*auth(/|$)') && !({http.request.method} in ['GET', 'HEAD'] && {http.request.uri.path} == '/api/v1/auth/providers')))`
+			header @lettura Content-Type "application/json"
+			respond @lettura `{"error":"read_only"}` 403
+			handle_path /api/* {
+				reverse_proxy api:8080 {
+					import visitatore
+				}
 			}
-		}
-		handle {
-			reverse_proxy web:4321 {
-				import visitatore
+			handle {
+				reverse_proxy web:4321 {
+					import visitatore
+				}
 			}
 		}
 	}
