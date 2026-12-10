@@ -84,7 +84,7 @@ test('menu utente: si apre col mouse, col clic e da tastiera, e porta alle pagin
   // «Esci» dal menu
   await btn.hover();
   await menu.getByRole('menuitem', { name: 'Esci' }).click();
-  await expect(page).toHaveURL(/\/traduci\/$/);
+  await expect(page).toHaveURL((u) => u.pathname === "/");
   await expect(page.locator('#user-entra')).toBeVisible();
 });
 
@@ -161,7 +161,7 @@ test('profilo: cambia il soprannome sul posto, la spunta, e cancellare l\'accoun
   expect((await page.request.get('/api/v1/me')).status()).toBe(200);
   await page.getByRole('button', { name: 'Cancella il mio account' }).click();
   await page.getByRole('button', { name: "Cancella l'account" }).click();
-  await expect(page).toHaveURL(/\/traduci\/$/);
+  await expect(page).toHaveURL((u) => u.pathname === "/");
   expect((await page.request.get('/api/v1/me')).status()).toBe(401);
 });
 
@@ -316,6 +316,6 @@ test('immagine di profilo: scelta, ritaglio, salvataggio di 256 px, visibilità,
   const ultima = (await me(page)).avatar;
   await page.getByRole('button', { name: 'Cancella il mio account' }).click();
   await page.getByRole('button', { name: "Cancella l'account" }).click();
-  await expect(page).toHaveURL(/\/traduci\/$/);
+  await expect(page).toHaveURL((u) => u.pathname === "/");
   expect((await ospite.request.get('/api/v1/avatars/' + ultima)).status()).toBe(404);
 });

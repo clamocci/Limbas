@@ -41,7 +41,7 @@ export function initUserMenu(pannello: HTMLElement | null): void {
   sincronizza();
 
   // «Esci»: dal menu e dal pannello del telefono.
-  const esci = async () => { try { await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* senza rete si esce lo stesso dalla pagina */ } try { localStorage.removeItem('limbas.testata'); } catch { /* niente memoria */ } location.href = '/traduci/'; };
+  const esci = async () => { try { await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* senza rete si esce lo stesso dalla pagina */ } try { localStorage.removeItem('limbas.testata'); } catch { /* niente memoria */ } location.href = '/'; };
   document.querySelectorAll('.mu-esci, .mp-esci').forEach((b) => b.addEventListener('click', esci));
 }
 

@@ -228,13 +228,13 @@ import '../../styles/traduci.css';
     $('esci').addEventListener('click', async () => {
       await api('/v1/auth/logout', { method: 'POST' });
       try { localStorage.removeItem('limbas.testata'); } catch { /* niente memoria */ }
-      location.href = '/traduci/';
+      location.href = '/';
     });
     $('cancella').addEventListener('click', () => { $('cancella-conf').hidden = false; $('cancella-no').focus(); });
     $('cancella-no').addEventListener('click', () => { $('cancella-conf').hidden = true; $('cancella').focus(); });
     $('cancella-si').addEventListener('click', async () => {
       const r = await api('/v1/me', { method: 'DELETE' });
-      if (r.ok) { try { localStorage.removeItem('limbas.testata'); } catch { /* niente memoria */ } location.href = '/traduci/'; }
+      if (r.ok) { try { localStorage.removeItem('limbas.testata'); } catch { /* niente memoria */ } location.href = '/'; }
       else fail('Non sono riuscito a cancellare l\'account. Riprova.');
     });
 
