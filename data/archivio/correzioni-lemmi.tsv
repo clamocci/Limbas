@@ -290,3 +290,4 @@ unisci	lenzuolo	nome f	nome m	«lenzuola» è il plurale di «lenzuolo» (nome m
 unisci	corno	nome f	nome m	«corna» è il plurale di «corno» (nome maschile): non è una seconda parola femminile
 unisci	fondamento	nome f	nome m	«fondamenta» è il plurale di «fondamento» (nome maschile): non è una seconda parola femminile
 unisci	ciglio	nome f	nome m	«ciglia» è il plurale di «ciglio» (nome maschile): non è una seconda parola femminile
+escludi	single	*	-	parola inglese (in italiano «celibe», «nubile»)
