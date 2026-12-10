@@ -43,22 +43,42 @@ se compare, sceglierne un'altra (`10.213.81.0/24`, …). Se la RAM libera è sot
 Record A `limbas` → `<IP-della-VM>`, nessun IPv6. Controllo: `dig +short limbas.example` deve dire `<IP-della-VM>` (può servire un'ora). Se non risponde ancora:
 aspettare, il certificato non si può ottenere prima.
 
-### 2. La casella di posta
+### 2. La posta (Resend)
 
-Serve la casella `support@macondoapp.eu` (da cui partono i link d'accesso) con le sue credenziali SMTP: server (per Aruba di solito `smtps.aruba.it`: **controllare nel pannello**),
-porta `587`, STARTTLS, utente (di solito l'indirizzo), password. Prova (da [Mac], inviando una riga a un indirizzo tuo):
+Limbas manda per email il link con cui i curatori entrano. Si usa **Resend**, come Macondo, ma con un **account proprio**: Limbas ha così la sua quota di invii e un suo problema non
+tocca la reputazione di Macondo. L'indirizzo che spedisce sta su un **sottodominio**: `limbas.example`.
+
+1. **[Resend]** crea l'account (indirizzo tuo). Domains › Add Domain › `limbas.example`, regione **EU (Ireland)**.
+2. Resend mostra i record DNS da aggiungere (di solito un TXT per la firma DKIM e, per l'invio, un MX e un TXT SPF sul nome `send.limbas`). **[Aruba]** aggiungerli **esattamente come
+   mostrati**: nel campo «host» si scrive solo la parte prima di `macondoapp.eu` (ad esempio `resend._domainkey.limbas` e `send.limbas`). Poi in Resend «Verify DNS Records».
+   Si vede: lo stato del dominio diventa **Verified** (con Aruba può servire un'ora o più: finché non lo è, non si invia). Se Resend dice che il dominio è già in uso su un altro account,
+   usare un altro sottodominio (per esempio `posta.macondoapp.eu`).
+3. **[Resend]** API Keys › Create API Key: nome `limbas`, permesso **Sending access**, dominio `limbas.example`. La chiave si vede **una volta sola**: copiarla in un gestore di password.
+4. Le variabili di Coolify (punto 5):
+
+| Variabile | Valore |
+|---|---|
+| `SMTP_HOST` | `smtp.resend.com` |
+| `SMTP_PORT` / `SMTP_USE_TLS` | `587` / `true` |
+| `SMTP_USER` | `resend` (la parola, non un nome) |
+| `SMTP_PASSWORD` | la chiave del punto 3 |
+| `SMTP_FROM` | `Limbas <accesso@limbas.example>` |
+
+5. **Prova [Mac]**, con la chiave che non resta nella cronologia del terminale:
 ```bash
-curl --ssl-reqd --url 'smtp://SERVER:587' --user 'support@macondoapp.eu' --mail-from support@macondoapp.eu --mail-rcpt TU@ESEMPIO.IT \
-  -T <(printf 'From: Limbas <support@macondoapp.eu>\nTo: TU@ESEMPIO.IT\nSubject: prova\n\nprova\n')
+read -s KEY          # incolla la chiave e premi Invio: non si vede niente
+curl --ssl-reqd --url 'smtp://smtp.resend.com:587' --user "resend:$KEY" --mail-from accesso@limbas.example --mail-rcpt TU@ESEMPIO.IT \
+  -T <(printf 'From: Limbas <accesso@limbas.example>\nTo: TU@ESEMPIO.IT\nSubject: prova\n\nprova\n')
+unset KEY
 ```
-Si vede: nessun errore e la posta in arrivo. Se `Authentication failed`: utente o password sbagliati. Controllare anche che il dominio abbia SPF/DKIM per quella casella
-(altrimenti i link finiscono nello spam). `ADMIN_EMAIL` è un indirizzo **personale e diverso** da questa casella.
+Si vede: nessun errore e l'email nella posta in arrivo (controlla anche lo spam). Se `Authentication failed`: la chiave è sbagliata; se `domain is not verified`: la verifica del punto 2 non è finita.
+`ADMIN_EMAIL` è un indirizzo **personale** e diverso dal mittente. Il piano gratuito di Resend ha un tetto di invii al giorno e al mese: per Limbas bastano (un messaggio per accesso), ma va controllato nel piano scelto.
 
 ### 3. Chiave di sola lettura su GitHub e in Coolify
 
 1. **[Coolify]** Keys & Tokens › Private Keys › Add › «Generate new ED25519»; nome `limbas-deploy`; salvare. Copiare la **chiave pubblica** mostrata.
 2. **[GitHub]** repository `clamocci/Limbas` › Settings › Deploy keys › Add deploy key: titolo `coolify-vm-macondo`, incollare la chiave pubblica, **lasciare vuota** «Allow write access», Add key.
-3. Il codice deve essere su GitHub, ramo `develop`: **[Mac]** `cd ~/repos/Limbas && git push origin develop`. Coolify legge da lì il file `deploy/docker-compose.coolify.yml`.
+3. Il codice deve essere su GitHub, ramo `develop`: **[Mac]** `cd ~/repos/Limbas && git push origin develop` (già fatto). Coolify legge da lì il file `deploy/docker-compose.coolify.yml`.
 
 Si vede: la chiave compare nell'elenco delle Deploy keys. Se poi Coolify dice `Permission denied (publickey)`: la chiave incollata non è quella giusta, o è stata aggiunta a un altro repository.
 
@@ -87,8 +107,8 @@ L'elenco commentato è in `deploy/.env.coolify.example` (non si copia sul server
 | `POSTGRES_PASSWORD` | `openssl rand -base64 32` |
 | `GATE_SECRET` | `openssl rand -base64 32` (firma i cookie dell'accesso; cambiarlo fa uscire tutti) |
 | `ADMIN_EMAIL` | il tuo indirizzo personale |
-| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | quelli della casella (punto 2) |
-| `SMTP_FROM` | `Limbas <support@macondoapp.eu>` |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | `smtp.resend.com`, `resend`, la chiave API di Resend (punto 2) |
+| `SMTP_FROM` | `Limbas <accesso@limbas.example>` |
 | `SMTP_PORT` / `SMTP_USE_TLS` | `587` / `true` |
 | `VOICES_PUBLISH` / `ALLOW_RESERVED_FORMS` | `false` / `false` |
 
@@ -150,7 +170,7 @@ fermano quell'indirizzo per un po' (anche con la password giusta): riprovare dop
 ### 9. Primo ingresso e curatori
 
 Entrati dall'accesso, aprire `https://limbas.example/entra/`, scrivere `ADMIN_EMAIL`, aprire il link che arriva (vale 30 minuti, una volta sola; arriva a quell'indirizzo,
-da `support@macondoapp.eu`). Poi **Amministrazione** › nominare i curatori delle lingue. I curatori e i collaboratori entrano come sempre col link via email,
+da `accesso@limbas.example`). Poi **Amministrazione** › nominare i curatori delle lingue. I curatori e i collaboratori entrano come sempre col link via email,
 **ma devono anche avere un utente dell'accesso** (punto 8), altrimenti non aprono il sito.
 Se il link non arriva: spam; poi `docker logs $API | grep -i smtp`.
 
