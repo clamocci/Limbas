@@ -27,15 +27,6 @@ apps/ios/**/*.xcworkspace/xcshareddata/
 apps/ios/DerivedData/
 *.ipa
 
-# Dati
-# data/demo/ è la fonte: piccola, curata, entra in git com'è.
-# web/public/audio e web/public/demo-data sono copie rigenerate da
-# `npm run dev`/`build` (scripts/copy-demo-data.mjs): mai committate, come dist/.
-web/public/audio/*
-!web/public/audio/.gitkeep
-web/public/demo-data/*
-!web/public/demo-data/.gitkeep
-
 # Sistema
 .DS_Store
 .env

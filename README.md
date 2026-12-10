@@ -19,7 +19,7 @@ web/           sito (Astro): consultazione, contributi, revisione, amministrazio
 e2e/           prove nel browser (Playwright)
 data/seed/     comuni della Sardegna (ISTAT)
 data/archivio/ elenco delle parole italiane da tradurre e forme da fonte scritta
-data/demo/     frasi di prova per `make carica` (macondo-source.json)
+data/demo/     le 38 frasi di prova per `make carica` (macondo-source.json)
 deploy/        compose, configurazioni di esercizio, copie di sicurezza
 docs/          documentazione di progetto
 ```
