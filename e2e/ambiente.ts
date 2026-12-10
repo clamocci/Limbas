@@ -47,9 +47,9 @@ export function gateUtenti(...args: string[]): string {
 }
 
 /** Crea (o ricrea) un utente dell'accesso con una password nuova e la ritorna. */
-export function gateNuovoUtente(nome: string): string {
+export function gateNuovoUtente(nome: string, soloLettura = false): string {
   try { gateUtenti('togli', nome); } catch { /* non c'era */ }
-  const out = gateUtenti('aggiungi', nome, '--genera');
+  const out = gateUtenti('aggiungi', nome, '--genera', ...(soloLettura ? ['--solo-lettura'] : []));
   const m = out.match(/Password \(si vede una volta sola\): (\S+)/);
   if (!m) throw new Error('Password dell\'accesso non ottenuta: ' + out);
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1200);   // il gate rilegge il file degli utenti ogni secondo

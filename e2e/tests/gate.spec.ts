@@ -290,3 +290,122 @@ test.describe('accesso riservato', () => {
     expect(HOST).toBe('prove.limbas.localhost:8090');
   });
 });
+
+test.describe('accesso in sola lettura', () => {
+  /** Vero se il proxy ferma una scrittura di questo contesto (l'API, con l'Origin giusto, risponde altro). */
+  const bloccato = async (ctx: BrowserContext) => (await (await ctx.request.post(BASE + '/api/v1/auth/link', { data: {}, headers: { Origin: BASE } })).text()).includes('read_only');
+  const ENTRA = async (browser: Browser, nome: string, pw: string) => {
+    const ctx = await anonimo(browser);
+    const page = await ctx.newPage();
+    await page.goto('/_accesso/entra?next=/parole/');
+    await page.getByLabel('Nome utente').fill(nome);
+    await page.getByLabel('Password').fill(pw);
+    await page.getByRole('button', { name: /Entra/ }).click();
+    await expect(page).toHaveURL(/\/parole\/$/);
+    return { ctx, page };
+  };
+  const SCRITTURE: Array<[string, string, string?]> = [
+    ['POST', '/api/v1/units/00000000-0000-0000-0000-000000000000/proposals/voice', '{}'],
+    ['POST', '/api/v1/reports', '{}'],
+    ['POST', '/api/v1/auth/link', '{"email":"x@esempio.it"}'],
+    ['GET', '/api/v1/auth/google/start'],
+    ['GET', '/api/v1/AUTH/google/start'],
+    ['GET', '/api//v1/auth/google/start'],
+    ['POST', '/api/v1/auth/google/callback', '{}'],
+    ['DELETE', '/api/v1/me/avatar'],
+    ['PUT', '/api/v1/me/avatar', '{}'],
+    ['PATCH', '/api/v1/me', '{}'],
+  ];
+
+  test('chi è in sola lettura guarda e basta: pagine e letture sì, ogni scrittura e ogni accesso con un account 403 read_only', async ({ browser }) => {
+    const pw = gateNuovoUtente('prova-lettura', true);
+    const { ctx, page } = await ENTRA(browser, 'prova-lettura', pw);
+    for (const p of ['/', '/parole/', '/cultura/']) {
+      await page.goto(p);
+      await expect(page).toHaveURL(new RegExp(p === '/' ? '/$' : p + '$'));
+      await expect(page.locator('.testata-wrap')).toBeVisible();
+    }
+    for (const p of ['/api/v1/home', '/api/v1/auth/providers'])
+      expect((await ctx.request.get(BASE + p)).status(), p).toBe(200);
+    for (const [metodo, percorso, corpo] of SCRITTURE) {
+      const r = await ctx.request.fetch(BASE + percorso, { method: metodo, data: corpo, headers: corpo ? { 'Content-Type': 'application/json' } : {}, maxRedirects: 0 });
+      expect(r.status(), `${metodo} ${percorso}`).toBe(403);
+      expect(await r.json(), `${metodo} ${percorso}`).toEqual({ error: 'read_only' });
+      expect(r.headers()['content-type']).toContain('application/json');
+    }
+    // OPTIONS è una lettura: non lo ferma il ruolo (risponde l'API)
+    expect(await (await ctx.request.fetch(BASE + '/api/v1/home', { method: 'OPTIONS' })).text()).not.toContain('read_only');
+    // un'intestazione scritta da chi chiama non cambia niente
+    for (const falso of ['pieno', 'lettura', '']) {
+      const r = await ctx.request.post(BASE + '/api/v1/auth/link', { data: {}, headers: { 'X-Accesso-Ruolo': falso, 'X-Accesso-Cookie': 'x=1' } });
+      expect(r.status(), `intestazione «${falso}»`).toBe(403);
+    }
+    await ctx.close();
+    gateUtenti('togli', 'prova-lettura');
+  });
+
+  test('l\'intestazione X-Accesso-Ruolo mandata da chi ha il ruolo pieno non toglie nulla e da chi non è entrato non apre nulla', async ({ browser }) => {
+    const anon = await anonimo(browser);
+    const r = await anon.request.get(BASE + '/api/v1/home', { headers: { 'X-Accesso-Ruolo': 'pieno' } });
+    expect(r.status()).toBe(401);
+    expect((await anon.request.post(BASE + '/api/v1/auth/link', { data: {}, headers: { 'X-Accesso-Ruolo': 'pieno' } })).status()).toBe(401);
+    await anon.close();
+  });
+
+  test('la fascia compare e «Contribuisci» ed «Entra» spariscono; per chi ha il ruolo pieno niente cambia', async ({ browser }) => {
+    const pwL = gateNuovoUtente('prova-fascia', true);
+    const { ctx, page } = await ENTRA(browser, 'prova-fascia', pwL);
+    const telefono = test.info().project.name === 'telefono';
+    const cookie = (await ctx.cookies()).find((c) => c.name === 'limbas_lettura')!;
+    expect(cookie.value).toBe('1');
+    expect(cookie.httpOnly).toBe(false);
+    expect(cookie.secure).toBe(true);
+    expect(cookie.sameSite).toBe('Lax');
+    expect((cookie.expires - Date.now() / 1000) / 86400).toBeGreaterThan(29.9);
+    for (const p of ['/', '/parole/', '/cultura/']) {
+      await page.goto(p);
+      await expect(page.getByRole('status').filter({ hasText: 'Stai guardando Limbas in sola lettura: non si può proporre né entrare con un account.' })).toBeVisible();
+      await expect(page.locator('#contrib-box')).toBeHidden();
+      await expect(page.locator('#user-slot')).toBeHidden();
+      await expect(page.locator('#user-entra')).toBeHidden();
+    }
+    if (telefono) {
+      await page.locator('#menu-tel').click();
+      await expect(page.locator('#menu-pannello')).toBeVisible();
+      await expect(page.locator('#pannello-voci a:not(.mp-sub)', { hasText: 'Parole' })).toBeVisible();
+      await expect(page.locator('#pannello-voci .mp-et')).toBeHidden();
+      await expect(page.locator('#pannello-voci a.mp-sub')).toHaveCount(4);
+      await expect(page.locator('#pannello-voci a.mp-sub').first()).toBeHidden();
+      await expect(page.locator('#mp-utente')).toBeHidden();
+    }
+    // passa a pieno: alla richiesta dopo il cookie di cortesia sparisce e la fascia non c'è più (la sessione resta)
+    gateUtenti('ruolo', 'prova-fascia', 'pieno');
+    await expect.poll(async () => await bloccato(ctx), { timeout: 15_000, intervals: [500] }).toBe(false);
+    await page.goto('/parole/?pieno=1');
+    await expect(page.getByRole('status').filter({ hasText: 'sola lettura' })).toHaveCount(0);
+    expect((await ctx.cookies()).find((c) => c.name === 'limbas_lettura')).toBeUndefined();
+    if (!telefono) await expect(page.locator('#contrib-box')).toBeVisible();
+    await expect(page.locator('#user-slot')).toBeVisible();
+    // e di nuovo a lettura: cambia subito, la fascia torna
+    gateUtenti('ruolo', 'prova-fascia', 'lettura');
+    await expect.poll(async () => await bloccato(ctx), { timeout: 15_000, intervals: [500] }).toBe(true);
+    await page.goto('/parole/?lettura=1');
+    await expect(page.getByRole('status').filter({ hasText: 'sola lettura' })).toBeVisible();
+    // «Esci» toglie anche il cookie di cortesia
+    await page.goto('/_accesso/entra');
+    await page.getByRole('button', { name: 'Esci' }).click();
+    expect((await ctx.cookies()).find((c) => c.name === 'limbas_lettura')).toBeUndefined();
+    await ctx.close();
+    gateUtenti('togli', 'prova-fascia');
+  });
+
+  test('chi ha il ruolo pieno (l\'utente delle altre prove) non ha né fascia né blocchi', async ({ page, request }) => {
+    await page.goto('/parole/');
+    await expect(page.locator('.fascia-lettura')).toHaveCount(0);
+    expect((await page.context().cookies()).find((c) => c.name === 'limbas_lettura')).toBeUndefined();
+    const r = await request.post(BASE + '/api/v1/auth/link', { data: {}, headers: { 'X-Accesso-Ruolo': 'lettura', Origin: BASE } });
+    expect(await r.text()).not.toContain('read_only');   // la risposta è dell'API (bad_origin o altro), non del blocco
+    if (test.info().project.name !== 'telefono') await expect(page.locator('#contrib-box')).toBeVisible();
+  });
+});
+
