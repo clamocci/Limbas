@@ -159,11 +159,20 @@ Le persone che possono aprire il sito. La password si digita (due volte, senza c
 ```bash
 docker exec -it -u node $GATE node utenti.mjs aggiungi maria            # chiede la password due volte
 docker exec    -u node $GATE node utenti.mjs aggiungi giovanni --genera # la stampa una volta sola: passarla alla persona
-docker exec    -u node $GATE node utenti.mjs elenca
+docker exec    -u node $GATE node utenti.mjs elenca                     # nome, ruolo (pieno o lettura), data
 docker exec -it -u node $GATE node utenti.mjs cambia maria              # le sessioni aperte di Maria finiscono
+docker exec    -u node $GATE node utenti.mjs aggiungi ospite --genera --solo-lettura   # un utente che può solo guardare
+docker exec    -u node $GATE node utenti.mjs ruolo ospite pieno         # oppure lettura: vale entro un secondo, senza far uscire chi è dentro
 docker exec    -u node $GATE node utenti.mjs togli maria                # perde la sessione entro un secondo
 ```
 **Sempre `-u node`**: il file degli utenti è di quell'utente, e senza il gate non lo legge. Nomi in minuscolo (lettere, cifre, `.`, `-`, `_`).
+**Due ruoli.** `pieno` (il predefinito, anche per gli utenti creati prima che esistesse il ruolo) è l'accesso di sempre: chi entra può poi aprire `/entra/`,
+avere un account Limbas e proporre. `lettura` è per chi deve solo guardare (una password da dare a molti, per esempio): il proxy risponde `403 {"error":"read_only"}` a ogni
+richiesta che non sia GET, HEAD o OPTIONS e a ogni `/api/v1/auth/…` (anche in GET: `…/google/start` avvia un accesso) tranne l'elenco dei provider; le pagine, le ricerche e i cataloghi si leggono
+come prima, e in cima al sito compare una fascia che dice «sola lettura», senza «Contribuisci» né «Entra». Il ruolo si legge dal file a ogni verifica, mai dal cookie: `ruolo` lo cambia subito per le sessioni già aperte,
+`togli` e `cambia` le chiudono. **Limite**: una password condivisa si cambia per tutti (`cambia ospite` fa uscire tutti quelli che la usavano, e va ridata a ciascuno): per questo l'utente in sola lettura
+vale per un gruppo che si fida, non per il pubblico. Il blocco è del proxy, la fascia è solo cortesia (un cookie `limbas_lettura`, non segreto).
+Dopo un aggiornamento che porta questa funzione vanno ricostruiti e riavviati **gate, proxy e web** (punto 11): finché il proxy è quello vecchio, il ruolo non blocca niente.
 Si vede: «Utente aggiunto: maria». Provare da una finestra privata: `https://limbas.example/` › nome e password › si entra nel sito. Cinque errori in dieci minuti
 fermano quell'indirizzo per un po' (anche con la password giusta): riprovare dopo. Gli utenti stanno nel volume `limbas_gate_dati` e sono nelle copie di sicurezza.
 
