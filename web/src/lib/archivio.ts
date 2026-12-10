@@ -365,7 +365,9 @@ function senza(): Node {
     perche = non.length ? 'Qui sotto: ciò che c\'è ma non con questi filtri, e le parole non ancora tradotte.' : 'La parola c\'è, ma non con quello che hai scelto.';
   } else if (q && non.length) {
     titolo = non.length === 1 ? 'C\'è, ma nessuno l\'ha ancora tradotta' : 'Ci sono, ma nessuno le ha ancora tradotte';
-    perche = 'Sono nell\'elenco delle parole italiane, ancora senza una forma in sardo.';
+    perche = non.length === 1
+      ? 'È nell\'elenco delle parole italiane, ma ancora nessuno ha scritto come si dice in Sardegna.'
+      : 'Sono nell\'elenco delle parole italiane, ma ancora nessuno ha scritto come si dicono in Sardegna.';
   } else if (q && ricerca.stato === 'cerco') perche = 'Cerco anche fra le parole non ancora tradotte…';
   else if (q && ricerca.stato === 'ok') perche = `«${q}» non è ancora nell'elenco delle parole.`;
   const sez = senzaRisultati(titolo, perche, sugg, azzera);

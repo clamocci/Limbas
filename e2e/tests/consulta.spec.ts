@@ -453,6 +453,8 @@ test('archivio: una parola dell\'elenco senza forme si trova, con l\'invito a tr
   await page.goto('/archivio/?q=e2e-dispiac');
   await expect(page.getByRole('heading', { name: 'Ci sono, ma nessuno le ha ancora tradotte' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Non ancora tradotte' })).toBeVisible();
+  await expect(page.getByText('Sono nell\'elenco delle parole italiane, ma ancora nessuno ha scritto come si dicono in Sardegna.')).toBeVisible();
+  await expect(page.getByText('senza una forma in sardo')).toHaveCount(0);
   const righe = page.locator('.arc li');
   await expect(righe).toHaveCount(3);                                     // le tre senza forme: la barca, tradotta, non è fra loro
   await expect(righe.first()).toContainText('e2e-dispiacere');
@@ -460,6 +462,15 @@ test('archivio: una parola dell\'elenco senza forme si trova, con l\'invito a tr
   await expect(page.getByText('Nessuna parola trovata')).toHaveCount(0);
   await expect(page.getByRole('link', { name: '+ Aggiungila in Traduci le parole' })).toHaveCount(0);
   await senzaScorrimentoLaterale(page);
+});
+
+test('archivio: con una sola parola non tradotta la frase è al singolare', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.route('**/api/v1/search**', (r) => r.fulfill({ json: { results: [NON_TRADOTTE[0]], total: 1, sayings: [] } }));
+  await page.goto('/archivio/?q=e2e-dispiacere');
+  await expect(page.getByRole('heading', { name: 'C\'è, ma nessuno l\'ha ancora tradotta' })).toBeVisible();
+  await expect(page.getByText('È nell\'elenco delle parole italiane, ma ancora nessuno ha scritto come si dice in Sardegna.')).toBeVisible();
+  await expect(page.getByText('senza una forma in sardo')).toHaveCount(0);
 });
 
 test('archivio: con risultati tradotti le non tradotte stanno sotto, la parola esatta per prima', async ({ page }) => {
