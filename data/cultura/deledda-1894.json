@@ -1,0 +1,77 @@
+{
+  "_nota": "Testi di «Tradizioni popolari di Nuoro in Sardegna», Grazia Deledda, Roma, Forzani, 1894 (pubblico dominio). Ogni testo è stato confrontato con l'immagine della pagina originale il 10/12/2026: la grafia è quella del 1894 e non si corregge. Solo gli elementi con verificato: true si caricano.",
+  "fonte": {
+    "autore": "Grazia Deledda",
+    "opera": "Tradizioni popolari di Nuoro in Sardegna",
+    "editore": "Roma, Forzani",
+    "anno": 1894,
+    "licenza": "pubblico dominio",
+    "copia": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/titleinfo/786818"
+  },
+  "elementi": [
+    {
+      "id": "su-candelarju",
+      "tipo": "filastrocca",
+      "titolo": "Su candelarju",
+      "lingua": "nuorese",
+      "paese": "Nuoro",
+      "periodo": { "dal": "12-15", "al": "01-06" },
+      "quando": "31 dicembre",
+      "introduzione": "L'ultimo giorno dell'anno i bambini di Nuoro andavano in gruppo a bussare alle porte. Chi apriva dava mandorle, noci, castagne, fichi secchi e nocciole. In alcune case si faceva apposta un pane piccolo, bianco e lucido, a forma di uccelli e di altri animali.",
+      "anteprima": "L'ultimo giorno dell'anno i bambini di Nuoro bussavano alle porte cantando, per avere noci, fichi secchi e un pane a forma di uccello.",
+      "versi": [
+        ["A nollu dazes su candelarju?", "Ce lo date il candelaio?"],
+        ["chi siat bonu e siat mannu,", "che sia buono e sia grande,"],
+        ["chi nor duret un annu,", "che ci duri un anno,"],
+        ["un annu e una chida,", "un anno e una settimana,"],
+        ["apposta so bennida", "apposta son venuta"],
+        ["a bollu dimandare,", "a ve lo domandare,"],
+        ["si milu cherides dare", "se me lo volete dare"],
+        ["jà l'isco chi lu tenides,", "già so che lo tenete,"],
+        ["si dare mi lu cherides", "se dare me lo volete"],
+        ["jà lu tenides in dommo,", "già l'avete in casa,"],
+        ["otto dies at fattu a commo", "otto giorni fa"],
+        ["chi est naschidu su Sennòre.", "è nato il Signore."]
+      ],
+      "seNonAprono": [["A nolla dazes sa candeledda?", "Non ce la date la candeletta?"], ["Cras a manzànu in terra nighedda.", "Domani mattina in terra nera."]],
+      "paroleDaRicordare": [["annu", "anno"], ["chida", "settimana"], ["mannu", "grande"], ["dommo", "casa"]],
+      "nota": "La traduzione è di Grazia Deledda. Lei traduce «candelarju» con «candelaio» perché non trova una parola migliore; l'ultimo augurio vuol dire «domani mattina vi possiate trovare in camposanto».",
+      "fonte": { "pagina": 90, "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1077583" },
+      "verificato": true
+    },
+    {
+      "id": "indovinelli-nuoro",
+      "tipo": "indovinelli",
+      "titolo": "Indovinelli",
+      "lingua": "nuorese",
+      "paese": "Nuoro",
+      "voci": [
+        { "domanda": "Falo ridende, anzio pranghende.", "italiano": "Scendo ridendo, salgo piangendo.", "risposta": "Su puale", "rispostaItaliano": "La secchia" },
+        { "domanda": "Est birde e no est erba, est ruju e no est focu, est tundu - e no est mundu.", "italiano": "È verde e non è erba, è rosso e non è fuoco, è tondo e non è mondo.", "risposta": "Sa sindria", "rispostaItaliano": "Il cocomero" },
+        { "domanda": "Un'iscattuledda bianca chi apperit e non tancat.", "italiano": "Una scatolina bianca che apre e non chiude.", "risposta": "S'obu", "rispostaItaliano": "L'uovo" }
+      ],
+      "fonte": { "pagina": 64, "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1077556" },
+      "verificato": true
+    },
+    {
+      "id": "spauracchi-dei-bimbi",
+      "tipo": "curiosita",
+      "titolo": "Gli spauracchi dei bambini",
+      "lingua": "nuorese",
+      "paese": "Nuoro",
+      "anteprima": "Maria Pettèna, la madre dei venti e gli altri che aspettavano chi usciva senza permesso.",
+      "introduzione": "A Nuoro, alla fine dell'Ottocento, ogni pericolo aveva il suo mostro: uno per il freddo, uno per il sole, uno per la campagna. Li raccontò Grazia Deledda, che da bambina ne aveva paura anche lei: tappava i buchi delle serrature per non far entrare le «surbiles».",
+      "figure": [
+        ["Bobboi", "Un mostro nero dalla voce terribile: rapiva e divorava i bambini cattivi."],
+        ["Ziu Orcu", "L'orco, simile a un orso. Quasi sempre era sposato con «zia Orca»."],
+        ["Sa mama 'e sos bentos", "La madre dei venti, una vecchia dai lunghi capelli grigi e gli occhi di fuoco. Serviva a tenere i bambini in casa d'inverno."],
+        ["Maria Pettèna", "Piena di chiodi, con un pettine di ferro: aspettava chi usciva sotto il sole."],
+        ["Maria Lettòlu", "Tutta avvolta in un lenzuolo."],
+        ["Gatta marrùda", "Un gatto selvatico spaventoso, per chi andava in campagna senza permesso."]
+      ],
+      "fonte": { "pagina": "89-90", "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1077575" },
+      "nota": "Testo riassunto da Grazia Deledda, non copiato.",
+      "verificato": true
+    }
+  ]
+}
