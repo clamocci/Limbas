@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as password from './password.mjs';
 import * as sessione from './sessione.mjs';
-import { archivio } from './utenti.mjs';
+import { archivio, ruoloDi } from './utenti.mjs';
 import { limite as creaLimite } from './limite.mjs';
 import { prossimoSicuro } from './prossimo.mjs';
 import { paginaEntra, paginaGiaDentro, paginaEsci, paginaErrore } from './pagina.mjs';
@@ -46,13 +46,13 @@ export function creaGate({
     return req.socket.remoteAddress ?? '?';
   };
 
-  /** Chi è entrato, se il cookie è buono e l'utente c'è ancora con la stessa versione. */
+  /** Chi è entrato e con che ruolo, se il cookie è buono e l'utente c'è ancora con la stessa versione. Il ruolo è sempre quello del file, mai del cookie. */
   function chiE(req) {
     const valore = sessione.daIntestazione(req.headers.cookie, nomeCookie);
     const s = sessione.leggi(segreto, valore, adessoS());
     if (!s) return null;
     const u = utenti.ottieni(s.utente);
-    return u && u.versione === s.versione ? s.utente : null;
+    return u && u.versione === s.versione ? { utente: s.utente, ruolo: ruoloDi(u) } : null;
   }
 
   const intestazioniBase = {
@@ -79,7 +79,7 @@ export function creaGate({
     if (req.method === 'GET' || req.method === 'HEAD') {
       const prossimo = prossimoSicuro(url.searchParams.get('next'));
       const dentro = chiE(req);
-      return html(res, 200, dentro ? paginaGiaDentro({ utente: dentro, prossimo }) : paginaEntra({ prossimo }));
+      return html(res, 200, dentro ? paginaGiaDentro({ utente: dentro.utente, prossimo }) : paginaEntra({ prossimo }));
     }
     if (req.method !== 'POST') return html(res, 405, paginaErrore('Non si può', 'Questa richiesta non è ammessa.'), { Allow: 'GET, HEAD, POST' });
     if (req.headers['sec-fetch-site'] === 'cross-site') return html(res, 403, paginaErrore('Non si può', 'La richiesta viene da un altro sito.'));
@@ -108,21 +108,29 @@ export function creaGate({
     limite.riuscito(ip);
     registra('accesso_riuscito', { ip, utente: nome });
     const cookie = sessione.crea(segreto, nome, voce.versione, adessoS());
-    return rinvia(res, prossimo, { 'Set-Cookie': sessione.intestazioneSet(cookie, { sicuro: cookieSicuro }) });
+    const set = [sessione.intestazioneSet(cookie, { sicuro: cookieSicuro }), sessione.cookieLettura({ attivo: ruoloDi(voce) === 'lettura', sicuro: cookieSicuro })];
+    return rinvia(res, prossimo, { 'Set-Cookie': set });
   }
 
   function esci(req, res) {
     if (req.method === 'GET' || req.method === 'HEAD') return html(res, 200, paginaEsci());
     if (req.method !== 'POST') return html(res, 405, paginaErrore('Non si può', 'Questa richiesta non è ammessa.'), { Allow: 'GET, HEAD, POST' });
     const chi = chiE(req);
-    registra('uscita', { ip: ipDi(req), utente: chi ?? undefined });
-    return rinvia(res, '/_accesso/entra', { 'Set-Cookie': sessione.intestazioneSet('', { sicuro: cookieSicuro, durataS: 0 }) });
+    registra('uscita', { ip: ipDi(req), utente: chi?.utente });
+    return rinvia(res, '/_accesso/entra', { 'Set-Cookie': [sessione.intestazioneSet('', { sicuro: cookieSicuro, durataS: 0 }), sessione.cookieLettura({ attivo: false, sicuro: cookieSicuro })] });
   }
 
-  /** Per Caddy: 200 (con il nome in X-Utente) o 401. In X-Accesso-Vai dice dove mandare chi sta navigando (una pagina, con GET o HEAD), e «no» a chi chiama l'API. */
+  /** Per Caddy: 200 (con il nome in X-Utente e il ruolo in X-Accesso-Ruolo) o 401. In X-Accesso-Vai dice dove mandare chi sta navigando (una pagina, con GET o HEAD), e «no» a chi chiama l'API. */
   function verifica(req, res) {
     const chi = chiE(req);
-    if (chi) { res.writeHead(200, { ...intestazioniBase, 'X-Utente': chi }); return res.end(); }
+    if (chi) {
+      // Il cookie di cortesia lo mette il proxy (copy_headers non porta Set-Cookie al browser): il gate dice solo quale riga scrivere, e solo se serve.
+      const haCookie = sessione.daIntestazione(req.headers.cookie, sessione.NOME_COOKIE_LETTURA) === '1';
+      const lettura = chi.ruolo === 'lettura';
+      const extra = lettura !== haCookie ? { 'X-Accesso-Cookie': sessione.cookieLettura({ attivo: lettura, sicuro: cookieSicuro }) } : {};
+      res.writeHead(200, { ...intestazioniBase, 'X-Utente': chi.utente, 'X-Accesso-Ruolo': chi.ruolo, ...extra });
+      return res.end();
+    }
     const metodo = String(req.headers['x-forwarded-method'] ?? '').toUpperCase();
     const navigazione = (metodo === 'GET' || metodo === 'HEAD') && String(req.headers.accept ?? '').includes('text/html');
     const vai = navigazione ? '/_accesso/entra?next=' + encodeURIComponent(prossimoSicuro(String(req.headers['x-forwarded-uri'] ?? '/'))) : 'no';

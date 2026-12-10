@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Gestione degli utenti dell'accesso:
-//   node utenti.mjs aggiungi <nome>    chiede la password due volte (senza mostrarla); con --genera la crea e la stampa una volta sola
+//   node utenti.mjs aggiungi <nome> [--solo-lettura]   chiede la password due volte (senza mostrarla); con --genera la crea e la stampa una volta sola
 //   node utenti.mjs cambia <nome>      stesso, per un utente che c'è (le sue sessioni aperte finiscono)
+//   node utenti.mjs ruolo <nome> lettura|pieno   «lettura»: chi entra può solo guardare (il proxy blocca ogni scrittura); vale subito
 //   node utenti.mjs togli <nome>       l'utente perde la sessione entro un minuto
 //   node utenti.mjs elenca
 // Il file è GATE_UTENTI (predefinito /dati/utenti.json, il volume del servizio).
@@ -50,11 +51,18 @@ async function scegliPassword() {
 
 try {
   if (cmd === 'aggiungi' || cmd === 'cambia') {
-    if (!nome) throw new Error(`Uso: node utenti.mjs ${cmd} <nome> [--genera]`);
+    if (!nome) throw new Error(`Uso: node utenti.mjs ${cmd} <nome> [--genera]${cmd === 'aggiungi' ? ' [--solo-lettura]' : ''}`);
+    if (cmd === 'cambia' && opzioni.includes('--solo-lettura')) throw new Error('Il ruolo si cambia con «ruolo <nome> lettura|pieno».');
     const { password, generata } = await scegliPassword();
-    await (cmd === 'aggiungi' ? u.aggiungi : u.cambia)(file, nome, password);
-    console.log(`${cmd === 'aggiungi' ? 'Utente aggiunto' : 'Password cambiata'}: ${nome}`);
+    if (cmd === 'aggiungi') await u.aggiungi(file, nome, password, opzioni.includes('--solo-lettura') ? 'lettura' : 'pieno');
+    else await u.cambia(file, nome, password);
+    console.log(`${cmd === 'aggiungi' ? 'Utente aggiunto' : 'Password cambiata'}: ${nome}${cmd === 'aggiungi' && opzioni.includes('--solo-lettura') ? ' (solo lettura)' : ''}`);
     if (generata) console.log(`Password (si vede una volta sola): ${password}`);
+  } else if (cmd === 'ruolo') {
+    const [ruolo] = opzioni;
+    if (!nome || !ruolo) throw new Error('Uso: node utenti.mjs ruolo <nome> lettura|pieno');
+    u.impostaRuolo(file, nome, ruolo);
+    console.log(`Ruolo di ${nome}: ${ruolo} (vale entro un secondo, senza far uscire chi è dentro).`);
   } else if (cmd === 'togli') {
     if (!nome) throw new Error('Uso: node utenti.mjs togli <nome>');
     u.togli(file, nome);
@@ -62,9 +70,9 @@ try {
   } else if (cmd === 'elenca') {
     const l = u.elenca(file);
     if (!l.length) console.log('Nessun utente.');
-    for (const x of l) console.log(`${x.nome}\t${x.creato}`);
+    for (const x of l) console.log(`${x.nome}\t${x.ruolo}\t${x.creato}`);
   } else {
-    throw new Error('Uso: node utenti.mjs aggiungi|cambia|togli|elenca [nome] [--genera]');
+    throw new Error('Uso: node utenti.mjs aggiungi|cambia|ruolo|togli|elenca [nome] [--genera] [--solo-lettura]');
   }
 } catch (e) {
   console.error(e.message);

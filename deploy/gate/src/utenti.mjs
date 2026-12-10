@@ -9,6 +9,13 @@ const NOME_VALIDO = /^[a-z0-9][a-z0-9._-]{1,31}$/;
 
 export function nomeValido(nome) { return typeof nome === 'string' && NOME_VALIDO.test(nome); }
 
+export const RUOLI = ['pieno', 'lettura'];
+
+/** Il ruolo di un utente: `pieno` se il campo manca (i file di prima), `lettura` per ogni altro valore (nel dubbio, chiuso). */
+export function ruoloDi(utente) {
+  return utente?.ruolo === undefined || utente.ruolo === 'pieno' ? 'pieno' : 'lettura';
+}
+
 export function leggi(percorso) {
   if (!existsSync(percorso)) return { prossimaVersione: 1, utenti: {} };
   const dati = JSON.parse(readFileSync(percorso, 'utf8'));
@@ -22,11 +29,12 @@ function scrivi(percorso, dati) {
   renameSync(tmp, percorso);
 }
 
-export async function aggiungi(percorso, nome, password) {
+export async function aggiungi(percorso, nome, password, ruolo = 'pieno') {
+  if (!RUOLI.includes(ruolo)) throw new Error('Il ruolo è «pieno» o «lettura».');
   if (!nomeValido(nome)) throw new Error('Il nome utente va scritto in minuscolo: lettere, cifre, punto, trattino e trattino basso (da 2 a 32 caratteri).');
   const dati = leggi(percorso);
   if (dati.utenti[nome]) throw new Error(`L'utente «${nome}» esiste già: per cambiare la password usare «cambia».`);
-  dati.utenti[nome] = { ...(await cifra(password)), versione: dati.prossimaVersione++, creato: new Date().toISOString() };
+  dati.utenti[nome] = { ...(await cifra(password)), versione: dati.prossimaVersione++, ruolo, creato: new Date().toISOString() };
   scrivi(percorso, dati);
 }
 
@@ -34,7 +42,16 @@ export async function cambia(percorso, nome, password) {
   const dati = leggi(percorso);
   if (!dati.utenti[nome]) throw new Error(`L'utente «${nome}» non esiste.`);
   // Nuova versione: le sessioni aperte con la password di prima finiscono.
-  dati.utenti[nome] = { ...(await cifra(password)), versione: dati.prossimaVersione++, creato: dati.utenti[nome].creato };
+  dati.utenti[nome] = { ...(await cifra(password)), versione: dati.prossimaVersione++, ...(dati.utenti[nome].ruolo ? { ruolo: dati.utenti[nome].ruolo } : {}), creato: dati.utenti[nome].creato };
+  scrivi(percorso, dati);
+}
+
+/** Cambia solo il ruolo: la versione resta, la sessione aperta non finisce (il ruolo si rilegge dal file a ogni verifica). */
+export function impostaRuolo(percorso, nome, ruolo) {
+  if (!RUOLI.includes(ruolo)) throw new Error('Il ruolo è «pieno» o «lettura».');
+  const dati = leggi(percorso);
+  if (!dati.utenti[nome]) throw new Error(`L'utente «${nome}» non esiste.`);
+  dati.utenti[nome] = { ...dati.utenti[nome], ruolo };
   scrivi(percorso, dati);
 }
 
@@ -46,7 +63,7 @@ export function togli(percorso, nome) {
 }
 
 export function elenca(percorso) {
-  return Object.entries(leggi(percorso).utenti).map(([nome, u]) => ({ nome, creato: u.creato ?? '' }));
+  return Object.entries(leggi(percorso).utenti).map(([nome, u]) => ({ nome, ruolo: ruoloDi(u), creato: u.creato ?? '' }));
 }
 
 /** Lettura per il server: rilegge il file solo se è cambiato (controllo al massimo ogni `ogniMs`). */

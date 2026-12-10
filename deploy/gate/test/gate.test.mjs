@@ -290,3 +290,72 @@ test('file utenti assente o rotto: nessuno entra, il servizio resta in piedi', a
     assert.equal((await fetch(base + '/_accesso/verifica')).status, 401);
   } finally { server.close(); }
 });
+
+// ---------- ruolo: pieno o sola lettura ----------
+test('ruolo: nel file, predefinito pieno; un file di prima senza il campo vale pieno; cambia conserva il ruolo; ruolo non cambia la versione', async () => {
+  const f = join(cartella(), 'utenti.json');
+  await ut.aggiungi(f, 'maria', PASSWORD);
+  await ut.aggiungi(f, 'ospite', PASSWORD, 'lettura');
+  await assert.rejects(ut.aggiungi(f, 'x1', PASSWORD, 'amministratore'), /ruolo/);
+  assert.deepEqual(ut.elenca(f).map((x) => [x.nome, x.ruolo]), [['maria', 'pieno'], ['ospite', 'lettura']]);
+  // un file scritto prima che esistesse il ruolo
+  const dati = JSON.parse(readFileSync(f, 'utf8'));
+  delete dati.utenti.maria.ruolo;
+  writeFileSync(f, JSON.stringify(dati));
+  assert.equal(ut.elenca(f)[0].ruolo, 'pieno');
+  await ut.cambia(f, 'ospite', PASSWORD + '2');
+  assert.equal(ut.elenca(f)[1].ruolo, 'lettura', 'cambiare la password non cambia il ruolo');
+  const v = ut.leggi(f).utenti.ospite.versione;
+  ut.impostaRuolo(f, 'ospite', 'pieno');
+  assert.equal(ut.leggi(f).utenti.ospite.versione, v, 'il ruolo non fa uscire chi è dentro');
+  assert.equal(ut.elenca(f)[1].ruolo, 'pieno');
+  assert.throws(() => ut.impostaRuolo(f, 'nessuno', 'lettura'), /non esiste/);
+  assert.throws(() => ut.impostaRuolo(f, 'maria', 'altro'), /ruolo/);
+  assert.equal(ut.ruoloDi({ ruolo: 'qualcosa' }), 'lettura', 'valore sconosciuto: chiuso');
+});
+
+test('ruolo: la verifica lo dice in X-Accesso-Ruolo, letto dal file a ogni richiesta (cambio immediato), mai dal cookie', async () => {
+  const g = await avvia();
+  try {
+    await ut.aggiungi(g.file, 'ospite', PASSWORD, 'lettura');
+    const pieno = cookieDi(await entra(g, 'maria', PASSWORD));
+    const r = await entra(g, 'ospite', PASSWORD);
+    const lettura = cookieDi(r);
+    assert.equal((await verifica(g, pieno)).headers.get('x-accesso-ruolo'), 'pieno');
+    assert.equal((await verifica(g, lettura)).headers.get('x-accesso-ruolo'), 'lettura');
+    assert.equal((await verifica(g)).headers.get('x-accesso-ruolo'), null, 'senza accesso nessun ruolo');
+    ut.impostaRuolo(g.file, 'ospite', 'pieno');
+    g.avanza(1500);
+    const dopo = await verifica(g, lettura);
+    assert.equal(dopo.status, 200, 'la sessione resta');
+    assert.equal(dopo.headers.get('x-accesso-ruolo'), 'pieno');
+    ut.impostaRuolo(g.file, 'ospite', 'lettura');
+    g.avanza(1500);
+    assert.equal((await verifica(g, lettura)).headers.get('x-accesso-ruolo'), 'lettura');
+  } finally { g.chiudi(); }
+});
+
+test('ruolo: il cookie di cortesia si imposta all\'ingresso in lettura, si toglie con «Esci» e quando l\'utente passa a pieno', async () => {
+  const g = await avvia();
+  try {
+    await ut.aggiungi(g.file, 'ospite', PASSWORD, 'lettura');
+    const p = await entra(g, 'maria', PASSWORD);
+    assert.ok(p.headers.getSetCookie().some((c) => /^limbas_lettura=;.*Max-Age=0/.test(c)), 'un utente pieno non ha il cookie');
+    const l = await entra(g, 'ospite', PASSWORD);
+    const cortesia = l.headers.getSetCookie().find((c) => c.startsWith('limbas_lettura='));
+    for (const x of ['limbas_lettura=1', 'Max-Age=2592000', 'Secure', 'SameSite=Lax', 'Path=/']) assert.ok(cortesia.includes(x), x);
+    assert.ok(!cortesia.includes('HttpOnly'), 'serve all\'interfaccia: non HttpOnly');
+    const sessioneL = cookieDi(l);
+    // già presente: nessuna riga da scrivere
+    assert.equal((await verifica(g, `${sessioneL}; limbas_lettura=1`)).headers.get('x-accesso-cookie'), null);
+    // mancante (per esempio dopo un passaggio da pieno a lettura): il gate dice di scriverlo
+    assert.match((await verifica(g, sessioneL)).headers.get('x-accesso-cookie'), /^limbas_lettura=1;.*Max-Age=2592000/);
+    // passato a pieno con il cookie ancora in giro: lo si toglie
+    ut.impostaRuolo(g.file, 'ospite', 'pieno');
+    g.avanza(1500);
+    assert.match((await verifica(g, `${sessioneL}; limbas_lettura=1`)).headers.get('x-accesso-cookie'), /^limbas_lettura=;.*Max-Age=0/);
+    assert.equal((await verifica(g, sessioneL)).headers.get('x-accesso-cookie'), null);
+    const e = await fetch(g.base + '/_accesso/esci', { method: 'POST', redirect: 'manual', headers: { cookie: sessioneL } });
+    assert.ok(e.headers.getSetCookie().some((c) => /^limbas_lettura=;.*Max-Age=0/.test(c)));
+  } finally { g.chiudi(); }
+});

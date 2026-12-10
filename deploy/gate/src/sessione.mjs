@@ -42,3 +42,10 @@ export function intestazioneSet(valore, { sicuro = true, durataS = DURATA_S } = 
   const nome = sicuro ? NOME_COOKIE : NOME_COOKIE.replace('__Host-', '');
   return `${nome}=${valore}; Path=/; Max-Age=${durataS}; HttpOnly; SameSite=Lax${sicuro ? '; Secure' : ''}`;
 }
+
+export const NOME_COOKIE_LETTURA = 'limbas_lettura';
+
+/** Il cookie di cortesia per l'interfaccia (non segreto, non HttpOnly): dice solo «stai guardando in sola lettura». Il blocco vero è del proxy. */
+export function cookieLettura({ attivo, sicuro = true }) {
+  return `${NOME_COOKIE_LETTURA}=${attivo ? '1' : ''}; Path=/; Max-Age=${attivo ? DURATA_S : 0}; SameSite=Lax${sicuro ? '; Secure' : ''}`;
+}
