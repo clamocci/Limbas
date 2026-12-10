@@ -2,7 +2,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.local.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova token parole forme forme-wikimedia frasario corso carica e2e
+.PHONY: help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova pulisci-prove token parole forme forme-wikimedia frasario corso carica e2e
 
 help: ## Mostra i comandi disponibili
 	@grep -hE '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -109,6 +109,9 @@ backup: ## Copia del database locale (BACKUP_DIR, predefinito ./backups); produz
 ripristino-prova: ## Prova di ripristino di una copia:  FILE=backups/limbas-....dump
 	@test -n "$(FILE)" || { echo "Manca FILE: la copia da provare."; exit 1; }
 	deploy/backup/restore-test.sh "$(FILE)"
+
+pulisci-prove: ## Toglie gli account di prova (@esempio.it) e ciò che ne dipende, dopo una copia (PROVA=1: conta soltanto). Leggere deploy/pulizia/pulisci-prove.sql
+	deploy/pulizia/pulisci-prove.sh
 
 urls:
 	@echo ""
