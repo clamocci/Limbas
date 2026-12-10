@@ -29,7 +29,7 @@ function spunta() {
   return s;
 }
 
-export async function vistaCorso(o: { lingua: string; lezione: string | null; fail: (m: string) => void; entra: () => void }) {
+export async function vistaCorso(o: { lingua: string; lezione: string | null; fail: (m: string) => void; entra: () => void; avviso?: string }) {
   const box = $('v-corso');
   const p = new URLSearchParams({ language: o.lingua });
   if (o.lezione) p.set('lesson', o.lezione);
@@ -37,7 +37,7 @@ export async function vistaCorso(o: { lingua: string; lezione: string | null; fa
   if (r.status === 401) { o.entra(); return; }
   if (r.status === 403) { o.fail('Questa pagina è per i curatori di questa lingua.'); return; }
   if (!r.ok) { o.fail('Non riesco a leggere le schede del corso. Riprova fra poco.'); return; }
-  o.fail('');
+  o.fail(o.avviso ?? '');          // dopo un ricaricamento l'avviso che l'ha causato resta leggibile
   box.hidden = false;
   const schede = r.data.cards;
   let filtro: Filtro = 'tutte';
@@ -49,8 +49,9 @@ export async function vistaCorso(o: { lingua: string; lezione: string | null; fa
     const r2 = await api('/v1/review/course/choice', { method: 'PUT', body: { language: o.lingua, unitId: opz.unitId, proposalId } });
     if (!r2.ok) {
       const dati = r2.data as { error?: string } | null;
-      o.fail(dati?.error === 'not_approved' ? 'Questa forma non è più approvata: la scelta non vale. Ricarico l\'elenco.' : 'Non sono riuscito a salvare la scelta. Riprova.');
-      if (dati?.error === 'not_approved') void vistaCorso(o);
+      if (dati?.error === 'not_approved') {
+        void vistaCorso({ ...o, avviso: 'Questa forma non è più approvata: la scelta non vale. Ho ricaricato l\'elenco.' });
+      } else o.fail('Non sono riuscito a salvare la scelta. Riprova.');
       return;
     }
     o.fail('');

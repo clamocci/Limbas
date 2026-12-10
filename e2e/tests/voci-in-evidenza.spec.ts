@@ -248,11 +248,19 @@ test('/parola/: i detti riservati hanno la fonte anche su ogni riga; senza voci 
   await expect(page.getByRole('button', { name: 'Segnala un errore', exact: true })).toBeAttached();
 });
 
-test('telefono: la freccia di ogni forma sta sulla stessa riga di «Registrala tu»', async ({ page }) => {
+test('telefono: parola e freccia sulla prima riga, paesi e comandi sulla seconda; nessuna riga con la sola freccia', async ({ page }) => {
   test.skip(test.info().project.name !== 'telefono', 'solo telefono');   // il confronto di posizione vale solo sul telefono
-  await page.goto('/parola/?p=casa');
-  const riga = page.locator('#categorie li.fr').first();
-  const a = await riga.getByRole('button', { name: /^Registrala tu/ }).boundingBox();
-  const b = await riga.locator('.fr-apri').boundingBox();
-  expect(Math.abs(a!.y + a!.height / 2 - (b!.y + b!.height / 2))).toBeLessThan(20);
+  for (const p of ['casa', 'mangiare']) {
+    await page.goto(`/parola/?p=${p}`);
+    const righe = page.locator('#categorie li.fr');
+    const n = await righe.count();
+    for (let i = 0; i < n; i++) {
+      const riga = righe.nth(i);
+      const parola = await riga.locator('.fr-riga > b').boundingBox();
+      const freccia = await riga.locator('.fr-apri').boundingBox();
+      const comandi = await riga.locator('.cluster-az').boundingBox();
+      expect(Math.abs(parola!.y + parola!.height / 2 - (freccia!.y + freccia!.height / 2))).toBeLessThan(30);   // la freccia sta con la parola
+      expect(comandi!.y).toBeGreaterThan(freccia!.y + freccia!.height / 2);                                       // i comandi sono sotto
+    }
+  }
 });

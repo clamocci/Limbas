@@ -105,7 +105,6 @@ export function creaCampi(o: OpzioniCampi): Campi {
     const et = mk('label', 'etichetta', 'Il verbo, all\'infinito');
     const inf = casella(INF, 'Il verbo, all\'infinito', o.iniziali?.[INF] ?? o.verbo ?? '');
     inf.className = 'campo';
-    inf.placeholder = 'es. mandigare';
     inf.id = 'co-verbo-casella';
     et.htmlFor = inf.id;
     const err = mk('p', 'co-err');

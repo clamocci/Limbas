@@ -209,10 +209,13 @@
   .voce .fr-gruppo { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .voce .fr-gruppo > .lng { padding-top: 18px; }
   .voce .fr-riga { min-height: 72px; padding: 12px 0; gap: 4px 14px; }
-  /* La forma non si spezza a metà parola: se non c'è spazio vanno sotto i comandi. */
-  .voce .fr-riga > b { font-size: 32px; min-width: min-content; flex: 1 1 auto; }
-  .voce .fr-dove { order: 3; flex-basis: 100%; }
-  .voce .fr-apri, .voce .cluster-az + .fr-apri { order: 2; margin-left: auto; }
+  /* Due righe uguali per tutte le forme: parola e freccia; poi paesi (o «Non ancora rivista») e comandi. Mai una riga con la sola freccia. */
+  .voce .fr:not(.mia) > .fr-riga { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "parola apri" "dove az"; align-items: center; gap: 2px 14px; }
+  .voce .fr:not(.mia) > .fr-riga > b { grid-area: parola; grid-column: 1 / -1; padding-right: 54px; font-size: 32px; min-width: 0; overflow-wrap: break-word; }
+  .voce .fr:not(.mia) > .fr-riga > .fr-dove { grid-area: dove; flex-basis: auto; min-width: 0; align-self: start; }
+  .voce .fr:not(.mia) > .fr-riga > .cluster-az { grid-area: az; margin-left: 0; justify-self: end; align-self: start; }
+  .voce .fr:not(.mia) > .fr-riga > .fr-apri { grid-area: apri; margin-left: 0; justify-self: end; }
+  .voce li.mia > .fr-riga > b { font-size: 28px; }
   .voce .fr.aperta { margin: 0 -20px; padding: 0 20px; }
   .voce .fr.aperta > .fr-riga, .voce .fr-dett { padding-left: 0; padding-right: 0; }
   .voce .fr-azioni { flex-direction: column; align-items: flex-start; gap: 0; }

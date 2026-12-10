@@ -43,7 +43,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
               </div>}
           <div id="co-sinistra" hidden></div>
           {!parole && <a class="dove-guarda solo" id="guarda-solo" href="https://macondoapp.eu/" rel="noopener" hidden>Guarda l'app ↗</a>}
-          <p class="avviso" id="rivedi-saltate" style="margin:0 0 18px;" hidden>Hai visto {parole ? 'tutte le parole nuove' : 'tutte le frasi nuove'}: ora rivedi quelle che avevi saltato.</p>
+          <p class="avviso" id="rivedi-saltate" style="margin:0 0 18px;" hidden><span id="rivedi-t">Hai visto {parole ? 'tutte le parole nuove' : 'tutte le frasi nuove'}: ora rivedi quelle che avevi saltato.</span></p>
           <p class="piccolo" id="aiuto-colori" style="margin:14px 0 0;" hidden>
             Le parti colorate si copiano così come sono: l'app ci mette il nome, il numero o il formato giusto.
           </p>
@@ -128,11 +128,11 @@ const inizio = parole ? '/parole/' : '/traduci/';
     </div>
 
     <div id="v-fine" class="stretta" style="margin:0 auto; text-align:center; padding:72px 0 24px;" hidden>
-      <h1 class="titolo-2" style="font-size:28px;">Per ora non ci sono altre {parole ? 'parole' : 'frasi'}.</h1>
-      <p style="font-size:15px; color:var(--grigio); line-height:1.6; margin:0 auto 32px; max-width:440px;">
+      <h1 class="titolo-2" style="font-size:28px;" id="fine-t">Per ora non ci sono altre {parole ? 'parole' : 'frasi'}.</h1>
+      <p id="fine-p" style="font-size:15px; color:var(--grigio); line-height:1.6; margin:0 auto 32px; max-width:440px;">
         Le hai viste tutte, oppure sono già tradotte o in attesa del curatore. Grazie davvero!
       </p>
-      <a class="btn btn-pieno" href={inizio}>{parole ? 'Torna alle parole' : 'Torna a Traduci Macondo'}</a>
+      <a class="btn btn-pieno" id="fine-a" href={inizio}>{parole ? 'Torna alle parole' : 'Torna a Traduci Macondo'}</a>
     </div>
 
     <p class="errore" id="v-errore" style="margin-top:36px;" hidden></p>
@@ -275,6 +275,16 @@ const inizio = parole ? '/parole/' : '/traduci/';
       }
     }
 
+    /** Chi ha risposto a tutte le schede della lezione: si parla della lezione e si riparte dalle parole più usate. */
+    function fineLezione() {
+      if (!inLezione) return;
+      $('fine-t').textContent = `Hai risposto a tutte le schede della lezione ${lezione}.`;
+      $('fine-p').textContent = 'Grazie! Ora le guarda un curatore. Intanto puoi continuare con le parole più usate.';
+      const a = $('fine-a') as HTMLAnchorElement;
+      a.textContent = 'Le parole più usate →';
+      a.href = `/parole/parola/?lingua=${encodeURIComponent(lingua)}`;
+    }
+
     async function load() {
       fail('');
       const q = inLezione ? `/v1/course/next?language=${encodeURIComponent(lingua)}&lesson=${encodeURIComponent(lezione!)}`
@@ -285,7 +295,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
       if (r.status === 404 && r.data?.error === 'section_not_found') { location.replace('/traduci/?avviso=categoria'); return; }
       if (r.status === 403 || r.status === 404) { view('v-fine'); return; }
       if (!r.ok) { view('v-lavoro'); fail('Non riesco a raggiungere Limbas. Riprova fra poco.'); return; }
-      if (r.data.finished) { view('v-fine'); return; }
+      if (r.data.finished) { fineLezione(); view('v-fine'); return; }
 
       unit = r.data.unit;
       scheda = inLezione ? r.data.card : null;
@@ -331,6 +341,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
         fonti.textContent = 'Dati aperti';
         $('approvate').append(' Alcune vengono da Wikizionario (CC BY-SA 4.0) e non sono ancora riviste: vedi ', fonti, '.');
       }
+      if (inLezione) $('rivedi-t').textContent = 'Hai visto tutte le schede nuove della lezione: ora rivedi quelle che avevi saltato.';
       $('rivedi-saltate').hidden = !r.data.repeatedSkipped;
       area.maxLength = frasetta() ? MAX_FRASE : parole ? MAX_PAROLA : maxLength(unit!.text);
       area.setAttribute('autocapitalize', frasetta() ? 'sentences' : parole ? 'none' : 'sentences');
@@ -358,7 +369,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
         scheda, parolaIt: unit!.text, verbo: scheda.base ?? null,
         aiuto: verbo ? 'Scrivi solo il verbo. Se una forma non la sai, lasciala vuota.'
           : scheda.kind === 'adjective' ? 'Se due sono uguali, scrivile uguali.'
-          : scheda.fields.length > 1 ? 'Scrivi anche l\'articolo, come nell\'italiano.' : 'Scrivi anche l\'articolo, come nell\'italiano. Un nome che non si conta ha una casella sola.',
+          : scheda.fields.length > 1 ? 'Scrivi anche l\'articolo, come nell\'italiano.' : 'Scrivi anche l\'articolo, come nell\'italiano.',
         cambiato: validate, fine: () => { if (!send.disabled) void submit(); else $('luogo').focus(); },
       });
       box.append(campi.radice);

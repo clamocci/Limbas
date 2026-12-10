@@ -120,6 +120,13 @@ test('corsi: nome, verbo e frase dalla lezione, il curatore corregge e sceglie, 
     await expect(forma).toHaveAttribute('aria-pressed', 'false');
     await forma.click();
     await expect(forma).toHaveAttribute('aria-pressed', 'true');
+    // se la forma non è più approvata, l'elenco si ricarica e l'avviso resta leggibile
+    await cur.route('**/api/v1/review/course/choice', (r) => r.fulfill({ status: 409, json: { error: 'not_approved' } }));
+    await rigaVerbo.locator('.co-chip.tab').first().click();
+    await expect(cur.locator('#errore')).toContainText('non è più approvata');
+    await cur.waitForTimeout(800);
+    await expect(cur.locator('#errore')).toContainText('non è più approvata');
+    await cur.unroute('**/api/v1/review/course/choice');
     if (test.info().project.name === 'telefono') await senzaScorrimento(cur);
 
     // ---- la pagina pubblica ---------------------------------------------------------------------------------
@@ -132,5 +139,20 @@ test('corsi: nome, verbo e frase dalla lezione, il curatore corregge e sceglie, 
     for (const c of contesti) await c.close().catch(() => {});
     pulisci(emails);
     rmSync(cartella, { recursive: true, force: true });
+  }
+});
+
+test('corsi: a lezione finita (tutte le schede risposte) si parla della lezione e si riparte dalle parole più usate', async ({ page }) => {
+  const { email } = await signUp(page, 'fine');
+  try {
+    await page.route('**/api/v1/course/next*', (r) => r.fulfill({ json: { finished: true } }));
+    await page.goto(`/parole/parola/?lingua=${LINGUA}&lezione=1`);
+    await expect(page.getByRole('heading', { name: 'Hai risposto a tutte le schede della lezione 1.' })).toBeVisible();
+    await expect(page.getByText('Ora le guarda un curatore')).toBeVisible();
+    const vai = page.getByRole('link', { name: /Le parole più usate/ });
+    await expect(vai).toHaveAttribute('href', `/parole/parola/?lingua=${LINGUA}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  } finally {
+    pulisci([email]);
   }
 });
