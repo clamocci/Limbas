@@ -746,6 +746,29 @@ public class CorsiApiTests : IDisposable
         await using var db = _pg.NewDb();
         var archive = await db.Projects.SingleAsync(p => p.Slug == "archivio");
         var progress = (await J(await anon.GetAsync("/v1/projects/archivio/progress"))).GetProperty("languages").EnumerateArray().Single(l => l.GetProperty("code").GetString() == "sdc");
-        Assert.Equal(await db.Units.CountAsync(x => x.ProjectId == archive.Id && x.Active), progress.GetProperty("total").GetInt32());
+        Assert.Equal(await db.Units.CountAsync(x => x.ProjectId == archive.Id && x.Active && x.Priority != 0), progress.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task Le_parole_aggiunte_dal_corso_non_contano_in_N_di_3000_ne_nelle_sezioni()
+    {
+        await Load();
+        var (cur, _) = await SignIn("cur", curator: ["sdc"]);
+        var (author, _) = await SignIn("aut");
+        var anon = NewClient();
+        async Task<(int, int, int, int)> Count()
+        {
+            var l = (await J(await anon.GetAsync("/v1/projects/archivio/progress"))).GetProperty("languages").EnumerateArray().Single(x => x.GetProperty("code").GetString() == "sdc");
+            var sections = l.GetProperty("sections").EnumerateArray().ToList();
+            return (l.GetProperty("total").GetInt32(), l.GetProperty("approved").GetInt32(),
+                sections.Sum(x => x.GetProperty("total").GetInt32()), sections.Sum(x => x.GetProperty("approved").GetInt32()));
+        }
+        var before = await Count();
+        // Una parola della lezione che non cambia (priorità 0) e a cui si risponde: non sposta nessun numero.
+        var u = await LoadedCards();
+        await ApproveOk(cur, await PostText(author, u.Word, _tag + "ciaoxx"));
+        Assert.Equal(before, await Count());
+        await using var db = _pg.NewDb();
+        Assert.Equal(0, (await db.Units.SingleAsync(x => x.Id == u.Word)).Priority);
     }
 }

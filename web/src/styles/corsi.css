@@ -1,0 +1,61 @@
+/* I corsi: lezione, caselle per forma, scheda «Corso» del curatore, tabella del verbo (mockup approvato 10/12/2026). */
+.co-righe { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea, #D9D2C6); }
+.co-righe li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 24px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--linea-chiara, #E4DED4); }
+.co-it { font-size: 16px; color: var(--inchiostro); line-height: 1.4; }
+.co-it small { display: block; font-size: 14px; color: var(--grigio, #6B655C); margin-top: 2px; }
+.co-it small b { font-weight: 600; color: var(--testo, #3A362F); }
+.co-righe input { width: 100%; min-height: 48px; border: 1.5px solid var(--linea, #D9D2C6); border-radius: 8px; background: var(--carta-chiara); padding: 8px 14px; font-family: var(--serif); font-style: italic; font-size: 20px; color: var(--inchiostro); outline: none; }
+.co-righe input.qui { border-color: var(--inchiostro); }
+.co-righe .co-forma { font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--inchiostro); }
+.co-sotto { font-size: 14px; color: var(--grigio, #6B655C); line-height: 1.6; margin: 12px 0 0; }
+.co-qui-si-dice { margin: 18px 0 0; font-size: 15px; color: var(--testo, #3A362F); line-height: 1.7; }
+.co-qui-si-dice i { font-family: var(--serif); font-size: 20px; color: #9A520A; }
+.co-link { color: var(--terra); font-weight: 600; font-size: 14.5px; text-decoration: none; display: inline-flex; min-height: 44px; align-items: center; }
+@media (max-width: 640px) { .co-righe li { grid-template-columns: 1fr; gap: 8px; } }
+/* la scheda «Corso» del curatore */
+.co-tema { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 22px; color: var(--testo, #3A362F); margin: 34px 0 8px; }
+.co-scelte { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea, #D9D2C6); }
+.co-scelte li { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 8px 24px; align-items: center; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--linea-chiara, #E4DED4); }
+.co-scelte .it { font-size: 16px; color: var(--inchiostro); }
+.co-scelte .it small { color: var(--grigio-chiaro, #6F685E); font-size: 13px; margin-left: 8px; }
+.co-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.co-chip { min-height: 44px; padding: 6px 18px; border-radius: 999px; border: 1.5px solid var(--linea, #D9D2C6); background: transparent; font-family: var(--serif); font-size: 19px; color: var(--inchiostro); display: inline-flex; align-items: center; gap: 8px; }
+.co-chip.si { border-color: var(--verde); background: var(--verde); color: var(--carta); }
+.co-manca { font-size: 14px; color: var(--grigio, #6B655C); }
+@media (max-width: 640px) { .co-scelte li { grid-template-columns: 112px minmax(0, 1fr); gap: 8px 12px; } }
+/* la tabella del verbo nella pagina pubblica */
+.co-tempo { margin-top: 44px; }
+.co-tempo h2 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 26px; color: var(--testo, #3A362F); margin: 0 0 14px; }
+.co-tab { display: grid; grid-template-columns: 252px minmax(0, 1fr); border-top: 1px solid var(--linea, #D9D2C6); padding: 22px 0; }
+.co-tab dl { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); grid-template-columns: 1fr 1fr; gap: 12px 40px; margin: 0; }
+.co-tab dl div { display: flex; align-items: baseline; gap: 14px; }
+.co-tab dt { font-family: Archivo, sans-serif; width: 56px; flex-shrink: 0; font-size: 14px; color: var(--grigio, #6B655C); }
+.co-tab dd { margin: 0; font-family: var(--serif); font-weight: 600; font-size: 25px; color: #9A520A; }
+@media (max-width: 640px) { .co-tab { grid-template-columns: 1fr; gap: 16px; } .co-tab dl { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: 1fr; } }
+/* la scheda del verbo nella revisione, e il giro che da telefono deve stare in una riga */
+.scelta-testo .co-righe { border-top: 0; }
+.scelta-testo .co-it { font-family: Archivo, sans-serif; font-style: normal; font-size: 15px; }
+.scelta-testo .co-righe li:last-child { border-bottom: 0; }
+.p-frase .giro a { white-space: nowrap; }
+@media (max-width: 640px) { .scelta-testo .co-righe li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .p-frase .giro { gap: 10px; } .p-frase .giro .tacche { gap: 2px; } .p-frase .giro .tacche i { width: 6px; } }
+
+/* ---- oltre il mockup: stati veri ---- */
+.co-righe input:focus { border-color: var(--inchiostro); }
+.co-righe input.sbagliata { border-color: var(--terra); }
+.co-righe li .co-err { grid-column: 2; margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--terra-scura); }
+@media (max-width: 640px) { .co-righe li .co-err { grid-column: 1; } }
+.co-righe + .co-sotto { margin-top: 12px; }
+button.co-link { background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; }
+.co-verbo { margin-bottom: 14px; }
+.co-verbo .campo { margin-top: 4px; }
+.co-qui-si-dice .co-link { margin-top: 2px; }
+.co-chip { cursor: pointer; }
+.co-chip.tab { border-radius: 12px; font-size: 16px; line-height: 1.4; text-align: left; padding: 8px 16px; }
+.co-chip.tab small { font-family: Archivo, sans-serif; font-size: 12.5px; opacity: .8; }
+.co-chip:focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }
+.co-scelte .co-it-tema small { margin-left: 8px; }
+.co-di-chi { margin: 0 0 12px; font-size: 14px; color: var(--grigio, #6B655C); }
+.co-forme-prop { border-top: 0; }
+.co-forme-prop li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.co-verbo-usato { margin: 0 0 8px; font-size: 14px; color: var(--testo, #3A362F); }
+.co-verbo-usato i { font-family: var(--serif); font-size: 18px; color: #9A520A; }

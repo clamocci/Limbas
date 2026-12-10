@@ -3,6 +3,7 @@
 import Base from '../layouts/Base.astro';
 import CosaMacondo from './CosaMacondo.astro';
 import '../styles/traduci.css';
+import '../styles/corsi.css';
 
 interface Props { progetto: 'macondo' | 'archivio' }
 const { progetto } = Astro.props;
@@ -16,7 +17,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
       <div>
         <div class="occhiello">Contribuisci · {parole ? 'Archivio' : 'Macondo'}</div>
         <h1 class="titolo">{parole ? 'Come si dice nella tua lingua?' : 'Traduci Macondo nella tua lingua'}</h1>
-        <p class="intro">
+        <p class="intro" id="intro">
           {parole
             ? 'Ti proponiamo le parole italiane più usate, una alla volta. Tu scrivi come si dicono da te: bastano cinque minuti, anche dal telefono.'
             : 'Macondo è un\'app scritta in italiano. Aiutaci a farla parlare anche come si parla da te: una frase alla volta, anche dal telefono, quando hai cinque minuti.'}
@@ -39,6 +40,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
           </div>
         )}
         {parole && <a class="btn btn-pieno btn-largo" id="inizia" href={iniziaHref}>Inizia le 10 parole →</a>}
+        {parole && <div style="text-align:center" id="preferisco" hidden><a class="co-link" id="preferisco-a" href={iniziaHref}>Preferisco le parole più usate</a></div>}
         {parole && <p class="piccolo" id="nota-inizia" style="margin:10px 0 0; text-align:center;">La prima volta ti chiediamo solo l'email. Niente password.</p>}
 
         {!parole && (
@@ -187,7 +189,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
         b.style.setProperty('--c', color);
         b.append(nomeLingua(l), el('span', 'conto', contoLingua(l)));
         if (on) { const ok = el('span', 'ok'); ok.append(spunta()); b.append(ok); }
-        b.addEventListener('click', () => { current = l.code; if (!parole) scelta = true; renderAll(); });
+        b.addEventListener('click', () => { current = l.code; if (!parole) scelta = true; renderAll(); if (parole) void leggiLezione(l.code); });
         box.append(b);
       }
     }
@@ -253,12 +255,27 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
       if (!l) return;
       const o = obiettivo(progetto, l.code);
       const nome = l.name.toLowerCase();
+      const lz = lezioneQui();
+      $('intro').textContent = lz ? INTRO_LEZIONE : INTRO_PAROLE;
       const t = $('oggi-t');
       const tacche = $('oggi-tacche');
       tacche.textContent = '';
       for (let i = 0; i < PAROLE_AL_GIORNO; i++) tacche.append(el('i', i < o.nelBlocco ? 'f' : undefined));
       $('oggi-et').textContent = o.fatte > 0 ? `Oggi · ${o.fatte} di ${o.meta}` : 'Per oggi';
-      if (o.raggiunto && o.fatte > 0) {
+      if (lz) {
+        // Le schede della lezione, con quante ce ne sono già: il giro di dieci resta quello di sempre.
+        if (o.raggiunto && o.fatte > 0) {
+          t.textContent = `Hai fatto le tue ${o.meta} schede`;
+          $('oggi-nota').textContent = 'Grazie! Se ti va, ancora dieci: altrimenti a domani.';
+        } else if (o.fatte > 0) {
+          t.textContent = `Ancora ${o.meta - o.fatte} schede della lezione ${lz.lesson}`;
+          $('oggi-nota').textContent = 'Puoi fermarti quando vuoi: domani ne trovi altre dieci.';
+        } else {
+          t.textContent = `${PAROLE_AL_GIORNO} schede della lezione ${lz.lesson}`;
+          const temi = lz.themes.slice(0, 4).map((x) => x.name.toLowerCase()).join(', ').replace(/^./, (c) => c.toUpperCase());
+          $('oggi-nota').textContent = `${temi}: servono per il primo corso di ${nome}. Già fatte ${lz.done} su ${lz.total}.`;
+        }
+      } else if (o.raggiunto && o.fatte > 0) {
         t.textContent = `Hai fatto le tue ${o.meta} parole`;
         $('oggi-nota').textContent = 'Grazie! Se ti va, ancora dieci: altrimenti a domani.';
       } else if (o.fatte > 0) {
@@ -321,18 +338,43 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
       }
     }
 
+    // ---- parole: la lezione di oggi (corsi) --------------------------------------------------------
+    type Lezione = { lesson: number; total: number; done: number; themes: { name: string; total: number; done: number }[] };
+    /** Per lingua: la prima lezione con schede da fare; `null` = nessuna o errore di lettura, e la pagina resta com'è. */
+    const lezioni: Record<string, Lezione | null | undefined> = {};
+    const INTRO_PAROLE = 'Ti proponiamo le parole italiane più usate, una alla volta. Tu scrivi come si dicono da te: bastano cinque minuti, anche dal telefono.';
+    const INTRO_LEZIONE = 'Ti proponiamo parole, verbi e frasi, una scheda alla volta. Tu scrivi come si dicono da te: bastano cinque minuti, anche dal telefono.';
+    async function leggiLezione(code: string) {
+      if (lezioni[code] !== undefined) return;
+      lezioni[code] = null;
+      try {
+        const r = await api(`/v1/course/lessons?language=${encodeURIComponent(code)}`);
+        if (r.ok && Array.isArray(r.data)) lezioni[code] = (r.data as Lezione[]).find((x) => x.done < x.total) ?? null;
+      } catch { /* resta com'è oggi */ }
+      if (code === current) renderAll();
+    }
+    const lezioneQui = () => (parole ? lezioni[current] ?? null : null);
+
     let signedIn = false;
     let mine = 0;
     function updateStart() {
       if (parole) {
-        const go = `/parole/parola/?lingua=${current}`;
+        const lz = lezioneQui();
+        const giro = `/parole/parola/?lingua=${current}`;
+        const go = lz ? `${giro}&lezione=${lz.lesson}` : giro;
         const a = $('inizia') as HTMLAnchorElement;
         const l = langs.find((x) => x.code === current);
         const o = obiettivo(progetto, current);
-        a.textContent = o.raggiunto && o.fatte > 0 ? `Altre ${PAROLE_AL_GIORNO} parole →`
-          : o.fatte > 0 ? `Continua: ancora ${o.meta - o.fatte} parole →` : `Inizia le ${PAROLE_AL_GIORNO} parole →`;
+        const cose2 = lz ? 'schede' : 'parole';
+        a.textContent = lz && !(o.fatte > 0) ? `Inizia la lezione ${lz.lesson} →`
+          : o.raggiunto && o.fatte > 0 ? `Altre ${PAROLE_AL_GIORNO} ${cose2} →`
+          : o.fatte > 0 ? `Continua: ancora ${o.meta - o.fatte} ${cose2} →` : `Inizia le ${PAROLE_AL_GIORNO} parole →`;
         a.style.display = l && !l.open ? 'none' : '';
         a.href = signedIn ? go : '/entra/?next=' + encodeURIComponent(go);
+        // «Preferisco le parole più usate»: il giro di oggi, senza la lezione.
+        const altro = $('preferisco-a') as HTMLAnchorElement;
+        $('preferisco').hidden = !lz || !!(l && !l.open);
+        altro.href = signedIn ? giro : '/entra/?next=' + encodeURIComponent(giro);
       }
       const nota = $('nota-inizia');
       if (signedIn) {
@@ -385,6 +427,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
         mine = p.ok ? p.data.filter((x: any) => x.project === progetto).length : 0;
       }
       renderAll();
+      if (parole) void leggiLezione(current);
     })();
   </script>
 </Base>

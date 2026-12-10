@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { linkFromMail, signIn, signUp, uniqueEmail, invitaCuratore } from '../helpers';
+import { linkFromMail, senzaLezioni, signIn, signUp, uniqueEmail, invitaCuratore } from '../helpers';
 
 const ADMIN = process.env.LIMBAS_ADMIN_EMAIL ?? 'admin@limbas.localhost';
 const BASE = process.env.LIMBAS_URL ?? 'http://limbas.localhost';
@@ -23,6 +23,7 @@ test('archivio: una parola alla volta, con il paese; forma uguale all\'italiano 
   try {
     // ---- A: entra, apre /parole/ e comincia --------------------------------------------------
     await signUp(a, 'pa');
+    await senzaLezioni(a);
     await a.goto('/parole/');
     await expect(a.getByRole('heading', { name: 'Come si dice nella tua lingua?' })).toBeVisible();
     await a.getByRole('radio', { name: /Sassarese/ }).click();
@@ -160,6 +161,7 @@ test('revisione: una proposta sul significato sbagliato si sposta, con gli avvis
 
 test('chi entra da /parole/ con il link dell\'email torna alla parola, non alla Home', async ({ page }) => {
   const email = uniqueEmail('pn');
+  await senzaLezioni(page);
   await page.goto('/parole/');
   await page.getByRole('radio', { name: /Sassarese/ }).click();
   await page.getByRole('link', { name: /Inizia/ }).click();

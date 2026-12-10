@@ -105,3 +105,8 @@ export async function invitaCuratore(adm: Page, cur: Page, email: string, lingua
   await accetta.click();
   await expect(cur.getByRole('heading', { name: 'Benvenuto fra i curatori.' })).toBeVisible();
 }
+
+/** Le pagine di /parole/ come prima dei corsi: nessuna lezione da proporre (la lettura delle lezioni risponde «non trovato»). */
+export async function senzaLezioni(page: Page) {
+  await page.route('**/api/v1/course/lessons*', (r) => r.fulfill({ status: 404, json: { error: 'not_found' } }));
+}

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import Base from '../layouts/Base.astro';
 import '../styles/traduci.css';
+import '../styles/corsi.css';
 
 /** Una frase di Macondo, o una parola dell'archivio, alla volta: la propone Limbas. */
 interface Props { progetto: 'macondo' | 'archivio' }
@@ -27,7 +28,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
           <h1 class="frase-it" id="frase"></h1>
           {parole
             ? <div class="riquadro nota" id="nota-box">
-                <span class="etichetta" style="margin-bottom:6px;">Che parola è</span>
+                <span class="etichetta" id="nota-et" style="margin-bottom:6px;">Che parola è</span>
                 <span id="nota"></span>
               </div>
             : <div class="dove" id="nota-box">
@@ -40,6 +41,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
                 </p>
                 <a class="dove-guarda" href="https://macondoapp.eu/" rel="noopener">Guarda l'app ↗</a>
               </div>}
+          <div id="co-sinistra" hidden></div>
           {!parole && <a class="dove-guarda solo" id="guarda-solo" href="https://macondoapp.eu/" rel="noopener" hidden>Guarda l'app ↗</a>}
           <p class="avviso" id="rivedi-saltate" style="margin:0 0 18px;" hidden>Hai visto {parole ? 'tutte le parole nuove' : 'tutte le frasi nuove'}: ora rivedi quelle che avevi saltato.</p>
           <p class="piccolo" id="aiuto-colori" style="margin:14px 0 0;" hidden>
@@ -58,6 +60,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
 
           <label class="etichetta" for="testo" id="lbl-testo">Come lo diresti?</label>
           <textarea id="testo" class="area" rows="3" placeholder="scrivi come ti viene…" autocapitalize={parole ? 'none' : 'sentences'} spellcheck="false" aria-describedby="err conta"></textarea>
+          <div id="campi-corso" hidden></div>
           <div class="inserisci" id="inserisci" hidden>
             <span>Inserisci:</span>
           </div>
@@ -138,7 +141,8 @@ const inizio = parole ? '/parole/' : '/traduci/';
   <script>
     import { campoComune, PAESE_DALL_ELENCO } from '../lib/comuni';
     import { NOME_LINGUA } from '../lib/lingue';
-    import { api, checkFor, errorMessage, MAX_PAROLA, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../lib/traduci';
+    import { api, checkFor, checkPhrase, errorMessage, MAX_FRASE, MAX_PAROLA, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../lib/traduci';
+    import { creaCampi, haCampi, mostraCasellaVerbo, righeForme, type Campi, type SchedaCorso } from '../lib/corso-campi';
     import { altreDieci, contaUna, obiettivo, PAROLE_AL_GIORNO, riallinea } from '../lib/obiettivo';
 
     const $ = (id: string) => document.getElementById(id)!;
@@ -147,6 +151,10 @@ const inizio = parole ? '/parole/' : '/traduci/';
     const params = new URLSearchParams(location.search);
     const lingua = params.get('lingua') ?? 'sdc';
     const sezione = params.get('sezione');
+    const lezione = parole ? params.get('lezione') : null;      // dentro una lezione le schede arrivano da /v1/course/next
+    const inLezione = lezione !== null;
+    let scheda: SchedaCorso | null = null;                        // la scheda che si vede (solo nei corsi)
+    let campi: Campi | null = null;                               // le sue caselle, se ne ha più d'una
 
     type Unit = { id: string; text: string; context: string; section: string | null; note: string | null; sectionName?: string | null; screen?: string | null; maxLength?: number | null };
     let unit: Unit | null = null;
@@ -166,10 +174,12 @@ const inizio = parole ? '/parole/' : '/traduci/';
       area.classList.toggle('sbagliata', !!msg);
     }
 
+    const frasetta = () => scheda?.kind === 'phrase';
     function validate() {
       if (!unit) return;
+      if (campi) { send.disabled = !campi.valido(); return; }
       // Attorno a una parola gli spazi non contano: la tastiera del telefono ne lascia spesso uno.
-      const codes = checkFor(parole, unit.text, parole ? area.value.trim() : area.value);
+      const codes = frasetta() ? checkPhrase(area.value.trim()) : checkFor(parole, unit.text, parole ? area.value.trim() : area.value);
       const first = codes.find((c) => c !== 'empty');
       setError(area.value.trim() && first ? errorMessage(first, unit.text, area.value, parole) : '');
       send.disabled = codes.length > 0;
@@ -228,7 +238,9 @@ const inizio = parole ? '/parole/' : '/traduci/';
         card.className = 'proposta';
         const t = document.createElement('div');
         t.className = 'proposta-testo';
-        renderRich(t, p.text);
+        // Una scheda con più forme: le forme a righe, non il riassunto.
+        if (haCampi(scheda) && p.forms?.length) t.append(righeForme(p.forms, scheda.base ?? null));
+        else renderRich(t, p.text);
         if (p.place) { const l = document.createElement('div'); l.className = 'piccolo'; l.textContent = p.place; t.append(l); }
         const foot = document.createElement('div');
         foot.className = 'proposta-piede';
@@ -265,7 +277,8 @@ const inizio = parole ? '/parole/' : '/traduci/';
 
     async function load() {
       fail('');
-      const q = `/v1/projects/${progetto}/next?language=${encodeURIComponent(lingua)}` + (sezione ? `&section=${encodeURIComponent(sezione)}` : '');
+      const q = inLezione ? `/v1/course/next?language=${encodeURIComponent(lingua)}&lesson=${encodeURIComponent(lezione!)}`
+        : `/v1/projects/${progetto}/next?language=${encodeURIComponent(lingua)}` + (sezione ? `&section=${encodeURIComponent(sezione)}` : '');
       const r = await api(q);
       if (r.status === 401) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
       if (r.status === 403 && r.data?.error === 'profile_incomplete') { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
@@ -275,11 +288,16 @@ const inizio = parole ? '/parole/' : '/traduci/';
       if (r.data.finished) { view('v-fine'); return; }
 
       unit = r.data.unit;
+      scheda = inLezione ? r.data.card : null;
       area.value = '';          // subito: dopo, cancellerebbe ciò che si sta già scrivendo. Il paese invece resta.
+      disegnaScheda();
       validate();
       view('v-lavoro');
       renderRich($('frase'), unit!.text);
-      if (parole) {
+      if (inLezione) {
+        $('sezione').textContent = `Lezione ${scheda!.lesson} · ${scheda!.theme}`;
+        notaScheda(scheda!, unit!);
+      } else if (parole) {
         $('sezione').textContent = 'Sezione · ' + (unit!.section ?? 'Altro');
         const note = unit!.note ?? '';
         $('nota-box').hidden = !note && !unit!.context;
@@ -304,7 +322,8 @@ const inizio = parole ? '/parole/' : '/traduci/';
       $('lbl-testo').textContent = `Come lo diresti in ${langName}?`;
       renderProposals(r.data.proposals);
       const gia: { text: string; place: string | null; wikimedia?: boolean }[] = r.data.approved ?? [];
-      $('approvate').hidden = gia.length === 0;
+      // Una scheda con più forme dice cosa c'è già a sinistra, con il verbo o le forme dell'archivio.
+      $('approvate').hidden = gia.length === 0 || haCampi(scheda);
       $('approvate').textContent = 'Già nell\'archivio: ' + gia.map((a) => a.text + (a.place ? ` (${a.place})` : '')).join(', ') + '. Se da te si dice in un altro modo, scrivilo.';
       if (gia.some((a) => a.wikimedia)) {
         const fonti = document.createElement('a');
@@ -313,18 +332,81 @@ const inizio = parole ? '/parole/' : '/traduci/';
         $('approvate').append(' Alcune vengono da Wikizionario (CC BY-SA 4.0) e non sono ancora riviste: vedi ', fonti, '.');
       }
       $('rivedi-saltate').hidden = !r.data.repeatedSkipped;
-      area.maxLength = parole ? MAX_PAROLA : maxLength(unit!.text);
+      area.maxLength = frasetta() ? MAX_FRASE : parole ? MAX_PAROLA : maxLength(unit!.text);
+      area.setAttribute('autocapitalize', frasetta() ? 'sentences' : parole ? 'none' : 'sentences');
       if (parole) disegnaGiro();
       await refreshProgress();
       disegnaGiro();
       window.scrollTo(0, 0);
     }
 
+    /** Le caselle di una scheda con più forme al posto della casella unica; per le altre tutto com'è. */
+    function disegnaScheda() {
+      campi = null;
+      if (!inLezione) return;
+      const box = $('campi-corso');
+      box.textContent = '';
+      $('co-sinistra').textContent = '';
+      const conCampi = haCampi(scheda);
+      box.hidden = !conCampi;
+      area.hidden = conCampi;
+      $('co-sinistra').hidden = !conCampi;
+      if (!conCampi || !scheda) { $('nota-et').textContent = scheda?.kind === 'phrase' ? 'Quando si dice' : 'Che parola è'; return; }
+      $('nota-et').textContent = 'Che parola è';
+      const verbo = scheda.kind === 'verb';
+      campi = creaCampi({
+        scheda, parolaIt: unit!.text, verbo: scheda.base ?? null,
+        aiuto: verbo ? 'Scrivi solo il verbo. Se una forma non la sai, lasciala vuota.'
+          : scheda.kind === 'adjective' ? 'Se due sono uguali, scrivile uguali.'
+          : scheda.fields.length > 1 ? 'Scrivi anche l\'articolo, come nell\'italiano.' : 'Scrivi anche l\'articolo, come nell\'italiano. Un nome che non si conta ha una casella sola.',
+        cambiato: validate, fine: () => { if (!send.disabled) void submit(); else $('luogo').focus(); },
+      });
+      box.append(campi.radice);
+      // A sinistra: il verbo della lingua, o le forme che l'archivio ha già.
+      const sx = $('co-sinistra');
+      const qui = document.createElement('p');
+      qui.className = 'co-qui-si-dice';
+      const i = document.createElement('i');
+      if (verbo && scheda.base) {
+        i.textContent = scheda.base;
+        qui.append(`In ${langName.toLowerCase()}: `, i);
+        const altro = document.createElement('button');
+        altro.type = 'button';
+        altro.className = 'co-link';
+        altro.textContent = 'Io uso un altro verbo';
+        altro.addEventListener('click', () => { mostraCasellaVerbo(campi!); altro.hidden = true; });
+        qui.append(document.createElement('br'), altro);
+        sx.append(qui);
+      } else if (!verbo && scheda.known?.length) {
+        i.textContent = [...new Set(scheda.known.map((k) => k.text))].join(', ');
+        qui.append('Nell\'archivio c\'è già: ', i);
+        sx.append(qui);
+      } else sx.hidden = true;
+    }
+
+    /** «Che parola è»: una riga che dice cos'è, scritta per chi non ha studiato grammatica. */
+    function notaScheda(c: SchedaCorso, u: Unit) {
+      const box = $('nota-box');
+      if (c.kind === 'phrase') {
+        $('nota-et').textContent = 'Quando si dice';
+        box.hidden = !c.situation;
+        $('nota').textContent = c.situation ?? '';
+        return;
+      }
+      let t = u.note ?? '';
+      if (c.kind === 'verb') t = `Verbo, al ${c.tense ?? 'presente'}: quello che succede adesso o di solito.`;
+      else if (c.kind === 'adjective') t = 'Aggettivo: dice com\'è una cosa o una persona.';
+      else if (c.kind === 'noun') t = `Nome, ${u.context.endsWith(' f') ? 'femminile' : 'maschile'} in italiano.`;
+      else t = u.context;
+      box.hidden = !t;
+      $('nota').textContent = t;
+    }
+
     /** La barra in alto: le dieci parole di oggi, oppure la categoria (o tutto Macondo) con le frasi già pronte. */
     function disegnaGiro() {
       if (parole) {
         const o = obiettivo(progetto, lingua);
-        $('giro-testo').textContent = `Oggi · ${o.fatte} di ${o.meta}`;
+        $('giro-testo').textContent = inLezione && scheda ? `Lezione ${scheda.lesson} · ${o.fatte} di ${o.meta}` : `Oggi · ${o.fatte} di ${o.meta}`;
         const t = $('giro-tacche');
         t.textContent = '';
         for (let i = 0; i < PAROLE_AL_GIORNO; i++) { const x = document.createElement('i'); if (i < o.nelBlocco) x.className = 'f'; t.append(x); }
@@ -354,15 +436,18 @@ const inizio = parole ? '/parole/' : '/traduci/';
       send.disabled = true;
       const comune = paese ? await paese.leggi() : null;
       if (comune === false) { erroreLuogo(PAESE_DALL_ELENCO); send.disabled = false; return; }
-      const r = await api(`/v1/units/${unit.id}/proposals`, { body: parole
-        ? { language: lingua, text: area.value.trim(), comune: comune ? comune.name : null }
-        : { language: lingua, text: area.value } });
+      const r = campi
+        ? await api(`/v1/course/cards/${unit.id}/proposals`, { body: { language: lingua, forms: campi.leggi(), comune: comune ? comune.name : null } })
+        : await api(`/v1/units/${unit.id}/proposals`, { body: parole
+          ? { language: lingua, text: area.value.trim(), comune: comune ? comune.name : null }
+          : { language: lingua, text: area.value } });
       if (r.status === 201) {
         if (parole) { const o = contaUna(progetto, lingua); if (o.fatte === o.meta) { arrivato(); return; } }
         view('v-inviata'); window.scrollTo(0, 0); return;
       }
       send.disabled = false;
-      if (r.status === 422 && r.data.errors?.[0] === 'comune') erroreLuogo(PAESE_DALL_ELENCO);
+      if (r.status === 422 && campi && r.data.errors && !Array.isArray(r.data.errors)) campi.mostra(r.data.errors);
+      else if (r.status === 422 && r.data.errors?.[0] === 'comune') erroreLuogo(PAESE_DALL_ELENCO);
       else if (r.status === 422) setError(errorMessage(r.data.errors?.[0] ?? '', unit.text, area.value, parole));
       else if (r.status === 409) setError(errorMessage('already_proposed', unit.text, area.value));
       else if (r.status === 429) setError('Hai mandato molte proposte in poco tempo. Riposati un attimo e riprova.');
@@ -373,6 +458,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
 
     area.addEventListener('input', validate);
     area.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); } });
+    $('campi-corso').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); } });
     send.addEventListener('click', submit);
     $('prossima').addEventListener('click', load);
     $('altre10').addEventListener('click', () => { altreDieci(progetto, lingua); load(); });

@@ -9,6 +9,8 @@ import { LINGUE, COLORE_LINGUA } from './lingue';
 import { descriviCategoria, pezziEsempio } from './categorie';
 import { tastoVoce, lettore, durata, ferma } from './ascolta';
 import { libera, nomiFonti, rigaFonte, type Credito } from './fonte';
+import { creaCampi, haCampi, righeForme, approvaTutte, approvaTutteMin, INF, type Campi, type FormaScritta, type SchedaCorso } from './corso-campi';
+import { vistaCorso } from './revisione-corso';
 import { $, mk, bottone, nomeLingua, linguaTag, delParlato, giorni, daQuando, giorniDa, dataCorta, dataLunga, entra, delNome } from './staff';
 
 type Unit = { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean; example: string | null; meanings: Significato[] };
@@ -18,10 +20,10 @@ type Prop = {
   id: string; place: string | null; text: string; fromApp: boolean; createdAt: string; author: string; suspended: boolean; own: boolean; blocked: boolean;
   supports: number; supporters: string[]; muchLonger: boolean; check: string[];
   warnings: string[]; near: string[]; placeLanguage: string | null; placeUnknown: boolean;
-  saying: DettoInCoda | null;
+  saying: DettoInCoda | null; forms?: FormaScritta[];
 };
-type Form = { text: string; place: string | null; fromSource: boolean; id: string; voices: Voce[]; source: string | null; credit: Credito | null };
-type Queue = { unit: Unit | null; proposals: Prop[]; approved: Form[]; pending: number; before: number; finished: boolean };
+type Form = { text: string; place: string | null; fromSource: boolean; id: string; voices: Voce[]; source: string | null; credit: Credito | null; forms?: FormaScritta[] };
+type Queue = { unit: Unit | null; proposals: Prop[]; approved: Form[]; pending: number; before: number; finished: boolean; card?: SchedaCorso | null };
 type Item = {
   id: string; text: string; place: string | null; createdAt: string; decidedAt: string | null; unitText: string; context: string; section: string | null;
   project: string; allowsVariants: boolean; fromImport: boolean; fromSource: boolean; author: string; own: boolean; blocked: boolean; suspended: boolean;
@@ -34,7 +36,7 @@ type Evento = {
 };
 type Storia = {
   language: string; text: string; unit: Unit; approved: Form[]; approvedId: string | null; fromSource: boolean; source: string | null; credit: Credito | null;
-  canCorrect: boolean; movableId: string | null; events: Evento[];
+  canCorrect: boolean; movableId: string | null; events: Evento[]; card?: SchedaCorso | null;
 };
 type Segnalata = {
   proposalId: string; recordingId: string | null; text: string; unitText: string; context: string; example: string | null; place: string | null;
@@ -44,7 +46,7 @@ type Segnalata = {
 type Motivo = { label: string; text: string };
 
 const params = new URLSearchParams(location.search);
-const vista = ['elenco', 'storia', 'segnalazioni'].includes(params.get('vista') ?? '') ? params.get('vista')! : 'prossima';
+const vista = ['elenco', 'storia', 'segnalazioni', 'corso'].includes(params.get('vista') ?? '') ? params.get('vista')! : 'prossima';
 let lingua = params.get('lingua') ?? '';
 const cerca = params.get('q') ?? '';
 let progetto = params.get('progetto') ?? '';
@@ -142,7 +144,7 @@ async function testa(me: Me) {
 }
 
 function schede() {
-  for (const [id, v] of [['s-prossima', 'prossima'], ['s-elenco', 'elenco'], ['s-segnalazioni', 'segnalazioni']]) {
+  for (const [id, v] of [['s-prossima', 'prossima'], ['s-elenco', 'elenco'], ['s-segnalazioni', 'segnalazioni'], ['s-corso', 'corso']]) {
     const a = $<HTMLAnchorElement>(id);
     a.href = indirizzo(v);
     const on = v === (vista === 'storia' ? 'elenco' : vista);
@@ -165,13 +167,35 @@ let motivi: Motivo[] = [];
 let motiviPropri = false;
 
 const prop = () => q!.proposals[sel];
+
+// ---- le schede del corso ------------------------------------------------------------------------------------
+
+/** Le forme che l'archivio ha già per la parola della scheda in coda (la scelta del corso per prima). */
+let formeParola: Form[] = [];
+let campiCorr: Campi | null = null;
+const baseVerbo = () => formeParola[0]?.text ?? null;
+const ETICHETTA_CORSO: Record<string, string> = { noun: 'Nome', adjective: 'Aggettivo', phrase: 'Frase', word: 'Parola' };
+const occhielloCorso = (c: SchedaCorso) => `Lezione ${c.lesson} · ${c.kind === 'verb' ? `Verbo, al ${c.tense ?? 'presente'}` : ETICHETTA_CORSO[c.kind] ?? c.theme}`;
+const categoriaCorso = (c: SchedaCorso, u: Unit) => (c.kind === 'verb' ? 'verbo' : c.kind === 'adjective' ? 'aggettivo' : u.context);
+const formeScritte = (p: Prop) => Object.fromEntries((p.forms ?? []).map((f) => [f.key, f.text]));
+
+async function caricaFormeParola() {
+  formeParola = [];
+  const c = q?.card;
+  if (!haCampi(c)) return;
+  const r = await api<{ cards: { card: { unitId: string }; options: { level: string; text: string; place: string | null; chosen: boolean; proposalId: string }[] }[] }>(
+    `/v1/review/course?language=${encodeURIComponent(lingua)}&lesson=${c.lesson}`);
+  const mia = r.ok ? r.data.cards.find((x) => x.card.unitId === c.unitId) : null;
+  formeParola = (mia?.options ?? []).filter((o) => o.level === 'word').sort((a, b) => Number(b.chosen) - Number(a.chosen))
+    .map((o) => ({ text: o.text, place: o.place, fromSource: false, id: o.proposalId, voices: [], source: null, credit: null }));
+}
 const chi = () => (prop().own ? 'te' : prop().fromApp ? 'l\'app' : prop().author);
 // Per proverbi e frasi si dice «testo», per le parole «forma».
 const frasi = () => diFrasi(q?.unit?.project ?? '');
 const laForma = () => (frasi() ? 'il testo' : 'la forma');
 /** La spunta «È lo stesso proverbio», se c'è: che cosa aggiunge all'approvazione. */
 let stesso: () => Record<string, unknown> = () => ({});
-const controllo = (testo: string) => (frasi() ? checkPhrase(testo) : checkFor(q!.unit!.allowsVariants, q!.unit!.text, testo));
+const controllo = (testo: string) => (frasi() || q?.card?.kind === 'phrase' ? checkPhrase(testo) : checkFor(q!.unit!.allowsVariants, q!.unit!.text, testo));
 const spiegazione = (codice: string, testo: string) => (frasi() && codice === 'too_long'
   ? `Troppo lunga: al massimo ${MAX_FRASE} caratteri.` : errorMessage(codice, q!.unit!.text, testo, q!.unit!.allowsVariants));
 
@@ -203,10 +227,21 @@ function setMode(m: typeof modo) {
     $('corr-detto').hidden = !p.saying;
     if (p.saying) riempiCorrezione(p.saying);
     $<HTMLTextAreaElement>('correzione').value = p.text;
+    // Una scheda con più forme si corregge a caselle: tutte, le vuote comprese, e il verbo.
+    campiCorr = null;
+    $('corr-campi').textContent = '';
+    const conForme = haCampi(q!.card) && !!p.forms?.length;
+    $('corr-campi').hidden = !conForme;
+    $('correzione').hidden = conForme;
+    if (conForme) {
+      campiCorr = creaCampi({ scheda: q!.card!, parolaIt: q!.unit!.text, iniziali: formeScritte(p), verbo: formeScritte(p)[INF] ?? null, verboAperto: true, cambiato: controllaCorrezione, fine: () => void conferma() });
+      $('corr-campi').append(campiCorr.radice);
+    }
     $('corr-voce').hidden = !p.voice;
     $<HTMLInputElement>('voce-dice').checked = false;
     controllaCorrezione();
-    if (wide()) $('correzione').focus(); else $('p-correggi').scrollIntoView({ block: 'nearest' });
+    if (campiCorr) { if (wide()) campiCorr.primo(); else $('p-correggi').scrollIntoView({ block: 'nearest' }); }
+    else if (wide()) $('correzione').focus(); else $('p-correggi').scrollIntoView({ block: 'nearest' });
   }
   if (m === 'rifiuta') {
     const cosa = p.voice ? `Perché rifiuti ${frasi() ? 'testo' : 'forma'} e voce?` : frasi() ? 'Perché lo rifiuti?' : 'Perché la rifiuti?';
@@ -251,6 +286,7 @@ const MOTIVI_VOCE: [string, string][] = [
 const correzione = () => { const v = $<HTMLTextAreaElement>('correzione').value; return q?.unit?.allowsVariants ? v.trim() : v; };
 
 function controllaCorrezione() {
+  if (campiCorr) { $('err-corr').hidden = true; $<HTMLButtonElement>('ok-corr').disabled = !campiCorr.valido(); return; }
   const v = correzione();
   const errs = controllo(v);
   $('err-corr').hidden = errs.length === 0;
@@ -380,6 +416,12 @@ function pick(i: number, fuoco = true) {
   $('dd-correggi').textContent = frasi() ? 'correggi e approva' : 'correggi la grafia e approva';
   $('t-senza-voce').textContent = `Approva ${laForma()}, rifiuta la voce`;
   $('t-ok-voce').textContent = `Approva ${laForma()}, rifiuta la voce`;
+  if (haCampi(q.card) && p.forms?.length) {
+    // Si approvano tutte le forme piene: il numero le segue; con una sola è «Approva».
+    const n = p.forms.filter((f) => f.key !== INF).length;
+    $('t-approva').textContent = approvaTutte(n);
+    $('dd-approva').textContent = approvaTutteMin(n);
+  }
   $('b-senza-voce').hidden = !p.voice || p.blocked;
   if (fuoco) ($('scelte').children[i] as HTMLElement).focus();
   $('t-proposte').textContent = `Proposta ${q.before + i + 1} di ${q.pending} · aspetta da ${giorni(giorniDa(p.createdAt))}`;
@@ -388,7 +430,8 @@ function pick(i: number, fuoco = true) {
     : `È una tua proposta. Sei l'unico curatore ${delParlato(lingua)}: puoi deciderla tu, e resta segnato.`;
   const storia = $<HTMLAnchorElement>('link-storia');
   storia.href = indirizzo('storia', { proposta: p.id });
-  storia.textContent = p.saying ? `Storia del ${p.saying.kind === 'idiom' ? 'modo di dire' : 'proverbio'} →` : `Storia di «${p.text}» →`;
+  const lez = haCampi(q.card) ? q.card : null;
+  storia.textContent = lez ? `Storia di «${q.unit!.text}»${lez.kind === 'verb' ? `, al ${lez.tense ?? 'presente'}` : ''} →` : p.saying ? `Storia del ${p.saying.kind === 'idiom' ? 'modo di dire' : 'proverbio'} →` : `Storia di «${p.text}» →`;
   if (p.saying) {
     // Il significato e la fonte sono di ogni proposta, non dell'unità.
     $('sezione').textContent = occhiello('proverbi', '', p.saying);
@@ -428,14 +471,21 @@ function render() {
   renderRich($('frase'), u.text);
   if (archivio) paragrafoEsempio($('esempio'), u, [descriviCategoria(u.context)]);
   $('esempio').hidden = !archivio || diQui || !(u.example || u.context);
+  // Una scheda del corso: «Lezione 1 · Verbo, al presente», che parola è e le forme che l'archivio ha già per la parola.
+  const cc = haCampi(q!.card) ? q!.card : null;
+  if (u.project === 'corso' && q!.card) {
+    $('sezione').textContent = occhielloCorso(q!.card);
+    paragrafoEsempio($('esempio'), { ...u, example: null }, [q!.card.kind === 'phrase' ? (q!.card.situation ?? '') : descriviCategoria(categoriaCorso(q!.card, u))]);
+  }
   $('di-macondo').hidden = archivio;
   $('nota').textContent = u.note || u.context || '—';
   $('nota-box').hidden = !(u.note || u.context);
   $('usi').textContent = `Usata in ${u.uses} ${u.uses === 1 ? 'punto' : 'punti'} dell'app.`;
   $('t-gia').textContent = diQui ? 'Già nell\'archivio per questa frase' : archivio ? 'Già nell\'archivio per questo significato' : 'Oggi nel catalogo';
-  $('t-gia').hidden = q!.approved.length === 0;
-  $('gia').hidden = q!.approved.length === 0;
-  forme($('gia'), q!.approved, 'scheda');
+  const gia = cc ? [...formeParola, ...q!.approved] : q!.approved;
+  $('t-gia').hidden = gia.length === 0;
+  $('gia').hidden = gia.length === 0;
+  forme($('gia'), gia, 'scheda');
   $('sostituira').hidden = archivio || q!.approved.length === 0;
 
   const molte = q!.proposals.length > 1;
@@ -452,7 +502,7 @@ function render() {
     b.dataset.id = p.id;
     if (molte) b.append(mk('kbd', 'solo-tastiera', String(i + 1)));
     const t = mk('div', 'scelta-testo');
-    renderRich(t, p.text);
+    if (cc && p.forms?.length) t.append(righeForme(p.forms, baseVerbo())); else renderRich(t, p.text);
     const c = mk('div', 'scelta-chi');
     if (p.fromApp) c.append(mk('span', 'bollino', 'Era già nell\'app, mai controllata'));
     else {
@@ -484,6 +534,7 @@ async function carica() {
   if (!r.ok) { fail('Non riesco a leggere la coda. Riprova fra poco.'); return; }
   q = r.data;
   if (q.unit && q.proposals.length === 0) { skipped.push(q.unit.id); return carica(); }
+  await caricaFormeParola();
   render();
 }
 
@@ -521,6 +572,7 @@ async function decidi(path: string, body: unknown, msg: string) {
     else if (r.data?.error === 'permission_missing') fail('Manca la registrazione del permesso scritto per questo libro: la fa l\'amministratore.');
     else if (r.status === 409) { lasciaFocus(); await carica(); fail('Qualcun altro ha già deciso su questa frase. Ecco la prossima.'); }
     else if (r.status === 403) fail('Prima completa il tuo profilo (soprannome e consenso).');
+    else if (r.status === 422 && campiCorr && r.data?.errors && !Array.isArray(r.data.errors)) campiCorr.mostra(r.data.errors);
     else if (r.status === 422) fail('Il testo corretto non va bene: controllalo.');
     else fail('Non sono riuscito a salvare. Riprova.');
   } finally { busy = false; }
@@ -533,6 +585,8 @@ const approva = () => {
   return decidi('approve', { ...(voce ? { voice: 'approve' } : {}), ...stesso() }, `Approvata la proposta di ${chi()} per «${nome()}»${voce ? ', con la voce' : ''}. Ecco la prossima.`);
 };
 const conferma = () => {
+  if (modo === 'correggi' && campiCorr && !$<HTMLButtonElement>('ok-corr').disabled)
+    return decidi('approve', { forms: campiCorr.leggi() }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
   if (modo === 'correggi' && !$<HTMLButtonElement>('ok-corr').disabled) {
     const dice = $<HTMLInputElement>('voce-dice').checked;
     // «voice» serve se la grafia alla fine è rimasta la stessa, «voiceSays» se è cambiata.
@@ -639,6 +693,7 @@ function rigaElenco(i: Item) {
   renderRich(forma, i.text);
   const parolaIt = mk('span', 'it');
   if (diFrasi(i.project)) parolaIt.append(i.unitText, mk('small', '', i.project === 'frasi' ? `Frase · ${i.section}` : TIPO[i.section ?? ''] ?? ''));
+  else if (i.project === 'corso') parolaIt.append(i.unitText, mk('small', '', `Corso · ${i.section ?? ''}`));
   else if (i.allowsVariants) parolaIt.append(i.unitText, mk('small', '', i.context));
   else parolaIt.append(`«${i.unitText}»`, mk('small', '', `${i.project === 'macondo' ? 'Macondo' : i.project} · ${i.section ?? 'Altro'}`));
   const luogo = i.place ? mk('span', '', i.place) : mk('span', '', mk('span', 'nessuna', '—'));
@@ -681,7 +736,7 @@ async function caricaElenco(daCapo: boolean) {
     stati.append(b);
   }
   $('filtri2').replaceChildren(
-    filtro('Progetto', progetto, [['', 'Tutti'], ['archivio', 'Archivio'], ['macondo', 'Macondo'], ['proverbi', 'Proverbi e modi di dire'], ['frasi', 'Frasi di tutti i giorni']], (v) => { progetto = v; cambiaFiltro(); }),
+    filtro('Progetto', progetto, [['', 'Tutti'], ['archivio', 'Archivio'], ['macondo', 'Macondo'], ['corso', 'Corso'], ['proverbi', 'Proverbi e modi di dire'], ['frasi', 'Frasi di tutti i giorni']], (v) => { progetto = v; cambiaFiltro(); }),
     filtro('Voce', voce, [['', 'Con e senza'], ['with', 'Con la voce'], ['without', 'Senza voce']], (v) => { voce = v; cambiaFiltro(); }),
     filtro('Paese', paese, [['', 'Tutti'], ...d.places.map((x): [string, string] => [x, x])], (v) => { paese = v; cambiaFiltro(); }),
     filtro('Chi', autore, [['', 'Tutti'], ['me', 'Io'], ...d.authors.map((x): [string, string] => [x.id, x.name])], (v) => { autore = v; cambiaFiltro(); }),
@@ -748,13 +803,16 @@ async function caricaStoria() {
   storia = r.data;
   const u = storia.unit;
   $('v-storia').hidden = false;
-  renderRich($('st-forma'), storia.text);
+  const cc = haCampi(storia.card) ? storia.card : null;
+  if (cc) $('st-forma').textContent = u.text; else renderRich($('st-forma'), storia.text);
   $('st-forma').style.color = COLORE_LINGUA[storia.language] ?? '';
   const coda: (Node | string)[] = diFrasi(u.project) ? ['«', u.text, '» · ', linguaTag(storia.language)] : u.allowsVariants ? [u.context ? `${u.context} · ` : '', linguaTag(storia.language)] : ['Macondo · «', u.text, '» · ', linguaTag(storia.language)];
   paragrafoEsempio($('st-esempio'), u, coda);
   const qui = storia.approved.filter((a) => a.text.toLowerCase() === storia.text.toLowerCase());
   $('st-t-archivio').textContent = u.allowsVariants ? 'Nell\'archivio' : 'Nel catalogo';
   forme($('st-gia'), qui, 'storia');
+  // Una scheda con più forme: le forme della proposta a righe, come nella coda.
+  if (cc && qui[0]?.forms?.length) $('st-gia').replaceChildren(mk('li', '', righeForme(qui[0].forms, null)));
   if (!qui.length) $('st-gia').append(mk('li', '', u.allowsVariants ? 'Non è nell\'archivio.' : 'Non è nel catalogo.'));
   if (libera(storia.credit)) $('st-fonte').replaceChildren(rigaFonte(storia.credit, true));
   else $('st-fonte').textContent = storia.source ? `Fonte: ${storia.source}.` : 'Importata da una fonte scritta, senza autore.';
@@ -950,6 +1008,21 @@ function correggiApprovata(si: boolean) {
   if (!si) return;
   $('st-t-testo').textContent = `Correggi la grafia di «${storia.text}»`;
   $<HTMLTextAreaElement>('st-testo').value = storia.text;
+  // Le caselle di una scheda con più forme: tutte, le vuote comprese, e il verbo.
+  campiSt = null;
+  $('st-campi').textContent = '';
+  const attuale = storia.approved.find((a) => a.id === storia.approvedId);
+  const conForme = haCampi(storia.card) && !!attuale?.forms?.length;
+  $('st-campi').hidden = !conForme;
+  $('st-testo').hidden = conForme;
+  if (conForme) {
+    const dette = Object.fromEntries(attuale!.forms!.map((f) => [f.key, f.text]));
+    campiSt = creaCampi({ scheda: storia.card!, parolaIt: storia.unit.text, iniziali: dette, verbo: dette[INF] ?? null, verboAperto: true, fine: () => void salvaGrafia() });
+    $('st-campi').append(campiSt.radice);
+    $('st-t-testo').textContent = `Correggi le forme di «${storia.unit.text}»`;
+    campiSt.primo();
+    return;
+  }
   $('st-err').hidden = true;
   $('st-corr-voce').hidden = !haVoci();
   $<HTMLInputElement>('st-voce-dice').checked = false;
@@ -960,7 +1033,19 @@ function correggiApprovata(si: boolean) {
 const haVoci = () => daTogliere().some((s) => s.recordingId);
 const scriviSpuntaStoria = () => { $('st-t-voce-dice').textContent = `Le voci dicono proprio «${$<HTMLTextAreaElement>('st-testo').value.trim()}».`; };
 
+let campiSt: Campi | null = null;
+
 async function salvaGrafia() {
+  if (campiSt) {
+    const r = await api<{ approvedId: string }>(`/v1/proposals/${storia.approvedId}/correct`, { body: { forms: campiSt.leggi() } });
+    if (r.ok) { location.href = indirizzo('storia', { proposta: r.data.approvedId, ...filtriElenco() }); return; }
+    const dati = r.data as any;
+    if (r.status === 422 && dati?.errors && !Array.isArray(dati.errors)) campiSt.mostra(dati.errors);
+    else if (dati?.error === 'unchanged') { $('st-err').textContent = 'Le forme sono le stesse di prima.'; $('st-err').hidden = false; }
+    else if (dati?.error === 'own_proposal') { $('st-err').textContent = 'È una tua proposta: la corregge un altro curatore.'; $('st-err').hidden = false; }
+    else { $('st-err').textContent = 'Non sono riuscito a salvare. Riprova.'; $('st-err').hidden = false; }
+    return;
+  }
   const text = $<HTMLTextAreaElement>('st-testo').value.trim();
   const parola = storia.unit.allowsVariants;
   const lunga = diFrasi(storia.unit.project);
@@ -998,7 +1083,7 @@ function ascoltaStoria() {
   const mie = LINGUE.map((l) => l.code as string).filter((c) => me.curatorLanguages.includes(c));
   if (!lingua) lingua = mie[0] ?? 'sdc';
   if (!mie.length) { fail('Questa pagina è per i curatori di questa lingua.'); return; }
-  if (vista === 'elenco') $('pagina').classList.add('p-contrib');
+  if (vista === 'elenco' || vista === 'corso') $('pagina').classList.add('p-contrib');
   schede();
   await testa(me);
   if (!mie.includes(lingua)) { fail('Questa pagina è per i curatori di questa lingua.'); return; }
@@ -1006,6 +1091,8 @@ function ascoltaStoria() {
     $('v-elenco').hidden = false;
     $('altre').addEventListener('click', () => caricaElenco(false));
     await caricaElenco(true);
+  } else if (vista === 'corso') {
+    await vistaCorso({ lingua, lezione: params.get('lezione'), fail, entra });
   } else if (vista === 'storia') {
     ascoltaStoria();
     await caricaStoria();

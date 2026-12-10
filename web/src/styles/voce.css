@@ -174,7 +174,7 @@
 .voce .fr-riga:hover { background: #F1ECE3; }
 .voce li.mia > .fr-riga { cursor: default; }
 .voce li.mia > .fr-riga:hover { background: none; }
-.voce .fr-riga > b { font-family: var(--serif); font-weight: 600; font-size: 38px; line-height: 1.1; color: var(--c); min-width: 240px; max-width: 100%; overflow-wrap: anywhere; }
+.voce .fr-riga > b { font-family: var(--serif); font-weight: 600; font-size: 38px; line-height: 1.1; color: var(--c); min-width: 240px; max-width: 100%; overflow-wrap: break-word; }
 .voce li.mia .fr-riga > b { font-size: 28px; }
 .voce .fr-dove { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1 1 280px; }
 .voce .fr-paesi { font-size: 14.5px; color: #1C1A17; }
@@ -209,9 +209,10 @@
   .voce .fr-gruppo { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .voce .fr-gruppo > .lng { padding-top: 18px; }
   .voce .fr-riga { min-height: 72px; padding: 12px 0; gap: 4px 14px; }
-  .voce .fr-riga > b { font-size: 32px; min-width: 0; flex: 1 1 0; }
+  /* La forma non si spezza a metà parola: se non c'è spazio vanno sotto i comandi. */
+  .voce .fr-riga > b { font-size: 32px; min-width: min-content; flex: 1 1 auto; }
   .voce .fr-dove { order: 3; flex-basis: 100%; }
-  .voce .fr-apri { order: 2; }
+  .voce .fr-apri, .voce .cluster-az + .fr-apri { order: 2; margin-left: auto; }
   .voce .fr.aperta { margin: 0 -20px; padding: 0 20px; }
   .voce .fr.aperta > .fr-riga, .voce .fr-dett { padding-left: 0; padding-right: 0; }
   .voce .fr-azioni { flex-direction: column; align-items: flex-start; gap: 0; }

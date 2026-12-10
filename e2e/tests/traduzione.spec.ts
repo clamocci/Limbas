@@ -91,7 +91,7 @@ test('si può ritirare una proposta in attesa e cancellare l\'account', async ({
   await page.goto('/profilo/');
   await page.getByRole('button', { name: 'Cancella il mio account' }).click();
   await page.getByRole('button', { name: "Cancella l'account" }).click();
-  await expect(page).toHaveURL(/\/traduci\/$/);
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/');   // dopo la cancellazione si torna alla home
   await page.goto('/traduci/contributi/');
   await expect(page).toHaveURL(/\/entra\//);           // la sessione non c'è più
 });

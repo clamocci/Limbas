@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Traduci Macondo per categorie, «Dove compare in Macondo», l'obiettivo di dieci parole e «Cos'è Macondo».
 import { expect, test } from '@playwright/test';
-import { goToPhraseWithPlaceholder, signUp } from '../helpers';
+import { goToPhraseWithPlaceholder, senzaLezioni, signUp } from '../helpers';
 
 const run = Date.now().toString(36);
 
@@ -118,6 +118,7 @@ test('senza schermata né limite il riquadro mostra solo ciò che c\'è', async 
 });
 
 test('Traduci le parole: lingue in riga, obiettivo di oggi e «Come va»', async ({ page }) => {
+  await senzaLezioni(page);                    // la pagina com'era prima dei corsi: il giro di dieci parole
   await page.goto('/parole/');
   const sas = page.getByRole('radio', { name: /Sassarese/ });
   await expect(sas).toHaveAttribute('aria-checked', 'true');
@@ -143,6 +144,7 @@ test('Traduci le parole: lingue in riga, obiettivo di oggi e «Come va»', async
 
 test('l\'obiettivo di dieci parole: le saltate non contano, alla decima «Hai fatto le tue 10 parole»', async ({ page }) => {
   await signUp(page, 'ob');
+  await senzaLezioni(page);
   const oggi = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   await page.evaluate((g) => localStorage.setItem('limbas.oggi.archivio.sdc', JSON.stringify({ giorno: g, fatte: 3, meta: 10 })), oggi());
   await page.goto('/parole/');

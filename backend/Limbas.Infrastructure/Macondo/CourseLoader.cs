@@ -148,20 +148,27 @@ public class CourseLoader(LimbasDb db)
         return new Result(drafts.Count, added, created);
     }
 
+    /// <summary>Senza «(m)» e «(f)»: il suggerimento del campo dice già se è maschile o femminile.</summary>
+    private static string Bare(string label) => Regex.Replace(label, @"\s*\((m|f)\)$", "");
+
     /// <summary>I campi di un nome o di un aggettivo, dalle forme che si chiedono («il cane / i cani», «buono / buona / buoni / buone»).</summary>
     private static (string Kind, List<Field> Fields) WordFields(string category, List<string> asked, string word)
     {
         SourceException Invalid() => new("invalid_payload", new[] { $"parole.tsv: forme da chiedere non valide per «{word}»" });
         var noun = category.StartsWith("nome", StringComparison.Ordinal);
         if (noun && asked.Count is 1 or 2)
-            return (CourseProject.Noun, asked.Select((a, i) => new Field(i == 0 ? "sg" : "pl", a, asked.Count == 2 ? (i == 0 ? "uno" : "più di uno") : null, null)).ToList());
+        {
+            // Un nome femminile si suggerisce «una / più di una».
+            string[] hints = category.EndsWith(" f", StringComparison.Ordinal) ? ["una", "più di una"] : ["uno", "più di uno"];
+            return (CourseProject.Noun, asked.Select((a, i) => new Field(i == 0 ? "sg" : "pl", a, asked.Count == 2 ? hints[i] : null, null)).ToList());
+        }
         if (!noun && asked.Count == 4)
         {
             string[] keys = ["m_sg", "f_sg", "m_pl", "f_pl"], hints = ["uno, maschile", "una, femminile", "più di uno, maschile", "più di una, femminile"];
-            return (CourseProject.Adjective, asked.Select((a, i) => new Field(keys[i], a, hints[i], null)).ToList());
+            return (CourseProject.Adjective, asked.Select((a, i) => new Field(keys[i], Bare(a), hints[i], null)).ToList());
         }
         if (!noun && asked.Count == 2)
-            return (CourseProject.Adjective, asked.Select((a, i) => new Field(i == 0 ? "m" : "f", a, i == 0 ? "maschile" : "femminile", null)).ToList());
+            return (CourseProject.Adjective, asked.Select((a, i) => new Field(i == 0 ? "m" : "f", Bare(a), i == 0 ? "maschile" : "femminile", null)).ToList());
         throw Invalid();
     }
 }

@@ -4,6 +4,7 @@
 import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
 import '../../styles/revisione.css';
+import '../../styles/corsi.css';
 ---
 <Base title="Revisione" active="">
   <div class="wrap p-rev" id="pagina">
@@ -22,6 +23,7 @@ import '../../styles/revisione.css';
         <a id="s-prossima">La prossima</a>
         <a id="s-elenco">Elenco</a>
         <a id="s-segnalazioni">Segnalazioni <b id="n-segnalazioni" hidden></b></a>
+        <a id="s-corso">Corso</a>
       </nav>
     </div>
 
@@ -73,6 +75,7 @@ import '../../styles/revisione.css';
         <div class="pannello" id="p-correggi" hidden>
           <label class="etichetta" for="correzione" id="t-correggi"></label>
           <textarea id="correzione" class="area" rows="2" spellcheck="false"></textarea>
+          <div id="corr-campi" hidden></div>
           <div id="err-corr" class="errore" role="alert" style="margin-top:12px;" hidden></div>
           <p class="piccolo" style="margin:10px 0 0;" id="nota-correggi"></p>
           <div id="corr-detto" class="corr-detto" hidden>
@@ -137,6 +140,8 @@ import '../../styles/revisione.css';
       <button type="button" class="altre" id="altre" hidden></button>
     </div>
 
+    <div id="v-corso" hidden></div>
+
     <div id="v-storia" style="padding-top:28px" hidden>
       <a class="link-piccolo" style="color:var(--grigio)" id="torna">← Torna all'elenco</a>
       <h1 class="forma-titolo" id="st-forma"></h1>
@@ -154,6 +159,7 @@ import '../../styles/revisione.css';
       <div class="pannello" id="st-pannello" hidden>
         <label class="etichetta" for="st-testo" id="st-t-testo"></label>
         <textarea id="st-testo" class="area" rows="2" spellcheck="false"></textarea>
+        <div id="st-campi" hidden></div>
         <div id="st-err" class="errore" role="alert" style="margin-top:12px;" hidden></div>
         <p class="piccolo" style="margin:10px 0 0;">La grafia di prima resta nella storia.</p>
         <div id="st-corr-voce" hidden>

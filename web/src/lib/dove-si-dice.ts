@@ -62,7 +62,7 @@ function mappa(p: Punto[], parola: string) {
       const c = COLORE_LINGUA[l.x.lingua] ?? '#6B655C';
       const g = sv('g', { style: `--c:${c}` });
       g.append(sv('circle', { class: 'dove-alone', cx: String(l.x.x), cy: String(l.x.y), r: '16' }), sv('circle', { class: 'dove-punto', cx: String(l.x.x), cy: String(l.x.y), r: '7' }));
-      const t = sv('text', { class: 'dove-et', x: String(l.x.x + (lato ? -20 : 20)), y: String(y + 9), 'text-anchor': lato ? 'end' : 'start', fill: c }, l.x.forme.join(' / '));
+      const t = sv('text', { class: 'dove-et', 'data-px': String(l.x.x), x: String(l.x.x + (lato ? -20 : 20)), y: String(y + 9), 'text-anchor': lato ? 'end' : 'start', fill: c }, l.x.forme.join(' / '));
       const titolo = sv('title', {}, `${l.x.forme.join(' / ')}, ${NOME_LINGUA[l.x.lingua] ?? l.x.lingua}, ${l.x.luogo}${l.x.rif ? ' (paese di riferimento)' : ''}`);
       g.append(t, titolo);
       svg.append(g);
@@ -85,6 +85,32 @@ function disegnaDove(sez: HTMLElement, forme: Forma[], comuni: Map<string, Comun
   a.href = '/atlante/';
   nota.append(a, mk('br'), mk('span', 'attr-dove', 'Confini e comuni: ISTAT (via openpolis), CC BY 4.0'));
   sez.hidden = false;
+  const svg = box.querySelector('svg')!;
+  // Finché la sezione non si vede non c'è niente da misurare: si riprova al prossimo disegno.
+  let prove = 0;
+  const quando = () => { if (svg.getBoundingClientRect().width > 0) tienidentro(svg); else if (prove++ < 60) requestAnimationFrame(quando); };
+  quando();
+}
+
+const VB_SINISTRA = -90, VB_DESTRA = 450;
+/** Le etichette lunghe («mandigare / pappare») non devono uscire dal bordo: si portano dall'altra parte del punto, e se non basta si rimpiccioliscono. */
+function tienidentro(svg: SVGSVGElement) {
+  for (const t of svg.querySelectorAll<SVGTextElement>('.dove-et')) {
+    const px = Number(t.dataset.px);
+    const fuori = () => { const b = t.getBBox(); return b.x < VB_SINISTRA + 4 || b.x + b.width > VB_DESTRA - 4; };
+    if (!fuori()) continue;
+    const verso = t.getAttribute('text-anchor') === 'end' ? 'start' : 'end';
+    t.setAttribute('text-anchor', verso);
+    t.setAttribute('x', String(px + (verso === 'end' ? -20 : 20)));
+    if (!fuori()) continue;
+    // Né a destra né a sinistra: la scala per stare nello spazio che c'è dal lato più largo.
+    const lato = px - 20 - (VB_SINISTRA + 4) > VB_DESTRA - 4 - (px + 20) ? 'end' : 'start';
+    t.setAttribute('text-anchor', lato);
+    t.setAttribute('x', String(px + (lato === 'end' ? -20 : 20)));
+    const spazio = lato === 'end' ? px - 20 - (VB_SINISTRA + 4) : VB_DESTRA - 4 - (px + 20);
+    const larg = t.getBBox().width;
+    if (larg > spazio) t.style.fontSize = `${Math.floor(38 * spazio / larg)}px`;
+  }
 }
 
 function rigaDetto(d: Trovato) {

@@ -27,11 +27,13 @@ public static class TranslateEndpoints
             // Le schede del corso hanno la loro strada (/v1/course): di qui non si sfogliano.
             if (project is null || project.Slug == PhraseProjects.Sayings || project.Slug == CourseProject.Slug) return Results.NotFound(new { error = "not_found" });
 
-            var units = await db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active)
+            // Le parole che il corso ha aggiunto all'archivio (priorità 0: la lista delle 3000 ha rango diverso da zero, anche negativo per le parole sconsigliate) non contano né a numeratore né a denominatore.
+            var archive = project.Slug == "archivio";
+            var units = await db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active && (!archive || u.Priority != 0))
                 .Select(u => new { u.Id, u.Section }).ToListAsync(ct);
             var languages = (await db.Languages.AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct)).Where(l => l.ListedIn(project)).ToList();
             var proposals = await db.Proposals.AsNoTracking()
-                .Where(p => db.Units.Any(u => u.Id == p.UnitId && u.ProjectId == project.Id && u.Active)
+                .Where(p => db.Units.Any(u => u.Id == p.UnitId && u.ProjectId == project.Id && u.Active && (!archive || u.Priority != 0))
                             && (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Pending))
                 .Select(p => new { p.UnitId, p.LanguageCode, p.Status }).ToListAsync(ct);
 

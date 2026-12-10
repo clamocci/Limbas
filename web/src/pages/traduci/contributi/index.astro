@@ -28,7 +28,7 @@ import '../../../styles/traduci.css';
 
     type P = { id: string; unitId: string; project: string; place: string | null; unitText: string; context: string; language: string; text: string; status: string;
       correctedText: string | null; rejectionReason: string | null; createdAt: string; supports: number; nameHidden: boolean;
-      voice: { id: string; status: string; seconds: number; reason: string | null } | null };
+      voice: { id: string; status: string; seconds: number; reason: string | null } | null; card?: { lesson: number } | null };
     const $ = (id: string) => document.getElementById(id)!;
     const FILTRI: [string, string][] = [['tutte', 'Tutte'], ['pending', 'In attesa'], ['approved', 'Approvate'], ['rejected', 'Non accettate'], ['withdrawn', 'Ritirate'], ['removed', 'Tolte']];
     let items: P[] = [];
@@ -105,6 +105,7 @@ import '../../../styles/traduci.css';
         const a = mk('a', 'azione', p.project === 'macondo' ? 'Riprova questa frase' : 'Riprova');
         const lingua = `?lingua=${encodeURIComponent(p.language)}`;
         a.setAttribute('href', p.project === 'proverbi' ? '/frasi/aggiungi/' : p.project === 'frasi' ? `/frase/?id=${encodeURIComponent(p.unitId)}&aggiungi=1`
+          : p.project === 'corso' ? `/parole/parola/${lingua}&lezione=${p.card?.lesson ?? 1}`
           : (p.project === 'archivio' ? '/parole/parola/' : '/traduci/frase/') + lingua);
         c.append(a);
       }
