@@ -60,6 +60,15 @@ public static class PublicEndpoints
     /// <summary>Un'unità attiva dell'archivio per la ricerca: italiano e forme approvate già normalizzati con <see cref="Fold"/>.</summary>
     private sealed record IndexEntry(Guid Id, string Key, string[] Forms);
 
+    /// <summary>0 uguale esatto (italiano o forma); 1 inizia così e ha forme; 2 inizia così; 3 lo contiene e ha forme; 4 lo contiene.</summary>
+    private static int SearchRank(IndexEntry e, string fq)
+    {
+        if (e.Key == fq || e.Forms.Any(f => f == fq)) return 0;
+        var starts = e.Key.StartsWith(fq, StringComparison.Ordinal) || e.Forms.Any(f => f.StartsWith(fq, StringComparison.Ordinal));
+        var translated = e.Forms.Length > 0;
+        return starts ? (translated ? 1 : 2) : (translated ? 3 : 4);
+    }
+
     public static void MapPublic(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/v1").RequireRateLimiting(Policy);
@@ -84,9 +93,10 @@ public static class PublicEndpoints
                 if (q.Length < QueryMin || q.Length > QueryMax) return Invalid();
                 var fq = Fold(q);
                 var index = await Cached(cache, config, IndexKey, () => BuildIndex(db, ct));
-                // Corrisponde l'italiano o una forma approvata; prima chi inizia con q, poi chi lo contiene.
+                // Corrisponde l'italiano o una forma approvata. Ordine: uguale esatto; poi chi inizia con q (prima le tradotte); poi chi lo contiene (prima le tradotte).
+                // Con migliaia di parole senza forme, senza questo le tradotte sparirebbero sotto le altre.
                 found = index.Where(e => e.Key.Contains(fq, StringComparison.Ordinal) || e.Forms.Any(f => f.Contains(fq, StringComparison.Ordinal)))
-                    .OrderByDescending(e => e.Key.StartsWith(fq, StringComparison.Ordinal) || e.Forms.Any(f => f.StartsWith(fq, StringComparison.Ordinal)))
+                    .OrderBy(e => SearchRank(e, fq))
                     .ThenBy(e => e.Key, StringComparer.Ordinal).ThenBy(e => e.Id)
                     .ToList();
             }

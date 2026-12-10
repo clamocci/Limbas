@@ -42,6 +42,7 @@ async function finto(page: Page, archivio: object | number, sayings: object[] = 
   await page.route('**/api/v1/phrases', (r) => r.fulfill({ json: { sayings, daily: [] } }));
   await page.route('**/api/v1/me', (r) => r.fulfill({ status: 401, json: {} }));
   await page.route('**/api/v1/comuni', (r) => r.fulfill({ json: COMUNI }));
+  await page.route('**/api/v1/search**', (r) => r.fulfill({ json: { results: [], total: 0, sayings: [] } }));   // l'elenco delle parole non tradotte: di solito vuoto
   await page.route('**/api/v1/archive', (r) => (typeof archivio === 'number' ? r.fulfill({ status: archivio, json: {} }) : r.fulfill({ json: archivio })));
 }
 
@@ -425,13 +426,89 @@ test('archivio: ricerca, filtri, paginazione e collegamenti', async ({ page }) =
   await senzaScorrimentoLaterale(page);
 });
 
-test('archivio: nessun risultato dice cosa togliere', async ({ page }) => {
+test('archivio: una parola tradotta altrove ma nascosta dal filtro lo dice, senza «non c\'è»', async ({ page }) => {
   await finto(page, PIENO);
   await page.goto('/archivio/?q=e2e-barca&lingua=tabarchino');
-  await expect(page.getByRole('heading', { name: 'Nessuna parola trovata' })).toBeVisible();
-  await expect(page.getByText('Nessuna forma in tabarchino somiglia a «e2e-barca».')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nessuna parola con questi filtri' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ci sono, ma non con questi filtri' })).toBeVisible();
+  await expect(page.locator('.arc li').filter({ hasText: 'e2e-barca' })).toContainText("c'è, ma non in tabarchino");
+  await expect(page.getByRole('link', { name: 'Come si dice da te?' })).toHaveAttribute('href', '/parola/?p=e2e-barca&aggiungi=1');
+  await expect(page.getByText('non è ancora nell\'elenco')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '+ Aggiungila in Traduci le parole' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Togli «Tabarchino»' }).click();
   await expect(page.locator('.arc li')).toHaveCount(1);
+  await senzaScorrimentoLaterale(page);
+});
+
+const NON_TRADOTTE = [
+  { italian: 'e2e-dispiacere', category: 'verbo', forms: [] },
+  { italian: 'e2e-dispiaceri', category: 'nome m', forms: [] },
+  { italian: 'e2e-barca', category: 'nome f', forms: [{ text: 'e2e-balca', language: 'sdc' }] },   // tradotta: sta fra i risultati, non fra le non tradotte
+  { italian: 'e2e-spiacere', category: 'verbo', forms: [] },
+];
+
+test('archivio: una parola dell\'elenco senza forme si trova, con l\'invito a tradurla', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.route('**/api/v1/search**', (r) => r.fulfill({ json: { results: NON_TRADOTTE, total: 4, sayings: [] } }));
+  await page.goto('/archivio/?q=e2e-dispiac');
+  await expect(page.getByRole('heading', { name: 'Ci sono, ma nessuno le ha ancora tradotte' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Non ancora tradotte' })).toBeVisible();
+  const righe = page.locator('.arc li');
+  await expect(righe).toHaveCount(3);                                     // le tre senza forme: la barca, tradotta, non è fra loro
+  await expect(righe.first()).toContainText('e2e-dispiacere');
+  await expect(righe.first().getByRole('link', { name: 'Come si dice da te?' })).toHaveAttribute('href', '/parola/?p=e2e-dispiacere&aggiungi=1');
+  await expect(page.getByText('Nessuna parola trovata')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '+ Aggiungila in Traduci le parole' })).toHaveCount(0);
+  await senzaScorrimentoLaterale(page);
+});
+
+test('archivio: con risultati tradotti le non tradotte stanno sotto, la parola esatta per prima', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.route('**/api/v1/search**', (r) => r.fulfill({ json: { results: [
+    { italian: 'e2e-alberello', category: 'nome m', forms: [] }, { italian: 'e2e-albero', category: 'nome m', forms: [] }, { italian: 'e2e-alberi', category: 'nome m', forms: [] }], total: 3, sayings: [] } }));
+  await page.goto('/archivio/?q=e2e-albero');
+  await expect(page.locator('.arc li').filter({ hasText: 'e2e-arburi' })).toHaveCount(1);
+  const gruppo = page.locator('.arc-gruppo-box');
+  await expect(gruppo.getByRole('heading', { name: 'Non ancora tradotte' })).toBeVisible();
+  await expect(gruppo.locator('li')).toHaveCount(2);                      // «e2e-albero» è già tradotta (nome m): non si ripete
+  await expect(gruppo.locator('li').first()).toContainText('e2e-alberello');
+});
+
+test('archivio: una parola che non è nell\'elenco lo dice, senza il falso invito ad aggiungerla', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.goto('/archivio/?q=e2e-xyzzy');
+  await expect(page.getByRole('heading', { name: 'Nessuna parola trovata' })).toBeVisible();
+  await expect(page.getByText('«e2e-xyzzy» non è ancora nell\'elenco delle parole.')).toBeVisible();
+  await expect(page.getByRole('link', { name: '+ Aggiungila in Traduci le parole' })).toHaveCount(0);
+  await expect(page.getByText('Manca una parola?')).toHaveCount(0);
+});
+
+test('archivio: se la ricerca delle non tradotte fallisce non dice mai «non c\'è»', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.route('**/api/v1/search**', (r) => r.abort());
+  await page.goto('/archivio/?q=e2e-xyzzy');
+  await expect(page.getByRole('heading', { name: 'Nessuna parola trovata' })).toBeVisible();
+  await expect(page.getByText('non è ancora nell\'elenco')).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await expect(page.getByText('non è ancora nell\'elenco')).toHaveCount(0);
+  await expect(page.locator('.arc li')).toHaveCount(0);
+});
+
+test('archivio: digitando, vale l\'ultima ricerca e non una risposta arrivata tardi', async ({ page }) => {
+  await finto(page, PIENO);
+  await page.route('**/api/v1/search**', async (r) => {
+    const q = new URL(r.request().url()).searchParams.get('q');
+    if (q === 'e2e-ab') await new Promise((ok) => setTimeout(ok, 700));
+    await r.fulfill({ json: { results: [{ italian: q === 'e2e-ab' ? 'e2e-vecchia' : 'e2e-nuova', category: 'nome f', forms: [] }], total: 1, sayings: [] } });
+  });
+  await page.goto('/archivio/');
+  const cerca = page.getByRole('searchbox', { name: 'Cerca una parola, in italiano o in sardo' });
+  await cerca.fill('e2e-ab');
+  await page.waitForTimeout(300);
+  await cerca.fill('e2e-abc');
+  await expect(page.getByRole('link', { name: 'e2e-nuova', exact: true })).toBeVisible();
+  await page.waitForTimeout(900);
+  await expect(page.getByRole('link', { name: 'e2e-vecchia', exact: true })).toHaveCount(0);
 });
 
 test('archivio quasi vuoto: la fonte, e nessun filtro inutile', async ({ page }) => {

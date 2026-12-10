@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Archivio = tutte le parole: ricerca, lettere, filtri con i conteggi. Mockup: docs/Da fare/2026-12-07-atlante-dati-veri/.
 // La voce non c'è ancora: niente colonna «Voci», niente filtro «Voce», niente bottoni per ascoltare.
+import { api } from './traduci';
 import {
   $, GUASTO, LINGUE, a, alfabetico, apriFoglio, bloccoFoglio, bottone, bottoneFiltri, campoCerca, caricaDati, etichette, formaSigla, icona,
   intestazioneFoglio, mk, nomeLingua, notaFonti, numero, pal, pastiglia, perLingua, piega, quanti, segna, senzaRisultati, sigla, tendina, tenendoIlFuoco,
@@ -112,6 +113,103 @@ function scriviIndirizzo() {
 }
 
 let attesa = 0;
+
+// ---- parole non ancora tradotte --------------------------------------------------------------
+// L'archivio qui sopra conosce solo le parole che hanno almeno una forma. Con un testo cercato, le altre dell'elenco
+// (GET /v1/search, come la home) si chiedono al server, e le risposte vecchie non contano.
+
+type NonTradotta = { italian: string; category: string };
+type Ricerca = { q: string; stato: 'cerco' | 'ok' | 'errore'; righe: NonTradotta[] };
+let ricerca: Ricerca = { q: '', stato: 'errore', righe: [] };
+const giaCercate = new Map<string, NonTradotta[]>();
+let turno = 0;
+let aspettaRicerca = 0;
+const PAUSA = 200;
+const MAX_RIGHE = 10;
+
+function aggiornaRicerca() {
+  const q = filtri.q.trim();
+  if (q === ricerca.q) return;
+  clearTimeout(aspettaRicerca);
+  const mio = ++turno;
+  // Meno di due lettere: il server non risponde, e la pagina resta com'è.
+  if (q.length < 2) { ricerca = { q, stato: 'errore', righe: [] }; return; }
+  const gia = giaCercate.get(q);
+  if (gia) { ricerca = { q, stato: 'ok', righe: gia }; return; }
+  ricerca = { q, stato: 'cerco', righe: [] };
+  aspettaRicerca = window.setTimeout(async () => {
+    const r = await api<{ results?: { italian: string; category: string; forms: unknown[] }[] }>('/v1/search?q=' + encodeURIComponent(q));
+    if (mio !== turno) return;                 // nel frattempo è partita una ricerca più nuova
+    if (!r.ok || !Array.isArray(r.data?.results)) ricerca = { q, stato: 'errore', righe: [] };   // mai «non c'è» per un errore
+    else {
+      const righe = r.data.results.filter((e) => !e.forms.length).map((e) => ({ italian: e.italian, category: e.category }));
+      giaCercate.set(q, righe);
+      ricerca = { q, stato: 'ok', righe };
+    }
+    tenendoIlFuoco(disegna);
+  }, PAUSA);
+}
+
+const esatta = (italian: string) => piega(italian) === piega(filtri.q);
+const perEsattezza = (x: { italian: string }, y: { italian: string }) => Number(esatta(y.italian)) - Number(esatta(x.italian));
+
+/** Le parole ancora senza forme che rispondono ai filtri di categoria e di lettera (gli altri filtri parlano di forme: una parola senza forme non ne ha). */
+function nonTradotte(): NonTradotta[] {
+  const visibili = new Set(dati.parole.map(chiaveNT));
+  return ricerca.righe.filter((r) => !visibili.has(chiaveNT(r)) && comeFiltri(r)).sort(perEsattezza).slice(0, MAX_RIGHE);
+}
+const chiaveNT = (p: { italian: string; category: string }) => `${p.italian}\n${p.category}`;
+const comeFiltri = (p: { italian: string; category: string }) =>
+  (!filtri.categorie.length || filtri.categorie.includes(gruppo(p.category))) && (!filtri.lettera || piega(p.italian).startsWith(filtri.lettera.toLowerCase()));
+
+type Nascosta = { italian: string; category: string; perche: string };
+
+/** Le parole che ci sono ma che i filtri nascondono: tradotte in altre lingue, o senza forme ma di un'altra categoria. Con il motivo, come sta. */
+function nascoste(): Nascosta[] {
+  const q = piega(filtri.q);
+  if (!q) return [];
+  const lingua = filtri.lingue.map((l) => nomeLingua(l).toLowerCase()).join(' o ');
+  const luoghi = [...filtri.province.map((p) => `in provincia di ${p}`), ...filtri.paesi.map((p) => `a ${p}`)].join(' o ');
+  const categorie = filtri.categorie.join(' o ');
+  const motivo = (rivela: { lingue: boolean; luoghi: boolean; categorie: boolean }) => {
+    const parti = [rivela.lingue && lingua && `non in ${lingua}`, rivela.luoghi && luoghi && `non ${luoghi}`, rivela.categorie && categorie && `non come ${categorie}`].filter(Boolean);
+    return `c'è, ma ${parti.length ? parti.join(' e ') : 'non con questi filtri'}`;
+  };
+  const fuori: Nascosta[] = [];
+  for (const p of dati.parole) {
+    if (forme(p, filtri).length) continue;
+    if (!piega(p.italian).includes(q) && !p.forms.some((v) => piega(v.text).includes(q))) continue;
+    if (filtri.lettera && !piega(p.italian).startsWith(filtri.lettera.toLowerCase())) continue;
+    const senzaDi = (x: Partial<Filtri>) => forme(p, { ...filtri, ...x }).length > 0;
+    fuori.push({ italian: p.italian, category: p.category, perche: motivo({
+      lingue: senzaDi({ lingue: [] }), luoghi: senzaDi({ province: [], paesi: [] }), categorie: senzaDi({ categorie: [] }) }) });
+  }
+  // Una parola senza forme che la categoria scelta nasconde.
+  const viste = new Set(dati.parole.map(chiaveNT));
+  if (ricerca.stato === 'ok')
+    for (const r of ricerca.righe)
+      if (!viste.has(chiaveNT(r)) && !comeFiltri(r) && (!filtri.lettera || piega(r.italian).startsWith(filtri.lettera.toLowerCase())))
+        fuori.push({ ...r, perche: motivo({ lingue: false, luoghi: false, categorie: true }) });
+  return fuori.sort(perEsattezza).slice(0, MAX_RIGHE);
+}
+
+const invitoDaTe = (italian: string) => a('agg', '/parola/?p=' + encodeURIComponent(italian) + '&aggiungi=1', 'Come si dice da te?');
+
+/** Un gruppo di righe sotto i risultati: stesse righe dell'elenco, con titolo. */
+function gruppoDiRighe(titolo: string, righe: Node[]) {
+  return mk('div', 'arc-gruppo-box', mk('h3', 'arc-gruppo', titolo), mk('ul', 'arc', ...righe));
+}
+const rigaSenza = (r: { italian: string; category: string }, dice: Node) =>
+  mk('li', '', a('lem', '/parola/?p=' + encodeURIComponent(r.italian), r.italian), mk('span', 'cat', r.category), mk('span', 'forme', dice, invitoDaTe(r.italian)), mk('span', 'num', ''));
+
+function gruppiSenzaForme(): Node[] {
+  const out: Node[] = [];
+  const nasc = nascoste();
+  if (nasc.length) out.push(gruppoDiRighe('Ci sono, ma non con questi filtri', nasc.map((r) => rigaSenza(r, mk('span', 'nota-r', r.perche)))));
+  const non = nonTradotte();
+  if (non.length) out.push(gruppoDiRighe('Non ancora tradotte', non.map((r) => rigaSenza(r, mk('span', 'nota-r', 'nessuna forma')))));
+  return out;
+}
 
 function cambia(x: Partial<Filtri>) {
   clearTimeout(attesa);
@@ -253,18 +351,30 @@ function senza(): Node {
   const luoghi = [...filtri.province.map((p) => `in provincia di ${p}`), ...filtri.paesi.map((p) => `a ${p}`)].join(' o ');
   const pezzi = ['Nessuna forma', lingua && `in ${lingua}`, luoghi, filtri.categorie.length && `fra le parole di categoria ${filtri.categorie.join(' o ')}`,
     filtri.lettera && `con la ${filtri.lettera}`].filter(Boolean).join(' ');
-  const perche = filtri.q.trim() ? `${pezzi} somiglia a «${filtri.q.trim()}».` : `${pezzi} è ancora nell'archivio.`;
+  const q = filtri.q.trim();
+  const vecchio = q ? `${pezzi} somiglia a «${q}».` : `${pezzi} è ancora nell'archivio.`;
   const sugg: Suggerimento[] = [];
   for (const e of lista) {
     const n = conta({ ...filtri, ...e.senza });
     if (n) sugg.push({ testo: e.testo.replace(/^«(.*)»$/, '$1'), quanto: quanti(n, 'parola', 'parole'), fai: e.togli });
   }
-  const sez = senzaRisultati('Nessuna parola trovata', perche, sugg, azzera);
-  sez.append(mk('p', 'invito-p', 'Manca una parola? ', a('agg', '/parole/', '+ Aggiungila in Traduci le parole')));
+  const non = nonTradotte(), nasc = nascoste();
+  let titolo = 'Nessuna parola trovata', perche = vecchio;
+  if (q && nasc.length) {
+    titolo = 'Nessuna parola con questi filtri';
+    perche = non.length ? 'Qui sotto: ciò che c\'è ma non con questi filtri, e le parole non ancora tradotte.' : 'La parola c\'è, ma non con quello che hai scelto.';
+  } else if (q && non.length) {
+    titolo = non.length === 1 ? 'C\'è, ma nessuno l\'ha ancora tradotta' : 'Ci sono, ma nessuno le ha ancora tradotte';
+    perche = 'Sono nell\'elenco delle parole italiane, ancora senza una forma in sardo.';
+  } else if (q && ricerca.stato === 'cerco') perche = 'Cerco anche fra le parole non ancora tradotte…';
+  else if (q && ricerca.stato === 'ok') perche = `«${q}» non è ancora nell'elenco delle parole.`;
+  const sez = senzaRisultati(titolo, perche, sugg, azzera);
+  if (q && ricerca.stato === 'cerco') sez.querySelector('p')!.setAttribute('role', 'status');
   return sez;
 }
 
 function disegna() {
+  aggiornaRicerca();
   const lista = risultati();
   const chips = attivi();
   etichette($('attivi'), chips, azzera);
@@ -283,7 +393,7 @@ function disegna() {
   $('ris-t').replaceChildren(conto, ...(vuota ? [] : [ordina()]));
 
   const box = $('risultati');
-  if (vuota) return box.replaceChildren(senza());
+  if (vuota) return box.replaceChildren(senza(), ...gruppiSenzaForme());
   // Con una lingua o un luogo scelto la riga mostra solo quelle forme, con i paesi.
   const dove = filtri.lingue.length > 0 || filtri.province.length > 0 || filtri.paesi.length > 0;
   const quasiVuoto = lingue.length === 1 && !paesi.length;
@@ -293,6 +403,7 @@ function disegna() {
   const pezzi: Node[] = [th, ul];
   const resto = lista.length - mostrate;
   if (resto > 0) pezzi.push(segna(bottone('altri', `Mostra altre ${Math.min(PAGINA, resto)} · ${numero(mostrate)} di ${numero(lista.length)}`, () => { mostrate += PAGINA; tenendoIlFuoco(disegna); }), 'altre'));
+  pezzi.push(...gruppiSenzaForme());
   box.replaceChildren(...pezzi);
 }
 

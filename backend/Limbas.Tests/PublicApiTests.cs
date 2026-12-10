@@ -594,12 +594,13 @@ public class PublicApiTests : IDisposable
     public async Task Ricerca_conta_e_pagina_dallo_stesso_risultato()
     {
         for (var i = 0; i < 22; i++) Unit($"cerca{i:00}");
-        Form(Unit("zeta"), "cercata");                          // trovata per la forma, e prima: inizia con «cerca»
+        Form(Unit("zeta"), "cercata");                          // trovata per la forma: tradotta e inizia con «cerca», quindi prima delle non tradotte
         var json = (await Get("/v1/search?q=cerca")).Json;
         Assert.Equal(23, json.GetProperty("total").GetInt32());
         var results = Strings(json.GetProperty("results"), "italian");
         Assert.Equal(20, results.Length);
-        Assert.Equal("cerca00", results[0]);                      // tutti iniziano: in ordine alfabetico
+        Assert.Equal("zeta", results[0]);                         // tradotta prima delle altre
+        Assert.Equal("cerca00", results[1]);                      // poi in ordine alfabetico
         Assert.Contains("zeta", (await Get("/v1/search?q=ercat")).Raw);
     }
 
