@@ -149,7 +149,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     /* Sotto i 1200 px il nome lascia il posto al solo tondo: le voci restano su una riga. */
     .anteprima { display:inline-flex; align-items:center; gap:7px; font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace; font-size:10.5px; font-weight:600; letter-spacing:.16em; text-transform:uppercase; color:#7E3B1E; background:#F4E9D8; border:1px solid #E3CFAE; border-radius:999px; padding:5px 12px 5px 10px; white-space:nowrap; }
     .anteprima::before { content:''; width:7px; height:7px; border-radius:50%; background:#A9522C; box-shadow:0 0 0 3px rgba(169,82,44,.18); }
-    @media (max-width: 480px) { .anteprima { font-size:9.5px; padding:4px 9px 4px 8px; letter-spacing:.12em; } .testata-marchio { gap:10px !important; } }
+    @media (max-width: 480px) { .anteprima-sito { display:none; } .anteprima { font-size:9.5px; padding:4px 9px 4px 8px; letter-spacing:.12em; } .testata-marchio { gap:10px !important; } }
     @media (max-width: 1200px) { .utente-nome { display:none; } .nav-voci, nav[aria-label="Sezioni"] { gap:20px !important; } }
     @media (max-width: 1100px) { .testata-sotto { display:none; } .nav-voci, nav[aria-label="Sezioni"] { gap:14px !important; } .utente { padding-left:14px; } }
     /* Da curatore le voci sono otto: appena sopra il menu da telefono si stringe ancora. */
@@ -178,7 +178,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
           <div class="testata-sotto" style="font-size:9px; letter-spacing:0.1em; white-space:nowrap; text-transform:uppercase; color:#9A9184;">Archivio delle lingue di Sardegna</div>
         </div>
       </a>
-      <span class="anteprima" title="Limbas è in anteprima: i contenuti si stanno ancora completando">Anteprima</span>
+      <span class="anteprima" title="Limbas è in anteprima: i contenuti si stanno ancora completando"><span class="anteprima-sito">Sito in </span>anteprima</span>
       </div>
       <nav style="display:flex; gap:24px; font-size:13.5px; color:#6B655C; align-items:center;" aria-label="Sezioni">
         <span class="nav-voci" style="display:flex; gap:24px; align-items:center;">
