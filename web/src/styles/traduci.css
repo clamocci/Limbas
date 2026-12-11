@@ -411,3 +411,6 @@ kbd { font-family: var(--mono); font-size: 11px; min-width: 20px; display: inlin
 .p-frase .dove-guarda.solo { margin: 18px 0 0; font-size: 13.5px; font-weight: 400; }
 .p-frase .conta { font-family: var(--mono); font-size: 11.5px; color: var(--grigio-chiaro); text-align: right; margin: 6px 0 0; }
 .p-frase .conta.oltre { color: var(--terra); }
+
+/* «I miei contributi» di Cultura: Modifica e Ritira stanno affiancati, mai attaccati */
+.p-contrib .riga > .cella-azione { display: flex; flex-wrap: wrap; gap: 4px 24px; }

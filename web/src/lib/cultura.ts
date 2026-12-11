@@ -19,10 +19,13 @@ export type Panoramica = { featured: InEvidenza | null; riddles: Indovinelli[]; 
 export type Pezzo = {
   id: string; kind: string; title: string; language: Lingua; place: string | null; when: string | null; intro: string | null; note: string | null;
   verses: Riga[]; alternative: Riga[]; words: Riga[]; figures: (Riga | Figura)[]; riddles: Indovinello[]; source: Fonte;
-  /** Le poesie: l'autore (con «chi era» se c'è il permesso) e gli argomenti; `insertedBy` arriva con le persone (S2). */
+  /** Le poesie: l'autore (con «chi era» se c'è il permesso) e gli argomenti; `insertedBy` c'è per ciò che hanno inserito le persone. */
   author?: (AutoreRiga & { bornApprox?: boolean; bio?: string | null; bioBy?: string | null }) | null;
   topics?: TemaC[];
-  insertedBy?: { name: string; relation: string } | null;
+  insertedBy?: { name: string; relation: string | null } | null;
+  /** Dei contributi delle persone: da dove vengono e i diritti, già scritti dal server (null per i file). */
+  origin?: { kind: string; note: string | null } | null;
+  rights?: { licence: string; free: boolean | null; protectedUntil: number | null; text: string } | null;
 };
 
 export const TIPO_CULTURA: Record<string, string> = { filastrocca: 'Filastrocca', canto: 'Canto', 'ninna-nanna': 'Ninna nanna', poesia: 'Poesia', indovinelli: 'Indovinelli', curiosita: 'Curiosità' };

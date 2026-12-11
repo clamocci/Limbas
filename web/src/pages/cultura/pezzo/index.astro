@@ -30,6 +30,8 @@ import '../../../styles/cultura.css';
     import { chipLingua, cita, colore, conCitazioni, idValido, licenzaELink, occhiello, type Pezzo } from '../../../lib/cultura';
     import { elencoSchede, sonoSchede } from '../../../lib/cultura-figure';
     import { anni, indirizzoAutore } from '../../../lib/cultura-sezioni';
+    import { inseritoDa, origineTesto } from '../../../lib/cultura-contributi';
+    import { segnalazione } from '../../../lib/cultura-segnala';
 
     const id = new URLSearchParams(location.search).get('id');
 
@@ -89,10 +91,17 @@ import '../../../styles/cultura.css';
         p.words.forEach((w, i) => dd.push(i ? ' · ' : '', mk('b', '', w.text), ' ' + w.translation));
         righe.push(riga('Parole', ...dd));
       }
-      // «Inserita da» c'è solo quando la poesia l'ha portata una persona (S2): in S1 non arriva mai
-      if (p.insertedBy) righe.push(riga('Inserita da', `${p.insertedBy.name}, ${p.insertedBy.relation}`));
-      const origine = riga('Da dove viene', cita(p.source) + (p.note ? ' ' + p.note : ''), licenzaELink(p.source));
-      righe.push(origine);
+      // quello che ha inserito una persona (S2): chi, da dove viene, i diritti. Per gli elementi dei file c'è la fonte con la sua pagina.
+      if (p.insertedBy) righe.push(riga(p.kind === 'indovinelli' ? 'Inserito da' : 'Inserita da', inseritoDa(p.insertedBy.name, p.insertedBy.relation)));
+      if (p.origin) righe.push(riga('Da dove viene', origineTesto(p.origin.kind, p.origin.note)));
+      else righe.push(riga('Da dove viene', cita(p.source) + (p.note ? ' ' + p.note : ''), licenzaELink(p.source)));
+      if (p.rights) {
+        const dd = mk('small', '', `${p.rights.licence}${p.author ? ` · chi la copia deve citare ${p.author.name}` : ''} · `);
+        const dove = mk('span');
+        segnalazione(dove, p.id);
+        dd.append(dove);
+        righe.push(riga('I diritti', p.rights.text, dd));
+      }
       $('dati').replaceChildren(...righe);
     }
 

@@ -15,9 +15,15 @@ import '../../../styles/traduci.css';
       <div id="righe"></div>
       <p class="piccolo" style="margin:16px 0 0;">Quello che è approvato resta, fra le frasi di Macondo o nell'archivio. Puoi togliere il tuo nome, ma non il testo né la voce.</p>
     </div>
+    <p class="piccolo" id="mandata" role="status" style="margin-top:20px;max-width:640px;font-size:16px;" hidden><b>Grazie, è arrivata.</b> Resta «in revisione» finché un curatore non l'ha letta: solo dopo compare in Cultura.</p>
+    <section id="cultura" aria-labelledby="t-cultura" hidden>
+      <h2 class="titolo-sez" id="t-cultura" style="font-size:28px;margin:36px 0 4px;">Cultura</h2>
+      <div class="testa" aria-hidden="true"><div>Cosa</div><div>La tua proposta</div><div>Com'è andata</div><div></div></div>
+      <div id="righe-cultura"></div>
+    </section>
     <div class="m-vuoto" id="vuoto" hidden>
       <p><b>Non hai ancora proposto niente.</b></p>
-      <p>Puoi cominciare da <a href="/parole/">Traduci le parole</a>, da <a href="/frasi/">Frasi e proverbi</a> o da <a href="/traduci/">Traduci Macondo</a>.</p>
+      <p>Puoi cominciare da <a href="/parole/">Traduci le parole</a>, da <a href="/frasi/">Frasi e proverbi</a>, da <a href="/cultura/aggiungi/">Cultura</a> o da <a href="/traduci/">Traduci Macondo</a>.</p>
     </div>
     <p class="errore" id="errore" style="margin-top:16px;" hidden></p>
   </div>
@@ -25,6 +31,7 @@ import '../../../styles/traduci.css';
   <script>
     import { api, initChrome, renderRich } from '../../../lib/traduci';
     import { tastoVoce, durata } from '../../../lib/ascolta';
+    import { ROTTE, STATO_TESTO, TIPO_TESTO, indirizzoModifica, indirizzoModulo } from '../../../lib/cultura-contributi';
 
     type P = { id: string; unitId: string; project: string; place: string | null; unitText: string; context: string; language: string; text: string; status: string;
       correctedText: string | null; rejectionReason: string | null; createdAt: string; supports: number; nameHidden: boolean; added?: boolean; means?: string | null;
@@ -33,6 +40,9 @@ import '../../../styles/traduci.css';
     const FILTRI: [string, string][] = [['tutte', 'Tutte'], ['pending', 'In attesa'], ['approved', 'Approvate'], ['rejected', 'Non accettate'], ['withdrawn', 'Ritirate'], ['removed', 'Tolte']];
     let items: P[] = [];
     let filtro = 'tutte';
+    type C = { id: string; kind: string; title: string; language: { code: string; name: string }; place: string | null; status: string; reason: string | null;
+      submittedAt: string; author: { name: string; place: string; born: number } | null };
+    let cultura: C[] = [];
     let letto = false;      // finché non si sa cosa ha proposto, né l'elenco né «Non hai ancora proposto niente»
 
     const group = (s: string) => (s === 'approved_corrected' ? 'approved' : s === 'superseded' ? 'rejected' : s);
@@ -133,7 +143,7 @@ import '../../../styles/traduci.css';
       const box = $('righe');
       box.textContent = '';
       const list = items.filter((p) => filtro === 'tutte' || group(p.status) === filtro);
-      $('vuoto').hidden = items.length > 0 || !letto;
+      $('vuoto').hidden = items.length > 0 || cultura.length > 0 || !letto;
       $('elenco').hidden = items.length === 0;
       for (const p of list) {
         const row = mk('div', 'riga');
@@ -168,13 +178,62 @@ import '../../../styles/traduci.css';
       }
     }
 
+    const STATO_CLASSE: Record<string, string> = { pending: 'stato-attesa', approved: 'stato-approvata', rejected: 'stato-rifiutata', withdrawn: 'stato-ritirata', removed: 'stato-rifiutata' };
+
+    /** Le righe di Cultura: poesie, filastrocche, canti, ninne nanne e indovinelli mandati dalla persona. */
+    function renderCultura() {
+      $('cultura').hidden = cultura.length === 0;
+      const box = $('righe-cultura');
+      box.textContent = '';
+      for (const c of cultura) {
+        const row = mk('div', 'riga');
+        const it = mk('div', 'it', TIPO_TESTO[c.kind] ?? c.kind);
+        it.append(mk('small', undefined, [c.language.name, c.place].filter(Boolean).join(' · ')));
+        const mia = mk('div');
+        mia.append(mk('span', 'lbl-tel', 'La tua proposta'));
+        const t = mk('div', 'mia', c.title);
+        if (c.author) t.append(mk('small', undefined, ` · di ${c.author.name}, ${c.author.place}, nato nel ${c.author.born}`));
+        mia.append(t);
+        if ((c.status === 'rejected' || c.status === 'removed') && c.reason) mia.append(motivo(c.status === 'removed' ? 'Tolta perché: ' : 'Il curatore dice: ', c.reason));
+        const stato = mk('div', 'cella-stato');
+        stato.append(mk('span', 'stato ' + (STATO_CLASSE[c.status] ?? 'stato-ritirata'), STATO_TESTO[c.status] ?? c.status), mk('span', 'quando', date(c.submittedAt)));
+        const azione = mk('div', 'cella-azione');
+        if (c.status === 'pending') {
+          const modifica = mk('a', 'azione', 'Modifica');
+          modifica.setAttribute('href', indirizzoModifica(c.kind, c.id));
+          const ritira = mk('button', 'azione', 'Ritira la proposta');
+          ritira.type = 'button';
+          ritira.addEventListener('click', async () => {
+            const r = await api(ROTTE.contributo(c.id), { method: 'DELETE' });
+            if (r.ok) { c.status = 'withdrawn'; renderCultura(); } else fail('Non sono riuscito a ritirarla: forse è già stata decisa.');
+          });
+          azione.append(modifica, ritira);
+        } else if (c.status === 'approved') {
+          const vedi = mk('a', 'azione', 'Vedi');
+          vedi.setAttribute('href', `/cultura/pezzo/?id=${encodeURIComponent(c.id)}`);
+          azione.append(vedi);
+        } else if (c.status === 'rejected') {
+          const riprova = mk('a', 'azione', 'Riprova');
+          riprova.setAttribute('href', indirizzoModulo(c.kind));
+          azione.append(riprova);
+        }
+        row.append(it, mia, stato, azione);
+        box.append(row);
+      }
+    }
+
     (async () => {
+      if (new URLSearchParams(location.search).get('mandata') === 'cultura') $('mandata').hidden = false;
       const me = await initChrome();
       if (!me || !me.profileComplete) { location.href = '/entra/?next=' + encodeURIComponent('/traduci/contributi/'); return; }
       const r = await api<P[]>('/v1/me/proposals');
-      if (r.ok) { items = r.data; letto = true; } else fail('Non riesco a leggere i tuoi contributi. Riprova fra poco.');
+      const rc = await api<{ items: C[] }>(ROTTE.mie);
+      if (rc.ok) cultura = rc.data?.items ?? [];
+      if (r.ok && rc.ok) { items = r.data; letto = true; } else if (r.ok) { items = r.data; letto = true; fail('Non riesco a leggere i tuoi contributi di Cultura. Riprova fra poco.'); }
+      else fail('Non riesco a leggere i tuoi contributi. Riprova fra poco.');
       renderFiltri();
       renderRighe();
+      renderCultura();
     })();
   </script>
 </Base>
