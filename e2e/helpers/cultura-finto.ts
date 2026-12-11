@@ -13,7 +13,7 @@ const LINGUE: Record<string, Lingua> = {
 const TEMI: Record<string, string> = { natura: 'Natura', 'casa-famiglia': 'Casa e famiglia', 'lavoro-campagna': 'Lavoro e campagna', nostalgia: 'Nostalgia', amore: 'Amore', 'fede-feste': 'Fede e feste' };
 const PAG = (n: number) => `https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/${n}`;
 
-type AutoreDati = { id: string; name: string; place: string; born: number; died?: number; bornApprox?: boolean; bio?: string; bioBy?: string };
+export type AutoreDati = { id: string; name: string; place: string; born: number; died?: number; bornApprox?: boolean; bio?: string; bioBy?: string };
 const guid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const AUTORI: AutoreDati[] = [
   { id: guid(1), name: '[ESEMPIO] Giuanne Esempiu', place: 'Bitti', born: 1921, died: 1998, bio: "[ESEMPIO] Faceva il pastore e d'inverno scriveva sul quaderno dei conti.", bioBy: 'Anna, sua nipote' },
@@ -22,8 +22,10 @@ export const AUTORI: AutoreDati[] = [
   { id: guid(4), name: '[ESEMPIO] Efisio Fintu', place: 'Sanluri', born: 1938 },
   { id: guid(5), name: '[ESEMPIO] Petru Esempiu', place: 'Tempio Pausania', born: 1899, died: 1971 },
 ];
-type Poesia = { id: string; title: string; lingua: string; autore: number; temi: string[]; versi: [string, string][]; fonte: string };
-const POESIE: Poesia[] = [
+/** Una poesia inserita da una persona (S2): chi, da dove viene e il testo dei diritti, come li dà il server. */
+type Contributo = { name: string; relation: string | null; origin: { kind: string; note: string | null }; rights: { licence: string; free: boolean | null; protectedUntil: number | null; text: string } };
+export type Poesia = { id: string; title: string; lingua: string; autore: number; temi: string[]; versi: [string, string][]; fonte: string; contributo?: Contributo };
+export const POESIE: Poesia[] = [
   { id: 'esempio-sa-domo', title: '[ESEMPIO] Sa domo in sa costa', lingua: 'nuorese', autore: 1, temi: ['casa-famiglia', 'nostalgia'], fonte: 'Quaderno di famiglia',
     versi: [["In sa costa b'at una domo,", "Sulla costa c'è una casa,"], ['cun sa janna a su sole;', 'con la porta al sole;'], ['Sas pedras mi connoschen,', 'Le pietre mi conoscono,']] },
   { id: 'esempio-sa-nie', title: '[ESEMPIO] Sa nie', lingua: 'nuorese', autore: 1, temi: ['natura'], fonte: 'Quaderno di famiglia', versi: [['Sa nie falat in silenziu,', 'La neve scende in silenzio,']] },
@@ -46,9 +48,10 @@ const FONTE = { author: 'Grazia Deledda', work: 'Tradizioni popolari di Nuoro in
 const nuorese = LINGUE.nuorese;
 
 const autoreRiga = (a: AutoreDati) => ({ id: a.id, name: a.name, place: a.place, born: a.born, died: a.died, bornApprox: !!a.bornApprox });
-const riassuntoPoesia = (p: Poesia) => ({
+export const riassuntoPoesia = (p: Poesia) => ({
   id: p.id, kind: 'poesia', title: p.title, language: LINGUE[p.lingua], place: AUTORI[p.autore - 1].place, topics: p.temi.map((k) => ({ key: k, label: TEMI[k] })),
   firstVerse: { text: p.versi[0][0], translation: p.versi[0][1] }, author: autoreRiga(AUTORI[p.autore - 1]), source: { label: p.fonte },
+  insertedBy: p.contributo ? { name: p.contributo.name, relation: p.contributo.relation } : null,
 });
 const riassuntoFil = (f: Fil) => ({
   id: f.id, kind: f.kind, title: f.title, language: nuorese, place: 'Nuoro', topics: [], firstVerse: { text: f.versi[0][0], translation: f.versi[0][1] },
@@ -162,7 +165,10 @@ export async function installaCulturaFinta(page: Page, opz: OpzioniFinte = {}): 
         id: poesia.id, kind: 'poesia', title: poesia.title, language: LINGUE[poesia.lingua], place: a.place, when: null, intro: null, note: null,
         topics: poesia.temi.map((k) => ({ key: k, label: TEMI[k] })), author: { ...autoreRiga(a), bio: a.bio, bioBy: a.bioBy },
         verses: poesia.versi.map(([text, translation]) => ({ text, translation })), alternative: [], words: [], figures: [], riddles: [],
-        source: { ...FONTE, author: a.name, work: poesia.fonte, year: 2000, page: '', pageImage: 'https://esempio.invalid/', license: 'CC BY-SA 4.0' },
+        insertedBy: poesia.contributo ? { name: poesia.contributo.name, relation: poesia.contributo.relation } : null,
+        origin: poesia.contributo?.origin ?? null, rights: poesia.contributo?.rights ?? null,
+        source: poesia.contributo ? { ...FONTE, author: 'Contributo', work: '', year: 2026, page: '', pageImage: '', license: 'CC BY-SA 4.0' }
+          : { ...FONTE, author: a.name, work: poesia.fonte, year: 2000, page: '', pageImage: 'https://esempio.invalid/', license: 'CC BY-SA 4.0' },
       });
     }
     const fil = FILASTROCCHE.find((x) => x.id === id);

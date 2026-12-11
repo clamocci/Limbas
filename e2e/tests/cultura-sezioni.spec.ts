@@ -103,7 +103,7 @@ test('poesie: «Mostra altri 20» aggiunge le righe, senza sostituirle', async (
   await expect(page.locator('#r-lingua')).toBeHidden();
 });
 
-test('poesie: il nome dell\'autore è un collegamento vero, e nessun invito porta a pagine che non ci sono', async ({ page }) => {
+test('poesie: il nome dell\'autore è un collegamento vero, e l\'invito porta al modulo vero', async ({ page }) => {
   await installaCulturaFinta(page);
   await page.goto('/cultura/poesie/');
   const prima = page.locator('#elenco .cu-el > li').first();
@@ -111,8 +111,7 @@ test('poesie: il nome dell\'autore è un collegamento vero, e nessun invito port
   await expect(autore).toHaveAttribute('href', `/cultura/autore/?id=${AUTORI[0].id}`);
   // mai un collegamento dentro un altro collegamento
   await expect(page.locator('#elenco a a')).toHaveCount(0);
-  await expect(page.locator('main a[href*="aggiungi"]')).toHaveCount(0);
-  await expect(page.locator('#invito a')).toBeHidden();
+  await expect(page.locator('#invito-a')).toHaveAttribute('href', '/cultura/aggiungi/poesia/');
   await expect(page.locator('#invito-t')).not.toBeEmpty();
   await expect(page.getByText(/Inserita da/)).toHaveCount(0);
   await prima.locator('a').first().click();
@@ -209,14 +208,14 @@ test('filastrocche: il filtro piccolo cambia l\'elenco e l\'indirizzo', async ({
   await expect(page.locator('#elenco .cu-el > li')).toHaveCount(1);
 });
 
-test('ingresso: in evidenza e un assaggio per sezione, senza inviti che portano a pagine che non ci sono', async ({ page }) => {
+test('ingresso: in evidenza e un assaggio per sezione, con l\'invito che porta a «Aggiungi»', async ({ page }) => {
   await installaCulturaFinta(page);
   await page.goto('/cultura/');
   await expect(page.locator('a.cu-apre h2')).toHaveText('Su candelarju');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Su candelarju', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità']);
   await expect(page.locator('#fil .cu-el > li')).toHaveCount(2);
   await expect(page.locator('#poe .cu-el > li')).toHaveCount(2);
-  await expect(page.locator('main a[href*="aggiungi"]')).toHaveCount(0);
+  await expect(page.locator('#invito-a')).toHaveAttribute('href', '/cultura/aggiungi/');
   await page.getByRole('link', { name: 'Tutte le poesie →' }).click();
   await expect(page).toHaveURL(/\/cultura\/poesie\/$/);
 });
@@ -230,7 +229,7 @@ test('pagina vuota: una frase, senza filtri né conteggi né menu', async ({ pag
     await expect(page.locator('select:visible')).toHaveCount(0);
     await expect(page.locator('#conta')).toBeHidden();
     await expect(page.locator('#invito-t')).not.toBeEmpty();
-    await expect(page.locator('#invito a')).toBeHidden();
+    await expect(page.locator('#invito-a')).toHaveAttribute('href', /\/cultura\/aggiungi\//);
   }
   await page.goto('/cultura/filastrocche/');
   await expect(page.locator('#stato')).toHaveText('Qui non c\'è ancora niente.');
