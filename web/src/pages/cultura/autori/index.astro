@@ -1,0 +1,24 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Gli autori delle poesie: ricerca per nome e menu Lingua e Paese. Mockup: docs/Da fare/2026-12-10-cultura/mockup-sezioni/09-autori.html.
+// Dati: GET /api/v1/culture/authors. Solo autori con almeno una poesia visibile (lo decide il server).
+import Base from '../../../layouts/Base.astro';
+import CulturaTesta from '../../../components/CulturaTesta.astro';
+import CulturaElenco from '../../../components/CulturaElenco.astro';
+import '../../../styles/frasi.css';
+import '../../../styles/cultura.css';
+---
+<Base title="Autori" active="cultura">
+  <div class="wrap frasi">
+    <CulturaTesta corrente="poesie" sotto="Chi ha scritto le poesie. Ogni autore ha la sua pagina, con tutte le sue poesie." />
+    <CulturaElenco vista="autori" segnaposto="Cerca un autore" />
+  </div>
+  <script>
+    import { avviaElenco, riempiConteggi } from '../../../lib/cultura-elenchi';
+    avviaElenco({
+      percorso: '/cultura/autori/', fonte: { tipo: 'authors' }, nome: ['autore', 'autori'], ordine: 'in ordine alfabetico',
+      vuoto: 'Qui non ci sono ancora autori.', invito: 'autori',
+    });
+    void riempiConteggi();
+  </script>
+</Base>

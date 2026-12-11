@@ -1,0 +1,71 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// La pagina di un autore: /cultura/autore/?id=… con tutte le sue poesie. Chi ha lo stesso nome ma un altro paese o un altro anno di nascita
+// è un altro autore: «Non è lui?» porta all'omonimo. Mockup: docs/Da fare/2026-12-10-cultura/mockup-sezioni/08-autore.html.
+// Dati: GET /api/v1/culture/authors/{id}. Un autore vivo ha solo nome, paese e anno di nascita (lo decide il server).
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/frasi.css';
+import '../../../styles/cultura.css';
+---
+<Base title="Autore" active="cultura">
+  <div class="wrap frasi">
+    <a class="torna" href="/cultura/autori/">← Autori</a>
+    <p class="stato" id="stato" role="status">Carico…</p>
+    <div id="pagina" hidden>
+      <div class="tipo-t">Autore</div>
+      <h1 class="cu-tit" id="titolo"></h1>
+      <div class="meta" id="meta"></div>
+      <section class="cu-autore" id="bio" hidden><div class="et">Chi era</div><div><p class="chi-era" id="bio-t"></p><small id="bio-da"></small></div></section>
+      <p class="omonimo" id="omonimi" hidden></p>
+      <h2 class="cu-h" id="conta" role="status"></h2>
+      <ul class="cu-el" id="poesie"></ul>
+    </div>
+  </div>
+  <script>
+    import { api } from '../../../lib/traduci';
+    import { $, mk } from '../../../lib/staff';
+    import { chipLingua, colore } from '../../../lib/cultura';
+    import { ERRORE_CARICAMENTO, rigaPezzo } from '../../../lib/cultura-elenchi';
+    import { anni, conto, idAutoreValido, indirizzoAutore, type AutorePagina } from '../../../lib/cultura-sezioni';
+
+    const id = new URLSearchParams(location.search).get('id');
+
+    function disegna(a: AutorePagina) {
+      document.title = `${a.name} · Limbas`;
+      $('pagina').style.setProperty('--c', colore(a.languages[0]?.code ?? ''));
+      $('titolo').textContent = a.name;
+      $('meta').replaceChildren(...a.languages.map(chipLingua), mk('span', '', a.place), mk('span', '', anni(a.born, a.died, a.bornApprox)));
+      // «chi era» solo se c'è (e per un autore vivo il server non lo manda senza il suo permesso)
+      if (a.bio) {
+        $('bio-t').textContent = a.bio;
+        $('bio-da').textContent = a.bioBy ? `Lo racconta ${a.bioBy}` : '';
+        $('bio').hidden = false;
+      }
+      if (a.homonyms.length) {
+        const link = (h: AutorePagina['homonyms'][number]) => {
+          const l = mk('a', '', `${h.name} · ${h.place} · ${anni(h.born, h.died)}`);
+          l.href = indirizzoAutore(h.id);
+          return l;
+        };
+        const parti: (Node | string)[] = [a.homonyms.length === 1 ? 'Non è lui? C\'è un altro autore con questo nome: ' : 'Non è lui? Ci sono altri autori con questo nome: '];
+        a.homonyms.forEach((h, i) => parti.push(i ? '; ' : '', link(h)));
+        parti.push('.');
+        $('omonimi').replaceChildren(...parti);
+        $('omonimi').hidden = false;
+      }
+      $('conta').textContent = conto(a.poems.length, 'poesia', 'poesie');
+      // l'autore è già nella pagina: le righe non lo ripetono
+      $('poesie').replaceChildren(...a.poems.map((p) => rigaPezzo(p, { verso: true, autore: false })));
+    }
+
+    async function carica() {
+      const r = idAutoreValido(id) ? await api<AutorePagina>('/v1/culture/authors/' + id) : null;
+      if (!r || r.status === 404) { $('stato').textContent = 'Questa pagina non c\'è, o non è pubblicata.'; return; }
+      if (!r.ok || !r.data) { $('stato').textContent = ERRORE_CARICAMENTO; return; }
+      disegna(r.data);
+      $('stato').hidden = true;
+      $('pagina').hidden = false;
+    }
+    void carica();
+  </script>
+</Base>

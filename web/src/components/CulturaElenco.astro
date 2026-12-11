@@ -1,0 +1,27 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Il corpo di un elenco con ricerca e filtri (poesie e autori): linguetta «Poesie | Autori», ricerca, menu dalle faccette, conteggio, elenco, «Mostra altri 20».
+// Lo anima avviaElenco (lib/cultura-elenchi.ts). I menu nascono nascosti: li mostra lo script solo se hanno più di un valore.
+interface Props { vista: 'poesie' | 'autori'; segnaposto: string; argomento?: boolean }
+const { vista, segnaposto, argomento = false } = Astro.props;
+---
+<div class="sit" aria-label="Poesie o autori" role="group">
+  <a href="/cultura/poesie/" aria-current={vista === 'poesie' ? 'true' : undefined}>Poesie</a>
+  <a href="/cultura/autori/" aria-current={vista === 'autori' ? 'true' : undefined}>Autori</a>
+</div>
+<div id="cu-corpo" hidden>
+  <form class="cerca-f" role="search" id="cerca" style="margin-top:14px">
+    <input type="search" id="q" placeholder={segnaposto} aria-label="Cerca" maxlength="60" autocomplete="off" />
+    <button type="submit" aria-label="Cerca"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+  </form>
+  <div class="filtri">
+    <label id="r-lingua" for="f-lingua" hidden><span class="et-f">Lingua</span> <span class="scelta-f"><select id="f-lingua"></select></span></label>
+    <label id="r-paese" for="f-paese" hidden><span class="et-f">Paese</span> <span class="scelta-f"><select id="f-paese"></select></span></label>
+    {argomento && <label id="r-argomento" for="f-argomento" hidden><span class="et-f">Argomento</span> <span class="scelta-f"><select id="f-argomento"></select></span></label>}
+    <span class="conta" id="conta" role="status"></span>
+  </div>
+</div>
+<p class="stato" id="stato" role="status">Carico…</p>
+<div id="elenco"></div>
+<button type="button" class="altre" id="altre" hidden>Mostra altri 20</button>
+<div class="invito" id="invito" hidden><p id="invito-t"></p><a class="agg" id="invito-a" hidden></a></div>

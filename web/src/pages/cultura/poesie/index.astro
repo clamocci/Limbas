@@ -1,0 +1,24 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Le poesie: ricerca nel testo e menu Lingua, Paese e Argomento che vengono dalle faccette del server; i filtri stanno nell'indirizzo.
+// Mockup: docs/Da fare/2026-12-10-cultura/mockup-sezioni/04-poesie.html. Dati: GET /api/v1/culture/items?section=poesie.
+import Base from '../../../layouts/Base.astro';
+import CulturaTesta from '../../../components/CulturaTesta.astro';
+import CulturaElenco from '../../../components/CulturaElenco.astro';
+import '../../../styles/frasi.css';
+import '../../../styles/cultura.css';
+---
+<Base title="Poesie" active="cultura">
+  <div class="wrap frasi">
+    <CulturaTesta corrente="poesie" sotto="Poesie in lingua sarda, di poeti di paese, di famiglia e di chi scrive oggi. Ognuna con il nome di chi l'ha scritta." />
+    <CulturaElenco vista="poesie" segnaposto="Cerca versi, titoli, autori" argomento />
+  </div>
+  <script>
+    import { avviaElenco, riempiConteggi } from '../../../lib/cultura-elenchi';
+    avviaElenco({
+      percorso: '/cultura/poesie/', fonte: { tipo: 'items', sezione: 'poesie' }, nome: ['poesia', 'poesie'], ordine: 'le ultime inserite prima',
+      vuoto: 'Qui non ci sono ancora poesie.', invito: 'poesie', argomento: true,
+    });
+    void riempiConteggi();
+  </script>
+</Base>
