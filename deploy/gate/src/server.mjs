@@ -89,23 +89,24 @@ export function creaGate({
     const nome = (m.get('utente') ?? '').trim().toLowerCase().slice(0, 64);
     const pw = (m.get('password') ?? '').slice(0, 256);
 
-    const attesa = limite.attesaMs(ip);
-    if (attesa > 0) {
+    // Il tentativo si conta ORA, prima di calcolare scrypt e senza attese in mezzo: le richieste in parallelo non superano il limite.
+    const tentativo = limite.inizia(ip, nome);
+    if (tentativo.attesaMs > 0) {
+      const attesa = tentativo.attesaMs;
       registra('accesso_fermato', { ip });
       const minuti = Math.max(1, Math.ceil(attesa / 60000));
       return html(res, 429, paginaEntra({ prossimo, errore: `Troppi tentativi. Riprova fra ${minuti} ${minuti === 1 ? 'minuto' : 'minuti'}.`, utente: nome }), { 'Retry-After': String(Math.ceil(attesa / 1000)) });
     }
     let voce = nome && utenti.ottieni(nome);
     if (!voce && nome) { utenti.ricarica(); voce = utenti.ottieni(nome); }   // un utente appena aggiunto si vede subito
-    // Utente inesistente e password sbagliata fanno lo stesso lavoro e danno la stessa risposta.
+    // Utente inesistente e password sbagliata fanno lo stesso lavoro, contano allo stesso modo e danno la stessa risposta.
     const ok = await inSerie(() => password.verifica(pw, voce || undefined));
-    if (ok === null) { registra('accesso_occupato', { ip }); return html(res, 503, paginaErrore('Un attimo', 'Ci sono troppe persone che provano a entrare. Riprova fra poco.'), { 'Retry-After': '5' }); }
+    if (ok === null) { tentativo.riuscito(); registra('accesso_occupato', { ip }); return html(res, 503, paginaErrore('Un attimo', 'Ci sono troppe persone che provano a entrare. Riprova fra poco.'), { 'Retry-After': '5' }); }
     if (!ok || !voce) {
-      limite.errore(ip);
       registra('accesso_rifiutato', { ip, utente_noto: Boolean(voce) });
       return html(res, 401, paginaEntra({ prossimo, errore: 'Nome utente o password non corretti.', utente: nome }));
     }
-    limite.riuscito(ip);
+    tentativo.riuscito();   // restituisce solo il posto di questo tentativo: non azzera i conteggi
     registra('accesso_riuscito', { ip, utente: nome });
     const cookie = sessione.crea(segreto, nome, voce.versione, adessoS());
     const set = [sessione.intestazioneSet(cookie, { sicuro: cookieSicuro }), sessione.cookieLettura({ attivo: ruoloDi(voce) === 'lettura', sicuro: cookieSicuro })];

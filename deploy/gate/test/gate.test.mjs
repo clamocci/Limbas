@@ -54,20 +54,7 @@ test('cookie: intestazione con HttpOnly, Secure, SameSite=Lax e 30 giorni', () =
   assert.ok(!ses.intestazioneSet('v', { sicuro: false }).includes('Secure'));
 });
 
-// ---------- limite ----------
-test('limite: 5 errori in 10 minuti fermano, poi la finestra scorre', () => {
-  let t = 0;
-  const l = creaLimite({ adesso: () => t });
-  for (let i = 0; i < 4; i++) { l.errore('1.1.1.1'); t += 1000; }
-  assert.equal(l.attesaMs('1.1.1.1'), 0, 'quattro errori: si può ancora provare');
-  l.errore('1.1.1.1');
-  assert.ok(l.attesaMs('1.1.1.1') > 0, 'cinque errori: pausa');
-  assert.equal(l.attesaMs('2.2.2.2'), 0, 'un altro IP non c\'entra');
-  t += 10 * 60 * 1000 + 1;
-  assert.equal(l.attesaMs('1.1.1.1'), 0, 'passati dieci minuti si riprova');
-  l.errore('3.3.3.3'); l.riuscito('3.3.3.3');
-  assert.equal(l.attesaMs('3.3.3.3'), 0);
-});
+// Il limite dei tentativi ha i suoi test in limite.test.mjs.
 
 // ---------- ?next= ----------
 test('next: solo percorsi interni', () => {
