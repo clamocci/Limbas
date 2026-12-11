@@ -37,6 +37,10 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<ProposalForm> ProposalForms => Set<ProposalForm>();
     public DbSet<CultureItem> CultureItems => Set<CultureItem>();
     public DbSet<CultureLine> CultureLines => Set<CultureLine>();
+    public DbSet<CultureAuthor> CultureAuthors => Set<CultureAuthor>();
+    public DbSet<CultureItemTopic> CultureItemTopics => Set<CultureItemTopic>();
+    public DbSet<CultureFigure> CultureFigures => Set<CultureFigure>();
+    public DbSet<CultureFigureWord> CultureFigureWords => Set<CultureFigureWord>();
     public DbSet<CourseChoice> CourseChoices => Set<CourseChoice>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -356,7 +360,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
         {
             e.ToTable("culture_items", t =>
             {
-                t.HasCheckConstraint("ck_culture_items_kind", "\"Kind\" IN ('filastrocca','canto','ninna-nanna','indovinelli','curiosita')");
+                t.HasCheckConstraint("ck_culture_items_kind", "\"Kind\" IN ('filastrocca','canto','ninna-nanna','indovinelli','curiosita','poesia')");
+                t.HasCheckConstraint("ck_culture_items_author", "(\"Kind\" = 'poesia') = (\"AuthorId\" IS NOT NULL)");
                 t.HasCheckConstraint("ck_culture_items_license", "\"License\" IN ('pubblico dominio','CC BY-SA 4.0','permesso scritto')");
                 t.HasCheckConstraint("ck_culture_items_period", "(\"PeriodFrom\" IS NULL) = (\"PeriodTo\" IS NULL)");
             });
@@ -380,7 +385,67 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.SourceCopyUrl).HasMaxLength(500);
             e.Property(x => x.License).HasMaxLength(30);
             e.Property(x => x.SourceFile).HasMaxLength(200);
+            e.Property(x => x.SearchText).HasDefaultValue("");
             e.HasIndex(x => new { x.Active, x.Kind });
+            e.HasIndex(x => x.AuthorId);
+            e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CultureAuthor>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CultureAuthor>(e =>
+        {
+            e.ToTable("culture_authors", t =>
+            {
+                t.HasCheckConstraint("ck_culture_authors_died", "\"DiedYear\" IS NULL OR \"DiedYear\" >= \"BornYear\"");
+                t.HasCheckConstraint("ck_culture_authors_key", "\"NameKey\" <> '' AND \"PlaceKey\" <> ''");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.Place).HasMaxLength(120);
+            e.Property(x => x.Bio).HasMaxLength(400);
+            e.Property(x => x.BioBy).HasMaxLength(120);
+            e.Property(x => x.NameKey).HasMaxLength(240);
+            e.Property(x => x.PlaceKey).HasMaxLength(240);
+            // Nome, paese e anno di nascita insieme: se uno cambia è un altro autore.
+            e.HasIndex(x => new { x.NameKey, x.PlaceKey, x.BornYear }).IsUnique();
+        });
+
+        b.Entity<CultureItemTopic>(e =>
+        {
+            e.ToTable("culture_item_topics", t => t.HasCheckConstraint("ck_culture_item_topics_topic",
+                "\"Topic\" IN ('natura','casa-famiglia','lavoro-campagna','nostalgia','amore','fede-feste')"));
+            e.HasKey(x => new { x.ItemId, x.Topic });
+            e.Property(x => x.ItemId).HasMaxLength(80);
+            e.Property(x => x.Topic).HasMaxLength(20);
+            e.HasIndex(x => x.Topic);
+            e.HasOne<CultureItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<CultureFigure>(e =>
+        {
+            e.ToTable("culture_figures", t => t.HasCheckConstraint("ck_culture_figures_quote",
+                "(\"QuoteText\" IS NULL) = (\"QuotePage\" IS NULL) AND (\"QuoteText\" IS NULL) = (\"QuoteImageUrl\" IS NULL)"));
+            e.HasKey(x => new { x.ItemId, x.Position });
+            e.Property(x => x.ItemId).HasMaxLength(80);
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.Summary).HasMaxLength(500);
+            e.Property(x => x.Looks).HasMaxLength(1000);
+            e.Property(x => x.Threatens).HasMaxLength(500);
+            e.Property(x => x.WhenWhere).HasMaxLength(300);
+            e.Property(x => x.QuoteText).HasMaxLength(1500);
+            e.Property(x => x.QuotePage).HasMaxLength(40);
+            e.Property(x => x.QuoteImageUrl).HasMaxLength(500);
+            e.HasOne<CultureItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<CultureFigureWord>(e =>
+        {
+            e.ToTable("culture_figure_words");
+            e.HasKey(x => new { x.ItemId, x.FigurePosition, x.Position });
+            e.Property(x => x.ItemId).HasMaxLength(80);
+            e.Property(x => x.Word).HasMaxLength(60);
+            e.Property(x => x.LanguageCode).HasMaxLength(LanguageCodeLength);
+            e.HasOne<CultureFigure>().WithMany().HasForeignKey(x => new { x.ItemId, x.FigurePosition }).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode).OnDelete(DeleteBehavior.Restrict);
         });
 

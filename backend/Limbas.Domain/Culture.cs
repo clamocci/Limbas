@@ -12,8 +12,13 @@ public static class CultureKinds
     public const string Lullaby = "ninna-nanna";
     public const string Riddles = "indovinelli";
     public const string Curiosity = "curiosita";
+    public const string Poem = "poesia";
 
-    public static readonly string[] All = [Rhyme, Song, Lullaby, Riddles, Curiosity];
+    public static readonly string[] All = [Rhyme, Song, Lullaby, Riddles, Curiosity, Poem];
+    /// <summary>I tipi che si leggono come filastrocche (sezione «filastrocche», con il filtro piccolo).</summary>
+    public static readonly string[] RhymeGroup = [Rhyme, Song, Lullaby];
+    /// <summary>I tipi che hanno un testo a versi e quindi possono avere argomenti.</summary>
+    public static readonly string[] WithTopics = [Rhyme, Song, Lullaby, Poem];
     /// <summary>I tipi fra cui il server sceglie «in evidenza».</summary>
     public static readonly string[] Featurable = [Rhyme, Song, Lullaby];
 
@@ -22,6 +27,47 @@ public static class CultureKinds
     public const string CcBySa = "CC BY-SA 4.0";
     public const string WrittenPermission = "permesso scritto";
     public static readonly string[] Licences = [PublicDomain, CcBySa, WrittenPermission];
+}
+
+/// <summary>Le quattro sezioni del sito: ognuna raggruppa uno o più tipi.</summary>
+public static class CultureSections
+{
+    public const string Rhymes = "filastrocche";
+    public const string Riddles = "indovinelli";
+    public const string Poems = "poesie";
+    public const string Curiosities = "curiosita";
+
+    public static readonly string[] All = [Rhymes, Riddles, Poems, Curiosities];
+
+    /// <summary>I tipi di una sezione; null se la sezione non esiste.</summary>
+    public static string[]? KindsOf(string? section) => section switch
+    {
+        Rhymes => CultureKinds.RhymeGroup,
+        Riddles => [CultureKinds.Riddles],
+        Poems => [CultureKinds.Poem],
+        Curiosities => [CultureKinds.Curiosity],
+        _ => null,
+    };
+}
+
+/// <summary>Gli argomenti di una poesia, di una filastrocca, di un canto o di una ninna nanna: elenco chiuso, al massimo <see cref="MaxPerItem"/> per elemento.</summary>
+public static class CultureTopics
+{
+    public const int MaxPerItem = 3;
+
+    public static readonly IReadOnlyList<(string Key, string Label)> All =
+    [
+        ("natura", "Natura"),
+        ("casa-famiglia", "Casa e famiglia"),
+        ("lavoro-campagna", "Lavoro e campagna"),
+        ("nostalgia", "Nostalgia"),
+        ("amore", "Amore"),
+        ("fede-feste", "Fede e feste"),
+    ];
+
+    public static bool Exists(string? key) => All.Any(t => t.Key == key);
+    public static string Label(string key) => All.First(t => t.Key == key).Label;
+    public static int Order(string key) { for (var i = 0; i < All.Count; i++) if (All[i].Key == key) return i; return int.MaxValue; }
 }
 
 /// <summary>Il ruolo di una riga di un elemento. Le righe sono sempre in coppia: testo e traduzione (o, per gli indovinelli, domanda e risposta).</summary>
@@ -57,6 +103,13 @@ public class CultureItem
     public string? Intro { get; set; }
     public string? Preview { get; set; }
     public string? Note { get; set; }
+    /// <summary>Obbligatorio per le poesie, vuoto per gli altri tipi (CHECK nel database).</summary>
+    public Guid? AuthorId { get; set; }
+    /// <summary>
+    /// Il testo da cercare, già senza maiuscole né accenti (<see cref="CultureKeys.Search"/>): titolo, versi e traduzioni.
+    /// Lo scrive solo chi inserisce l'elemento; la ricerca lo cerca con una semplice sottostringa, mai con un'espressione dell'utente.
+    /// </summary>
+    public string SearchText { get; set; } = "";
 
     // Fonte: sempre presente.
     public string SourceAuthor { get; set; } = "";
@@ -86,4 +139,65 @@ public class CultureLine
     public string Translation { get; set; } = "";
     public string? Answer { get; set; }
     public string? AnswerTranslation { get; set; }
+}
+
+/// <summary>
+/// Chi ha scritto una poesia. L'autore è identificato da nome, paese e anno di nascita insieme (senza maiuscole né accenti: <see cref="CultureKeys"/>);
+/// se uno dei tre cambia è un altro autore. Mai cancellato; esce solo se ha almeno una poesia visibile.
+/// </summary>
+public class CultureAuthor
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Place { get; set; } = "";
+    public int BornYear { get; set; }
+    public bool BornApprox { get; set; }
+    public int? DiedYear { get; set; }
+    public string? Bio { get; set; }
+    /// <summary>Chi lo racconta («Anna, sua nipote»).</summary>
+    public string? BioBy { get; set; }
+    /// <summary>Il permesso di mostrare «chi era»: vero per gli autori dei file, scelto da chi inserisce quando verrà S2.</summary>
+    public bool ShowBio { get; set; } = true;
+    /// <summary>Le chiavi dell'indice unico: calcolate solo da <see cref="CultureKeys.Name"/> e <see cref="CultureKeys.Place"/>.</summary>
+    public string NameKey { get; set; } = "";
+    public string PlaceKey { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>Un argomento di un elemento (al massimo tre).</summary>
+public class CultureItemTopic
+{
+    public string ItemId { get; set; } = "";
+    public string Topic { get; set; } = "";
+}
+
+/// <summary>
+/// La scheda di una figura di una curiosità. `Looks`, `Threatens` e `WhenWhere` nulli vogliono dire «la fonte non lo dice»:
+/// il server non inventa, il sito scrive la frase fissa.
+/// </summary>
+public class CultureFigure
+{
+    public string ItemId { get; set; } = "";
+    public int Position { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>La riga breve.</summary>
+    public string Summary { get; set; } = "";
+    public string? Looks { get; set; }
+    public string? Threatens { get; set; }
+    public string? WhenWhere { get; set; }
+    /// <summary>Il passo della fonte, nella grafia originale: testo, pagina e indirizzo dell'immagine, tutti e tre o nessuno.</summary>
+    public string? QuoteText { get; set; }
+    public string? QuotePage { get; set; }
+    public string? QuoteImageUrl { get; set; }
+}
+
+/// <summary>Una parola dell'archivio collegata a una figura.</summary>
+public class CultureFigureWord
+{
+    public string ItemId { get; set; } = "";
+    public int FigurePosition { get; set; }
+    public int Position { get; set; }
+    public string Word { get; set; } = "";
+    public string LanguageCode { get; set; } = "";
 }

@@ -173,6 +173,151 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.ToTable("course_fields", "limbas");
                 });
 
+            modelBuilder.Entity("Limbas.Domain.CultureAuthor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Bio")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("BioBy")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<bool>("BornApprox")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("BornYear")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DiedYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
+
+                    b.Property<string>("Place")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("PlaceKey")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
+
+                    b.Property<bool>("ShowBio")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameKey", "PlaceKey", "BornYear")
+                        .IsUnique();
+
+                    b.ToTable("culture_authors", "limbas", t =>
+                        {
+                            t.HasCheckConstraint("ck_culture_authors_died", "\"DiedYear\" IS NULL OR \"DiedYear\" >= \"BornYear\"");
+
+                            t.HasCheckConstraint("ck_culture_authors_key", "\"NameKey\" <> '' AND \"PlaceKey\" <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CultureFigure", b =>
+                {
+                    b.Property<string>("ItemId")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Looks")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("QuoteImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("QuotePage")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("QuoteText")
+                        .HasMaxLength(1500)
+                        .HasColumnType("character varying(1500)");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Threatens")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("WhenWhere")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("ItemId", "Position");
+
+                    b.ToTable("culture_figures", "limbas", t =>
+                        {
+                            t.HasCheckConstraint("ck_culture_figures_quote", "(\"QuoteText\" IS NULL) = (\"QuotePage\" IS NULL) AND (\"QuoteText\" IS NULL) = (\"QuoteImageUrl\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CultureFigureWord", b =>
+                {
+                    b.Property<string>("ItemId")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("FigurePosition")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LanguageCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Word")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("ItemId", "FigurePosition", "Position");
+
+                    b.HasIndex("LanguageCode");
+
+                    b.ToTable("culture_figure_words", "limbas");
+                });
+
             modelBuilder.Entity("Limbas.Domain.CultureItem", b =>
                 {
                     b.Property<string>("Id")
@@ -181,6 +326,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("Active")
                         .HasColumnType("boolean");
+
+                    b.Property<Guid?>("AuthorId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Intro")
                         .HasMaxLength(4000)
@@ -223,6 +371,12 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.Property<string>("Preview")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
 
                     b.Property<string>("SourceAuthor")
                         .IsRequired()
@@ -274,17 +428,41 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AuthorId");
+
                     b.HasIndex("LanguageCode");
 
                     b.HasIndex("Active", "Kind");
 
                     b.ToTable("culture_items", "limbas", t =>
                         {
-                            t.HasCheckConstraint("ck_culture_items_kind", "\"Kind\" IN ('filastrocca','canto','ninna-nanna','indovinelli','curiosita')");
+                            t.HasCheckConstraint("ck_culture_items_author", "(\"Kind\" = 'poesia') = (\"AuthorId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_culture_items_kind", "\"Kind\" IN ('filastrocca','canto','ninna-nanna','indovinelli','curiosita','poesia')");
 
                             t.HasCheckConstraint("ck_culture_items_license", "\"License\" IN ('pubblico dominio','CC BY-SA 4.0','permesso scritto')");
 
                             t.HasCheckConstraint("ck_culture_items_period", "(\"PeriodFrom\" IS NULL) = (\"PeriodTo\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CultureItemTopic", b =>
+                {
+                    b.Property<string>("ItemId")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Topic")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("ItemId", "Topic");
+
+                    b.HasIndex("Topic");
+
+                    b.ToTable("culture_item_topics", "limbas", t =>
+                        {
+                            t.HasCheckConstraint("ck_culture_item_topics_topic", "\"Topic\" IN ('natura','casa-famiglia','lavoro-campagna','nostalgia','amore','fede-feste')");
                         });
                 });
 
@@ -1666,12 +1844,50 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Limbas.Domain.CultureItem", b =>
+            modelBuilder.Entity("Limbas.Domain.CultureFigure", b =>
+                {
+                    b.HasOne("Limbas.Domain.CultureItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CultureFigureWord", b =>
                 {
                     b.HasOne("Limbas.Domain.Language", null)
                         .WithMany()
                         .HasForeignKey("LanguageCode")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Limbas.Domain.CultureFigure", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId", "FigurePosition")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CultureItem", b =>
+                {
+                    b.HasOne("Limbas.Domain.CultureAuthor", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Limbas.Domain.Language", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CultureItemTopic", b =>
+                {
+                    b.HasOne("Limbas.Domain.CultureItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
