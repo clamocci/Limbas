@@ -35,9 +35,14 @@ public static class CultureEndpoints
     public record FigureWord(string Word, string Language, Guid? UnitId);
     /// <summary>La scheda di una figura. `Looks`, `Threatens`, `WhenWhere` nulli = la fonte non lo dice (lo scrive il sito, mai il server).</summary>
     public record Figure(string Name, string Summary, string? Looks, string? Threatens, string? WhenWhere, Quote? Quote, IReadOnlyList<FigureWord> Words);
+    /// <summary>Da dove viene un contributo; null per gli elementi dei file.</summary>
+    public record Origin(string Kind, string? Note);
+    /// <summary>I diritti di un contributo, con la frase già pronta; `Free` e `ProtectedUntil` solo per una poesia. Null per gli elementi dei file.</summary>
+    public record Rights(string Licence, bool? Free, int? ProtectedUntil, string Text);
     public record Detail(string Id, string Kind, string Title, Language Language, string? Place, string? When, string? Intro, string? Note,
         IReadOnlyList<Pair> Verses, IReadOnlyList<Pair> Alternative, IReadOnlyList<Pair> Words, IReadOnlyList<Figure> Figures, IReadOnlyList<Riddle> Riddles, SourceInfo Source,
-        IReadOnlyList<CultureQueries.TopicRef> Topics, CultureQueries.AuthorFull? Author);
+        IReadOnlyList<CultureQueries.TopicRef> Topics, CultureQueries.AuthorFull? Author,
+        CultureQueries.InsertedBy? InsertedBy = null, Origin? Origin = null, Rights? Rights = null);
 
     public static void MapCulture(this IEndpointRouteBuilder app)
     {
@@ -46,32 +51,55 @@ public static class CultureEndpoints
         group.MapGet("", async (HttpContext ctx, LimbasDb db, TimeProvider clock, IMemoryCache cache, IConfiguration config, CancellationToken ct) =>
         {
             var day = CulturePeriod.Today(clock.GetUtcNow());
-            var overview = await PublicEndpoints.Cached(cache, config, $"public:culture:{day:yyyy-MM-dd}", () => Build(db, day, ct));
+            var overview = await PublicEndpoints.Cached(cache, config, OverviewKey(day), () => Build(db, day, ct));
             PublicEndpoints.Cache(ctx);
             return Results.Ok(overview);
         });
 
         group.MapCultureSections();
 
-        group.MapGet("/{id}", async (string id, HttpContext ctx, LimbasDb db, CancellationToken ct) =>
+        group.MapGet("/{id}", async (string id, HttpContext ctx, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
             var item = await (from i in db.CultureItems.AsNoTracking()
                               join l in db.Languages.AsNoTracking() on i.LanguageCode equals l.Code
-                              where i.Id == id && i.Active
+                              where i.Id == id && i.Active && i.Status == CultureStatus.Approved
                               select new { Item = i, l.Name }).SingleOrDefaultAsync(ct);
             if (item is null) return Results.NotFound(new { error = "not_found" });
-            var lines = await db.CultureLines.AsNoTracking().Where(l => l.ItemId == id).OrderBy(l => l.Position).ToListAsync(ct);
-            IReadOnlyList<Pair> Of(string role) => lines.Where(l => l.Role == role).Select(l => new Pair(l.Text, l.Translation)).ToList();
-            var found = item.Item;
-            var topics = (await db.CultureItemTopics.AsNoTracking().Where(t => t.ItemId == id).ToListAsync(ct))
-                .OrderBy(t => CultureTopics.Order(t.Topic)).Select(t => new CultureQueries.TopicRef(t.Topic, CultureTopics.Label(t.Topic))).ToList();
-            var author = found.AuthorId is { } authorId ? await db.CultureAuthors.AsNoTracking().SingleOrDefaultAsync(a => a.Id == authorId, ct) : null;
             PublicEndpoints.Cache(ctx);
-            return Results.Ok(new Detail(found.Id, found.Kind, found.Title, new Language(found.LanguageCode, item.Name), found.Place, found.When, found.Intro, found.Note,
-                Of(CultureLineRoles.Verse), Of(CultureLineRoles.Alternative), Of(CultureLineRoles.Word), await FiguresOf(db, id, ct),
-                Riddles(lines), SourceOf(found), topics, author is null ? null : CultureQueries.Full(author)));
+            return Results.Ok(await BuildDetail(db, item.Item, item.Name, CulturePeriod.Today(clock.GetUtcNow()).Year, ct));
         });
     }
+
+    /// <summary>La forma pubblica di un elemento. Chi chiama decide se l'elemento si può vedere: qui si legge soltanto.</summary>
+    public static async Task<Detail> BuildDetail(LimbasDb db, CultureItem found, string languageName, int year, CancellationToken ct)
+    {
+        var id = found.Id;
+        var lines = await db.CultureLines.AsNoTracking().Where(l => l.ItemId == id).OrderBy(l => l.Position).ToListAsync(ct);
+        IReadOnlyList<Pair> Of(string role) => lines.Where(l => l.Role == role).Select(l => new Pair(l.Text, l.Translation)).ToList();
+        var topics = (await db.CultureItemTopics.AsNoTracking().Where(t => t.ItemId == id).ToListAsync(ct))
+            .OrderBy(t => CultureTopics.Order(t.Topic)).Select(t => new CultureQueries.TopicRef(t.Topic, CultureTopics.Label(t.Topic))).ToList();
+        var author = found.AuthorId is { } authorId ? await db.CultureAuthors.AsNoTracking().SingleOrDefaultAsync(a => a.Id == authorId, ct) : null;
+        var insertedBy = CultureQueries.InsertedByOf(found, await CultureQueries.Submitters(db, [found], ct));
+        return new Detail(found.Id, found.Kind, found.Title, new Language(found.LanguageCode, languageName), found.Place, found.When, found.Intro, found.Note,
+            Of(CultureLineRoles.Verse), Of(CultureLineRoles.Alternative), Of(CultureLineRoles.Word), await FiguresOf(db, id, ct),
+            Riddles(lines), SourceOf(found), topics, author is null ? null : CultureQueries.Full(author),
+            insertedBy, OriginOf(found), RightsOf(found, author, year));
+    }
+
+    public static Origin? OriginOf(CultureItem i) => i.OriginKind is null ? null : new Origin(i.OriginKind, i.OriginNote);
+
+    /// <summary>I diritti di un contributo, all'anno dato; i file non li dichiarano qui (hanno la loro fonte e licenza).</summary>
+    public static Rights? RightsOf(CultureItem i, CultureAuthor? author, int year)
+    {
+        if (!CultureContributions.IsContribution(i.SourceFile)) return null;
+        if (author is null) return new Rights(i.License, null, null, CultureRights.DescribeTradition(i.OriginKind == CultureOrigins.Printed ? i.OriginNote : null));
+        return new Rights(i.License, CultureRights.IsFree(author.DiedYear, year), CultureRights.ProtectedUntil(author.DiedYear), CultureRights.Describe(author.Name, author.DiedYear, year));
+    }
+
+    /// <summary>Dopo una decisione la panoramica del giorno si rifà subito (le altre rotte non sono in cache).</summary>
+    public static void Forget(IMemoryCache cache, TimeProvider clock) => cache.Remove(OverviewKey(CulturePeriod.Today(clock.GetUtcNow())));
+
+    private static string OverviewKey(DateOnly day) => $"public:culture:{day:yyyy-MM-dd}";
 
     private static SourceInfo SourceOf(CultureItem i) => new(i.SourceAuthor, i.SourceWork, i.SourcePublisher, i.SourceYear, i.SourcePage, i.SourceImageUrl, i.SourceCopyUrl, i.License);
 
@@ -94,7 +122,7 @@ public static class CultureEndpoints
     {
         var rows = await (from i in db.CultureItems.AsNoTracking()
                           join l in db.Languages.AsNoTracking() on i.LanguageCode equals l.Code
-                          where i.Active
+                          where i.Active && i.Status == CultureStatus.Approved
                           orderby i.LoadedAt, i.Id
                           select new { Item = i, LanguageName = l.Name }).ToListAsync(ct);
         Language LanguageOf(string code) => new(code, rows.First(r => r.Item.LanguageCode == code).LanguageName);

@@ -19,7 +19,8 @@ public static class CultureQueries
 
     public record TopicRef(string Key, string Label);
     public record AuthorRef(Guid Id, string Name, string Place, int Born, int? Died);
-    public record InsertedBy(string Name, string Relation);
+    /// <summary>Chi ha inserito: il soprannome (o «una persona») e come si presenta; null per i file e per chi ha cancellato l'account.</summary>
+    public record InsertedBy(string Name, string? Relation);
     public record SourceLabel(string Label);
     public record ItemSummary(string Id, string Kind, string Title, CultureEndpoints.Language Language, string? Place, IReadOnlyList<TopicRef> Topics,
         CultureEndpoints.Pair? FirstVerse, AuthorRef? Author, InsertedBy? InsertedBy, SourceLabel Source);
@@ -41,7 +42,7 @@ public static class CultureQueries
 
     /// <summary>Gli elementi che il pubblico può vedere. Una curiosità senza testo non esiste (il caricamento non la prende: qui si controlla ancora).</summary>
     public static IQueryable<CultureItem> Visible(LimbasDb db) =>
-        db.CultureItems.AsNoTracking().Where(i => i.Active && (i.Kind != CultureKinds.Curiosity || i.Intro != null || db.CultureFigures.Any(f => f.ItemId == i.Id)));
+        db.CultureItems.AsNoTracking().Where(i => i.Active && i.Status == CultureStatus.Approved && (i.Kind != CultureKinds.Curiosity || i.Intro != null || db.CultureFigures.Any(f => f.ItemId == i.Id)));
 
     public static IQueryable<CultureItem> Apply(LimbasDb db, IQueryable<CultureItem> q, ItemFilter f, string? without = null)
     {
@@ -58,7 +59,20 @@ public static class CultureQueries
 
     public static IOrderedQueryable<CultureItem> Newest(IQueryable<CultureItem> q) => q.OrderByDescending(i => i.LoadedAt).ThenBy(i => i.Id);
 
-    public static string Label(CultureItem i) => $"{i.SourceAuthor}, {i.SourceYear}, p. {i.SourcePage}";
+    public static string Label(CultureItem i) => CultureContributions.IsContribution(i.SourceFile) ? $"Contributo, {i.SourceYear}" : $"{i.SourceAuthor}, {i.SourceYear}, p. {i.SourcePage}";
+
+    /// <summary>Chi ha inserito un contributo: mai email né id. Senza una persona (file, account cancellato) non c'è nessuno da nominare.</summary>
+    public static InsertedBy? InsertedByOf(CultureItem i, IReadOnlyDictionary<Guid, User> users) =>
+        i.SubmittedBy is { } id && users.TryGetValue(id, out var u) && u.Nickname is not null
+            ? new InsertedBy(u.ShowName ? u.Nickname : "una persona", CultureRights.RelationText(i.AuthorRelation, i.RelationWord))
+            : null;
+
+    /// <summary>Le persone che hanno inserito gli elementi dati: una sola interrogazione.</summary>
+    public static async Task<Dictionary<Guid, User>> Submitters(LimbasDb db, IEnumerable<CultureItem> items, CancellationToken ct)
+    {
+        var ids = items.Where(i => i.SubmittedBy != null).Select(i => i.SubmittedBy!.Value).Distinct().ToList();
+        return ids.Count == 0 ? [] : await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
+    }
 
     /// <summary>Le righe di una pagina di elementi in forma pubblica, con le query raccolte (lingue, argomenti, primo verso, autori): mai una per elemento.</summary>
     public static async Task<List<ItemSummary>> Summaries(LimbasDb db, IReadOnlyList<CultureItem> items, CancellationToken ct)
@@ -72,9 +86,10 @@ public static class CultureQueries
             .GroupBy(l => l.ItemId).ToDictionary(g => g.Key, g => g.OrderBy(l => l.Role == CultureLineRoles.Verse ? 0 : 1).First());
         var authorIds = items.Where(i => i.AuthorId is not null).Select(i => i.AuthorId!.Value).Distinct().ToList();
         var authors = authorIds.Count == 0 ? [] : await db.CultureAuthors.AsNoTracking().Where(a => authorIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
+        var submitters = await Submitters(db, items, ct);
         return items.Select(i => new ItemSummary(i.Id, i.Kind, i.Title, new CultureEndpoints.Language(i.LanguageCode, languages.GetValueOrDefault(i.LanguageCode, i.LanguageCode)), i.Place,
             topics.GetValueOrDefault(i.Id) ?? [], first.TryGetValue(i.Id, out var l) ? new CultureEndpoints.Pair(l.Text, l.Translation) : null,
-            i.AuthorId is { } a && authors.TryGetValue(a, out var author) ? Ref(author) : null, null, new SourceLabel(Label(i)))).ToList();
+            i.AuthorId is { } a && authors.TryGetValue(a, out var author) ? Ref(author) : null, InsertedByOf(i, submitters), new SourceLabel(Label(i)))).ToList();
     }
 
     public static AuthorRef Ref(CultureAuthor a) => new(a.Id, a.Name, a.Place, a.BornYear, a.DiedYear);
@@ -104,11 +119,11 @@ public static class CultureQueries
 
     /// <summary>Gli autori con almeno una poesia visibile.</summary>
     public static IQueryable<CultureAuthor> VisibleAuthors(LimbasDb db) =>
-        db.CultureAuthors.AsNoTracking().Where(a => db.CultureItems.Any(i => i.AuthorId == a.Id && i.Active && i.Kind == CultureKinds.Poem));
+        db.CultureAuthors.AsNoTracking().Where(a => db.CultureItems.Any(i => i.AuthorId == a.Id && i.Active && i.Status == CultureStatus.Approved && i.Kind == CultureKinds.Poem));
 
     public static IQueryable<CultureAuthor> ApplyAuthors(LimbasDb db, IQueryable<CultureAuthor> q, string? language, string? place, string? folded, string? without = null)
     {
-        if (language is not null && without != "language") q = q.Where(a => db.CultureItems.Any(i => i.AuthorId == a.Id && i.Active && i.Kind == CultureKinds.Poem && i.LanguageCode == language));
+        if (language is not null && without != "language") q = q.Where(a => db.CultureItems.Any(i => i.AuthorId == a.Id && i.Active && i.Status == CultureStatus.Approved && i.Kind == CultureKinds.Poem && i.LanguageCode == language));
         if (place is not null && without != "place") q = q.Where(a => a.Place == place);
         if (folded is { Length: > 0 } text) q = q.Where(a => a.NameKey.Contains(text));
         return q;
@@ -122,7 +137,7 @@ public static class CultureQueries
         var page = await filtered.OrderBy(a => a.NameKey).ThenBy(a => a.PlaceKey).ThenBy(a => a.BornYear).Skip(offset).Take(limit).ToListAsync(ct);
         var ids = page.Select(a => a.Id).ToList();
         var languageNames = await db.Languages.AsNoTracking().ToDictionaryAsync(l => l.Code, l => l.Name, ct);
-        var perLanguage = await db.CultureItems.AsNoTracking().Where(i => i.Active && i.Kind == CultureKinds.Poem && ids.Contains(i.AuthorId!.Value))
+        var perLanguage = await db.CultureItems.AsNoTracking().Where(i => i.Active && i.Status == CultureStatus.Approved && i.Kind == CultureKinds.Poem && ids.Contains(i.AuthorId!.Value))
             .GroupBy(i => new { AuthorId = i.AuthorId!.Value, i.LanguageCode }).Select(g => new { g.Key.AuthorId, g.Key.LanguageCode, N = g.Count() }).ToListAsync(ct);
         var authors = page.Select(a =>
         {
@@ -132,7 +147,7 @@ public static class CultureQueries
         }).ToList();
 
         var forLanguages = ApplyAuthors(db, all, language, place, folded, "language").Select(a => a.Id);
-        var languages = (await db.CultureItems.AsNoTracking().Where(i => i.Active && i.Kind == CultureKinds.Poem && forLanguages.Contains(i.AuthorId!.Value))
+        var languages = (await db.CultureItems.AsNoTracking().Where(i => i.Active && i.Status == CultureStatus.Approved && i.Kind == CultureKinds.Poem && forLanguages.Contains(i.AuthorId!.Value))
                 .Select(i => new { i.AuthorId, i.LanguageCode }).Distinct().ToListAsync(ct))
             .GroupBy(x => x.LanguageCode).Select(g => new LanguageCount(g.Key, languageNames.GetValueOrDefault(g.Key, g.Key), g.Count()))
             .OrderByDescending(x => x.Count).ThenBy(x => x.Name, StringComparer.Ordinal).ToList();

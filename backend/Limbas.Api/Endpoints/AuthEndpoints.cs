@@ -145,7 +145,8 @@ public static class AuthEndpoints
         });
 
         // Chi cancella l'account diventa anonimo; le frasi approvate restano.
-        app.MapDelete("/v1/me", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, Limbas.Infrastructure.Audio.AudioStore store, Limbas.Infrastructure.Images.AvatarStore avatars, CancellationToken ct) =>
+        app.MapDelete("/v1/me", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, Limbas.Infrastructure.Audio.AudioStore store, Limbas.Infrastructure.Images.AvatarStore avatars,
+            Microsoft.Extensions.Caching.Memory.IMemoryCache cache, CancellationToken ct) =>
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
@@ -179,6 +180,12 @@ public static class AuthEndpoints
                 { Id = Guid.NewGuid(), ProposalId = id, FromStatus = ProposalStatus.Pending, ToStatus = ProposalStatus.Withdrawn, ActorId = user.Id, At = now }));
             // Le segnalazioni restano, senza le parole scritte da chi se ne va.
             await db.Reports.Where(r => r.ReporterId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Note, (string?)null), ct);
+            await db.CultureReports.Where(r => r.ReporterId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Note, (string?)null), ct);
+            // I contributi di «Cultura»: quelli in attesa si ritirano, quelli decisi restano senza il nome (né la parola «nipote») di chi li ha inseriti.
+            await db.CultureItems.Where(i => i.SubmittedBy == user.Id && i.Status == CultureStatus.Pending)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, CultureStatus.Withdrawn).SetProperty(i => i.Active, false).SetProperty(i => i.DecidedAt, now).SetProperty(i => i.UpdatedAt, now), ct);
+            await db.CultureItems.Where(i => i.SubmittedBy == user.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.SubmittedBy, (Guid?)null).SetProperty(i => i.RelationWord, (string?)null), ct);
             // Le voci in attesa se ne vanno col file; quelle approvate restano nell'archivio, senza il nome.
             var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && r.Status == RecordingStatus.Pending).ToListAsync(ct);
             var files = voices.Select(r => r.FileName).ToList();
@@ -199,6 +206,7 @@ public static class AuthEndpoints
             await tx.CommitAsync(ct);
             foreach (var file in files) store.Delete(file);
             avatars.Delete(avatarFile);
+            CultureEndpoints.Forget(cache, clock);
             SessionCookie.Clear(ctx);
             return Results.NoContent();
         });
