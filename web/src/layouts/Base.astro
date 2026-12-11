@@ -21,9 +21,12 @@ const icona = (d: string, n: number) => `<svg width="${n}" height="${n}" viewBox
 const contribuisci = [
   { href: '/parole/', label: 'Traduci le parole', desc: 'Una parola alla volta, nella tua lingua.', d: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>' },
   { href: '/parole/aggiungi/', label: 'Aggiungi una parola', desc: "Una parola che su Limbas non c'è.", d: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V13"/><path d="M12 6.5v14"/><path d="M18 3v6M15 6h6"/>' },
-  { href: '/traduci/', label: 'Traduci Macondo', desc: "Le frasi di un'app, una alla volta, anche dal telefono.", d: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9.5 8h5M9.5 11.5h3"/><path d="M11 18.5h2"/>' },
+  { href: '/traduci/', label: 'Traduci Macondo', desc: "Le frasi di un'app, una alla volta, anche dal telefono.", logo: '/macondo-logo.svg' },
   { href: '/frasi/aggiungi/', label: 'Aggiungi un proverbio', desc: 'O un modo di dire del tuo paese, con la voce di chi lo dice.', d: '<path d="M21 14a2 2 0 0 1-2 2H8l-5 4.5V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8.5 11.5c1.2-.6 1.7-1.6 1.7-3.5H8v2h2M14 11.5c1.2-.6 1.7-1.6 1.7-3.5h-2.2v2h2"/>' },
 ];
+// L'icona di una voce: il suo tracciato, oppure un logo (file fisso del sito, sfondo trasparente).
+const iconaVoce = (c: { d?: string; logo?: string }, n: number) =>
+  c.logo ? `<img src="${c.logo}" alt="" width="${n}" height="${n}" />` : icona(c.d ?? '', n);
 const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
 ---
 <!doctype html>
@@ -197,7 +200,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
           </button>
           <div id="contrib-menu" class="menu-contrib" role="menu" aria-label="Contribuisci" hidden>
-            {contribuisci.map((c) => <><a role="menuitem" tabindex="-1" href={c.href}><span class="mc-ic" set:html={icona(c.d, 21)}></span><span class="mc-tx"><b>{c.label}</b><small>{c.desc}</small></span></a><hr role="separator" /></>)}
+            {contribuisci.map((c) => <><a role="menuitem" tabindex="-1" href={c.href}><span class="mc-ic" set:html={iconaVoce(c, 21)}></span><span class="mc-tx"><b>{c.label}</b><small>{c.desc}</small></span></a><hr role="separator" /></>)}
             <a role="menuitem" class="tutti" tabindex="-1" href="/contribuisci/">Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
           </div>
         </span>
@@ -228,7 +231,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
         <div id="pannello-voci">
           {navItems.map((item) => <><a href={item.href}>{item.label}</a>{item.key === 'cultura' && SEZIONI.map((c) => <a class="mp-cu" href={c.href}>{c.nome}</a>)}</>)}
           <div class="mp-et">Contribuisci</div>
-          {contribuisci.map((c) => <a class="mp-sub" href={c.href}><span class="mc-ic" set:html={icona(c.d, 20)}></span>{c.label}</a>)}
+          {contribuisci.map((c) => <a class="mp-sub" href={c.href}><span class="mc-ic" set:html={iconaVoce(c, 20)}></span>{c.label}</a>)}
         </div>
         <div id="mp-utente" class="mp-utente" hidden>
           <div class="mp-chi"><span id="mp-tondo" class="utente-tondo"></span><span><b id="mp-nome"></b><small id="mp-email"></small></span></div>
