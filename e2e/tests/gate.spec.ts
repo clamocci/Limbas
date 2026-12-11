@@ -235,20 +235,13 @@ test.describe('accesso riservato', () => {
       { method: 'POST', path: '/api/v1/projects/macondo/source' },
       { method: 'DELETE', path: '/api/v1/projects/macondo/source' },
       { method: 'PUT', path: '/api/v1/projects/macondo/source/x' },
-      { method: 'PUT', path: '/api/v1/projects//source' },
-      { method: 'PUT', path: '/api/v1/projects/../source' },
       { method: 'POST', path: '/api/v1/catalogs/macondo/sdc/latest' },
       { method: 'PUT', path: '/api/v1/catalogs/macondo/sdc/latest' },
       { method: 'GET', path: '/api/v1/catalogs' },
       { method: 'GET', path: '/api/v1/catalogs/' },
-      { method: 'GET', path: '/api/v1/catalogs/macondo/../../me' },
-      { method: 'GET', path: '/api/v1/catalogs/macondo/%2e%2e/%2e%2e/me' },
-      { method: 'GET', path: '/api/v1/catalogs/macondo%2F..%2F..%2Fme' },
-      { method: 'GET', path: '/api/v1/catalogs/macondo/sdc/latest%00' },
       { method: 'POST', path: '/api/health' },
       { method: 'GET', path: '/api/health/' },
       { method: 'GET', path: '/api/healthz' },
-      { method: 'GET', path: '/api/health%2f..%2fv1/me' },
       { method: 'GET', path: '/API/health' },
       { method: 'GET', path: '/api/v1/me' },
       { method: 'GET', path: '/api/v1/home' },
@@ -258,6 +251,20 @@ test.describe('accesso riservato', () => {
       const x = await libero({ ...r, headers: { Accept: 'application/json' } });
       expect(x.status, `${r.method} ${r.path}`).toBe(401);
       expect(x.body, `${r.method} ${r.path}`).toBe('Serve l\'accesso.');
+    }
+    // I percorsi scritti in modo anomalo non arrivano nemmeno al gate: 400, per chiunque.
+    for (const r of [
+      { method: 'PUT', path: '/api/v1/projects//source' },
+      { method: 'PUT', path: '/api/v1/projects/../source' },
+      { method: 'GET', path: '/api/v1/catalogs/macondo/../../me' },
+      { method: 'GET', path: '/api/v1/catalogs/macondo/%2e%2e/%2e%2e/me' },
+      { method: 'GET', path: '/api/v1/catalogs/macondo%2F..%2F..%2Fme' },
+      { method: 'GET', path: '/api/v1/catalogs/macondo/sdc/latest%00' },
+      { method: 'GET', path: '/api/health%2f..%2fv1/me' },
+    ]) {
+      const x = await libero({ ...r, headers: { Accept: 'application/json' } });
+      expect(x.status, `${r.method} ${r.path}`).toBe(400);
+      expect(x.body, `${r.method} ${r.path}`).toBe('Percorso non valido.');
     }
   });
 
@@ -279,7 +286,8 @@ test.describe('accesso riservato', () => {
 
   test('il gate non apre altro che le sue pagine, i caratteri e la salute', async ({ browser }) => {
     const ctx = await anonimo(browser);
-    for (const p of ['/_accesso/', '/_accesso/utenti.json', '/_accesso/fonts/..%2Fserver.mjs', '/_accesso/fonts/fonts.css', '/_accesso/fonti']) {
+    expect((await cruda({ path: '/_accesso/fonts/..%2Fserver.mjs' })).status).toBe(400);   // il percorso anomalo non arriva nemmeno al gate
+    for (const p of ['/_accesso/', '/_accesso/utenti.json', '/_accesso/fonts/fonts.css', '/_accesso/fonti']) {
       const r = await cruda({ path: p });
       expect(r.status, p).toBe(404);
       expect(r.body.includes('scrypt'), p).toBe(false);
@@ -310,7 +318,6 @@ test.describe('accesso in sola lettura', () => {
     ['POST', '/api/v1/auth/link', '{"email":"x@esempio.it"}'],
     ['GET', '/api/v1/auth/google/start'],
     ['GET', '/api/v1/AUTH/google/start'],
-    ['GET', '/api//v1/auth/google/start'],
     ['POST', '/api/v1/auth/google/callback', '{}'],
     ['DELETE', '/api/v1/me/avatar'],
     ['PUT', '/api/v1/me/avatar', '{}'],
@@ -342,6 +349,46 @@ test.describe('accesso in sola lettura', () => {
     }
     await ctx.close();
     gateUtenti('togli', 'prova-lettura');
+  });
+
+  test('i percorsi scritti in modo anomalo sono rifiutati per ogni ruolo e prima di ogni altra regola; quelli veri passano', async () => {
+    const entra = async (nome: string, pw: string) => {
+      const r = await cruda({ method: 'POST', path: '/_accesso/entra', headers: FORM, body: form({ utente: nome, password: pw }) });
+      expect(r.status).toBe(303);
+      return String(([] as string[]).concat(r.headers['set-cookie'] ?? []).find((c) => c.startsWith('__Host-limbas_accesso'))).split(';')[0];
+    };
+    const lettura = await entra('prova-percorsi-l', gateNuovoUtente('prova-percorsi-l', true));
+    const pieno = await entra('prova-percorsi-p', gateNuovoUtente('prova-percorsi-p'));
+    const ANOMALI = [
+      '/api/v1/x/../auth/google/start', '/api/v1/x/./auth/google/start', '/api/v1/./auth/google/start', '/api/v1/x/..',
+      '/api/v1/x/%2e%2e/auth/google/start', '/api/v1/x/%2E%2E/auth/google/start', '/api/v1/x/.%2e/auth/google/start', '/api/v1/x/%2e./auth/google/start',
+      '/api/v1/x%2f..%2fauth/google/start', '/api/v1/x%2Fauth', '/api/v1/x%5c..%5cauth', '/api/v1/x%5Cauth', '/api/v1/x\\auth',
+      '//api/v1/home', '/api//v1/auth/google/start', '/api/v1//auth/google/start', '/api/v1/auth//google/start',
+      '/api/v1/auth;x/google/start', '/api/v1/home;jsessionid=1', '/api/v1/x/..;/auth/google/start',
+      '/api/v1/%252e%252e/auth/google/start', '/api/v1/x%252fauth', '/api/v1/x%255cauth', '/api/v1/home%00', '/api/v1/home%0d%0a', '/parole/%2e%2e/%2e%2e/',
+      '/_accesso/../api/v1/home',
+    ];
+    for (const [ruolo, cookie] of [['lettura', lettura], ['pieno', pieno], ['anonimo', '']] as const) {
+      for (const p of ANOMALI) {
+        const x = await cruda({ path: p, headers: { ...(cookie ? { Cookie: cookie } : {}), Accept: 'application/json' } });
+        expect(x.status, `${ruolo} GET ${p}`).toBe(400);
+        expect(x.body, `${ruolo} GET ${p}`).toBe('Percorso non valido.');
+        const y = await cruda({ method: 'POST', path: p, headers: { ...(cookie ? { Cookie: cookie } : {}), Origin: BASE, 'Content-Type': 'application/json' }, body: '{}' });
+        expect(y.status, `${ruolo} POST ${p}`).toBe(400);
+      }
+    }
+    // Tutto ciò che il sito usa davvero passa (anche con `//`, `..` o `;` nella query, che non fa parte del percorso).
+    for (const [ruolo, cookie] of [['lettura', lettura], ['pieno', pieno]] as const) {
+      for (const p of ['/', '/parole/', '/cultura/', '/parola/?p=casa&x=1', '/parole/?p=a//b&q=../x;y&n=%2e%2e', '/api/v1/home', '/api/v1/auth/providers', '/api/health', '/robots.txt', '/_accesso/entra', '/.well-known/x']) {
+        const x = await cruda({ path: p, headers: { Cookie: cookie } });
+        expect(x.status, `${ruolo} GET ${p}`).not.toBe(400);
+        expect(x.status, `${ruolo} GET ${p}`).toBeLessThan(500);
+      }
+    }
+    // la sola lettura regge anche senza trucchi di percorso
+    expect((await cruda({ path: '/api/v1/auth/google/start', headers: { Cookie: lettura } })).status).toBe(403);
+    expect((await cruda({ path: '/api/v1/auth/providers', headers: { Cookie: lettura } })).status).toBe(200);
+    gateUtenti('togli', 'prova-percorsi-l'); gateUtenti('togli', 'prova-percorsi-p');
   });
 
   test('l\'intestazione X-Accesso-Ruolo mandata da chi ha il ruolo pieno non toglie nulla e da chi non è entrato non apre nulla', async ({ browser }) => {

@@ -29,6 +29,20 @@
 	import sicurezza
 	encode gzip
 
+	# Percorsi scritti in modo anomalo: rifiutati subito, per tutti i ruoli e prima di ogni altra regola (anche del gate).
+	# Perché serve: Caddy confronta i percorsi come arrivano. `{http.request.uri.path}` è il percorso già decodificato ma NON ripulito (`..`, `.` e `//`
+	# restano com'erano, provato su caddy:2), e `path` (case-insensitive) confronta una forma ripulita: le regole che guardano il percorso
+	# (la sola lettura, le eccezioni, i tetti dei corpi) e quella che poi lo manda avanti non vedono lo stesso indirizzo. Kestrel, dietro, risolve
+	# da sé `.` e `..` (anche scritti `%2e`), decodifica `%61` e lascia `%2f` com'è, senza collassare `//`: due letture diverse dello stesso percorso.
+	# Nessun indirizzo del sito usa segmenti `.`/`..`, `%2e`, `%2f`, `%5c` (né codificati due volte), `\`, `//`, `;` o caratteri di controllo nel percorso
+	# (la query, dopo il `?`, è libera): chi li scrive non è un browser che segue un link nostro.
+	# `{http.request.uri}` è l'indirizzo grezzo, con le percentuali com'è arrivato.
+	@anomalo expression `{http.request.uri}.matches(r'(?i)^[^?]*(%(25)?(2e|2f|5c)|%[01][0-9a-f]|%7f|[\\;]|//|/\.{1,2}(/|\?|$))')`
+	handle @anomalo {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "Percorso non valido." 400
+	}
+
 	# Visibile a tutti, anche a chi non è entrato: vieta tutto.
 	@robots path /robots.txt
 	handle @robots {
