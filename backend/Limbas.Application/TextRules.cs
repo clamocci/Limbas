@@ -15,20 +15,29 @@ public record TextCheck(string Normalized, List<string> Errors, List<string> War
 /// </summary>
 public static partial class TextRules
 {
+    // Ogni espressione che lavora su un testo scritto da un utente ha un tempo massimo: oltre, il testo non si accetta.
+    // (La lunghezza si controlla comunque prima di ogni espressione, e queste sono scritte perché il tempo cresca in modo lineare.)
+    private const int RegexTimeoutMs = 250;
+
     // Segnaposto: si confrontano nella forma esatta scritta nell'italiano, perché l'app li riconosce solo così.
-    [GeneratedRegex(@"\{\{[^{}]*\}\}")]
+    [GeneratedRegex(@"\{\{[^{}]*\}\}", RegexOptions.None, RegexTimeoutMs)]
     private static partial Regex Placeholder();
 
     // Tag con gli attributi, tenendo conto delle virgolette (un ">" dentro un attributo non chiude il tag).
-    [GeneratedRegex("""<\/?[A-Za-z][^\s/>]*(?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>""")]
+    // Né il nome del tag né quello di un attributo possono contenere «<»: così un «<» comincia sempre un altro tag e le prove
+    // di una riga non si sovrappongono (con «<a b<a b<a …» il tempo cresceva col quadrato della lunghezza).
+    [GeneratedRegex("""<\/?[A-Za-z][^\s/><]*(?:\s+[^\s=<>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>]+))?)*\s*\/?>""", RegexOptions.None, RegexTimeoutMs)]
     private static partial Regex Tag();
 
     // Un "<" che comincia qualcosa che sembra un tag ma non lo è (non chiuso, commento, ecc.).
-    [GeneratedRegex(@"<[A-Za-z/!?][^\s<]*")]
+    [GeneratedRegex(@"<[A-Za-z/!?][^\s<]*", RegexOptions.None, RegexTimeoutMs)]
     private static partial Regex StrayAngle();
 
-    [GeneratedRegex(@"\s+")]
+    [GeneratedRegex(@"\s+", RegexOptions.None, RegexTimeoutMs)]
     private static partial Regex Spaces();
+
+    [GeneratedRegex(@"^<\/?([A-Za-z][^\s/><]*)", RegexOptions.None, RegexTimeoutMs)]
+    private static partial Regex TagName();
 
     private static readonly HashSet<string> Void = new(StringComparer.OrdinalIgnoreCase)
         { "br", "hr", "img", "input", "wbr", "meta", "link" };
@@ -42,6 +51,15 @@ public static partial class TextRules
         var errors = new List<string>();
         var warnings = new List<string>();
 
+        // Prima di ogni espressione regolare: un testo oltre il limite non si legge nemmeno.
+        if (text.Length > MaxLength(src)) return new TextCheck(text, ["too_long"], warnings);
+        try { CheckBody(src, text, errors, warnings); }
+        catch (RegexMatchTimeoutException) { errors.Add("html_mismatch"); }
+        return new TextCheck(text, errors.Distinct().ToList(), warnings);
+    }
+
+    private static void CheckBody(string src, string text, List<string> errors, List<string> warnings)
+    {
         if (string.IsNullOrWhiteSpace(text)) errors.Add("empty");
         else if (Edges(text) != Edges(src)) errors.Add("surrounding_whitespace");   // spazi ai lati uguali all'italiano
 
@@ -60,10 +78,7 @@ public static partial class TextRules
             && (!Balanced(tagsSrc) || Balanced(tagsTxt));
         if (!htmlOk) errors.Add("html_mismatch");
 
-        if (text.Length > MaxLength(src)) errors.Add("too_long");
-        else if (text.Length > src.Length * 2 + 20) warnings.Add("much_longer_than_source");
-
-        return new TextCheck(text, errors.Distinct().ToList(), warnings);
+        if (text.Length > src.Length * 2 + 20) warnings.Add("much_longer_than_source");
     }
 
     /// <summary>Una forma dell'archivio è una parola (o una locuzione breve), non una frase dell'app.</summary>
@@ -148,7 +163,7 @@ public static partial class TextRules
         var stack = new Stack<string>();
         foreach (var t in tags)
         {
-            var name = Regex.Match(t, @"^<\/?([A-Za-z][^\s/>]*)").Groups[1].Value.ToLowerInvariant();
+            var name = TagName().Match(t).Groups[1].Value.ToLowerInvariant();
             if (t.EndsWith("/>") || Void.Contains(name)) continue;
             if (t.StartsWith("</")) { if (stack.Count == 0 || stack.Pop() != name) return false; }
             else stack.Push(name);

@@ -37,7 +37,7 @@ public class CourseLoader(LimbasDb db)
     {
         SourceException Invalid(string why) => new("invalid_payload", new[] { why });
         if (!Directory.Exists(directory)) throw new SourceException("file_not_found", directory);
-        var lesson = int.TryParse(Regex.Match(Path.GetFileName(directory.TrimEnd('/', '\\')), @"(\d+)$").Value, out var n) ? n : 1;
+        var lesson = int.TryParse(Regex.Match(Path.GetFileName(directory.TrimEnd('/', '\\')), @"(\d+)$", RegexOptions.None, TimeSpan.FromMilliseconds(250)).Value, out var n) ? n : 1;
         string[] Read(string name, string header)
         {
             var path = Path.Combine(directory, name);
@@ -150,7 +150,7 @@ public class CourseLoader(LimbasDb db)
     }
 
     /// <summary>Senza «(m)» e «(f)»: il suggerimento del campo dice già se è maschile o femminile.</summary>
-    private static string Bare(string label) => Regex.Replace(label, @"\s*\((m|f)\)$", "");
+    private static string Bare(string label) => Regex.Replace(label, @"\s*\((m|f)\)$", "", RegexOptions.None, TimeSpan.FromMilliseconds(250));
 
     /// <summary>I campi di un nome o di un aggettivo, dalle forme che si chiedono («il cane / i cani», «buono / buona / buoni / buone»).</summary>
     private static (string Kind, List<Field> Fields) WordFields(string category, List<string> asked, string word)

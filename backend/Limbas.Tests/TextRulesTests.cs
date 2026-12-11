@@ -83,6 +83,33 @@ public class TextRulesTests
         Assert.Contains("much_longer_than_source", check.Warnings);
     }
 
+    // Un testo costruito per far lavorare le espressioni regolari: «<a» seguito da tanti « b<a».
+    private static string Ostile(int lunghezza) => "<a" + string.Concat(Enumerable.Repeat(" b<a", lunghezza / 4));
+
+    [Fact]
+    public void Un_testo_ostile_da_un_megabyte_e_rifiutato_per_lunghezza_in_pochi_millisecondi()
+    {
+        var testo = Ostile(1_000_000);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var check = TextRules.Check("Ciao", testo);
+        sw.Stop();
+        Assert.Contains("too_long", check.Errors);
+        Assert.True(sw.ElapsedMilliseconds < 200, $"{sw.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public void Un_testo_ostile_entro_il_limite_non_fa_lavorare_a_lungo_le_espressioni()
+    {
+        // Il limite dipende dall'italiano: con un'origine lunga ammette testi grandi, e le espressioni devono restare lineari.
+        var origine = new string('x', 200_000);
+        var testo = Ostile(64_000);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var check = TextRules.Check(origine, testo);
+        sw.Stop();
+        Assert.Contains("html_mismatch", check.Errors);
+        Assert.True(sw.ElapsedMilliseconds < 200, $"{sw.ElapsedMilliseconds} ms");
+    }
+
     [Fact]
     public void Una_traduzione_oltre_il_limite_non_passa_e_al_limite_si()
     {

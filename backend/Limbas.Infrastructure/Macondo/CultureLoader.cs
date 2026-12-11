@@ -24,7 +24,7 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
     public record Skipped(string File, string Id, string Reason);
     public record Result(int Added, int Updated, int Unchanged, int SwitchedOff, IReadOnlyList<Skipped> Ignored);
 
-    [GeneratedRegex("^[a-z0-9][a-z0-9-]{0,78}$")] private static partial Regex IdRule();
+    [GeneratedRegex("^[a-z0-9][a-z0-9-]{0,78}$", RegexOptions.None, 250)] private static partial Regex IdRule();
 
     private record Parsed(CultureItem Item, List<CultureLine> Lines);
 
