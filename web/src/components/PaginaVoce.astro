@@ -282,7 +282,7 @@ const { tipo } = Astro.props;
     const crediti = (r: Riga) => [...new Map(r.forme.flatMap((f) => (f.credit ? [[JSON.stringify(f.credit), f.credit] as const] : []))).values()];
     // `libera` è un type guard: nel ramo opposto TypeScript non saprebbe più che è un credito.
     const ccBySa = (c: Credito) => c.license === LICENZA;
-    const licenzaDetta = (c: Credito) => (c.license === 'riservata' ? 'proprietà riservata, non CC BY-SA' : c.license);
+    const licenzaDetta = (c: Credito) => (c.license === 'riservata' ? 'con il permesso dell’Istituto Bellieni, non CC BY-SA' : c.license);
     const delVolume = (r: Riga) => crediti(r).some((c) => c.license === 'riservata' && c.sources.some((s) => /standard ortografico/i.test(s.name)));
     const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
     const nomi = (c: Credito) => maiuscola(c.sources.map((s) => s.name).join('; '));

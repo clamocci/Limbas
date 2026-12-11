@@ -213,7 +213,7 @@ cd ~/repos/Limbas && rsync -av data/cultura data/archivio/wikimedia UTENTE@VM:~/
   done
   ```
   (per `lemmi-10000.tsv` copiare prima anche quel file: `rsync -av data/archivio/lemmi-10000.tsv UTENTE@VM:~/limbas-dati/`).
-- **Mai**: `sassarese-standard.tsv`, il frasario, né `ALLOW_RESERVED_FORMS=true`: sono forme di proprietà riservata e l'API le rifiuta (`reserved_not_allowed`).
+- **Forme e frasario del sassarese** (Istituto Bellieni, permesso ricevuto l'11/12/2026, citando la fonte): con `ALLOW_RESERVED_FORMS=true` in Coolify, copiare `data/archivio/sassarese-standard.tsv` e il frasario (sta fuori dal repository, `../Limbas-riservato/`) in `~/limbas-dati/` e caricarli con `load-forms <file> sdc` e `load-sayings <file> sdc`. Senza la variabile l'API li rifiuta (`reserved_not_allowed`).
 Si vede: `load-culture` stampa i conteggi; la pagina `/cultura/` (da dentro l'accesso) li mostra.
 
 ### 12. Collegare Macondo ([Mac])
@@ -411,7 +411,7 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
 - **Mai il Wikizionario italiano** (anche via Kaikki): copia un dizionario protetto (verifica-licenze.md). `load-forms`
   rifiuta ogni file che lo cita, e con righe sue nel database l'API non parte, anche con `ALLOW_RESERVED_FORMS=true`;
   si tolgono con `exclude-reserved` (qui sotto).
-- **Forme di proprietà riservata** (`data/archivio/sassarese-standard.tsv`, Istituto Bellieni): senza permesso scritto non
+- **Forme di proprietà riservata** (`data/archivio/sassarese-standard.tsv`, Istituto Bellieni): con il permesso scritto (ricevuto) si possono usare; senza la variabile non
   vanno in rete, e **lo controlla l'API**. Nel database hanno `"License" = 'riservata'` (le Wikimedia `'CC BY-SA 4.0'`,
   ciò che scrivono le persone nessuna). In produzione:
   - `load-forms` sul volume risponde `reserved_not_allowed` e non carica niente;
@@ -428,7 +428,7 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
     risponde `reserved_not_allowed`, con righe loro l'API non parte e `exclude-reserved` le toglie insieme alle forme.
     Finché ci sono, il sito e `/api/v1/phrases` ne dicono fonte e «proprietà riservata», mai CC BY-SA. Nel registro dei
     permessi dei libri non va scritto niente finché il permesso non arriva.
-  - Solo con il permesso scritto: `ALLOW_RESERVED_FORMS=true` in `deploy/.env`.
+  - Il permesso c'è (11/12/2026): `ALLOW_RESERVED_FORMS=true` in `deploy/.env` e in Coolify.
   - Per contarle: `select count(*) from limbas.proposals where "License" = 'riservata' and "Status" in ('Approved','Pending');`
 - **Posta**: con `SMTP_USE_TLS=true` si usa STARTTLS (porta 587); la porta 465 non è gestita. `false` manda in chiaro,
   password compresa: solo in locale.

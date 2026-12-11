@@ -52,7 +52,7 @@ export function notaFonti(p: HTMLElement, forme: { credit?: Credito | null }[], 
 
 /** Materiale di un volume di proprietà riservata: si dice da dove viene e che non è sotto CC BY-SA. */
 export const riservato = (forme: { credit?: Credito | null }[]) => forme.map((f) => f.credit).find((c) => c?.license === 'riservata') ?? null;
-export const testoRiservato = (c: Credito) => `Fonte: ${c.sources.map((s) => s.name).join('; ')} · proprietà riservata, non CC BY-SA`;
+export const testoRiservato = (c: Credito) => `Fonte: ${c.sources.map((s) => s.name).join('; ')} · con il permesso dell’Istituto Bellieni, non CC BY-SA`;
 
 // ---- la fonte detta una volta, e la «i» di ogni riga -------------------------------------------------------------
 // CC BY-SA chiede l'attribuzione «ragionevole per il mezzo»: una riga sopra l'elenco quando la fonte è la stessa per tutti, e per ogni
@@ -93,7 +93,7 @@ export function rigaFonteUna(forme: { credit?: Credito | null; place?: string | 
   const [primo, ...resto] = u.nome.split(', ');
   const p = elemento('p', 'fonte-una');
   p.append(opts.intro ?? (n === 1 ? 'Fonte della forma: ' : `Fonte delle ${NUMERI[n] || n} forme: `), Object.assign(elemento('b'), { textContent: primo }), resto.length ? `, ${resto.join(', ')}` : '');
-  p.append(' · ', u.licenza === LICENZA ? collegamento(LICENZA, LICENZA_URL) : u.licenza === 'riservata' ? 'proprietà riservata, non CC BY-SA' : u.licenza);
+  p.append(' · ', u.licenza === LICENZA ? collegamento(LICENZA, LICENZA_URL) : u.licenza === 'riservata' ? 'con il permesso dell’Istituto Bellieni, non CC BY-SA' : u.licenza);
   if (forme.every((f) => !f.place)) p.append(' · il paese non è indicato');
   p.append('. ', aiuto);
   return p;

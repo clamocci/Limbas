@@ -319,7 +319,7 @@ test('atlante: la zona di una lingua, con parole, modi di dire e fonte detta una
   await expect(page.getByRole('heading', { name: 'Sassarese', level: 2 })).toBeFocused();
   await expect(page.getByText(/non di un paese: la fonte dice la lingua/)).toBeVisible();
   await expect(page.locator('.zona .parole li')).toHaveCount(2);
-  await expect(page.getByText(/Fonte di tutte: e2e-titolo del volume, e2e-autori · proprietà riservata/)).toBeVisible();
+  await expect(page.getByText(/Fonte di tutte: e2e-titolo del volume, e2e-autori · con il permesso/)).toBeVisible();
   await page.getByRole('button', { name: /^Modi di dire/ }).click();
   await expect(page.locator('.detti li')).toHaveCount(2);
   await expect(page.locator('.detti .az').first()).toHaveText(/p\. 7[34]/);

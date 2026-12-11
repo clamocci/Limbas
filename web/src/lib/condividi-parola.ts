@@ -43,7 +43,7 @@ export function formeDaDisegnare(forme: FormaImmagine[]) {
     if (c.license === LICENZA) fonti.add(`${nomiFonti(c)}, ${LICENZA}`);
     else {
       const nome = c.sources.map((x) => x.name).join('; ');
-      fonti.add(c.license === 'riservata' ? `${nome}${/standard ortografico/i.test(nome) ? ', © Istituto Bellieni' : ''} · proprietà riservata` : `${nome}, ${c.license}`);
+      fonti.add(c.license === 'riservata' ? `${nome}${/standard ortografico/i.test(nome) ? ', © Istituto Bellieni' : ''} · con permesso` : `${nome}, ${c.license}`);
     }
   }
   const licenza = scelte.some((f) => !f.credit || f.credit.license === LICENZA) ? LICENZA : null;

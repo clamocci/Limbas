@@ -110,8 +110,8 @@ test('/frasi/: «Registrala tu» al posto di «Senza voce», fonte una volta pi�
   await expect(page.locator('main')).not.toContainText('senza voce');
   const prima = page.locator('.el > li').first();
   await expect(prima.getByRole('link', { name: /^Registrala tu/ })).toHaveAttribute('href', /^\/frasi\/aggiungi\/\?come=[^&]+&registra=1$/);
-  await expect(prima.locator('.fonte-r')).toContainText('proprietà riservata, non CC BY-SA');       // la fonte resta su ogni riga
-  await expect(page.locator('#fonte-una .fonte-una')).toContainText('proprietà riservata, non CC BY-SA');
+  await expect(prima.locator('.fonte-r')).toContainText('con il permesso dell’Istituto Bellieni, non CC BY-SA');       // la fonte resta su ogni riga
+  await expect(page.locator('#fonte-una .fonte-una')).toContainText('con il permesso dell’Istituto Bellieni, non CC BY-SA');
   await expect(page.locator('.fonte-i-b').first()).toBeVisible();
   const schede = page.locator('#schede a');
   await expect(schede.filter({ hasText: 'Frasi di tutti i giorni' })).toHaveCount(0);                // a zero non compare
@@ -205,7 +205,7 @@ test('immagine di una parola a licenza riservata: né «CC BY-SA» né un\'opera
   await expect(page.getByRole('dialog')).toBeVisible();
   const testi = await page.evaluate(() => (window as unknown as { __testi: string[] }).__testi);
   expect(testi.join('|')).not.toContain('CC BY-SA');
-  expect(testi).toContain('standard ortografico del sassarese, pagina 13, © Istituto Bellieni · proprietà riservata');
+  expect(testi).toContain('standard ortografico del sassarese, pagina 13, © Istituto Bellieni · con permesso');
   expect(testi).toContain('fazzu');
   expect(testi.join('|')).not.toContain('limbas.localhost');                    // niente indirizzo del sito
 });
@@ -219,7 +219,7 @@ test('immagine con forme libere e riservate: una riga di fonte per ciascuna lice
   await expect(page.getByRole('dialog')).toBeVisible();
   const testi = await page.evaluate(() => (window as unknown as { __testi: string[] }).__testi);
   expect(testi).toContain('Wikizionario italiano, CC BY-SA 4.0');
-  expect(testi).toContain('standard ortografico del sassarese, pagina 13, © Istituto Bellieni · proprietà riservata');
+  expect(testi).toContain('standard ortografico del sassarese, pagina 13, © Istituto Bellieni · con permesso');
 });
 
 test('doppio clic su «Condividi come immagine»: una finestra sola', async ({ page }) => {
@@ -234,8 +234,8 @@ test('home: la fonte riservata sta sotto la vetrina, e «Partecipa» non ha «Ag
   await page.route('**/api/v1/home', (r) => r.fulfill({ json: { ...HOME, featured: { italian: 'falso', category: 'aggettivo', forms },
     latest: [{ italian: 'falso', text: 'fazzu', language: 'sdc', languageName: 'Sassarese', place: null, approvedAt: '2026-12-07T10:00:00Z', credit: RISERVATA }] } }));
   await page.goto('/');
-  await expect(page.locator('#nota-vetrina .fonte-r')).toContainText('standard ortografico del sassarese, pagina 13 · proprietà riservata, non CC BY-SA');
-  await expect(page.locator('#nota-ultime .fonte-r')).toContainText('proprietà riservata');
+  await expect(page.locator('#nota-vetrina .fonte-r')).toContainText('standard ortografico del sassarese, pagina 13 · con il permesso dell’Istituto Bellieni, non CC BY-SA');
+  await expect(page.locator('#nota-ultime .fonte-r')).toContainText('con il permesso');
   await expect(page.locator('main').getByText('Aggiungi una parola')).toHaveCount(0);       // nella pagina; il menu «Contribuisci» ce l'ha
   await expect(page.locator('.attr-mappa')).toContainText('ISTAT (via openpolis), CC BY 4.0');
   await expect(page.locator('footer')).toContainText('Testi CC BY-SA 4.0 · Software AGPL');
@@ -243,7 +243,7 @@ test('home: la fonte riservata sta sotto la vetrina, e «Partecipa» non ha «Ag
 
 test('/parola/: i detti riservati hanno la fonte anche su ogni riga; senza voci il tasto dice «Segnala un errore»', async ({ page }) => {
   await page.goto('/parola/?p=casa');
-  await expect(page.locator('[data-detti] .dd-elenco li').first().locator('.fonte-r')).toContainText('proprietà riservata, non CC BY-SA');
+  await expect(page.locator('[data-detti] .dd-elenco li').first().locator('.fonte-r')).toContainText('con il permesso dell’Istituto Bellieni, non CC BY-SA');
   await expect(page.locator('[data-dove]')).toContainText('ISTAT (via openpolis), CC BY 4.0');
   await expect(page.getByRole('button', { name: 'Segnala un errore', exact: true })).toBeAttached();
 });

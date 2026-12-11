@@ -184,7 +184,7 @@ test('un modo di dire da un volume riservato lo dice in elenco e nella sua pagin
   await page.route('**/api/v1/phrases/saying/1', (r) => r.fulfill({ json: { status: 'approved', saying, elsewhere: [] } }));
   for (const indirizzo of ['/frasi/', '/frasi/modo/?id=1']) {
     await page.goto(indirizzo);
-    await expect(page.getByText(`Fonte: ${fonte} · proprietà riservata, non CC BY-SA`)).toBeVisible();
+    await expect(page.getByText(`Fonte: ${fonte} · con il permesso dell’Istituto Bellieni, non CC BY-SA`)).toBeVisible();
     await senzaScorrimento(page);
   }
 });

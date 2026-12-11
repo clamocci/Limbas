@@ -22,8 +22,8 @@ a cura di Mario L. Marras, Riccardo Mura, Maurizio Virdis; © Istituto di Studi 
 letteraria riservata»; EDES, 2022, ISBN 978-88-6025-588-4. La colonna `pagina` dice dove si trova ciascuna.
 Nessuna forma con asterisco (sconsigliate), niente frasi, niente varianti di Stintino.
 
-**Prima di pubblicare in rete: chiedere il permesso scritto all'Istituto Bellieni.** Fino ad allora restano solo in locale
-(nel database sono marcate `riservata` e in produzione l'API non le pubblica: `deploy/PRODUZIONE.md`).
+**Permesso dell'Istituto Bellieni ricevuto l'11/12/2026**: forme e modi di dire si possono usare, citando sempre la fonte (titolo, curatori, EDES 2022, pagina). Non sono sotto CC BY-SA.
+Nel database restano marcate `riservata` (licenza propria, non CC BY-SA); in produzione serve `ALLOW_RESERVED_FORMS=true` (`deploy/PRODUZIONE.md`).
 
 Anche i modi di dire del capitolo di fraseologia (pagine 72-76) si possono caricare in locale (`make frasario`), con la
 stessa marcatura `riservata`. I loro testi non stanno nel repository.

@@ -6,7 +6,7 @@ import Base from '../layouts/Base.astro';
 
 const indirizzi = [
   { via: '/api/v1/archive', href: '/api/v1/archive', desc: 'Le parole che hanno almeno una forma approvata, con lingua e paese; per le forme importate anche fonte, indirizzo della pagina originale, licenza e se è stata rivista.' },
-  { via: '/api/v1/phrases', href: '/api/v1/phrases', desc: 'Modi di dire, proverbi e frasi di tutti i giorni, con le loro fonti. Quelli presi da un volume di proprietà riservata portano la licenza «riservata»: non sono CC BY-SA e non si possono riusare.' },
+  { via: '/api/v1/phrases', href: '/api/v1/phrases', desc: 'Modi di dire, proverbi e frasi di tutti i giorni, con le loro fonti. Quelli presi da un volume usato con il permesso dell’Istituto Bellieni portano la licenza «riservata»: non sono CC BY-SA: si citano sempre con la fonte.' },
   { via: '/api/v1/languages', href: '/api/v1/languages', desc: 'Le lingue, con il codice ISO 639-3 dove esiste.' },
   { via: '/api/v1/comuni', href: '/api/v1/comuni', desc: 'I comuni della Sardegna con provincia, lingua e coordinate.' },
   { via: '/api/v1/catalogs/macondo/{lingua}/latest', href: '/api/v1/catalogs/macondo/sdc/latest', desc: 'Le frasi di Macondo approvate in una lingua (il collegamento apre il sassarese, sdc).' },
@@ -46,7 +46,7 @@ const indirizzi = [
       <div class="seconda">
         <h2 id="licenze" style="scroll-margin-top:96px;">Licenze</h2>
         <p><b>Software</b>: AGPL-3.0-or-later.</p>
-        <p><b>Corpus e registrazioni</b>: la licenza dichiarata è CC BY-SA 4.0. Non copre le forme e i modi di dire presi da un volume di proprietà riservata, indicati qui sotto.</p>
+        <p><b>Corpus e registrazioni</b>: la licenza dichiarata è CC BY-SA 4.0. Non copre le forme e i modi di dire presi da un volume usato con il permesso dell’Istituto Bellieni, indicati qui sotto.</p>
         <p><b>Frasi tradotte per Macondo</b>: per queste è proposto il dominio pubblico (CC0), da confermare.</p>
 
         <h2>Fonti</h2>
@@ -71,8 +71,7 @@ const indirizzi = [
         <p>
           <b>Forme e modi di dire sassaresi da fonte scritta</b>: <cite>Standard ortografico della lingua turritana o sassarese</cite>,
           a cura di M. L. Marras, R. Mura e M. Virdis; © Istituto di Studi e Ricerche «Camillo Bellieni», EDES, 2022,
-          ISBN 978-88-6025-588-4. Proprietà letteraria riservata: quei testi non rientrano nella licenza CC BY-SA.
-          Per pubblicarli serve il permesso scritto dell'Istituto, che è stato richiesto.
+          ISBN 978-88-6025-588-4. Usati con il permesso dell’Istituto, citando la fonte: quei testi non rientrano nella licenza CC BY-SA.
         </p>
         <p>
           <b>Comuni e confini</b>: confini amministrativi ISTAT (1° gennaio 2026) via{' '}

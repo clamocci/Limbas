@@ -179,7 +179,7 @@ function notaPagina(p: HTMLElement) {
     const sassaresi = lingue.size === 1 && lingue.has('sdc');
     const tutte = forme.filter((f) => f.language === 'sdc').every((f) => f.credit && riservata(f.credit));
     p.append(!sassaresi ? 'Alcune forme e modi di dire vengono da ' : `${tutte ? 'Le' : 'Alcune'} forme e ${tutte ? 'i ' : ''}modi di dire sassaresi vengono da `,
-      ...volume(riservate), ' · proprietà riservata, non CC BY-SA. ');
+      ...volume(riservate), ' · con il permesso dell’Istituto Bellieni, non CC BY-SA. ');
   }
   p.append(libere && !riservate.length ? 'La fonte di ognuna è nella pagina della parola. Fonti' : 'Fonti', ' e licenze in ', a('', '/dati-aperti/', 'Dati aperti'), '.');
 }
@@ -193,7 +193,7 @@ function fonteElenco(forme: Forma[], detto: boolean) {
   const nonRiviste = crediti.every((c) => !c.reviewed);
   const tutte = riservate.length === forme.length;
   if (riservate.length) {
-    p.append(tutte ? `Fonte di ${detto ? 'tutti' : 'tutte'}: ` : `Fonte di ${detto ? 'alcuni' : 'alcune'}: `, ...volume(riservate), ' · proprietà riservata, non CC BY-SA. ');
+    p.append(tutte ? `Fonte di ${detto ? 'tutti' : 'tutte'}: ` : `Fonte di ${detto ? 'alcuni' : 'alcune'}: `, ...volume(riservate), ' · con il permesso dell’Istituto Bellieni, non CC BY-SA. ');
   }
   if (libere.length)
     p.append(`${riservate.length ? 'Altre forme' : 'Forme'} da ${nomiFonti({ license: LICENZA, reviewed: false, sources: libere.flatMap((c) => c.sources) })}, ${LICENZA}: la pagina originale è nella pagina di ogni parola. `);
@@ -721,7 +721,7 @@ function pannelloRicerca(r: ReturnType<typeof trova>) {
     p.append(`${titolo}: `);
     const fonti = libere.flatMap((c) => c.sources), intere = [...new Set(fonti.map((x) => x.name.replace(/, campo .*$/, '')))];
     if (libere.length) p.append(`${intere.length <= 3 ? intere.join('; ') : nomiFonti({ license: LICENZA, reviewed: false, sources: fonti })}, ${LICENZA}${riservate.length ? '; ' : '. '}`);
-    if (riservate.length) p.append(...volume(riservate), ' · proprietà riservata, non CC BY-SA. ');
+    if (riservate.length) p.append(...volume(riservate), ' · con il permesso dell’Istituto Bellieni, non CC BY-SA. ');
   }
   if ([...forme, ...diDetti].every((f) => !f.place)) p.append('Nessuno ha un paese: la fonte non lo indica, e sulla mappa stanno nel paese di riferimento della loro lingua.');
   if (p.textContent) sez.append(p);
