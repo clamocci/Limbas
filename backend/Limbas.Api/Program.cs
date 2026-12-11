@@ -252,6 +252,7 @@ app.MapPhrases();
 app.MapWords();
 app.MapCulture();
 app.MapCultureContributions();
+app.MapReviewCulture();
 
 app.Run();
 return 0;

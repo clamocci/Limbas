@@ -140,6 +140,10 @@ public static class StaffActionKinds
     public const string PermissionAdded = "permission_added";
     public const string PermissionRemoved = "permission_removed";
     public const string CourseFormChosen = "course_form_chosen";
+    public const string CultureApproved = "culture_approved";
+    public const string CultureRejected = "culture_rejected";
+    public const string CultureRemoved = "culture_removed";
+    public const string CultureReportsClosed = "culture_reports_closed";
 }
 
 /// <summary>
