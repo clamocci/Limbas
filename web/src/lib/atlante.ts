@@ -11,6 +11,7 @@ import {
   type Comune, type Dati, type Forma, type Parola,
 } from './consulta';
 import { paginaParola } from './indirizzi';
+import { culturaDelPaese } from './atlante-cultura';
 import { LICENZA, libera, nomiFonti, type Credito } from './fonte';
 import { api } from './traduci';
 import { ZONE_LINGUE, bordoZona, mescola } from './atlante-zone';
@@ -850,6 +851,8 @@ function pannelloPaese(nome: string) {
   if (!proprie) sez.append(mk('p', 'vuoto-p', `Nessuna parola è ancora segnata proprio a ${nome}. `, a('agg', '/parole/', '+ Aggiungi la prima')));
   if (righe.length) sez.append(...paroleDelPaese(nome, righe));
   if (dettiQui.length) sez.append(mk('ul', 'detti', ...dettiQui.map((d) => rigaDetto(d, true))));
+
+  sez.append(culturaDelPaese(nome));
 
   const rif = LINGUE.find((l) => l.riferimento === nome && senzaPaese(l.code))?.code;
   if (rif) {
