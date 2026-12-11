@@ -1,0 +1,58 @@
+{
+  "_nota": "Poesie di autori morti da più di 70 anni, prese da edizioni antiche in pubblico dominio. Testo e traduzione si copiano come sono stampati (grafia del libro, senza correzioni) e si confrontano con le immagini delle pagine; solo gli elementi con verificato: true si caricano.",
+  "elementi": [
+    {
+      "id": "pintor-sirigu-natividadi",
+      "tipo": "poesia",
+      "titolo": "Sa natividadi de sa V. Maria (strofe 1-6)",
+      "lingua": "sro",
+      "paese": "Cagliari",
+      "autore": {
+        "nome": "Efisio Pintor Sirigu",
+        "paese": "Cagliari",
+        "nato": 1766,
+        "morto": 1814,
+        "chiEra": "Avvocato e poeta di Cagliari. Scrisse in sardo, in italiano e in latino; Tommaso Pischedda, nel 1854, lo ricorda soprattutto per le poesie sacre."
+      },
+      "argomenti": ["fede-feste"],
+      "versi": [
+        ["Quali in candidu carru luminosu", "Qual su candido carro e luminoso,"],
+        ["In mesu ad is umbras de sa notti bruna", "In mezzo all'ombre della notte bruna,"],
+        ["Ad fai bellu su cœlu tenebrosu,", "Onde far lieto il Ciel già tenebroso,"],
+        ["Nascit sa luna;", "Sorge la Luna;"],
+        ["Quali bistia de purpura in orienti", "Qual vestita di porpora in l'Oriente"],
+        ["De su Rei de sa luxi ambasciadora", "Del Padre della luce imbasciadora"],
+        ["In fiammeggianti carru, risplendenti", "Sovra fiammante carro alma e splendente"],
+        ["Spuntat s'aurora;", "Spunta l'Aurora;"],
+        ["Quali s' iride quandu hat penetrau", "Qual è l' Iride allor c' ha penetrato"],
+        ["Su soli de una nui s'humidu velu", "Il Sol d' umida nube 'l denso velo"],
+        ["Cun arcu variamenti colorau", "D' un arco vario-pinto e colorato"],
+        ["Pintat su cœlu;", "Dipinge 'l Cielo;"],
+        ["Tali....ah! perdona, o sola, incomparabili,", "Tale... ah! perdona, o Virgo incomparabile,"],
+        ["Perdona, si deu nau qui nascis tali,", "Perdonami nel dir che 'l tuo natale"],
+        ["Difettu est de sa menti, et de un' inhabili", "Quelli rassembra; è colpa d'un ch'è inabile"],
+        ["Lingua mortali.", "Labbro mortale."],
+        ["Quali est mai de su mundu su primori,", "Quale nel Mondo vi primeggia autore,"],
+        ["Ita existit de mannu et peregrinu,", "O v' esiste di sommo o peregrino"],
+        ["Qui non cedat de custu ad su splendori", "Che di questo non ceda allo splendore"],
+        ["Raju divinu?", "Raggio divino?"],
+        ["Quali has ad fai cunfrontu, o Musa mia,", "Qual tu farai confronto, o Musa mia,"],
+        ["Si Deus s'opera sua plus bella, et pura", "Se un Dio la più bell'opra ch' è in Natura"],
+        ["Architettau sapienti hat in Maria", "Saggio formò nel seno di Maria"],
+        ["De sa natura?", "Vergine pura?"]
+      ],
+      "nota": "Prime sei strofe (pagina 56) delle diciannove dell'ode saffica (pagine 56, 58 e 60): si chiudono con la domanda alla Musa. La traduzione è di Tommaso Pischedda (1854), in versi e non letterale. Dove si scosta: «De su Rei de sa luxi» è «del Re della luce»; «o sola, incomparabili» è «o sola, incomparabile»; «Quali est mai de su mundu su primori, / Ita existit de mannu et peregrinu» è «Qual è mai il fiore del mondo, / che cosa esiste di grande e di raro»; le ultime tre righe dicono «se Dio la sua opera più bella e pura / ha costruito, sapiente, in Maria / della natura?». «Bistia» vuol dire «vestita». La grafia, latineggiante, è quella del libro.",
+      "fonte": {
+        "autore": "Tommaso Pischedda",
+        "opera": "Canti popolari dei classici poeti sardi tradotti ed illustrati",
+        "editore": "Sassari, Tip. A. Ciceri",
+        "anno": 1854,
+        "pagina": "56-57",
+        "immagine": "https://archive.org/details/cantipopolaride00piscgoog/page/n111/mode/1up",
+        "licenza": "pubblico dominio",
+        "copia": "https://archive.org/details/cantipopolaride00piscgoog"
+      },
+      "verificato": true
+    }
+  ]
+}
