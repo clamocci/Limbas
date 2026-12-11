@@ -82,7 +82,7 @@ builder.Services.AddRateLimiter(o =>
 var app = builder.Build();
 // Le forme di un volume di proprietà riservata, in produzione, solo con il permesso scritto (deploy/PRODUZIONE.md).
 var allowReserved = !app.Environment.IsProduction() || app.Configuration.GetValue("Publication:AllowReservedForms", false);
-_ = app.Services.GetRequiredService<SocialConfig>();    // configurazione dell'accesso con Google e Apple: se non è ammessa, l'avvio fallisce qui
+_ = app.Services.GetRequiredService<SocialConfig>();    // configurazione dell'accesso con Macondo: se non è ammessa, l'avvio fallisce qui
 app.UseForwardedHeaders();
 app.UseRateLimiter();
 app.UseMiddleware<BodyLimitMiddleware>();

@@ -204,7 +204,7 @@ public class TranslateApiTests : IDisposable
     public async Task Senza_profilo_completo_non_si_propone_e_il_profilo_chiede_consenso_ed_eta()
     {
         await Load(U("Ciao", "Home", 1, "A"));
-        // Un account esterno (Google ecc.): nessun consenso e nessun username, che si danno al primo profilo. (Chi si registra dà il consenso subito.)
+        // Un account esterno (Macondo): nessun consenso e nessun username, che si danno al primo profilo. (Chi si registra dà il consenso subito.)
         var uid = Guid.NewGuid();
         await using (var d = _pg.NewDb()) { d.Users.Add(new User { Id = uid, Email = EmailFor("p"), CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow }); await d.SaveChangesAsync(); }
         var c = NewClient();

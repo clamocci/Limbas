@@ -55,7 +55,7 @@ http://api.prove.limbas.localhost:8090 {
 	reverse_proxy api:8080
 }
 
-# Doppio locale di Google, Apple e Macondo: solo prove
+# Doppio locale di Macondo: solo prove
 http://accesso.prove.limbas.localhost:8090 {
 	import nonancora
 	reverse_proxy oidc-finto:8080

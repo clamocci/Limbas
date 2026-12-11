@@ -67,12 +67,12 @@ public static class TokenPurposes
     public const string Legacy = "login";
 }
 
-/// <summary>Un accesso esterno (Google, Apple) collegato a un utente: (Provider, Subject) è unico.</summary>
+/// <summary>Un accesso esterno (Macondo) collegato a un utente: (Provider, Subject) è unico.</summary>
 public class ExternalLogin
 {
     public Guid Id { get; set; }
     public Guid UserId { get; set; }
-    public string Provider { get; set; } = "";      // google | apple
+    public string Provider { get; set; } = "";      // macondo
     public string Subject { get; set; } = "";       // il `sub` dell'id_token
     public DateTimeOffset CreatedAt { get; set; }
 }
@@ -85,7 +85,7 @@ public class ExternalLoginState
     public string BindingHash { get; set; } = "";   // hash del cookie che lega il flusso a questo browser
     public string Provider { get; set; } = "";
     public string Nonce { get; set; } = "";
-    public string? Verifier { get; set; }           // PKCE (solo Google)
+    public string? Verifier { get; set; }           // PKCE
     public string Next { get; set; } = "";
     public DateTimeOffset ExpiresAt { get; set; }
 }

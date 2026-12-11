@@ -168,7 +168,7 @@ docker exec    -u node $GATE node utenti.mjs togli maria                # perde 
 **Sempre `-u node`**: il file degli utenti è di quell'utente, e senza il gate non lo legge. Nomi in minuscolo (lettere, cifre, `.`, `-`, `_`).
 **Due ruoli.** `pieno` (il predefinito, anche per gli utenti creati prima che esistesse il ruolo) è l'accesso di sempre: chi entra può poi aprire `/entra/`,
 avere un account Limbas e proporre. `lettura` è per chi deve solo guardare (una password da dare a molti, per esempio): il proxy risponde `403 {"error":"read_only"}` a ogni
-richiesta che non sia GET, HEAD o OPTIONS e a ogni `/api/v1/auth/…` (anche in GET: `…/google/start` avvia un accesso) tranne l'elenco dei provider; le pagine, le ricerche e i cataloghi si leggono
+richiesta che non sia GET, HEAD o OPTIONS e a ogni `/api/v1/auth/…` (anche in GET: `…/macondo/start` avvia un accesso) tranne l'elenco dei provider; le pagine, le ricerche e i cataloghi si leggono
 come prima, e in cima al sito compare una fascia che dice «sola lettura», senza «Contribuisci» né «Entra». Il ruolo si legge dal file a ogni verifica, mai dal cookie: `ruolo` lo cambia subito per le sessioni già aperte,
 `togli` e `cambia` le chiudono. **Limite**: una password condivisa si cambia per tutti (`cambia ospite` fa uscire tutti quelli che la usavano, e va ridata a ciascuno): per questo l'utente in sola lettura
 vale per un gruppo che si fida, non per il pubblico. Il blocco è del proxy, la fascia è solo cortesia (un cookie `limbas_lettura`, non segreto).
@@ -433,6 +433,6 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
 - **Posta**: con `SMTP_USE_TLS=true` si usa STARTTLS (porta 587); la porta 465 non è gestita. `false` manda in chiaro,
   password compresa: solo in locale.
 - **Log**: i contenitori tengono al massimo 5 file da 10 MB ciascuno.
-- **Mai** `make up-social` né il profilo `social-finto`, e mai `AUTH_*_AUTHORITY` per Google e Apple: l'API non parte.
+- **Mai** `make up-social` né il profilo `social-finto`, e mai un `AUTH_MACONDO_AUTHORITY` che non sia https né `AUTH_MACONDO_BACKCHANNEL_BASE`: l'API non parte.
 - **Manca ancora** (L5, lo decidi tu): i testi veri di informativa (`/privacy/`) e regole di grafia (`/regole-sassarese/`),
   ora bozze con i punti `[DA COMPLETARE]`; il parere sulla licenza CC0 (A2).

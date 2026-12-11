@@ -14,7 +14,7 @@ public record SocialOutcome(string? Session, string? Error, string? Next, bool P
 
 public record SocialStart(string Url, string Binding);
 
-/// <summary>Accesso con Google o Apple: authorization code lato server, con state, nonce e PKCE.</summary>
+/// <summary>Accesso con Macondo: authorization code lato server, con state, nonce e PKCE.</summary>
 public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, IConfiguration config, TimeProvider clock, ILogger<SocialLoginService> log)
 {
     public static readonly TimeSpan FlowLifetime = TimeSpan.FromMinutes(10);
@@ -62,7 +62,7 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
     public async Task<SocialStart> StartAsync(SocialProvider p, string? next, CancellationToken ct)
     {
         string state = Random(), nonce = Random(), binding = Random();
-        var verifier = p.UsesPkce ? Random() : null;
+        var verifier = Random();
         db.ExternalLoginStates.Add(new ExternalLoginState
         {
             Id = Guid.NewGuid(), StateHash = ProjectTokens.Hash(state), BindingHash = ProjectTokens.Hash(binding), Provider = p.Name,
@@ -76,9 +76,7 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
             $"redirect_uri={Uri.EscapeDataString(RedirectUri(config, p.Name))}",
             "scope=openid%20email", $"state={state}", $"nonce={nonce}",
         };
-        if (verifier is not null)
-            q.Add("code_challenge=" + Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))).Replace('+', '-').Replace('/', '_').TrimEnd('=') + "&code_challenge_method=S256");
-        if (p.FormPost) q.Add("response_mode=form_post");
+        q.Add("code_challenge=" + Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))).Replace('+', '-').Replace('/', '_').TrimEnd('=') + "&code_challenge_method=S256");
 
         var endpoint = await oidc.AuthorizationEndpointAsync(p, ct);
         return new(endpoint + (endpoint.Contains('?') ? '&' : '?') + string.Join('&', q), binding);
@@ -101,7 +99,7 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
         if (string.IsNullOrEmpty(code)) return Fail("non_riuscito", row.Next);
 
         string subject, email = "";
-        bool verified, hosted;
+        bool verified;
         try
         {
             var idToken = await oidc.ExchangeCodeAsync(p, code, RedirectUri(config, p.Name), row.Verifier, ct);
@@ -113,9 +111,7 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
             subject = jwt.Subject ?? "";
             if (subject.Length is 0 or > 255) return Fail("non_riuscito", row.Next);
             if (jwt.TryGetClaim("email", out var e)) email = e.Value;
-            // Apple manda `email_verified` anche come stringa "true".
-            // Claim `hd` di Google: l'indirizzo è di un dominio gestito (Workspace), quindi il dominio garantisce chi lo possiede.
-            hosted = jwt.TryGetClaim("hd", out var hd) && !string.IsNullOrWhiteSpace(hd.Value);
+            // `email_verified` può arrivare anche come stringa "true".
             verified = jwt.TryGetClaim("email_verified", out var v) && string.Equals(v.Value, "true", StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception e) when (!ct.IsCancellationRequested)      // anche il timeout di HttpClient (TaskCanceledException) è «non riuscito»
@@ -125,25 +121,16 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
         }
 
         var verifiedEmail = verified ? AuthService.NormalizeEmail(email) : null;
-        var (user, error) = await ResolveUserAsync(p.Name, subject, verifiedEmail, CanLinkExisting(p.Name, verifiedEmail, hosted), ct);
+        var (user, error) = await ResolveUserAsync(p.Name, subject, verifiedEmail, ct);
         if (user is null) return Fail(error!, row.Next);
         var session = await auth.OpenSessionAsync(user.Id, clock.GetUtcNow(), ct);
         return new(session, null, row.Next, user.ConsentAt != null && !string.IsNullOrEmpty(user.Nickname));
     }
 
-    /// <summary>
-    /// Collegare un accesso a un utente Limbas già esistente per email vale solo se il provider garantisce chi possiede l'indirizzo.
-    /// Apple sì (email verificata, anche il relay). Google solo per @gmail.com / @googlemail.com (esattamente, senza equivalenze) o un dominio gestito (`hd`).
-    /// Macondo no: la sua email verificata non prova che sia anche l'account Limbas. Il divieto vale per gli utenti già confermati: chi non ha mai confermato l'indirizzo non ha un proprietario da difendere.
-    /// </summary>
-    public static bool CanLinkExisting(string provider, string? verifiedEmail, bool hosted) =>
-        provider == "apple" || (provider == "google" && hosted)
-        || (provider == "google" && verifiedEmail is not null && verifiedEmail[(verifiedEmail.LastIndexOf('@') + 1)..] is "gmail.com" or "googlemail.com");
-
     private static SocialOutcome Fail(string code, string? next) => new(null, code, next, false);
 
-    /// <summary>(Provider, Subject) noto → quell'utente; altrimenti per email verificata si collega o si crea.</summary>
-    private async Task<(User? User, string? Error)> ResolveUserAsync(string provider, string subject, string? verifiedEmail, bool canLinkExisting, CancellationToken ct)
+    /// <summary>(Provider, Subject) noto → quell'utente; altrimenti per email verificata si crea (un utente già confermato non si aggancia).</summary>
+    private async Task<(User? User, string? Error)> ResolveUserAsync(string provider, string subject, string? verifiedEmail, CancellationToken ct)
     {
         for (var attempt = 0; attempt < 3; attempt++)
         {
@@ -160,7 +147,7 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
                 user = new User { Id = Guid.NewGuid(), Email = verifiedEmail, CreatedAt = now, EmailConfirmedAt = now };
                 db.Users.Add(user);
             }
-            else if (!canLinkExisting && user.EmailConfirmedAt is not null)
+            else if (user.EmailConfirmedAt is not null)
             {
                 // Un callback parallelo dello stesso accesso può aver creato utente e collegamento dopo la prima lettura.
                 if (await db.ExternalLogins.AnyAsync(l => l.Provider == provider && l.Subject == subject, ct))
@@ -168,7 +155,7 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
                     db.ChangeTracker.Clear();
                     continue;
                 }
-                return (null, "usa_email");     // un account già confermato non si aggancia: chi lo possiede entra con username e password (o reimposta la password)
+                return (null, "usa_email");     // l'email verificata di Macondo non prova che sia anche l'account Limbas: un account già confermato non si aggancia: chi lo possiede entra con username e password (o reimposta la password)
             }
             else if (user.EmailConfirmedAt is null)
             {

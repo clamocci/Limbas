@@ -341,9 +341,9 @@ test.describe('accesso in sola lettura', () => {
     ['POST', '/api/v1/auth/password/reset', '{"token":"x","password":"una-password-lunga"}'],
     ['POST', '/api/v1/auth/confirm', '{"token":"x"}'],
     ['POST', '/api/v1/me/password', '{"current":"x","new":"y"}'],
-    ['GET', '/api/v1/auth/google/start'],
-    ['GET', '/api/v1/AUTH/google/start'],
-    ['POST', '/api/v1/auth/google/callback', '{}'],
+    ['GET', '/api/v1/auth/macondo/start'],
+    ['GET', '/api/v1/AUTH/macondo/start'],
+    ['POST', '/api/v1/auth/macondo/callback', '{}'],
     ['DELETE', '/api/v1/me/avatar'],
     ['PUT', '/api/v1/me/avatar', '{}'],
     ['PATCH', '/api/v1/me', '{}'],
@@ -385,12 +385,12 @@ test.describe('accesso in sola lettura', () => {
     const lettura = await entra('prova-percorsi-l', gateNuovoUtente('prova-percorsi-l', true));
     const pieno = await entra('prova-percorsi-p', gateNuovoUtente('prova-percorsi-p'));
     const ANOMALI = [
-      '/api/v1/x/../auth/google/start', '/api/v1/x/./auth/google/start', '/api/v1/./auth/google/start', '/api/v1/x/..',
-      '/api/v1/x/%2e%2e/auth/google/start', '/api/v1/x/%2E%2E/auth/google/start', '/api/v1/x/.%2e/auth/google/start', '/api/v1/x/%2e./auth/google/start',
-      '/api/v1/x%2f..%2fauth/google/start', '/api/v1/x%2Fauth', '/api/v1/x%5c..%5cauth', '/api/v1/x%5Cauth', '/api/v1/x\\auth',
-      '//api/v1/home', '/api//v1/auth/google/start', '/api/v1//auth/google/start', '/api/v1/auth//google/start',
-      '/api/v1/auth;x/google/start', '/api/v1/home;jsessionid=1', '/api/v1/x/..;/auth/google/start',
-      '/api/v1/%252e%252e/auth/google/start', '/api/v1/x%252fauth', '/api/v1/x%255cauth', '/api/v1/home%00', '/api/v1/home%0d%0a', '/parole/%2e%2e/%2e%2e/',
+      '/api/v1/x/../auth/macondo/start', '/api/v1/x/./auth/macondo/start', '/api/v1/./auth/macondo/start', '/api/v1/x/..',
+      '/api/v1/x/%2e%2e/auth/macondo/start', '/api/v1/x/%2E%2E/auth/macondo/start', '/api/v1/x/.%2e/auth/macondo/start', '/api/v1/x/%2e./auth/macondo/start',
+      '/api/v1/x%2f..%2fauth/macondo/start', '/api/v1/x%2Fauth', '/api/v1/x%5c..%5cauth', '/api/v1/x%5Cauth', '/api/v1/x\\auth',
+      '//api/v1/home', '/api//v1/auth/macondo/start', '/api/v1//auth/macondo/start', '/api/v1/auth//macondo/start',
+      '/api/v1/auth;x/macondo/start', '/api/v1/home;jsessionid=1', '/api/v1/x/..;/auth/macondo/start',
+      '/api/v1/%252e%252e/auth/macondo/start', '/api/v1/x%252fauth', '/api/v1/x%255cauth', '/api/v1/home%00', '/api/v1/home%0d%0a', '/parole/%2e%2e/%2e%2e/',
       '/_accesso/../api/v1/home',
     ];
     for (const [ruolo, cookie] of [['lettura', lettura], ['pieno', pieno], ['anonimo', '']] as const) {
@@ -411,7 +411,7 @@ test.describe('accesso in sola lettura', () => {
       }
     }
     // la sola lettura regge anche senza trucchi di percorso
-    expect((await cruda({ path: '/api/v1/auth/google/start', headers: { Cookie: lettura } })).status).toBe(403);
+    expect((await cruda({ path: '/api/v1/auth/macondo/start', headers: { Cookie: lettura } })).status).toBe(403);
     expect((await cruda({ path: '/api/v1/auth/providers', headers: { Cookie: lettura } })).status).toBe(200);
     gateUtenti('togli', 'prova-percorsi-l'); gateUtenti('togli', 'prova-percorsi-p');
   });

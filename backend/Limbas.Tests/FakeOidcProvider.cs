@@ -71,7 +71,6 @@ public sealed class FakeOidcProvider : IAsyncDisposable
         public string? Audience { get; init; }
         public bool WrongSignature { get; init; }
         public bool Expired { get; init; }
-        public string? Hd { get; init; }
     }
 
     /// <summary>Registra un code che il token endpoint scambierà con un id_token fatto come descritto.</summary>
@@ -80,7 +79,6 @@ public sealed class FakeOidcProvider : IAsyncDisposable
         var claims = new Dictionary<string, object> { ["sub"] = c.Subject, ["nonce"] = c.Nonce };
         if (c.Email is not null) claims["email"] = c.Email;
         if (c.EmailVerified is not null) claims["email_verified"] = c.EmailVerified;
-        if (c.Hd is not null) claims["hd"] = c.Hd;
         var now = DateTime.UtcNow;
         var idToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {

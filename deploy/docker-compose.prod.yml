@@ -62,13 +62,7 @@ services:
       Smtp__User: "${SMTP_USER:-}"
       Smtp__Password: "${SMTP_PASSWORD:-}"
       Smtp__From: "${SMTP_FROM:?Manca SMTP_FROM in deploy/.env}"
-      # Accesso con Google e Apple: vuoti = il bottone non compare. Mai `Authority`: in produzione è vietato.
-      Auth__Google__ClientId: "${AUTH_GOOGLE_CLIENT_ID:-}"
-      Auth__Google__ClientSecret: "${AUTH_GOOGLE_CLIENT_SECRET:-}"
-      Auth__Apple__ClientId: "${AUTH_APPLE_CLIENT_ID:-}"
-      Auth__Apple__TeamId: "${AUTH_APPLE_TEAM_ID:-}"
-      Auth__Apple__KeyId: "${AUTH_APPLE_KEY_ID:-}"
-      Auth__Apple__PrivateKey: "${AUTH_APPLE_PRIVATE_KEY:-}"
+      # Accesso con Macondo: vuoti = il bottone non compare.
       Auth__Macondo__ClientId: "${AUTH_MACONDO_CLIENT_ID:-}"
       Auth__Macondo__ClientSecret: "${AUTH_MACONDO_CLIENT_SECRET:-}"
       Auth__Macondo__Authority: "${AUTH_MACONDO_AUTHORITY:-}"     # https obbligatorio; mai BackchannelBase

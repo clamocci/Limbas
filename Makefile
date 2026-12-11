@@ -30,14 +30,11 @@ up-app: ## Avvia tutto, applicazioni comprese (serve il codice)
 	$(COMPOSE) --profile app up -d --build
 	@$(MAKE) --no-print-directory urls
 
-up-social: ## Come up-app, con il doppio locale di Google, Apple e Macondo (solo prove; chiavi finte, mai in produzione)
-	AUTH_GOOGLE_CLIENT_ID=finto-google AUTH_GOOGLE_CLIENT_SECRET=finto-segreto AUTH_GOOGLE_AUTHORITY=http://accesso.limbas.localhost/google \
-	AUTH_APPLE_CLIENT_ID=finto.apple AUTH_APPLE_TEAM_ID=TEAM000001 AUTH_APPLE_KEY_ID=KEY0000001 AUTH_APPLE_AUTHORITY=http://accesso.limbas.localhost/apple \
+up-social: ## Come up-app, con il doppio locale di Macondo (solo prove; chiavi finte, mai in produzione)
 	AUTH_MACONDO_CLIENT_ID=finto.macondo AUTH_MACONDO_CLIENT_SECRET=finto-segreto AUTH_MACONDO_AUTHORITY=http://accesso.limbas.localhost/macondo \
-	AUTH_APPLE_PRIVATE_KEY="$$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt | awk '{printf "%s\\n", $$0}')" \
 	$(COMPOSE) --profile app --profile social-finto up -d --build
 	@$(MAKE) --no-print-directory urls
-	@echo "  Accesso finto      http://accesso.limbas.localhost  (doppio di Google, Apple e Macondo)"
+	@echo "  Accesso finto      http://accesso.limbas.localhost  (doppio di Macondo)"
 	@echo ""
 
 down: ## Ferma e rimuove i contenitori (i dati restano)
@@ -125,7 +122,6 @@ carica: ## Carica le frasi di prova:  TOKEN=lmb_... make carica  [FILE=...] [FOR
 prove-su: ## Ambiente degli E2E: lo ricrea da zero, con i suoi volumi (mai limbas_dev)
 	@test "$(AMBIENTE)" = dev || { echo "prove-su si lancia senza AMBIENTE."; exit 1; }
 	$(PROVE) down --volumes --remove-orphans
-	AUTH_APPLE_PRIVATE_KEY="$$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt | awk '{printf "%s\\n", $$0}')" \
 	$(PROVE) up -d --build
 
 prove-giu: ## Ferma l'ambiente degli E2E e ne butta i dati

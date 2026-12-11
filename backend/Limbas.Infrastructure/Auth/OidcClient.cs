@@ -9,7 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace Limbas.Infrastructure.Auth;
 
 /// <summary>La parte di rete e di crittografia di OIDC: discovery (con cache), scambio del code, validazione dell'id_token.</summary>
-public sealed class OidcClient(IHttpClientFactory http, TimeProvider clock)
+public sealed class OidcClient(IHttpClientFactory http)
 {
     public const string HttpClientName = "oidc";
     private readonly ConcurrentDictionary<string, ConfigurationManager<OpenIdConnectConfiguration>> _managers = new();
@@ -59,7 +59,7 @@ public sealed class OidcClient(IHttpClientFactory http, TimeProvider clock)
             ["code"] = code,
             ["redirect_uri"] = redirectUri,
             ["client_id"] = p.ClientId,
-            ["client_secret"] = p.ClientSecret(clock.GetUtcNow()),
+            ["client_secret"] = p.ClientSecret,
         };
         if (verifier is not null) form["code_verifier"] = verifier;
         using var res = await http.CreateClient(HttpClientName).PostAsync(Rewrite(cfg.TokenEndpoint, p.BackchannelBase), new FormUrlEncodedContent(form), ct);

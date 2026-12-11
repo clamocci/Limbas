@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Accesso con Google, Apple e Macondo, col doppio locale (`make up-social`): nessun account vero.
+// Accesso con Macondo, col doppio locale (`make up-social`): nessun account vero.
 import { expect, test, type Page } from '@playwright/test';
 import { esciDaLimbas, uniqueEmail } from '../helpers';
 
@@ -8,12 +8,11 @@ const HOME = (u: URL) => u.host === HOST && u.pathname === '/';
 const nickname = () => `Social ${Date.now().toString(36).slice(-4)}`;
 
 /** Dalla pagina /entra/ al provider finto, e di nuovo al sito. */
-async function viaProvider(page: Page, provider: 'google' | 'apple' | 'macondo', email: string, opts: { senzaEmail?: boolean; annulla?: boolean } = {}) {
+async function viaProvider(page: Page, provider: 'macondo', email: string, opts: { annulla?: boolean } = {}) {
   await page.goto('/entra/');
   await page.locator(`[data-testid="accedi-${provider}"]`).click();
   await expect(page).toHaveURL(new RegExp(`accesso\\.${HOST.replace(/[.]/g, '\\.')}/${provider}/authorize`));
   await page.getByTestId('finto-email').fill(email);
-  if (opts.senzaEmail) await page.getByTestId('finto-senza-email').check();
   await page.getByTestId(opts.annulla ? 'finto-annulla' : 'finto-entra').click();
 }
 
@@ -28,7 +27,7 @@ async function completaProfilo(page: Page) {
   await expect(page).toHaveURL(HOME);
 }
 
-for (const provider of ['google', 'apple', 'macondo'] as const) {
+for (const provider of ['macondo'] as const) {
   test(`accesso con ${provider}: primo accesso, profilo, poi di nuovo dentro senza altro`, async ({ page, context }) => {
     const email = uniqueEmail(provider);
     await viaProvider(page, provider, email);
@@ -37,9 +36,9 @@ for (const provider of ['google', 'apple', 'macondo'] as const) {
     const me = await (await page.request.get('/api/v1/me')).json();
     expect(me.email).toBe(email);
 
-    // Esce e rientra: il profilo è completo, si va dritti alla destinazione. Apple la seconda volta non manda l'email.
+    // Esce e rientra: il profilo è completo, si va dritti alla destinazione.
     await esciDaLimbas(context);
-    await viaProvider(page, provider, email, { senzaEmail: provider === 'apple' });
+    await viaProvider(page, provider, email);
     await expect(page).toHaveURL(HOME);
     expect((await (await page.request.get('/api/v1/me')).json()).email).toBe(email);
   });
@@ -51,23 +50,7 @@ for (const provider of ['google', 'apple', 'macondo'] as const) {
   });
 }
 
-test('un indirizzo già registrato si collega all\'utente esistente', async ({ page, context }) => {
-  const email = uniqueEmail('collega');
-  await viaProvider(page, 'google', email);
-  await completaProfilo(page);
-  await esciDaLimbas(context);
-  await viaProvider(page, 'apple', email);      // altro provider, stessa email verificata: stesso utente, profilo già completo
-  await expect(page).toHaveURL(HOME);
-  expect((await (await page.request.get('/api/v1/me')).json()).email).toBe(email);
-
-  // Macondo non aggancia un account già confermato: chi lo possiede entra con username e password.
-  await esciDaLimbas(context);
-  await viaProvider(page, 'macondo', email);
-  await expect(page).toHaveURL(/\/entra\/\?errore=usa_email/);
-  expect((await page.request.get('/api/v1/me')).status()).toBe(401);
-});
-
-test('l\'elenco dei provider mostra Google e Apple col doppio acceso', async ({ request }) => {
+test('l\'elenco dei provider mostra solo Macondo col doppio acceso', async ({ request }) => {
   const res = await (await request.get('/api/v1/auth/providers')).json();
-  expect(res.providers).toEqual(['google', 'apple', 'macondo']);
+  expect(res.providers).toEqual(['macondo']);
 });

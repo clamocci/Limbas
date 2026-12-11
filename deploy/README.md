@@ -25,7 +25,7 @@ I nomi `*.localhost` li risolvono i browser da soli su 127.0.0.1: non serve tocc
 Le prove nel browser non girano mai sul cluster di sviluppo: hanno un cluster loro, `deploy/docker-compose.prove.yml`
 (progetto compose `limbas-prove`), con database `limbas_prove`, cartelle dei file (voci, immagini) e posta propri, e un
 indirizzo proprio, `http://prove.limbas.localhost:8090` (anche `mail.`, `api.` e `accesso.prove.limbas.localhost:8090`: il doppio
-locale di Google, Apple e Macondo è sempre acceso lì, con chiavi finte). Nessun file lo legge da `deploy/.env`: nomi, porte e
+locale di Macondo è sempre acceso lì, con chiavi finte). Nessun file lo legge da `deploy/.env`: nomi, porte e
 password sono scritti, così una variabile di sviluppo non lo punta a `limbas_dev`.
 
 ```bash

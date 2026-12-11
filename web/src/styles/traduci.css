@@ -248,7 +248,6 @@ kbd { font-family: var(--mono); font-size: 11px; min-width: 20px; display: inlin
 .p-entra .btn-social { background: #fff; color: #1C1A17; border: 1.5px solid var(--linea); gap: 12px; }
 .p-entra .btn-social:hover { border-color: var(--grigio-chiaro); color: #1C1A17; }
 .p-entra .btn-social img { display: block; margin-block: -4px; } /* il logo di Macondo è più grande delle icone accanto, ma non alza il pulsante */
-.p-entra .btn-apple, .p-entra .btn-apple:hover { background: #000; border-color: #000; color: #fff; }
 .p-entra .oppure { display: flex; align-items: center; gap: 14px; margin: 28px 0 18px; font-size: 13px; color: var(--grigio); }
 .p-entra .oppure::before, .p-entra .oppure::after { content: ''; flex: 1; border-top: 1px solid var(--linea); }
 

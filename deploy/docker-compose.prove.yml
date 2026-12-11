@@ -71,15 +71,7 @@ services:
       RateLimits__LoginPerHour: "1000"
       Admin__Email: "admin@limbas.localhost"
       Proxy__TrustedNetworks: "10.213.79.0/24"     # come in esercizio: solo il proxy dice l'IP vero
-      # Il doppio locale di Google, Apple e Macondo è sempre acceso qui: chiavi finte, mai in produzione.
-      Auth__Google__ClientId: finto-google
-      Auth__Google__ClientSecret: finto-segreto
-      Auth__Google__Authority: http://accesso.prove.limbas.localhost:8090/google
-      Auth__Apple__ClientId: finto.apple
-      Auth__Apple__TeamId: TEAM000001
-      Auth__Apple__KeyId: KEY0000001
-      Auth__Apple__PrivateKey: "${AUTH_APPLE_PRIVATE_KEY:-}"
-      Auth__Apple__Authority: http://accesso.prove.limbas.localhost:8090/apple
+      # Il doppio locale di Macondo è sempre acceso qui: chiavi finte, mai in produzione.
       Auth__Macondo__ClientId: finto.macondo
       Auth__Macondo__ClientSecret: finto-segreto
       Auth__Macondo__Authority: http://accesso.prove.limbas.localhost:8090/macondo

@@ -207,9 +207,9 @@ test('Entra: due schede, prima i campi poi «oppure» con gli altri, errori sott
   await expect(entra.getByLabel('Password', { exact: true })).toHaveAttribute('autocomplete', 'current-password');
   const oppure = page.locator('.oppure');
   await expect(oppure).toBeVisible();
-  const [yId, yOppure, yGoogle] = await Promise.all([id, oppure, page.getByTestId('accedi-google')].map(async (l) => (await l.boundingBox())!.y));
+  const [yId, yOppure, yMacondo] = await Promise.all([id, oppure, page.getByTestId('accedi-macondo')].map(async (l) => (await l.boundingBox())!.y));
   expect(yId).toBeLessThan(yOppure);
-  expect(yOppure).toBeLessThan(yGoogle);
+  expect(yOppure).toBeLessThan(yMacondo);
   await expect(page.locator('.p-entra aside')).toHaveCount(0);                                  // niente seconda colonna
   await expect(page.getByRole('button', { name: 'Password dimenticata?' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);   // nemmeno a 390 px scorre di lato
@@ -250,7 +250,7 @@ test('Entra: due schede, prima i campi poi «oppure» con gli altri, errori sott
   await expect(page.locator('#err-r-user')).toHaveText('Questo username è già preso. Scegline un altro.');
   await page.unroute('**/api/v1/auth/register');
 
-  // un errore di Google resta nel riquadro in alto
+  // un errore dell'accesso con Macondo resta nel riquadro in alto
   await page.goto('/entra/?errore=annullato');
   await expect(page.locator('#err-social')).toContainText('Hai annullato l\'accesso');
 

@@ -19,47 +19,31 @@ namespace Limbas.Tests;
 public class SocialLoginTests : IAsyncLifetime
 {
     private const string Web = "http://limbas.localhost";
-    private const string GoogleId = "google-client-id";
-    private const string AppleId = "it.limbas.web";
     private const string MacondoId = "limbas-macondo";
     private readonly PostgresFixture _pg;
     private readonly FakeOidcProvider _fake;
     private readonly WebApplicationFactory<Program> _factory;
-    private readonly string _applePem;
 
     public SocialLoginTests(PostgresFixture pg)
     {
         _pg = pg;
         _fake = FakeOidcProvider.StartAsync().GetAwaiter().GetResult();
-        using var ec = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        _applePem = ec.ExportPkcs8PrivateKeyPem();
         _factory = Factory(Config());
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
     public async Task DisposeAsync() { _factory.Dispose(); await _fake.DisposeAsync(); }
 
-    private Dictionary<string, string?> Config(bool google = true, bool apple = true, bool macondo = true)
+    private Dictionary<string, string?> Config(bool macondo = true)
     {
         var c = new Dictionary<string, string?>
         {
             ["ConnectionStrings:LimbasDb"] = _pg.ConnectionString, ["Web:BaseUrl"] = Web, ["RateLimits:AuthPerHour"] = "1000",
         };
-        if (google)
-        {
-            c["Auth:Google:ClientId"] = GoogleId; c["Auth:Google:ClientSecret"] = "segreto-google";
-            c["Auth:Google:Authority"] = _fake.Issuer("google");
-        }
         if (macondo)
         {
             c["Auth:Macondo:ClientId"] = MacondoId; c["Auth:Macondo:ClientSecret"] = "segreto-macondo";
             c["Auth:Macondo:Authority"] = _fake.Issuer("macondo");
-        }
-        if (apple)
-        {
-            c["Auth:Apple:ClientId"] = AppleId; c["Auth:Apple:TeamId"] = "TEAM123456"; c["Auth:Apple:KeyId"] = "KEY1234567";
-            c["Auth:Apple:PrivateKey"] = _applePem.Replace("\n", "\\n");        // anche con \n letterali
-            c["Auth:Apple:Authority"] = _fake.Issuer("apple");
         }
         return c;
     }
@@ -90,21 +74,15 @@ public class SocialLoginTests : IAsyncLifetime
 
     private static string CookieValue(Flow f) => f.Cookie.Split(';')[0];
 
-    private string ClientId(string provider) => provider switch { "google" => GoogleId, "apple" => AppleId, _ => MacondoId };
-
     /// <summary>Esegue il callback come farebbe il browser; restituisce la risposta (senza seguire il redirect).</summary>
     private async Task<HttpResponseMessage> Callback(Flow f, string? code, string? state = null, bool sendCookie = true, string? error = null)
     {
         var http = NewClient();
-        HttpRequestMessage req;
         var fields = new Dictionary<string, string>();
         if (code is not null) fields["code"] = code;
         fields["state"] = state ?? f.State;
         if (error is not null) fields["error"] = error;
-        if (f.Provider != "apple")
-            req = new(HttpMethod.Get, $"/v1/auth/{f.Provider}/callback?" + string.Join('&', fields.Select(x => $"{x.Key}={Uri.EscapeDataString(x.Value)}")));
-        else
-            req = new(HttpMethod.Post, "/v1/auth/apple/callback") { Content = new FormUrlEncodedContent(fields) };   // niente Origin: è un POST fra siti
+        var req = new HttpRequestMessage(HttpMethod.Get, $"/v1/auth/{f.Provider}/callback?" + string.Join('&', fields.Select(x => $"{x.Key}={Uri.EscapeDataString(x.Value)}")));
         if (sendCookie) req.Headers.Add("Cookie", CookieValue(f));
         return await http.SendAsync(req);
     }
@@ -116,7 +94,7 @@ public class SocialLoginTests : IAsyncLifetime
         Func<FakeOidcProvider.Claims, FakeOidcProvider.Claims>? tweak = null)
     {
         var c = new FakeOidcProvider.Claims(sub, email, verified ?? (email is null ? null : true), f.Nonce);
-        return _fake.IssueCode(f.Provider, ClientId(f.Provider), tweak?.Invoke(c) ?? c);
+        return _fake.IssueCode(f.Provider, MacondoId, tweak?.Invoke(c) ?? c);
     }
 
     private static string Where(HttpResponseMessage r) => r.Headers.Location!.ToString();
@@ -130,15 +108,15 @@ public class SocialLoginTests : IAsyncLifetime
     public async Task Providers_elenca_solo_quelli_configurati_per_intero()
     {
         var res = await NewClient().GetFromJsonAsync<JsonElement>("/v1/auth/providers");
-        Assert.Equal(["google", "apple", "macondo"], res.GetProperty("providers").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(["macondo"], res.GetProperty("providers").EnumerateArray().Select(x => x.GetString()));
 
-        var config = Config(apple: false);
-        config["Auth:Apple:ClientId"] = AppleId;       // incompleto: mancano team, chiave e .p8
+        var config = Config(macondo: false);
+        config["Auth:Macondo:ClientId"] = MacondoId;       // incompleto: mancano segreto e Authority
         using var parziale = Factory(config);
         res = await NewClient(parziale).GetFromJsonAsync<JsonElement>("/v1/auth/providers");
-        Assert.Equal(["google", "macondo"], res.GetProperty("providers").EnumerateArray().Select(x => x.GetString()));
+        Assert.Empty(res.GetProperty("providers").EnumerateArray());
 
-        using var nessuno = Factory(Config(false, false, false));
+        using var nessuno = Factory(Config(false));
         res = await NewClient(nessuno).GetFromJsonAsync<JsonElement>("/v1/auth/providers");
         Assert.Empty(res.GetProperty("providers").EnumerateArray());
     }
@@ -146,11 +124,10 @@ public class SocialLoginTests : IAsyncLifetime
     [Fact]
     public async Task Provider_non_configurato_o_sconosciuto_risponde_404()
     {
-        using var nessuno = Factory(Config(false, false, false));
+        using var nessuno = Factory(Config(false));
         var c = NewClient(nessuno);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/v1/auth/google/start")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/v1/auth/google/callback?code=x&state=y")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsync("/v1/auth/apple/callback", new FormUrlEncodedContent([]))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/v1/auth/macondo/start")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/v1/auth/macondo/callback?code=x&state=y")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await NewClient().GetAsync("/v1/auth/facebook/start")).StatusCode);
     }
 
@@ -165,14 +142,15 @@ public class SocialLoginTests : IAsyncLifetime
     // ---- successo --------------------------------------------------------------------------------
 
     [Fact]
-    public async Task Google_primo_accesso_crea_l_utente_apre_la_sessione_e_manda_a_completare_il_profilo()
+    public async Task Macondo_primo_accesso_crea_l_utente_apre_la_sessione_e_manda_a_completare_il_profilo()
     {
-        var f = await Start("google", "/traduci/frase/?lingua=sdc");
-        Assert.StartsWith(_fake.Issuer("google") + "/authorize?", f.Location.ToString());
+        var f = await Start("macondo", "/traduci/frase/?lingua=sdc");
+        Assert.StartsWith(_fake.Issuer("macondo") + "/authorize?", f.Location.ToString());
         var q = HttpUtility.ParseQueryString(f.Location.Query);
         Assert.Equal("code", q["response_type"]);
-        Assert.Equal(GoogleId, q["client_id"]);
-        Assert.Equal(Web + "/api/v1/auth/google/callback", q["redirect_uri"]);
+        Assert.Equal(MacondoId, q["client_id"]);
+        Assert.Equal("openid email", q["scope"]);
+        Assert.Equal(Web + "/api/v1/auth/macondo/callback", q["redirect_uri"]);
         Assert.Equal("S256", q["code_challenge_method"]);
         Assert.Contains("httponly", f.Cookie.ToLowerInvariant()); Assert.Contains("samesite=lax", f.Cookie.ToLowerInvariant());
         Assert.DoesNotContain("secure", f.Cookie.ToLowerInvariant().Replace("samesite", ""));     // Development: come il cookie di sessione
@@ -185,55 +163,17 @@ public class SocialLoginTests : IAsyncLifetime
         Assert.NotNull(session);
 
         // PKCE: il verifier arrivato al token endpoint corrisponde alla challenge e il segreto è quello configurato
-        var tr = _fake.TokenRequests.Single(t => t["code"].Length > 0 && t["_provider"] == "google" && t.GetValueOrDefault("redirect_uri") == Web + "/api/v1/auth/google/callback" && t["client_id"] == GoogleId
+        var tr = _fake.TokenRequests.Single(t => t["code"].Length > 0 && t["_provider"] == "macondo" && t.GetValueOrDefault("redirect_uri") == Web + "/api/v1/auth/macondo/callback" && t["client_id"] == MacondoId
             && Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(t["code_verifier"]))).Replace('+', '-').Replace('/', '_').TrimEnd('=') == q["code_challenge"]);
-        Assert.Equal("segreto-google", tr["client_secret"]);
+        Assert.Equal("segreto-macondo", tr["client_secret"]);
 
         await using var db = _pg.NewDb();
         var u = await db.Users.SingleAsync(x => x.NormalizedEmail == email);
         Assert.NotNull(u.EmailConfirmedAt);
-        Assert.Single(await db.ExternalLogins.Where(l => l.UserId == u.Id && l.Provider == "google").ToListAsync());
+        Assert.Single(await db.ExternalLogins.Where(l => l.UserId == u.Id && l.Provider == "macondo").ToListAsync());
 
         var me = NewClient(); me.DefaultRequestHeaders.Add("Cookie", session);
         Assert.Equal(email, (await me.GetFromJsonAsync<JsonElement>("/v1/me")).GetProperty("email").GetString());
-    }
-
-    [Fact]
-    public async Task Apple_form_post_funziona_con_email_verificata_come_stringa_e_cookie_cross_site()
-    {
-        var f = await Start("apple");
-        Assert.Contains("response_mode=form_post", f.Location.ToString());
-        Assert.DoesNotContain("code_challenge", f.Location.ToString());
-        var cookie = f.Cookie.ToLowerInvariant();
-        Assert.Contains("samesite=none", cookie); Assert.Contains("secure", cookie.Replace("samesite", ""));
-
-        var email = $"relay{Guid.NewGuid():N}@privaterelay.appleid.com";
-        var res = await Callback(f, Code(f, Sub(), email, verified: "true"));
-        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
-        Assert.StartsWith($"{Web}/entra/?next=", Where(res));
-        Assert.NotNull(SessionCookie(res));
-        var tr = _fake.TokenRequests.Single(t => t["_provider"] == "apple" && t["client_id"] == AppleId && t["client_secret"].Split('.').Length == 3);
-        var header = JsonDocument.Parse(Microsoft.IdentityModel.Tokens.Base64UrlEncoder.DecodeBytes(tr["client_secret"].Split('.')[0])).RootElement;
-        Assert.Equal("ES256", header.GetProperty("alg").GetString());
-        Assert.Equal("KEY1234567", header.GetProperty("kid").GetString());
-    }
-
-    [Fact]
-    public async Task Secondo_accesso_di_Apple_senza_email_entra_nello_stesso_utente_e_va_alla_destinazione()
-    {
-        var sub = Sub(); var email = Email();
-        var f1 = await Start("apple");
-        await Callback(f1, Code(f1, sub, email, "true"));
-        // il profilo è completo: si va dritti alla pagina richiesta
-        await using (var db = _pg.NewDb())
-            await db.Users.Where(u => u.NormalizedEmail == email).ExecuteUpdateAsync(s => s.SetProperty(u => u.Nickname, "Maria").SetProperty(u => u.ConsentAt, DateTimeOffset.UtcNow));
-
-        var f2 = await Start("apple", "/traduci/frase/?lingua=sdc");
-        var res = await Callback(f2, Code(f2, sub, null));
-        Assert.Equal($"{Web}/traduci/frase/?lingua=sdc", Where(res));
-        Assert.NotNull(SessionCookie(res));
-        await using var db2 = _pg.NewDb();
-        Assert.Equal(1, await db2.Users.CountAsync(u => u.NormalizedEmail == email));
     }
 
     // ---- state, nonce, token ---------------------------------------------------------------------
@@ -250,20 +190,20 @@ public class SocialLoginTests : IAsyncLifetime
     [Fact]
     public async Task State_sbagliato_o_cookie_mancante_e_non_riuscito()
     {
-        var f = await Start("google");
+        var f = await Start("macondo");
         await AssertErrore(await Callback(f, Code(f, Sub(), Email()), state: "inventato"), "non_riuscito");
-        var g = await Start("google");
+        var g = await Start("macondo");
         await AssertErrore(await Callback(g, Code(g, Sub(), Email()), sendCookie: false), "non_riuscito");
         // il cookie di un altro flusso non lega questo state
-        var h = await Start("google"); var altro = await Start("google");
-        var res = await NewClient().SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/v1/auth/google/callback?code={Code(h, Sub(), Email())}&state={h.State}") { Headers = { { "Cookie", CookieValue(altro) } } });
+        var h = await Start("macondo"); var altro = await Start("macondo");
+        var res = await NewClient().SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/v1/auth/macondo/callback?code={Code(h, Sub(), Email())}&state={h.State}") { Headers = { { "Cookie", CookieValue(altro) } } });
         await AssertErrore(res, "non_riuscito");
     }
 
     [Fact]
     public async Task Lo_state_si_usa_una_volta_sola()
     {
-        var f = await Start("google");
+        var f = await Start("macondo");
         var email = Email();
         Assert.NotNull(SessionCookie(await Callback(f, Code(f, Sub(), email))));
         await AssertErrore(await Callback(f, Code(f, Sub(), email)), "non_riuscito");
@@ -272,7 +212,7 @@ public class SocialLoginTests : IAsyncLifetime
     [Fact]
     public async Task Lo_state_scaduto_non_vale()
     {
-        var f = await Start("google");
+        var f = await Start("macondo");
         await using (var db = _pg.NewDb())
             await db.ExternalLoginStates.Where(s => s.StateHash == Limbas.Infrastructure.ProjectTokens.Hash(f.State)).ExecuteUpdateAsync(s => s.SetProperty(x => x.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)));
         await AssertErrore(await Callback(f, Code(f, Sub(), Email())), "non_riuscito");
@@ -290,7 +230,7 @@ public class SocialLoginTests : IAsyncLifetime
         };
         foreach (var (nome, tweak) in casi)
         {
-            var f = await Start("google");
+            var f = await Start("macondo");
             var email = Email();
             await AssertErrore(await Callback(f, Code(f, Sub(), email, tweak: tweak)), "non_riuscito");
             await using var db = _pg.NewDb();
@@ -301,11 +241,11 @@ public class SocialLoginTests : IAsyncLifetime
     [Fact]
     public async Task Code_rifiutato_dal_provider_e_non_riuscito_e_annullamento_e_annullato()
     {
-        var f = await Start("google");
+        var f = await Start("macondo");
         await AssertErrore(await Callback(f, "code-inesistente"), "non_riuscito");
-        var g = await Start("apple");
+        var g = await Start("macondo");
         await AssertErrore(await Callback(g, null, error: "user_cancelled_authorize"), "annullato");
-        var h = await Start("google");
+        var h = await Start("macondo");
         await AssertErrore(await Callback(h, null, error: "access_denied"), "annullato");
     }
 
@@ -314,46 +254,29 @@ public class SocialLoginTests : IAsyncLifetime
     [Fact]
     public async Task Email_non_verificata_o_assente_con_subject_sconosciuto_e_email_mancante()
     {
-        var f = await Start("google"); var email = Email();
+        var f = await Start("macondo"); var email = Email();
         await AssertErrore(await Callback(f, Code(f, Sub(), email, verified: false)), "email_mancante");
-        var g = await Start("apple");
+        var g = await Start("macondo");
         await AssertErrore(await Callback(g, Code(g, Sub(), null)), "email_mancante");
-        var h = await Start("apple");
+        var h = await Start("macondo");
         await AssertErrore(await Callback(h, Code(h, Sub(), email, verified: "false")), "email_mancante");
         await using var db = _pg.NewDb();
         Assert.False(await db.Users.AnyAsync(u => u.NormalizedEmail == email));
     }
 
     [Fact]
-    public async Task Con_email_verificata_si_collega_all_utente_esistente_senza_crearne_un_altro()
-    {
-        var email = $"social.{Guid.NewGuid():N}@gmail.com"; var id = Guid.NewGuid();
-        await using (var db = _pg.NewDb())
-        {
-            db.Users.Add(new User { Id = id, Email = email, CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow, Nickname = "Gavina", ConsentAt = DateTimeOffset.UtcNow });
-            await db.SaveChangesAsync();
-        }
-        var f = await Start("google", "/revisione/");
-        var res = await Callback(f, Code(f, Sub(), email.ToUpperInvariant().Replace("@GMAIL.COM", "@gmail.com")));
-        Assert.Equal($"{Web}/revisione/", Where(res));
-        await using var db2 = _pg.NewDb();
-        Assert.Equal(1, await db2.Users.CountAsync(u => u.NormalizedEmail == email));
-        Assert.Equal(id, (await db2.ExternalLogins.SingleAsync(l => l.UserId == id)).UserId);
-    }
-
-    [Fact]
     public async Task Utente_mai_confermato_si_collega_ma_sessioni_e_link_pendenti_vengono_invalidati()
     {
-        var email = $"social.{Guid.NewGuid():N}@gmail.com"; var id = Guid.NewGuid();
+        var email = $"social.{Guid.NewGuid():N}@esempio.it"; var id = Guid.NewGuid();
         await using (var db = _pg.NewDb())
         {
-            // Registrazione con password mai confermata: chi l'ha fatta non deve poter entrare dopo che il proprietario ha usato Google.
+            // Registrazione con password mai confermata: chi l'ha fatta non deve poter entrare dopo che il proprietario ha usato Macondo.
             db.Users.Add(new User { Id = id, Email = email, CreatedAt = DateTimeOffset.UtcNow, Username = "intruso." + id.ToString("N")[..8], PasswordHash = PasswordHasher.Hash("la-password-dell-intruso") });
             db.LoginTokens.Add(new LoginToken { Id = Guid.NewGuid(), UserId = id, TokenHash = "h" + Guid.NewGuid().ToString("N"), ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(20), Purpose = TokenPurposes.ConfirmEmail });
             db.Sessions.Add(new Session { Id = Guid.NewGuid(), UserId = id, TokenHash = "s" + Guid.NewGuid().ToString("N"), CreatedAt = DateTimeOffset.UtcNow, ExpiresAt = DateTimeOffset.UtcNow.AddDays(1) });
             await db.SaveChangesAsync();
         }
-        var f = await Start("google");
+        var f = await Start("macondo");
         var res = await Callback(f, Code(f, Sub(), email));
         Assert.NotNull(SessionCookie(res));
         await using var db2 = _pg.NewDb();
@@ -374,17 +297,17 @@ public class SocialLoginTests : IAsyncLifetime
             db.Users.Add(new User { Id = id, Email = email, CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow, IsSuspended = true });
             await db.SaveChangesAsync();
         }
-        var f = await Start("google");
+        var f = await Start("macondo");
         await AssertErrore(await Callback(f, Code(f, sub, email)), "sospeso");
 
         await using (var db = _pg.NewDb())
         {
             await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsSuspended, false));
-            db.ExternalLogins.Add(new ExternalLogin { Id = Guid.NewGuid(), UserId = id, Provider = "google", Subject = sub, CreatedAt = DateTimeOffset.UtcNow });
+            db.ExternalLogins.Add(new ExternalLogin { Id = Guid.NewGuid(), UserId = id, Provider = "macondo", Subject = sub, CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
             await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsSuspended, true));
         }
-        var g = await Start("google");
+        var g = await Start("macondo");
         await AssertErrore(await Callback(g, Code(g, sub, null)), "sospeso");
     }
 
@@ -392,64 +315,12 @@ public class SocialLoginTests : IAsyncLifetime
     public async Task Due_callback_insieme_per_lo_stesso_account_nuovo_danno_un_solo_utente_e_un_solo_collegamento()
     {
         var sub = Sub(); var email = Email();
-        var flows = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Start("google")));
+        var flows = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Start("macondo")));
         var risposte = await Task.WhenAll(flows.Select(f => Callback(f, Code(f, sub, email))));
         Assert.All(risposte, r => Assert.NotNull(SessionCookie(r)));
         await using var db = _pg.NewDb();
         var u = await db.Users.SingleAsync(x => x.NormalizedEmail == email);
         Assert.Single(await db.ExternalLogins.Where(l => l.UserId == u.Id).ToListAsync());
-    }
-
-    [Fact]
-    public async Task Il_primo_amministratore_da_Admin_Email_entra_con_apple_come_utente_gia_creato()
-    {
-        var email = Email();
-        var config = Config(); config["Admin:Email"] = email;
-        using var f2 = Factory(config);
-        var f = await Start("apple", f: f2);       // Apple verifica il possesso: può collegarsi all'utente creato dall'avvio
-        var res = await Callback(f, Code(f, Sub(), email, "true"));
-        Assert.NotNull(SessionCookie(res));
-        await using var db = _pg.NewDb();
-        Assert.True((await db.Users.SingleAsync(u => u.NormalizedEmail == email)).IsAdmin);
-    }
-
-    [Fact]
-    public async Task Google_non_collega_un_utente_esistente_se_l_email_non_e_gmail_ne_di_un_dominio_gestito()
-    {
-        var email = Email(); var id = Guid.NewGuid();
-        await using (var db = _pg.NewDb())
-        {
-            db.Users.Add(new User { Id = id, Email = email, CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow });
-            await db.SaveChangesAsync();
-        }
-        var f = await Start("google");
-        await AssertErrore(await Callback(f, Code(f, Sub(), email)), "usa_email");
-        await using (var db = _pg.NewDb()) Assert.False(await db.ExternalLogins.AnyAsync(l => l.UserId == id));
-
-        // con il claim `hd` (dominio gestito) invece sì
-        var g = await Start("google");
-        Assert.NotNull(SessionCookie(await Callback(g, Code(g, Sub(), email, tweak: c => c with { Hd = "esempio.it" }))));
-        await using var db2 = _pg.NewDb();
-        Assert.Single(await db2.ExternalLogins.Where(l => l.UserId == id).ToListAsync());
-    }
-
-    [Fact]
-    public async Task Google_crea_comunque_un_utente_nuovo_con_email_di_qualunque_dominio_e_gmail_non_equivale_a_googlemail()
-    {
-        var f = await Start("google"); var altro = Email();
-        Assert.NotNull(SessionCookie(await Callback(f, Code(f, Sub(), altro))));
-
-        var nome = $"social.{Guid.NewGuid():N}"; var id = Guid.NewGuid();
-        await using (var db = _pg.NewDb())
-        {
-            db.Users.Add(new User { Id = id, Email = nome + "@gmail.com", CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow });
-            await db.SaveChangesAsync();
-        }
-        var g = await Start("google");
-        Assert.NotNull(SessionCookie(await Callback(g, Code(g, Sub(), nome + "@googlemail.com"))));     // utente diverso, nessuna equivalenza
-        await using var db2 = _pg.NewDb();
-        Assert.False(await db2.ExternalLogins.AnyAsync(l => l.UserId == id));
-        Assert.True(await db2.Users.AnyAsync(u => u.NormalizedEmail == nome + "@googlemail.com"));
     }
 
     [Fact]
@@ -464,8 +335,8 @@ public class SocialLoginTests : IAsyncLifetime
         _fake.TokenDelay = TimeSpan.FromSeconds(3);
         try
         {
-            var f = await Start("google", f: lenta);
-            var req = new HttpRequestMessage(HttpMethod.Get, $"/v1/auth/google/callback?code={Code(f, Sub(), Email())}&state={f.State}") { Headers = { { "Cookie", CookieValue(f) } } };
+            var f = await Start("macondo", f: lenta);
+            var req = new HttpRequestMessage(HttpMethod.Get, $"/v1/auth/macondo/callback?code={Code(f, Sub(), Email())}&state={f.State}") { Headers = { { "Cookie", CookieValue(f) } } };
             await AssertErrore(await NewClient(lenta).SendAsync(req), "non_riuscito");
         }
         finally { _fake.TokenDelay = TimeSpan.Zero; }
@@ -477,15 +348,15 @@ public class SocialLoginTests : IAsyncLifetime
         var config = Config(); config["RateLimits:SocialStartPerHour"] = "2"; config["RateLimits:AuthPerHour"] = "2";
         using var f = Factory(config);
         var c = NewClient(f);
-        for (var i = 0; i < 2; i++) Assert.Equal(HttpStatusCode.Redirect, (await c.GetAsync("/v1/auth/google/start")).StatusCode);
-        var oltre = await c.GetAsync("/v1/auth/google/start");
+        for (var i = 0; i < 2; i++) Assert.Equal(HttpStatusCode.Redirect, (await c.GetAsync("/v1/auth/macondo/start")).StatusCode);
+        var oltre = await c.GetAsync("/v1/auth/macondo/start");
         Assert.Equal(HttpStatusCode.Redirect, oltre.StatusCode);
         Assert.Equal($"{Web}/entra/?errore=troppi_tentativi", oltre.Headers.Location!.ToString());
 
         // nessun limite sui callback (5 > 2) e il secchio del link via email è intatto
         for (var i = 0; i < 5; i++)
         {
-            var r = await c.GetAsync("/v1/auth/google/callback?code=x&state=y");
+            var r = await c.GetAsync("/v1/auth/macondo/callback?code=x&state=y");
             Assert.StartsWith($"{Web}/entra/?errore=non_riuscito", r.Headers.Location!.ToString());
         }
         var link = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/password/forgot") { Content = JsonContent.Create(new { email = Email() }), Headers = { { "Origin", Web } } };
@@ -500,26 +371,6 @@ public class SocialLoginTests : IAsyncLifetime
         public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = null!;
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("/")]
-    public void Authority_vuota_usa_gli_indirizzi_veri_di_Google_e_Apple_cioe_l_authorize_va_ai_provider_veri(string vuota)
-    {
-        var cfg = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Auth:Google:ClientId"] = "g", ["Auth:Google:ClientSecret"] = "s", ["Auth:Google:Authority"] = vuota,
-            ["Auth:Apple:ClientId"] = "a", ["Auth:Apple:TeamId"] = "T", ["Auth:Apple:KeyId"] = "K", ["Auth:Apple:PrivateKey"] = _applePem, ["Auth:Apple:Authority"] = vuota,
-        }).Build();
-        foreach (var env in new[] { "Production", "Development" })
-        {
-            var p = new SocialConfig(cfg, new Env(env)).Providers;
-            Assert.Equal("https://accounts.google.com", p["google"].Authority);        // il discovery di qui dà l'authorize su accounts.google.com
-            Assert.Equal("https://appleid.apple.com", p["apple"].Authority);
-            Assert.False(p["google"].AuthorityOverridden);
-        }
-    }
-
     [Fact]
     public void L_issuer_di_Macondo_e_quello_dichiarato_solo_in_Development_e_Test_e_in_produzione_deve_coincidere()
     {
@@ -532,38 +383,7 @@ public class SocialLoginTests : IAsyncLifetime
         Assert.False(new SocialConfig(cfg, new Env("Test")).Providers["macondo"].StrictIssuer);
     }
 
-    [Fact]
-    public async Task Authority_vuota_vale_come_assente_anche_in_produzione()
-    {
-        var config = Config(macondo: false);
-        config["Auth:Google:Authority"] = ""; config["Auth:Apple:Authority"] = "  ";
-        using var prod = Factory(config, "Production");
-        Assert.Equal(HttpStatusCode.OK, (await prod.CreateClient().GetAsync("/v1/auth/providers")).StatusCode);
-    }
-
     // ---- Macondo ---------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task Macondo_primo_accesso_crea_l_utente_con_code_pkce_e_client_secret_nel_corpo()
-    {
-        var f = await Start("macondo", "/revisione/");
-        var q = HttpUtility.ParseQueryString(f.Location.Query);
-        Assert.StartsWith(_fake.Issuer("macondo") + "/authorize?", f.Location.ToString());
-        Assert.Equal("S256", q["code_challenge_method"]);
-        Assert.Equal("openid email", q["scope"]);
-        Assert.Equal(Web + "/api/v1/auth/macondo/callback", q["redirect_uri"]);
-        Assert.Contains("samesite=lax", f.Cookie.ToLowerInvariant());
-
-        var email = Email();
-        var res = await Callback(f, Code(f, Sub(), email));
-        Assert.StartsWith($"{Web}/entra/?next=", Where(res));
-        Assert.NotNull(SessionCookie(res));
-        var tr = _fake.TokenRequests.Single(t => t["_provider"] == "macondo" && t["client_id"] == MacondoId && t.ContainsKey("code_verifier"));
-        Assert.Equal("segreto-macondo", tr["client_secret"]);
-        await using var db = _pg.NewDb();
-        var u = await db.Users.SingleAsync(x => x.NormalizedEmail == email);
-        Assert.Single(await db.ExternalLogins.Where(l => l.UserId == u.Id && l.Provider == "macondo").ToListAsync());
-    }
 
     [Fact]
     public async Task Macondo_non_aggancia_un_utente_gia_confermato_ma_si_collega_a_uno_mai_confermato_e_crea_il_nuovo()
@@ -601,19 +421,18 @@ public class SocialLoginTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Macondo_non_ha_il_callback_post_e_apple_non_ha_il_get()
+    public async Task Macondo_non_ha_il_callback_post()
     {
         var c = NewClient();
         var post = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/macondo/callback") { Content = new FormUrlEncodedContent([]), Headers = { { "Origin", Web } } };
-        Assert.Equal(HttpStatusCode.NotFound, (await c.SendAsync(post)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/v1/auth/apple/callback?code=x&state=y")).StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await c.SendAsync(post)).StatusCode);
     }
 
     [Fact]
     public async Task Macondo_con_BackchannelBase_legge_discovery_jwks_e_token_all_indirizzo_di_servizio_e_si_fida_dell_issuer_dichiarato()
     {
         // L'indirizzo pubblico non risponde; il server parla con il doppio a BackchannelBase, e l'authorize resta quello dichiarato.
-        var config = Config(false, false);
+        var config = Config();
         config["Auth:Macondo:Authority"] = "http://macondo.invalid:9/macondo";
         config["Auth:Macondo:BackchannelBase"] = _fake.BaseUrl;
         using var f2 = Factory(config);
@@ -626,13 +445,13 @@ public class SocialLoginTests : IAsyncLifetime
     [Fact]
     public async Task Macondo_senza_authority_non_c_e_e_le_regole_di_produzione_valgono()
     {
-        var senza = Config(false, false); senza["Auth:Macondo:Authority"] = "";
+        var senza = Config(); senza["Auth:Macondo:Authority"] = "";
         using (var f = Factory(senza, "Production"))
             Assert.Equal("{\"providers\":[]}", await f.CreateClient().GetStringAsync("/v1/auth/providers"));
 
-        var http = Config(false, false); http["Auth:Macondo:Authority"] = "http://macondo.example";
+        var http = Config(); http["Auth:Macondo:Authority"] = "http://macondo.example";
         Assert.Throws<InvalidOperationException>(() => Factory(http, "Production").CreateClient());
-        var https = Config(false, false); https["Auth:Macondo:Authority"] = "https://macondo.example";
+        var https = Config(); https["Auth:Macondo:Authority"] = "https://macondo.example";
         using (var f = Factory(https, "Production")) f.CreateClient();                                        // non lancia
         https["Auth:Macondo:BackchannelBase"] = "http://host.docker.internal:15131";
         Assert.Throws<InvalidOperationException>(() => Factory(https, "Production").CreateClient());
@@ -659,33 +478,29 @@ public class SocialLoginTests : IAsyncLifetime
     [Fact]
     public async Task Next_malevolo_non_esce_mai_dal_sito()
     {
-        var f = await Start("google", "//evil.example/x");
+        var f = await Start("macondo", "//evil.example/x");
         var res = await Callback(f, Code(f, Sub(), Email()));
         Assert.Equal($"{Web}/entra/?next=" + Uri.EscapeDataString("/"), Where(res));
     }
 
     [Fact]
-    public async Task Il_controllo_Origin_esenta_solo_il_POST_esatto_del_callback_di_Apple()
+    public async Task Il_controllo_Origin_non_esenta_nessun_POST()
     {
         var c = NewClient();
         Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = "a@b.it" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsync("/v1/auth/google/callback", new FormUrlEncodedContent([]))).StatusCode);     // altre POST senza Origin: sempre 403
-        // il callback di Apple senza Origin arriva fino alla logica (state sconosciuto → non_riuscito)
-        var res = await c.PostAsync("/v1/auth/apple/callback", new FormUrlEncodedContent(new Dictionary<string, string> { ["state"] = "x", ["code"] = "y" }));
-        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
-        Assert.StartsWith($"{Web}/entra/?errore=non_riuscito", Where(res));
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsync("/v1/auth/macondo/callback", new FormUrlEncodedContent([]))).StatusCode);     // POST senza Origin: sempre 403
     }
 
     [Fact]
     public async Task Cancellare_l_account_toglie_anche_gli_accessi_esterni()
     {
-        var f = await Start("google"); var email = Email();
+        var f = await Start("macondo"); var email = Email();
         var session = SessionCookie(await Callback(f, Code(f, Sub(), email)))!;
         Guid uid;
         await using (var db = _pg.NewDb())
         {
             uid = await db.Users.Where(u => u.NormalizedEmail == email).Select(u => u.Id).SingleAsync();
-            db.ExternalLogins.Add(new ExternalLogin { Id = Guid.NewGuid(), UserId = uid, Provider = "apple", Subject = Sub(), CreatedAt = DateTimeOffset.UtcNow });
+            db.ExternalLogins.Add(new ExternalLogin { Id = Guid.NewGuid(), UserId = uid, Provider = "macondo", Subject = Sub(), CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
         }
         var del = new HttpRequestMessage(HttpMethod.Delete, "/v1/me") { Headers = { { "Cookie", session }, { "Origin", Web } } };
