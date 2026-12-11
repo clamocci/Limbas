@@ -1,7 +1,8 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import Base from '../layouts/Base.astro';
-import CosaMacondo from './CosaMacondo.astro';
+import MacondoProgetto from './MacondoProgetto.astro';
+import MacondoDentro from './MacondoDentro.astro';
 import '../styles/traduci.css';
 import '../styles/corsi.css';
 
@@ -16,13 +17,14 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
     <div class="griglia">
       <div>
         <div class="occhiello">Contribuisci · {parole ? 'Archivio' : 'Macondo'}</div>
-        <h1 class="titolo">{parole ? 'Come si dice nella tua lingua?' : 'Traduci Macondo nella tua lingua'}</h1>
+        <h1 class="titolo">{parole ? 'Come si dice nella tua lingua?' : 'Fai parlare Macondo come si parla a casa tua'}</h1>
         <p class="intro" id="intro">
           {parole
             ? 'Ti proponiamo le parole italiane più usate, una alla volta. Tu scrivi come si dicono da te: bastano cinque minuti, anche dal telefono.'
-            : 'Macondo è un\'app scritta in italiano. Aiutaci a farla parlare anche come si parla da te: una frase alla volta, anche dal telefono, quando hai cinque minuti.'}
+            : 'Macondo è l\'app per le cose di tutti i giorni: scrivere agli amici, fare la spesa con la famiglia, ricordarsi un appuntamento. Oggi parla italiano. Con il tuo aiuto parlerà sassarese, e poi tutte le lingue di Sardegna. Una frase alla volta, anche dal telefono, quando hai cinque minuti.'}
         </p>
-        {!parole && <CosaMacondo />}
+        {!parole && <MacondoProgetto />}
+        {!parole && <p class="mc-perche"><b>Perché tradurla?</b> Le frasi che scrivi tu le leggerà chi apre l'app ogni giorno. La tua lingua non resta in un libro: sta sullo schermo di tutti, in mezzo alle cose di ogni giorno.</p>}
 
         <span class="etichetta" id="lbl-lingua">{parole ? 'In quale lingua?' : 'La tua lingua'}</span>
         <div class="lingue" id="lingue" role="radiogroup" aria-labelledby="lbl-lingua"></div>
@@ -69,6 +71,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
       </div>
 
       <aside>
+        {!parole && <MacondoDentro />}
         <div id="grazie-box" hidden>
           <span class="etichetta">Grazie a chi ha tradotto</span>
           <ul class="grazie" id="grazie"></ul>
@@ -100,6 +103,11 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
       </aside>
     </div>
   </div>
+
+  <style is:global>
+    .mc-perche { font-size: 15px; line-height: 1.6; color: #3A362F; margin: 0 0 30px; padding-left: 14px; border-left: 3px solid var(--terra); }
+    .mc-perche b { color: var(--inchiostro); }
+  </style>
 
   <script>
     import { api, avatarUrl, initChrome, LANG_COLOR } from '../lib/traduci';

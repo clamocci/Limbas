@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Traduci Macondo per categorie, «Dove compare in Macondo», l'obiettivo di dieci parole e «Cos'è Macondo».
+// Traduci Macondo per categorie, «Dove compare in Macondo», l'obiettivo di dieci parole e la presentazione di Macondo.
 import { expect, test } from '@playwright/test';
 import { goToPhraseWithPlaceholder, senzaLezioni, signUp } from '../helpers';
 
@@ -50,11 +50,14 @@ test('Traduci Macondo: lingua scelta, categorie nell\'ordine del server e «in a
   await expect(page.getByText('Come va')).toHaveCount(0);
   if (!(await page.locator('#grazie li').count())) await expect(page.locator('#grazie-box')).toBeHidden();
 
-  // «Cos'è Macondo»: una riga, tre moduli, il link al sito
-  const cosa = page.locator('#cosa-macondo');
-  await expect(cosa).toContainText("Un'app per la vita di tutti i giorni, in cui ognuno accende i moduli che gli servono");
-  for (const m of ['Chat', 'Spesa', 'Promemoria']) await expect(cosa.locator('.cosa-mod span', { hasText: new RegExp(`^${m}$`) })).toBeVisible();
-  await expect(cosa.getByRole('link', { name: /macondoapp\.eu/ })).toHaveAttribute('href', 'https://macondoapp.eu/');
+  // «Limbas e Macondo, un solo progetto» e «Cosa c'è dentro Macondo»: l'obiettivo, i moduli e il link al sito in una nuova scheda
+  await expect(page.locator('.mc-progetto')).toContainText('stessa persona');
+  await expect(page.locator('.mc-progetto')).toContainText('Macondo in tutte le lingue e i dialetti sardi');
+  const dentro = page.locator('.mc-app');
+  for (const m of ['Chat e gruppi', 'Spesa', 'Promemoria e calendario']) await expect(dentro.locator('.mc-moduli b', { hasText: new RegExp(`^${m}$`) })).toBeVisible();
+  const scopri = dentro.getByRole('link', { name: /Scopri Macondo e scaricala/ });
+  await expect(scopri).toHaveAttribute('href', 'https://macondoapp.eu/');
+  await expect(scopri).toHaveAttribute('target', '_blank');
 
   // «Cambia lingua» riporta all'elenco, e scegliere una lingua torna alle categorie
   await page.getByRole('button', { name: 'Cambia lingua' }).click();
@@ -174,13 +177,15 @@ test('l\'obiettivo di dieci parole: le saltate non contano, alla decima «Hai fa
   await expect(page.getByRole('link', { name: 'Inizia le 10 parole →' })).toBeVisible();
 });
 
-test('home: «Cos\'è Macondo» e il riquadro d\'esempio, che non è un campo; sul telefono il riquadro non c\'è', async ({ page }) => {
+test('home: la card di Macondo e il riquadro d\'esempio, che non è un campo; sul telefono il riquadro non c\'è', async ({ page }) => {
   await page.goto('/');
   const mac = page.locator('#macondo');
   await expect(mac).toBeVisible();
-  await expect(mac).toContainText("Un'app per la vita di tutti i giorni, in cui ognuno accende i moduli che gli servono");
-  await expect(mac.getByRole('link', { name: /Guarda l'app su macondoapp\.eu/ })).toHaveAttribute('href', 'https://macondoapp.eu/');
-  await expect(mac.getByRole('link', { name: 'Scopri Macondo' })).toHaveCount(0);
+  await expect(mac).toContainText('Fa parte dello stesso progetto di Limbas ed è stata ideata e sviluppata dalla stessa persona');
+  await expect(mac).toContainText('averla in tutte le lingue e i dialetti sardi');
+  const scopri = mac.getByRole('link', { name: /Scopri Macondo e scaricala/ });
+  await expect(scopri).toHaveAttribute('href', 'https://macondoapp.eu/');
+  await expect(scopri).toHaveAttribute('target', '_blank');
   await expect(mac).not.toContainText("È un'app che riunisce");
   await expect(mac.getByRole('link', { name: /Traduci una frase/ })).toHaveAttribute('href', '/traduci/');
   const foglio = mac.locator('.foglio');

@@ -1,0 +1,40 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// «Limbas e Macondo, un solo progetto»: chi traduce Macondo capisce da dove viene e dove va (tutte le lingue e i dialetti sardi).
+// Mockup: docs/Da fare/2026-12-11-traduci-macondo-presentazione/.
+const lingue: [string, string, string?][] = [
+  ['Sassarese', '#1B7055', 'si comincia da qui'], ['Campidanese', '#6E7331'], ['Logudorese', '#2E6B66'], ['Gallurese', '#8A6520'],
+  ['Nuorese', '#A9522C'], ['Algherese', '#7E3B1E'], ['Tabarchino', '#48682F'],
+];
+---
+<section class="mc-progetto" aria-labelledby="mc-progetto-t">
+  <div class="mc-loghi" aria-hidden="true">
+    <span class="mc-logo"><img src="/favicon.svg" alt="" width="34" height="34" /></span>
+    <span class="mc-e">+</span>
+    <span class="mc-logo"><img src="/macondo-logo.svg" alt="" width="34" height="34" /></span>
+  </div>
+  <h2 id="mc-progetto-t">Limbas e Macondo, un solo progetto</h2>
+  <p>Sono nati dalla stessa idea e dalla stessa persona, che li ha pensati e costruiti tutti e due. <b>Limbas</b> raccoglie e custodisce le lingue di Sardegna. <b>Macondo</b> le porta dove si usano davvero: nel telefono, nelle cose di ogni giorno.</p>
+  <p class="mc-obiettivo"><b>Uno degli obiettivi:</b> Macondo in tutte le lingue e i dialetti sardi.</p>
+  <ul class="mc-lingue">
+    {lingue.map(([nome, c, nota]) => <li class:list={{ on: !!nota }} style={`--c:${c}`}><i></i>{nome}{nota && <> <small>{nota}</small></>}</li>)}
+  </ul>
+</section>
+
+<style is:global>
+  .mc-progetto { border: 1px solid var(--linea); border-radius: 12px; background: var(--carta-chiara); padding: 22px 24px 20px; margin: 0 0 22px; }
+  .mc-loghi { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .mc-logo { width: 46px; height: 46px; border-radius: 50%; background: var(--carta); border: 1px solid var(--linea); display: grid; place-items: center; }
+  .mc-e { font-family: var(--serif); font-size: 22px; color: var(--grigio); }
+  .mc-progetto h2 { font-family: var(--serif); font-size: 22px; font-weight: 600; margin: 0 0 8px; line-height: 1.25; color: var(--inchiostro); }
+  .mc-progetto p { margin: 0 0 10px; font-size: 15px; line-height: 1.6; color: #3A362F; }
+  .mc-progetto b { color: var(--inchiostro); font-weight: 600; }
+  .mc-obiettivo { margin-top: 14px !important; padding-top: 14px; border-top: 1px dashed var(--linea); }
+  .mc-lingue { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; }
+  .mc-lingue li { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--linea); background: var(--carta); color: var(--grigio); }
+  .mc-lingue li i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); opacity: .55; }
+  .mc-lingue li.on { border-color: var(--c); color: var(--inchiostro); font-weight: 600; background: #fff; }
+  .mc-lingue li.on i { opacity: 1; }
+  .mc-lingue li small { font-weight: 400; color: var(--c); font-size: 12px; }
+  @media (max-width: 640px) { .mc-progetto { padding: 18px 16px; } }
+</style>

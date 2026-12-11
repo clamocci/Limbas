@@ -1,0 +1,47 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// «Cosa c'è dentro Macondo»: otto moduli e il bottone per scoprire e scaricare l'app (nuova scheda).
+// Solo funzioni che esistono e sono accese nell'app. Mockup: docs/Da fare/2026-12-11-traduci-macondo-presentazione/.
+const moduli: [string, string][] = [
+  ['Chat e gruppi', 'Le chat a due sono cifrate da un capo all\'altro'],
+  ['Spesa', 'La lista condivisa con chi vive con te'],
+  ['Promemoria e calendario', 'Niente più appuntamenti dimenticati'],
+  ['Ricette', 'Le tue e quelle degli altri, con i valori'],
+  ['Bilancio', 'Spese e entrate di casa, senza fatica'],
+  ['Allenamento', 'Schede, percorsi e i tuoi record'],
+  ['Eventi', 'Cosa succede in città, e chi ci va'],
+  ['Club del libro', 'Cosa leggi, cosa ne pensi'],
+];
+---
+<section class="mc-app" aria-labelledby="mc-app-t">
+  <div class="mc-app-testa">
+    <img src="/macondo-logo.svg" alt="" width="44" height="44" />
+    <div>
+      <h2 id="mc-app-t">Cosa c'è dentro Macondo</h2>
+      <p>Un'app sola al posto di tante. Accendi solo quello che ti serve.</p>
+    </div>
+  </div>
+  <ul class="mc-moduli">
+    {moduli.map(([nome, dice]) => <li><b>{nome}</b><small>{dice}</small></li>)}
+  </ul>
+  <div class="mc-scarica">
+    <a class="btn btn-pieno" href="https://macondoapp.eu/" target="_blank" rel="noopener noreferrer">Scopri Macondo e scaricala ↗</a>
+    <span>Per Android e iPhone · fatta in Italia</span>
+  </div>
+</section>
+
+<style is:global>
+  .mc-app { border-radius: 12px; background: #1F3B35; color: #F7F4EE; padding: 22px 24px; margin: 0 0 28px; }
+  .mc-app-testa { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
+  .mc-app-testa img { background: #F7F4EE; border-radius: 12px; padding: 5px; flex-shrink: 0; }
+  .mc-app h2 { font-family: var(--serif); font-size: 22px; font-weight: 600; line-height: 1.25; color: #F7F4EE; margin: 0 0 2px; }
+  .mc-app-testa p { margin: 0; color: #CFDDD6; font-size: 14.5px; }
+  .mc-moduli { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .mc-moduli li { background: rgba(247, 244, 238, .07); border: 1px solid rgba(247, 244, 238, .16); border-radius: 8px; padding: 10px 12px; }
+  .mc-moduli b { display: block; font-size: 14.5px; font-weight: 600; color: #F7F4EE; }
+  .mc-moduli small { display: block; font-size: 12.5px; color: #B9CCC4; margin-top: 2px; line-height: 1.4; }
+  .mc-scarica { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 18px; }
+  .mc-scarica .btn { background: #F0B54D; border-color: #F0B54D; color: #1C1A17; text-decoration: none; }
+  .mc-scarica span { font-size: 13px; color: #CFDDD6; }
+  @media (max-width: 640px) { .mc-app { padding: 18px 16px; } .mc-moduli { grid-template-columns: 1fr; } }
+</style>
