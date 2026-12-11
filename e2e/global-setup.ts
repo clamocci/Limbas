@@ -51,4 +51,6 @@ export default async function globalSetup() {
   make('frasario', 'FRASARIO=e2e/fixtures/frasario-prove.tsv');
   // «Cultura»: i testi veri di data/cultura (verificati sulla pagina originale), gli stessi che l'ambiente di sviluppo carica con `make cultura`.
   make('cultura');
+  // Poesie e autori inventati [ESEMPIO] (omonimi compresi): ricerca, filtri e pagine degli autori si provano sul server vero, non con risposte finte.
+  make('cultura', 'CULTURA=e2e/fixtures/cultura-prove');
 }

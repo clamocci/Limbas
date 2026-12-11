@@ -25,8 +25,9 @@ test('cultura: dall\'elenco alla filastrocca, riga per riga, con la fonte', asyn
   await expect(apre).toHaveAttribute('href', `/cultura/pezzo/?id=${dati.featured!.id}`);
   await expect(apre.locator('.sg')).toHaveText('NUO');
   await expect(apre.locator('.cu-versi')).toContainText(dati.featured!.verses[0]);
-  // «Registrala tu» e «Aggiungi come si cantava da te» non ci sono ancora (arrivano in C2)
-  await expect(page.getByText(/Aggiungi come si cantava|Registrala tu|Aggiungi il tuo/)).toHaveCount(0);
+  // «Registrala tu» e «Aggiungi come si cantava da te» non ci sono (sono di un'altra fase); l'invito sì, e porta al modulo
+  await expect(page.getByText(/Aggiungi come si cantava|Registrala tu/)).toHaveCount(0);
+  await expect(page.locator('#invito-a')).toHaveAttribute('href', '/cultura/aggiungi/');
 
   await apre.click();
   await expect(page).toHaveURL(/\/cultura\/pezzo\/\?id=su-candelarju$/);
@@ -60,7 +61,7 @@ test('cultura: la curiosità si apre dall\'elenco, con le figure e la fonte', as
   await expect(page.getByRole('heading', { name: 'Gli spauracchi dei bambini', level: 1 })).toBeVisible();
   await expect(page.locator('#tipo')).toHaveText('Curiosità');
   // ogni figura è una scheda che si apre sul posto (S1: schede al posto delle coppie)
-  await expect(page.locator('.cu-figs > li')).toHaveCount(6);
+  await expect(page.locator('.cu-figs > li')).toHaveCount(10);
   await expect(page.locator('.cu-figs > li').first().locator('summary b')).toHaveText('Bobboi');
   await expect(page.locator('#canto')).toBeHidden();
   await expect(page.locator('#dati dd').last()).toContainText('pagine 89 e 90');
@@ -98,7 +99,7 @@ test('indovinelli: la risposta si scopre con un bottone vero, anche da tastiera'
   await expect(fonte).toContainText('pagina 64');
   await expect(fonte.getByRole('link', { name: /Vedi la pagina originale/ })).toHaveAttribute('rel', 'noopener');
   await expect(fonte.getByRole('link', { name: /Vedi la pagina originale/ })).toHaveAttribute('target', '_blank');
-  await expect(page.getByText(/Aggiungi un indovinello|Ne sai un altro/)).toHaveCount(0);
+  await expect(page.locator('#invito-a')).toHaveAttribute('href', '/cultura/aggiungi/indovinello/');
 });
 
 test('cultura: due indovinelli nell\'elenco, con il rimando a tutti', async ({ page }) => {
@@ -174,11 +175,11 @@ test('cultura: nessun testo dei dati diventa HTML', async ({ page }) => {
 
 test('menu: la voce «Cultura» c\'è nella barra e nel telefono, e «Contribuisci» resta com\'è', async ({ page }, info) => {
   await page.goto('/cultura/');
-  await expect(page.locator('.nav-voci > a[style*="color:#1C1A17"]')).toHaveText('Cultura');
+  await expect(page.locator('#cu-box > a[style*="color:#1C1A17"]')).toHaveText('Cultura');
   const nomi = await page.locator('#contrib-menu [role=menuitem] b, #contrib-menu a.tutti').allTextContents();
   expect(nomi.map((v) => v.trim())).toEqual(['Traduci le parole', 'Aggiungi una parola', 'Traduci Macondo', 'Aggiungi un proverbio', 'Tutti i modi di contribuire']);
   if (info.project.name !== 'telefono') {
-    await page.locator('.nav-voci').getByRole('link', { name: 'Cultura' }).click();
+    await page.locator('#cu-box').getByRole('link', { name: 'Cultura' }).click();
     await expect(page).toHaveURL(/\/cultura\/$/);
     return;
   }

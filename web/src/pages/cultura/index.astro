@@ -78,7 +78,8 @@ import '../../styles/cultura.css';
       }
 
       const [fil, poe] = await Promise.all([
-        conti.filastrocche ? assaggio('filastrocche', assaggi.filastrocche, 3) : [],
+        // il pezzo in evidenza non si ripete: se fra i due del server c'è, se ne chiedono tre e se ne tolgono i doppioni
+        conti.filastrocche ? assaggio('filastrocche', assaggi.filastrocche?.some((i) => i.id === f?.id) ? undefined : assaggi.filastrocche, 3) : [],
         conti.poesie ? assaggio('poesie', assaggi.poesie, 2) : [],
       ]);
       // il pezzo in evidenza non si ripete nell'assaggio
