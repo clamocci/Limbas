@@ -251,6 +251,7 @@ app.MapArchive();
 app.MapPhrases();
 app.MapWords();
 app.MapCulture();
+app.MapCultureContributions();
 
 app.Run();
 return 0;
