@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Copia subito database, voci, immagini di profilo e utenti dell'accesso, e la porta sul Mac in ~/Backup/limbas (tiene 14 giorni sul server).
+source "$(dirname "$(readlink "$0" || echo "$0")")/_comune.sh"
+DEST="${LIMBAS_BACKUP_DIR:-$HOME/Backup/limbas}"
+mkdir -p "$DEST" && chmod 700 "$DEST"
+vm "cd $DIR && mkdir -p backups && COMPOSE_FILE=docker-compose.yml BACKUP_DIR=backups bash backup.sh && f=\$(ls -1t backups/limbas-*.dump | head -1) && docker compose exec -T gate tar -C /dati -cf - . > \"\${f%.dump}-accesso.tar\" && echo \"Utenti dell'accesso copiati\""
+rsync -a -e ssh "$HOST:$DIR/backups/" "$DEST/"
+echo "✔ Copie sul Mac: $DEST"; ls -1t "$DEST" | head -4

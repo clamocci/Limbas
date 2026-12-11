@@ -8,7 +8,7 @@
 #      (le immagini il cui sorgente non è cambiato NON si ricostruiscono: si ritaggano su GHCR)
 #   3. (opz.) backup          -> il comando che metti in LIMBAS_BACKUP_CMD; se fallisce il deploy non parte
 #      (le migration girano all'avvio dell'API)
-#   4. deploy                 -> POST al webhook di Coolify, e (opz.) attesa che il sito risponda
+#   4. deploy                 -> POST al webhook di Coolify (oppure, con LIMBAS_SSH_HOST, aggiornamento della VM via SSH), e (opz.) attesa che il sito risponda
 #
 # Questo file è pubblico: NON contiene indirizzi, utenti, token né segreti. Tutto ciò che è tuo sta in
 # scripts/.deploy.env (non versionato, vedi scripts/.deploy.env.example) o nelle variabili d'ambiente:
@@ -17,6 +17,8 @@
 #   GHCR_TOKEN            token GitHub con permesso `write:packages`
 #   COOLIFY_WEBHOOK_URL   indirizzo del webhook di deploy della risorsa Limbas su Coolify
 #   COOLIFY_WEBHOOK_TOKEN token delle API di Coolify (Bearer) per quel webhook
+#   LIMBAS_SSH_HOST       (opz.) voce di ~/.ssh/config di una VM propria senza Coolify: se c'è, il deploy è un `docker compose pull && up -d` lì
+#   LIMBAS_VM_DIR         (opz.) cartella sulla VM (predefinita: limbas, nella casa dell'utente)
 #   LIMBAS_BACKUP_CMD     (opz.) comando che fa il backup prima del deploy, da lanciare su questo computer
 #   LIMBAS_HEALTH_URL     (opz.) indirizzo dello stato di salute (…/api/health): dopo il deploy si aspetta che risponda 200
 #
@@ -181,8 +183,8 @@ $DRY_RUN && exit 0
 
 # --- 3. backup + 4. deploy --------------------------------------------------
 if ! $BUILD_ONLY; then
-  [ -n "${COOLIFY_WEBHOOK_URL:-}" ] || \
-    die "COOLIFY_WEBHOOK_URL mancante (impostalo in scripts/.deploy.env)"
+  [ -n "${COOLIFY_WEBHOOK_URL:-}" ] || [ -n "${LIMBAS_SSH_HOST:-}" ] || \
+    die "Né COOLIFY_WEBHOOK_URL né LIMBAS_SSH_HOST: dove devo rilasciare? (scripts/.deploy.env)"
 
   if $SKIP_BACKUP; then
     echo "⚠  Backup saltato (--skip-backup)."
@@ -193,14 +195,24 @@ if ! $BUILD_ONLY; then
     echo "⚠  Nessun backup: LIMBAS_BACKUP_CMD non è impostato. Le migration girano all'avvio dell'API."
   fi
 
-  log "Deploy su Coolify"
-  STATUS="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 \
-    -X POST "$COOLIFY_WEBHOOK_URL" \
-    ${COOLIFY_WEBHOOK_TOKEN:+-H "Authorization: Bearer $COOLIFY_WEBHOOK_TOKEN"} \
-    -H "Content-Type: application/json")"
-  echo "Risposta del webhook: $STATUS"
-  [[ "$STATUS" =~ ^2 ]] || die "Il webhook ha risposto $STATUS"
-  echo "✔ Deploy avviato. Le migration si applicano all'avvio dell'API."
+  if [ -n "${LIMBAS_SSH_HOST:-}" ]; then
+    # VM propria, senza Coolify: si copia il compose e si aggiornano i contenitori (le migration girano all'avvio dell'API).
+    VMDIR="${LIMBAS_VM_DIR:-limbas}"
+    log "Aggiorno la VM ($LIMBAS_SSH_HOST)"
+    scp -q deploy/docker-compose.vm.yml "$LIMBAS_SSH_HOST:$VMDIR/docker-compose.yml"
+    ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" "cd $VMDIR && docker compose pull --quiet && docker compose up -d --remove-orphans && docker image prune -f >/dev/null && docker compose ps --format 'table {{.Service}}\t{{.Status}}'" \
+      || die "L'aggiornamento della VM è fallito"
+    echo "✔ VM aggiornata. Le migration si applicano all'avvio dell'API."
+  else
+    log "Deploy su Coolify"
+    STATUS="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 \
+      -X POST "$COOLIFY_WEBHOOK_URL" \
+      ${COOLIFY_WEBHOOK_TOKEN:+-H "Authorization: Bearer $COOLIFY_WEBHOOK_TOKEN"} \
+      -H "Content-Type: application/json")"
+    echo "Risposta del webhook: $STATUS"
+    [[ "$STATUS" =~ ^2 ]] || die "Il webhook ha risposto $STATUS"
+    echo "✔ Deploy avviato. Le migration si applicano all'avvio dell'API."
+  fi
 
   if [ -n "${LIMBAS_HEALTH_URL:-}" ]; then
     log "Attendo che il sito risponda (fino a 5 minuti)"

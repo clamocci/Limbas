@@ -1,0 +1,3 @@
+#!/bin/bash
+# Ti collega alla VM di Limbas (voce limbas-vm di ~/.ssh/config).
+ssh "${LIMBAS_SSH_HOST:-limbas-vm}" "$@"

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Una volta sola, su una VM nuova con Docker: copia compose e script di copia, crea ~/limbas/.env con le password generate sul server
+# (non passano mai da qui), poi si compilano i valori che mancano con limbas-config. Se .env esiste già non lo tocca.
+source "$(dirname "$(readlink "$0" || echo "$0")")/_comune.sh"
+vm "mkdir -p $DIR/backups && chmod 700 $DIR"
+scp -q "$REPO/deploy/docker-compose.vm.yml" "$HOST:$DIR/docker-compose.yml"
+scp -q "$REPO/deploy/backup/backup.sh" "$HOST:$DIR/backup.sh"
+scp -q "$REPO/deploy/.env.vm.example" "$HOST:$DIR/.env.example"
+vm "cd $DIR && if [ -f .env ]; then echo '.env esiste già: non lo tocco.'; else
+  cp .env.example .env && chmod 600 .env
+  P=\$(openssl rand -base64 32 | tr -d '=+/\n') ; G=\$(openssl rand -base64 32 | tr -d '\n')
+  sed -i \"s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD='\$P'|; s|^GATE_SECRET=.*|GATE_SECRET='\$G'|\" .env
+  echo '.env creato con password generate. Ora: limbas-config   (e poi ADMIN_EMAIL, SMTP_PASSWORD, ...)'; fi"

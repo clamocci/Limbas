@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Rilascia Limbas sulla VM: test, immagini su GHCR, copia di sicurezza, aggiornamento. Le opzioni sono quelle di scripts/release-develop.sh
+# (--skip-tests, --skip-backup, --build-only, --deploy-only, --force-build, --dry-run, --sha <sha>).
+source "$(dirname "$(readlink "$0" || echo "$0")")/_comune.sh"
+export LIMBAS_SSH_HOST="$HOST" LIMBAS_VM_DIR="$DIR"
+exec "$REPO/scripts/release-develop.sh" "$@"

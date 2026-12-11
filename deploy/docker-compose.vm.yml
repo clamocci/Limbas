@@ -1,0 +1,170 @@
+# Limbas su una VM propria, senza Coolify. Stesse immagini di docker-compose.coolify.yml (costruite e caricate su GHCR da
+# scripts/release-develop.sh dal Mac di chi rilascia; la VM le scarica, non costruisce niente) e stesso accesso riservato (`gate`).
+# Differenza: davanti c'è un secondo Caddy (`tls`), l'unico con le porte 80 e 443, che prende il certificato e passa tutto al `proxy`
+# di Limbas: è il lavoro che a Coolify fa Traefik. Nessun file montato dall'host: la configurazione di `tls` sta qui sotto (`configs`).
+# Sulla VM bastano due file in ~/limbas: questo (come docker-compose.yml) e .env (modello: deploy/.env.vm.example).
+# Comandi dal Mac: scripts/vm/ (limbas-rilascia, limbas-config, limbas-stato, limbas-log, limbas-riavvia, limbas-backup).
+# Istruzioni: deploy/PRODUZIONE.md, sezione «Su una VM propria, senza Coolify».
+
+x-log: &log
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+services:
+
+  db:
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-db:${LIMBAS_TAG:-develop}
+    pull_policy: always
+    restart: unless-stopped
+    logging: *log
+    mem_limit: ${DB_MEM_LIMIT:-512m}
+    memswap_limit: ${DB_MEM_LIMIT:-512m}
+    cpus: ${DB_CPUS:-1.0}
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-limbas}
+      POSTGRES_USER: ${POSTGRES_USER:-limbas_api_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Manca POSTGRES_PASSWORD (openssl rand -base64 32)}
+    volumes:
+      - limbas_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-limbas_api_user} -d ${POSTGRES_DB:-limbas}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [limbas]
+
+  api:
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-api:${LIMBAS_TAG:-develop}
+    pull_policy: always
+    restart: unless-stopped
+    logging: *log
+    mem_limit: ${API_MEM_LIMIT:-768m}      # API e conversioni audio (ffmpeg)
+    memswap_limit: ${API_MEM_LIMIT:-768m}
+    cpus: ${API_CPUS:-1.5}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production      # rende `Secure` il cookie di sessione
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-limbas};Username=${POSTGRES_USER:-limbas_api_user};Password=${POSTGRES_PASSWORD}"
+      Database__MigrateOnStartup: "true"
+      Audio__StoragePath: /var/limbas/audio
+      Avatars__StoragePath: /var/limbas/avatars
+      # Le voci si raccolgono e si rivedono, ma non si fanno sentire; le forme riservate non si caricano mai.
+      Voices__Publish: "${VOICES_PUBLISH:-false}"
+      Publication__AllowReservedForms: "${ALLOW_RESERVED_FORMS:-false}"
+      # Solo il proxy (Caddy, sulla rete interna del compose) può dire l'IP vero dei visitatori.
+      Proxy__TrustedNetworks: "${LIMBAS_SUBNET:-10.213.80.0/24}"
+      Web__BaseUrl: "https://${LIMBAS_DOMAIN:?Manca LIMBAS_DOMAIN (limbas.app)}"
+      Admin__Email: "${ADMIN_EMAIL:?Manca ADMIN_EMAIL (un indirizzo personale, diverso da SMTP_FROM)}"
+      Smtp__Host: "${SMTP_HOST:?Manca SMTP_HOST}"
+      Smtp__Port: "${SMTP_PORT:-587}"
+      Smtp__UseTls: "${SMTP_USE_TLS:-true}"
+      Smtp__User: "${SMTP_USER:?Manca SMTP_USER (la casella che invia)}"
+      Smtp__Password: "${SMTP_PASSWORD:?Manca SMTP_PASSWORD}"
+      Smtp__From: "${SMTP_FROM:?Manca SMTP_FROM (Limbas <accesso@limbas.app>)}"
+      Auth__Google__ClientId: "${AUTH_GOOGLE_CLIENT_ID:-}"
+      Auth__Google__ClientSecret: "${AUTH_GOOGLE_CLIENT_SECRET:-}"
+      Auth__Apple__ClientId: "${AUTH_APPLE_CLIENT_ID:-}"
+      Auth__Apple__TeamId: "${AUTH_APPLE_TEAM_ID:-}"
+      Auth__Apple__KeyId: "${AUTH_APPLE_KEY_ID:-}"
+      Auth__Apple__PrivateKey: "${AUTH_APPLE_PRIVATE_KEY:-}"
+      Auth__Macondo__ClientId: "${AUTH_MACONDO_CLIENT_ID:-}"
+      Auth__Macondo__ClientSecret: "${AUTH_MACONDO_CLIENT_SECRET:-}"
+      Auth__Macondo__Authority: "${AUTH_MACONDO_AUTHORITY:-}"
+    volumes:
+      - limbas_audio:/var/limbas/audio         # le registrazioni: da non perdere
+      - limbas_avatars:/var/limbas/avatars     # le immagini di profilo: da non perdere
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [limbas]
+
+  web:
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-web:${LIMBAS_TAG:-develop}
+    pull_policy: always
+    restart: unless-stopped
+    logging: *log
+    mem_limit: ${WEB_MEM_LIMIT:-256m}
+    memswap_limit: ${WEB_MEM_LIMIT:-256m}
+    cpus: ${WEB_CPUS:-0.5}
+    depends_on: [api]
+    networks: [limbas]
+
+  # L'accesso riservato: pagina «Entra», cookie firmato, verifica per il proxy. Gli utenti stanno nel volume limbas_gate_dati.
+  gate:
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-gate:${LIMBAS_TAG:-develop}
+    pull_policy: always
+    restart: unless-stopped
+    logging: *log
+    mem_limit: ${GATE_MEM_LIMIT:-64m}
+    memswap_limit: ${GATE_MEM_LIMIT:-64m}
+    cpus: ${GATE_CPUS:-0.25}
+    environment:
+      GATE_SECRET: "${GATE_SECRET:?Manca GATE_SECRET (openssl rand -base64 32), firma i cookie dell'accesso}"
+    volumes:
+      - limbas_gate_dati:/dati
+    networks: [limbas]
+
+  # Caddy di Limbas: solo HTTP dentro la rete, nessuna porta pubblicata (le porte pubbliche sono del servizio `tls`).
+  proxy:
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-proxy:${LIMBAS_TAG:-develop}
+    pull_policy: always
+    restart: unless-stopped
+    logging: *log
+    mem_limit: ${PROXY_MEM_LIMIT:-128m}
+    memswap_limit: ${PROXY_MEM_LIMIT:-128m}
+    cpus: ${PROXY_CPUS:-0.5}
+    environment:
+      # Solo il Caddy `tls` (sulla rete interna del compose) può dire l'IP vero dei visitatori.
+      CADDY_TRUSTED_PROXIES: ${LIMBAS_SUBNET:-10.213.80.0/24}
+    volumes:
+      - limbas_caddy_data:/data
+      - limbas_caddy_config:/config
+    depends_on: [api, web, gate]
+    networks: [limbas]
+
+  # Caddy davanti a tutto: porte 80 e 443, certificato Let's Encrypt automatico, www verso il dominio senza www.
+  tls:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *log
+    mem_limit: 128m
+    memswap_limit: 128m
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      LIMBAS_DOMAIN: ${LIMBAS_DOMAIN:?Manca LIMBAS_DOMAIN (limbas.app)}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - limbas_tls_data:/data       # i certificati: da non perdere (limiti di Let's Encrypt)
+      - limbas_tls_config:/config
+    depends_on: [proxy]
+    networks: [limbas]
+
+volumes:
+  limbas_db_data:
+  limbas_audio:
+  limbas_avatars:
+  limbas_gate_dati:
+  limbas_caddy_data:
+  limbas_caddy_config:
+  limbas_tls_data:
+  limbas_tls_config:
+
+networks:
+  # Rete interna propria, con una sottorete fissa: l'API e il proxy ci credono solo l'IP dei visitatori che viene da qui.
+  limbas:
+    ipam:
+      config:
+        - subnet: ${LIMBAS_SUBNET:-10.213.80.0/24}
+
+configs:
+  caddyfile:
+    content: |
+      {$$LIMBAS_DOMAIN} {
+      	reverse_proxy proxy:80
+      }
+      www.{$$LIMBAS_DOMAIN} {
+      	redir https://{$$LIMBAS_DOMAIN}{uri} permanent
+      }
