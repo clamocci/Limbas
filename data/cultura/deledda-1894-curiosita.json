@@ -1,0 +1,146 @@
+{
+  "_nota": "Curiosità da «Tradizioni popolari di Nuoro in Sardegna», Grazia Deledda, Roma, Forzani, 1894 (pubblico dominio): «Spauracchi dei bimbi», pagine 89-90, e le «surtiles» di pagina 63. I riassunti stanno dentro ciò che scrive Deledda; i passi sono citati tali e quali, con la grafia e la spaziatura del 1894 (si toglie solo lo spazio di stampa dopo l'apostrofo), confrontati con le immagini delle pagine l'11/12/2026. Un campo che la fonte non dice manca: il sito scrive «La fonte non lo dice».",
+  "fonte": {
+    "autore": "Grazia Deledda",
+    "opera": "Tradizioni popolari di Nuoro in Sardegna",
+    "editore": "Roma, Forzani",
+    "anno": 1894,
+    "licenza": "pubblico dominio",
+    "copia": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/titleinfo/786818"
+  },
+  "elementi": [
+    {
+      "id": "spauracchi-dei-bambini",
+      "tipo": "curiosita",
+      "titolo": "Gli spauracchi dei bambini",
+      "lingua": "nuorese",
+      "paese": "Nuoro",
+      "anteprima": "Bobboi, Ziu Orcu, la madre dei venti, Maria Pettèna e gli altri mostri di cui si faceva avere paura ai bambini di Nuoro.",
+      "introduzione": "A Nuoro, alla fine dell'Ottocento, ai bambini si faceva temere un mostro per ogni cosa da non fare: uscire d'inverno, uscire al sole, andare in campagna senza permesso. Li raccontò Grazia Deledda, che da bambina, non potendo appendere la falce in capo al letto, turava ogni buco della serratura perché le «surbiles» non entrassero nella sua camera. Per le fiabe che sentivano, i ragazzini temevano anche di incontrare Gesù vestito da vecchio mendicante, la Madonna vestita da vecchierella e il demonio vestito da gran signore. Questa «fantastica coorte», scrive Deledda, presto si metteva in dubbio e si dimenticava; ma lasciava il posto ad altre credenze, più strane e spesso più dannose, che non si dimenticavano mai.",
+      "figure": [
+        {
+          "nome": "Bobboi",
+          "riga": "Il primo mostro di cui si faceva avere paura ai bambini: nero, con una voce terribile.",
+          "comera": "Una specie di mostro nero, con una voce terribile.",
+          "chi": "I bambini cattivi: li rapiva e li divorava.",
+          "passo": {
+            "testo": "Il primo mostro che si fa temere ai bambini, è il « Bobboi », specie di mostro nero, dalla voce terribile, che rapisce e divora i bimbi cattivi.",
+            "pagina": 89,
+            "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055765"
+          },
+          "parole": [{ "parola": "bobboi", "lingua": "nuorese" }]
+        },
+        {
+          "nome": "Ziu Orcu",
+          "riga": "L'Orco: rapiva i ragazzi cattivi e li divorava dopo averli fatti ingrassare.",
+          "comera": "L'Orco, con più o meno la fama di un orso. Era quasi sempre sposato con «zia Orca».",
+          "chi": "I ragazzi cattivi: li rapiva e li divorava, dopo averli fatti ingrassare bene.",
+          "passo": {
+            "testo": "Poi viene « ziu Orcu » (l'Orco). È in fama presso a poco di orso; rapisce anch'esso i cattivi ragazzi e li divora dopo di averli fatti ben ingrassare. È quasi sempre ammogliato con « zia Orca ».",
+            "pagina": 89,
+            "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055765"
+          },
+          "parole": [{ "parola": "ziu", "lingua": "nuorese" }, { "parola": "orcu", "lingua": "nuorese" }]
+        },
+        {
+          "nome": "Sa mama 'e sos bentos",
+          "riga": "La madre dei venti: una vecchia terribile, dai lunghi capelli grigi e gli occhi di fuoco.",
+          "comera": "Una vecchia terribile, con i lunghi capelli grigi disfatti, le mani adunche e gli occhi di fuoco; crudele e ladra. I suoi figli, i venti («sos bentos»), erano fantasmi nemici degli uomini e avidi del loro sangue.",
+          "chi": "I bambini: i venti e la loro madre, nemici anche fra loro, facevano a gara a chi ne acchiappava di più.",
+          "quando": "D'inverno: serviva a trattenere i bambini dall'uscire fuori.",
+          "passo": {
+            "testo": "Per trattenerli dall'uscir fuori in inverno, si imbeverano i bimbi nuoresi dell'idea concreta che i venti, « sos bentos », sieno fantasmi nemici degli uomini e avidi del loro sangue. La madre dei venti, « sa mama 'e sos bentos », è una vecchia terribile, coi lunghi capelli grigi disfatti, crudele, ladra, colle mani adunche e gli occhi di fuoco.",
+            "pagina": 89,
+            "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055765"
+          },
+          "parole": [{ "parola": "mama", "lingua": "nuorese" }, { "parola": "bentos", "lingua": "nuorese" }]
+        },
+        {
+          "nome": "Maria Pettèna",
+          "riga": "Piena di chiodi, con un pettine di ferro: aspettava i bambini che uscivano al sole.",
+          "comera": "Piena di chiodi e armata di un pettine di ferro.",
+          "chi": "I bambini che uscivano al sole: li aspettava al varco e li portava via.",
+          "quando": "Con il sole.",
+          "passo": {
+            "testo": "Per il sole c'è invece « Maria Pettèna », piena di chiodi e armata di un pettine di ferro. Guai ai bimbi che escono al sole ! « Maria Pettèna » li attende al varco e se li porta via.",
+            "pagina": 89,
+            "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055765"
+          }
+        },
+        {
+          "nome": "Maria Lettòlu",
+          "riga": "Tutta avvolta in un lenzuolo, faceva man bassa dei ragazzi indisciplinati.",
+          "comera": "Tutta avvolta in un lenzuolo.",
+          "chi": "I ragazzi indisciplinati: ne faceva man bassa, insieme a Maria Menàcra.",
+          "quando": "In ogni occasione.",
+          "passo": {
+            "testo": "C'è anche « Maria Lettòlu », tutta avvolta in un lenzuolo, e « Maria Menàcra », di cui non si conosce perfettamente il profilo, che in ogni occasione fanno man bassa sui ragazzi indisciplinati.",
+            "pagina": 89,
+            "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055765"
+          }
+        },
+        {
+          "nome": "Maria Menàcra",
+          "riga": "Di lei non si conosceva bene nemmeno l'aspetto.",
+          "comera": "Non si sapeva bene: già Deledda scrive che di lei «non si conosce perfettamente il profilo».",
+          "chi": "I ragazzi indisciplinati: ne faceva man bassa, insieme a Maria Lettòlu.",
+          "quando": "In ogni occasione.",
+          "passo": {
+            "testo": "C'è anche « Maria Lettòlu », tutta avvolta in un lenzuolo, e « Maria Menàcra », di cui non si conosce perfettamente il profilo, che in ogni occasione fanno man bassa sui ragazzi indisciplinati.",
+            "pagina": 89,
+            "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055765"
+          }
+        },
+        {
+          "nome": "Gatta marrùda",
+          "riga": "Uno spaventoso gatto selvatico: divorava chi andava in campagna senza permesso.",
+          "comera": "Una specie di spaventoso gatto selvaggio, «della famiglia delle tigri».",
+          "chi": "Chi andava in campagna senza il permesso dei grandi: rischiava di essere divorato.",
+          "quando": "In campagna.",
+          "passo": {
+            "testo": "Quelli che vanno in campagna senza il permesso dei grandi, corrono rischio di venir divorati dalla « gatta marrùda », specie di spaventevole gatto selvaggio della famiglia delle tigri.",
+            "pagina": 90,
+            "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055766"
+          },
+          "parole": [{ "parola": "gatta", "lingua": "nuorese" }, { "parola": "marrùda", "lingua": "nuorese" }]
+        },
+        {
+          "nome": "Sas surbiles",
+          "riga": "Invisibili, di notte entravano dal buco della serratura e succhiavano il sangue a chi dormiva, soprattutto ai bambini.",
+          "comera": "Specie di vampiri, di fate maligne e infernali; anticamente erano forse donne malvagie. Ora sono invisibili.",
+          "chi": "Chi dormiva, soprattutto i bambini: entravano dal buco della serratura e succhiavano loro il sangue. Per difendersi si turava ogni buco, oppure si appendeva una falce in capo al letto: la surtile si fermava a contarne i denti, non ci riusciva mai e ricominciava, finché tornava la luce e chi dormiva si svegliava.",
+          "quando": "Solo di notte.",
+          "passo": {
+            "testo": "Le surtiles. Sono specie di vampiri, di fate maligne ed infernali che una volta, antichissimamente, erano forse donne malvagie. Ora sono invisibili, ed escono solo di notte. Si introducono per il buco della serratura e succhiano il sangue ai dormienti, in ispecie ai bimbi.",
+            "pagina": 63,
+            "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055739"
+          },
+          "parole": [{ "parola": "surbiles", "lingua": "nuorese" }, { "parola": "surtiles", "lingua": "nuorese" }]
+        },
+        {
+          "nome": "Sa tentassiòne",
+          "riga": "La tentazione: era molto temuta.",
+          "passo": {
+            "testo": "Molto temuta è la tentazione (« sa tentassiòne »), i diavoli (« sos coeddos »), e simile genia infernale.",
+            "pagina": 90,
+            "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055766"
+          },
+          "parole": [{ "parola": "tentassiòne", "lingua": "nuorese" }]
+        },
+        {
+          "nome": "Sos coeddos",
+          "riga": "I diavoli: molto temuti anche loro, con tutta la «genia infernale».",
+          "passo": {
+            "testo": "Molto temuta è la tentazione (« sa tentassiòne »), i diavoli (« sos coeddos »), e simile genia infernale.",
+            "pagina": 90,
+            "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055766"
+          },
+          "parole": [{ "parola": "coeddos", "lingua": "nuorese" }]
+        }
+      ],
+      "fonte": { "pagina": "89-90", "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055765" },
+      "nota": "Testo riassunto da Grazia Deledda; i passi sono citati con la grafia del 1894. Le «surbiles» Deledda le scrive così a pagina 89 e «surtiles», in corsivo, a pagina 63: le due grafie sono del libro.",
+      "verificato": true
+    }
+  ]
+}
