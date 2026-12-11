@@ -310,7 +310,7 @@ public class CulturaTests : IDisposable
     {
         string Other(string id, string kind) => Rhyme(id, source: Source()).Replace("\"filastrocca\"", $"\"{kind}\"");
         string Riddles(string id) => $$"""{"id":"{{id}}","tipo":"indovinelli","titolo":"[ESEMPIO] Indovinelli","lingua":"nuorese","voci":[{"domanda":"[ESEMPIO] d","italiano":"[ESEMPIO] i","risposta":"[ESEMPIO] r","rispostaItaliano":"[ESEMPIO] ri"}], {{Source()}} "verificato":true}""";
-        await Load(File("k.json", Other("a-canto", "canto"), Other("b-ninna", "ninna-nanna"), Riddles("c-indovinelli")));
+        await Load(File("k.json", Other("a-canto", "canto"), Other("b-ninna", "ninna-nanna"), Riddles("d-indovinelli")));
         Assert.Equal("b-ninna", (await Overview("2026-06-15T10:00:00Z")).GetProperty("featured").GetProperty("id").GetString());
     }
 
