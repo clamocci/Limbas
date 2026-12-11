@@ -147,7 +147,7 @@ if (args is ["load-culture", var cultureFile])
     try
     {
         var r = await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Macondo.CultureLoader>().LoadAsync(cultureFile);
-        Console.WriteLine($"Aggiunti {r.Added}, aggiornati {r.Updated}, invariati {r.Unchanged}, spenti {r.SwitchedOff}, ignorati {r.Ignored.Count}.");
+        Console.WriteLine($"Aggiunti {r.Added} (autori nuovi {r.AuthorsAdded}), aggiornati {r.Updated}, invariati {r.Unchanged}, spenti {r.SwitchedOff}, ignorati {r.Ignored.Count}.");
         foreach (var i in r.Ignored) Console.WriteLine($"  ignorato: {i.File} · {i.Id} · {i.Reason}");
         return 0;
     }

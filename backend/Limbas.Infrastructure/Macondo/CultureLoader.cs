@@ -12,6 +12,7 @@ namespace Limbas.Infrastructure.Macondo;
 /// Carica i contenuti di «Cultura» da `data/cultura/*.json` (`make cultura`). Si può rilanciare: un elemento si riconosce dal suo id.
 /// Entrano solo gli elementi con `verificato: true` **e** con una fonte completa (autore, opera, anno, pagina, indirizzo della pagina originale, licenza ammessa):
 /// gli altri si ignorano, si contano e si stampano. Un elemento tolto dal file (o non più verificato) si spegne, non si cancella.
+/// Le poesie portano il loro autore (nome, paese e anno di nascita, senza maiuscole né accenti, sono la chiave: ricaricare non lo duplica né lo sposta).
 /// I testi non si toccano: né accenti, né grafia, né spazi (le fonti antiche si copiano come sono). Una forma del file sbagliata
 /// (tipo, lingua, versi mancanti) ferma tutto e non scrive niente.
 /// </summary>
@@ -22,11 +23,12 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
     public const string NoText = "senza testo";
 
     public record Skipped(string File, string Id, string Reason);
-    public record Result(int Added, int Updated, int Unchanged, int SwitchedOff, IReadOnlyList<Skipped> Ignored);
+    public record Result(int Added, int Updated, int Unchanged, int SwitchedOff, IReadOnlyList<Skipped> Ignored, int AuthorsAdded = 0);
 
     [GeneratedRegex("^[a-z0-9][a-z0-9-]{0,78}$", RegexOptions.None, 250)] private static partial Regex IdRule();
 
-    private record Parsed(CultureItem Item, List<CultureLine> Lines);
+    /// <summary>Un elemento letto dal file, con tutto ciò che gli appartiene (righe, argomenti, schede delle figure, autore).</summary>
+    private record Parsed(CultureItem Item, List<CultureLine> Lines, List<string> Topics, List<CultureFigure> Figures, List<CultureFigureWord> Words, AuthorSpec? Author);
 
     /// <summary>`path` è un file `.json` o una cartella: si leggono tutti i `.json` che contiene, in ordine di nome.</summary>
     public async Task<Result> LoadAsync(string path, CancellationToken ct = default)
@@ -56,7 +58,7 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
                 if (!(element.TryGetProperty("verificato", out var ok) && ok.ValueKind == JsonValueKind.True)) { ignored.Add(new Skipped(name, Label(id), NotVerified)); continue; }
                 var source = Source(element, shared, name, id);
                 if (source is null) { ignored.Add(new Skipped(name, Label(id), NoSource)); continue; }
-                var parsed = Element(element, id, name, source, languages, now.AddTicks(10L * ++counter), out var empty);
+                var parsed = Element(element, id, name, source, languages, now.AddTicks(10L * ++counter), now.Year, out var empty);
                 if (empty) { ignored.Add(new Skipped(name, id, NoText)); continue; }
                 if (wanted.Any(w => w.Item.Id == id)) throw Invalid(name, $"l'id «{id}» è scritto due volte");
                 wanted.Add(parsed!);
@@ -69,15 +71,26 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
         var existing = await db.CultureItems.Where(i => ids.Contains(i.Id) || loadedFiles.Contains(i.SourceFile)).ToDictionaryAsync(i => i.Id, ct);
         var oldLines = (await db.CultureLines.AsNoTracking().Where(l => existing.Keys.Contains(l.ItemId)).ToListAsync(ct))
             .GroupBy(l => l.ItemId).ToDictionary(g => g.Key, g => g.OrderBy(l => l.Role, StringComparer.Ordinal).ThenBy(l => l.Position).ToList());
+        var oldTopics = (await db.CultureItemTopics.AsNoTracking().Where(t => existing.Keys.Contains(t.ItemId)).ToListAsync(ct))
+            .GroupBy(t => t.ItemId).ToDictionary(g => g.Key, g => g.Select(t => t.Topic).OrderBy(t => t, StringComparer.Ordinal).ToList());
+        var oldFigures = (await db.CultureFigures.AsNoTracking().Where(f => existing.Keys.Contains(f.ItemId)).ToListAsync(ct))
+            .GroupBy(f => f.ItemId).ToDictionary(g => g.Key, g => g.OrderBy(f => f.Position).Select(FigureKey).ToList());
+        var oldWords = (await db.CultureFigureWords.AsNoTracking().Where(f => existing.Keys.Contains(f.ItemId)).ToListAsync(ct))
+            .GroupBy(f => f.ItemId).ToDictionary(g => g.Key, g => g.OrderBy(f => f.FigurePosition).ThenBy(f => f.Position).Select(WordKey).ToList());
+        var authors = await ResolveAuthors(wanted, now, ct);
 
         int added = 0, updated = 0, unchanged = 0;
         foreach (var w in wanted)
         {
+            if (w.Author is { } spec) w.Item.AuthorId = authors.Ids[spec.Key];
             if (!existing.TryGetValue(w.Item.Id, out var have))
             {
                 w.Item.UpdatedAt = w.Item.LoadedAt;
                 db.CultureItems.Add(w.Item);
                 db.CultureLines.AddRange(w.Lines);
+                db.CultureItemTopics.AddRange(w.Topics.Select(t => new CultureItemTopic { ItemId = w.Item.Id, Topic = t }));
+                db.CultureFigures.AddRange(w.Figures);
+                db.CultureFigureWords.AddRange(w.Words);
                 added++;
                 continue;
             }
@@ -93,6 +106,21 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
                 db.CultureLines.AddRange(after);
                 changed = true;
             }
+            var topics = w.Topics.OrderBy(t => t, StringComparer.Ordinal).ToList();
+            if (!(oldTopics.GetValueOrDefault(have.Id) ?? []).SequenceEqual(topics))
+            {
+                await db.CultureItemTopics.Where(t => t.ItemId == have.Id).ExecuteDeleteAsync(ct);
+                db.CultureItemTopics.AddRange(topics.Select(t => new CultureItemTopic { ItemId = have.Id, Topic = t }));
+                changed = true;
+            }
+            if (!(oldFigures.GetValueOrDefault(have.Id) ?? []).SequenceEqual(w.Figures.Select(FigureKey))
+                || !(oldWords.GetValueOrDefault(have.Id) ?? []).SequenceEqual(w.Words.Select(WordKey)))
+            {
+                await db.CultureFigures.Where(f => f.ItemId == have.Id).ExecuteDeleteAsync(ct);       // le parole seguono (cascata)
+                db.CultureFigures.AddRange(w.Figures);
+                db.CultureFigureWords.AddRange(w.Words);
+                changed = true;
+            }
             if (changed) { have.UpdatedAt = now; updated++; } else unchanged++;
         }
 
@@ -106,7 +134,7 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
         }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return new Result(added, updated, unchanged, off, ignored);
+        return new Result(added, updated, unchanged, off, ignored, authors.Added);
     }
 
     private static string Label(string id) => id.Length == 0 ? "(senza id)" : id;
@@ -158,7 +186,7 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
         return text;
     }
 
-    private static Parsed? Element(JsonElement element, string id, string file, Dictionary<string, string> source, HashSet<string> languages, DateTimeOffset loadedAt, out bool noText)
+    private static Parsed? Element(JsonElement element, string id, string file, Dictionary<string, string> source, HashSet<string> languages, DateTimeOffset loadedAt, int thisYear, out bool noText)
     {
         noText = false;
         if (!IdRule().IsMatch(id)) throw Invalid(file, $"id «{id}» non valido (minuscole, cifre e trattini)");
@@ -185,14 +213,16 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
             License = source["licenza"], SourceFile = file, Active = true, LoadedAt = loadedAt, UpdatedAt = loadedAt,
         };
         var lines = new List<CultureLine>();
+        var figures = new List<CultureFigure>();
+        var words = new List<CultureFigureWord>();
         switch (kind)
         {
             case CultureKinds.Riddles:
                 lines.AddRange(Riddles(element, id, file));
                 break;
             case CultureKinds.Curiosity:
-                lines.AddRange(Pairs(element, "figure", CultureLineRoles.Figure, false, id, file));
-                if (item.Intro is null && lines.Count == 0) { noText = true; return null; }
+                (figures, words) = Figures(element, id, file, languages);
+                if (item.Intro is null && figures.Count == 0) { noText = true; return null; }
                 break;
             default:
                 lines.AddRange(Pairs(element, "versi", CultureLineRoles.Verse, true, id, file));
@@ -200,7 +230,10 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
                 lines.AddRange(Pairs(element, "paroleDaRicordare", CultureLineRoles.Word, false, id, file));
                 break;
         }
-        return new Parsed(item, lines);
+        var author = Author(element, kind, id, file, thisYear);
+        var topics = Topics(element, kind, id, file);
+        item.SearchText = CultureKeys.Search(item.Title, lines.Where(l => l.Role is CultureLineRoles.Verse or CultureLineRoles.Riddle).SelectMany(l => new[] { l.Text, l.Translation }));
+        return new Parsed(item, lines, topics, figures, words, author);
     }
 
     private static string Cut(string value, int max, string file, string id) =>
@@ -245,15 +278,15 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
 
     private static bool Same(CultureItem a, CultureItem b) =>
         (a.Kind, a.Title, a.LanguageCode, a.Place, a.PeriodFrom, a.PeriodTo, a.When, a.Intro, a.Preview, a.Note, a.SourceAuthor, a.SourceWork, a.SourcePublisher,
-         a.SourceYear, a.SourcePage, a.SourceImageUrl, a.SourceCopyUrl, a.License)
+         a.SourceYear, a.SourcePage, a.SourceImageUrl, a.SourceCopyUrl, a.License, a.AuthorId, a.SearchText)
         == (b.Kind, b.Title, b.LanguageCode, b.Place, b.PeriodFrom, b.PeriodTo, b.When, b.Intro, b.Preview, b.Note, b.SourceAuthor, b.SourceWork, b.SourcePublisher,
-            b.SourceYear, b.SourcePage, b.SourceImageUrl, b.SourceCopyUrl, b.License);
+            b.SourceYear, b.SourcePage, b.SourceImageUrl, b.SourceCopyUrl, b.License, b.AuthorId, b.SearchText);
 
     private static void Copy(CultureItem from, CultureItem to) =>
         (to.Kind, to.Title, to.LanguageCode, to.Place, to.PeriodFrom, to.PeriodTo, to.When, to.Intro, to.Preview, to.Note, to.SourceAuthor, to.SourceWork, to.SourcePublisher,
-         to.SourceYear, to.SourcePage, to.SourceImageUrl, to.SourceCopyUrl, to.License)
+         to.SourceYear, to.SourcePage, to.SourceImageUrl, to.SourceCopyUrl, to.License, to.AuthorId, to.SearchText)
         = (from.Kind, from.Title, from.LanguageCode, from.Place, from.PeriodFrom, from.PeriodTo, from.When, from.Intro, from.Preview, from.Note, from.SourceAuthor, from.SourceWork,
-           from.SourcePublisher, from.SourceYear, from.SourcePage, from.SourceImageUrl, from.SourceCopyUrl, from.License);
+           from.SourcePublisher, from.SourceYear, from.SourcePage, from.SourceImageUrl, from.SourceCopyUrl, from.License, from.AuthorId, from.SearchText);
 
     private sealed class LineComparer : IEqualityComparer<CultureLine>
     {
