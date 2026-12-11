@@ -87,7 +87,7 @@ public static class CultureEndpoints
         var units = await CultureWordLinks.Resolve(db, words.Select(w => (w.LanguageCode, w.Word)), ct);
         return figures.Select(f => new Figure(f.Name, f.Summary, f.Looks, f.Threatens, f.WhenWhere,
             f.QuoteText is null ? null : new Quote(f.QuoteText, f.QuotePage!, f.QuoteImageUrl!),
-            words.Where(w => w.FigurePosition == f.Position).Select(w => new FigureWord(w.Word, w.LanguageCode, units.GetValueOrDefault((w.LanguageCode, CultureKeys.Fold(w.Word))))).ToList())).ToList();
+            words.Where(w => w.FigurePosition == f.Position).Select(w => new FigureWord(w.Word, w.LanguageCode, units.TryGetValue((w.LanguageCode, CultureKeys.Fold(w.Word)), out var unit) ? unit : null)).ToList())).ToList();
     }
 
     private static async Task<Overview> Build(LimbasDb db, DateOnly day, CancellationToken ct)

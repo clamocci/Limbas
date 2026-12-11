@@ -21,6 +21,8 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
     public const string NotVerified = "non verificato";
     public const string NoSource = "senza fonte";
     public const string NoText = "senza testo";
+    /// <summary>Le parole che sono rotte di `/v1/culture/…`: un elemento con questo id non si potrebbe leggere.</summary>
+    public static readonly string[] ReservedIds = ["items", "authors"];
 
     public record Skipped(string File, string Id, string Reason);
     public record Result(int Added, int Updated, int Unchanged, int SwitchedOff, IReadOnlyList<Skipped> Ignored, int AuthorsAdded = 0);
@@ -190,6 +192,7 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
     {
         noText = false;
         if (!IdRule().IsMatch(id)) throw Invalid(file, $"id «{id}» non valido (minuscole, cifre e trattini)");
+        if (ReservedIds.Contains(id)) throw Invalid(file, $"id «{id}» riservato (è una rotta del sito)");
         var kind = Text(element, "tipo", 20, file, id, true)!;
         if (!CultureKinds.All.Contains(kind)) throw Invalid(file, $"{id}: tipo «{kind}» sconosciuto");
         var language = Text(element, "lingua", 20, file, id, true)!;

@@ -87,7 +87,7 @@ public class CulturaTests : IDisposable
     public CulturaTests(PostgresFixture pg)
     {
         _pg = pg;
-        using (var db = pg.NewDb()) db.Database.ExecuteSqlRaw("TRUNCATE limbas.culture_lines, limbas.culture_items CASCADE");
+        using (var db = pg.NewDb()) db.Database.ExecuteSqlRaw("TRUNCATE limbas.culture_lines, limbas.culture_items, limbas.culture_authors CASCADE");
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
