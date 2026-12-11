@@ -44,6 +44,27 @@ public class User
     public DateTimeOffset CreatedAt { get; set; }
     /// <summary>Quando ha usato un link per la prima volta. Chi non conferma entro 24 ore viene cancellato.</summary>
     public DateTimeOffset? EmailConfirmedAt { get; set; }
+    /// <summary>Per entrare con username e password: minuscole, 3–30 caratteri `[a-z0-9._-]`, unico, scelto una volta sola. Non è il soprannome (quello si vede in pubblico).</summary>
+    public string? Username { get; set; }
+    /// <summary>`pbkdf2-sha256$iterazioni$sale$hash`; null se l'account non ha (ancora) una password. Mai in una risposta, in un registro o nell'audit.</summary>
+    public string? PasswordHash { get; set; }
+    public DateTimeOffset? PasswordChangedAt { get; set; }
+    /// <summary>Password sbagliate nella finestra che comincia a <see cref="FailedLoginWindowStart"/>.</summary>
+    public int FailedLoginCount { get; set; }
+    public DateTimeOffset? FailedLoginWindowStart { get; set; }
+    /// <summary>Fino a quando l'accesso con password è fermo (non cancella niente, scade da sola).</summary>
+    public DateTimeOffset? LockedUntil { get; set; }
+}
+
+/// <summary>A cosa serve un link mandato per email. Un link vale solo per il suo scopo: nessuno apre una sessione per conto suo.</summary>
+public static class TokenPurposes
+{
+    public const string ConfirmEmail = "confirm-email";
+    public const string ResetPassword = "reset-password";
+    /// <summary>Non è un link: la riga registra solo che si è mandato l'avviso «hai già un account», per il limite orario. Nasce già usata.</summary>
+    public const string Notice = "notice";
+    /// <summary>I link dell'accesso senza password, ormai tolti: le righe vecchie restano con questo scopo e non aprono più niente.</summary>
+    public const string Legacy = "login";
 }
 
 /// <summary>Un accesso esterno (Google, Apple) collegato a un utente: (Provider, Subject) è unico.</summary>
@@ -162,6 +183,8 @@ public class LoginToken
     public Guid UserId { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? UsedAt { get; set; }
+    /// <summary>Vedi <see cref="TokenPurposes"/>.</summary>
+    public string Purpose { get; set; } = TokenPurposes.Legacy;
 }
 
 public class Project

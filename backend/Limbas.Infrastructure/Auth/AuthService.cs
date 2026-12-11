@@ -9,12 +9,21 @@ using Microsoft.Extensions.Configuration;
 
 namespace Limbas.Infrastructure.Auth;
 
-/// <summary>Accesso con link via email, senza password (D6). Sul database restano solo gli hash.</summary>
+/// <summary>
+/// Registrazione con email e username, conferma dell'email una volta sola, poi accesso con username (o email) e password.
+/// Un link per email vale solo per il suo scopo (<see cref="TokenPurposes"/>): conferma dell'indirizzo o nuova password, mai un accesso diretto.
+/// Sul database restano solo gli hash dei link e delle password.
+/// </summary>
 public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config, TimeProvider clock)
 {
     public static readonly TimeSpan LinkLifetime = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(30);
+    /// <summary>Quanti messaggi per utente in un'ora (conferme, nuove password, avvisi): oltre, niente invio e stessa risposta.</summary>
     public const int MaxLinksPerHour = 5;
+    /// <summary>Dopo questo numero di password sbagliate nella finestra, l'accesso con password di quell'account si ferma.</summary>
+    public const int MaxFailedLogins = 10;
+    public static readonly TimeSpan FailedLoginWindow = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(15);
 
     public static string? NormalizeEmail(string? raw)
     {
@@ -23,40 +32,93 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         return e;
     }
 
-    /// <summary>Crea (se serve) l'utente e manda il link. Non dice mai se l'indirizzo esisteva già.
-    /// `next` (percorso locale, regola di <see cref="SocialLoginService.SafeNext"/>) finisce solo nel link, mai nel database.</summary>
-    public async Task RequestLinkAsync(string normalizedEmail, CancellationToken ct, string? next = null)
+    public enum RegisterResult { Sent, UsernameTaken }
+
+    /// <summary>
+    /// Crea l'account NON confermato (o aggiorna quello rimasto non confermato) e manda il link di conferma. Se l'indirizzo ha già un account
+    /// confermato non si tocca niente e va un avviso «hai già un account»: la risposta è la stessa, e non dice se l'indirizzo esisteva.
+    /// La password si calcola sempre, anche quando poi non serve, perché il tempo non dica nulla.
+    /// `next` (percorso locale, regola di <see cref="SocialLoginService.SafeNext"/>) finisce solo nel link, mai nel database.
+    /// </summary>
+    public async Task<RegisterResult> RegisterAsync(string normalizedEmail, string username, string password, string consentVersion, CancellationToken ct, string? next = null)
     {
+        var passwordHash = PasswordHasher.Hash(password);
         var now = clock.GetUtcNow();
         var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, ct);
+        // Lo username preso da chiunque (anche da un account confermato di questo stesso indirizzo) è «preso» per tutti, e si controlla prima di ogni altra cosa:
+        // così la risposta non cambia se l'indirizzo ha già un account. Fa eccezione solo la registrazione non confermata dello stesso indirizzo.
+        var ownPending = user is { EmailConfirmedAt: null } ? user.Id : Guid.Empty;
+        if (await db.Users.AnyAsync(u => u.Username == username && u.Id != ownPending, ct)) return RegisterResult.UsernameTaken;
+
+        if (user is { EmailConfirmedAt: not null })
+        {
+            if (!user.IsSuspended && await UnderMailLimitAsync(user.Id, now, ct))
+            {
+                await RecordAsync(user.Id, TokenPurposes.Notice, now, used: true, ct);
+                await email.SendAsync(user.Email, "Hai già un account su Limbas",
+                    "Ciao,\n\nqualcuno (forse tu) ha provato a registrarsi su Limbas con questo indirizzo, ma un account c'è già.\n\n" +
+                    $"Per entrare: {BaseUrl}/entra/\nSe non ricordi la password, nella stessa pagina c'è «Password dimenticata?».\n\n" +
+                    "Se non sei stato tu, ignora questo messaggio: non è cambiato niente.\n", ct);
+            }
+            return RegisterResult.Sent;
+        }
+
         if (user is null)
         {
             user = new User { Id = Guid.NewGuid(), Email = normalizedEmail, CreatedAt = now };
             db.Users.Add(user);
-            try { await db.SaveChangesAsync(ct); }
-            catch (DbUpdateException)      // due richieste insieme per lo stesso indirizzo nuovo: vince la prima
-            {
-                db.Entry(user).State = EntityState.Detached;
-                user = await db.Users.SingleAsync(u => u.NormalizedEmail == normalizedEmail, ct);
-            }
         }
-        if (user.IsSuspended) return;
+        else
+        {
+            if (user.IsSuspended) return RegisterResult.Sent;
+            user.CreatedAt = now;          // la registrazione ricomincia: le 24 ore di attesa si contano da qui
+            await db.LoginTokens.Where(t => t.UserId == user.Id && t.Purpose == TokenPurposes.ConfirmEmail && t.UsedAt == null).ExecuteDeleteAsync(ct);
+        }
+        user.Username = username;
+        user.PasswordHash = passwordHash;
+        user.PasswordChangedAt = now;
+        user.ConsentVersion = consentVersion;
+        user.ConsentAt = now;
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException)      // due richieste insieme: vince la prima (stesso indirizzo o stesso username)
+        {
+            db.ChangeTracker.Clear();
+            return await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail, ct) ? RegisterResult.Sent : RegisterResult.UsernameTaken;
+        }
 
-        var recenti = await db.LoginTokens.CountAsync(t => t.UserId == user.Id && t.ExpiresAt > now.Add(LinkLifetime - TimeSpan.FromHours(1)), ct);
-        if (recenti >= MaxLinksPerHour) return;          // niente invio, stessa risposta
+        if (!await UnderMailLimitAsync(user.Id, now, ct)) return RegisterResult.Sent;
+        var token = await NewTokenAsync(user.Id, TokenPurposes.ConfirmEmail, now, ct);
+        await email.SendAsync(user.Email, "Conferma il tuo indirizzo su Limbas",
+            "Ciao,\n\nper finire la registrazione su Limbas apri questo link (vale 30 minuti e si può usare una volta sola):\n\n" +
+            $"{BaseUrl}/entra/conferma/?token={token}{NextParam(next)}\n\n" +
+            "Se non ti sei registrato tu, ignora questo messaggio: senza il link l'account non si apre.\n", ct);
+        return RegisterResult.Sent;
+    }
 
+    private string BaseUrl => (config["Web:BaseUrl"] ?? "http://limbas.localhost").TrimEnd('/');
+
+    private async Task<bool> UnderMailLimitAsync(Guid userId, DateTimeOffset now, CancellationToken ct) =>
+        await db.LoginTokens.CountAsync(t => t.UserId == userId && t.ExpiresAt > now.Add(LinkLifetime - TimeSpan.FromHours(1)), ct) < MaxLinksPerHour;
+
+    private async Task<string> NewTokenAsync(Guid userId, string purpose, DateTimeOffset now, CancellationToken ct)
+    {
         var token = ProjectTokens.Generate().Replace("lmb_", "lnk_");
         db.LoginTokens.Add(new LoginToken
         {
-            Id = Guid.NewGuid(), UserId = user.Id, TokenHash = ProjectTokens.Hash(token), ExpiresAt = now.Add(LinkLifetime),
+            Id = Guid.NewGuid(), UserId = userId, TokenHash = ProjectTokens.Hash(token), ExpiresAt = now.Add(LinkLifetime), Purpose = purpose,
         });
         await db.SaveChangesAsync(ct);
+        return token;
+    }
 
-        var baseUrl = (config["Web:BaseUrl"] ?? "http://limbas.localhost").TrimEnd('/');
-        await email.SendAsync(user.Email, "Il tuo link per entrare in Limbas",
-            $"Ciao,\n\nper entrare in Limbas apri questo link (vale 30 minuti e si può usare una volta sola):\n\n" +
-            $"{baseUrl}/entra/?token={token}{NextParam(next)}\n\n" +
-            "Se non l'hai chiesto tu, ignora questo messaggio.\n", ct);
+    private async Task RecordAsync(Guid userId, string purpose, DateTimeOffset now, bool used, CancellationToken ct)
+    {
+        db.LoginTokens.Add(new LoginToken
+        {
+            Id = Guid.NewGuid(), UserId = userId, TokenHash = ProjectTokens.Hash("nota-" + Guid.NewGuid().ToString("N")), ExpiresAt = now.Add(LinkLifetime),
+            Purpose = purpose, UsedAt = used ? now : null,
+        });
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>`&next=…` se `next` è un percorso locale valido; altrimenti niente (si ignora).</summary>
@@ -66,17 +128,12 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         return "&next=" + Uri.EscapeDataString(next);
     }
 
-    /// <summary>Consuma il link e apre una sessione. Restituisce il token di sessione, o null.</summary>
-    public async Task<(string Session, User User)?> ConfirmAsync(string token, CancellationToken ct)
+    /// <summary>Consuma il link di conferma (una volta sola), conferma l'indirizzo e apre la sessione. Un link di altro scopo non vale.</summary>
+    public async Task<(string Session, User User)?> ConfirmEmailAsync(string token, CancellationToken ct)
     {
+        var userId = await ConsumeAsync(token, TokenPurposes.ConfirmEmail, ct);
+        if (userId is null) return null;
         var now = clock.GetUtcNow();
-        var hash = ProjectTokens.Hash(token ?? "");
-        // Un solo uso, anche con due richieste insieme: l'aggiornamento è condizionato.
-        var used = await db.LoginTokens.Where(t => t.TokenHash == hash && t.UsedAt == null && t.ExpiresAt > now)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, now), ct);
-        if (used != 1) return null;
-
-        var userId = await db.LoginTokens.Where(t => t.TokenHash == hash).Select(t => t.UserId).SingleAsync(ct);
         var user = await db.Users.SingleAsync(u => u.Id == userId, ct);
         if (user.IsSuspended) return null;
         if (user.EmailConfirmedAt is null)
@@ -84,9 +141,128 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
             user.EmailConfirmedAt = now;
             await db.SaveChangesAsync(ct);
         }
-
         var session = await OpenSessionAsync(user.Id, now, ct);
         return (session, user);
+    }
+
+    /// <summary>Segna il link usato, condizionato (anche con due richieste insieme ne passa una): l'utente, o null se non vale (altro scopo, scaduto, già usato).</summary>
+    private async Task<Guid?> ConsumeAsync(string token, string purpose, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var hash = ProjectTokens.Hash(token ?? "");
+        var used = await db.LoginTokens.Where(t => t.TokenHash == hash && t.Purpose == purpose && t.UsedAt == null && t.ExpiresAt > now)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, now), ct);
+        if (used != 1) return null;
+        return await db.LoginTokens.Where(t => t.TokenHash == hash).Select(t => t.UserId).SingleAsync(ct);
+    }
+
+    /// <summary>
+    /// Accesso con username o email e password. Qualunque motivo di rifiuto (utente sconosciuto, nessuna password, password sbagliata,
+    /// account non confermato, sospeso o fermo per i troppi tentativi) dà <c>null</c>, e il lavoro è lo stesso: la password si verifica sempre.
+    /// </summary>
+    public async Task<(string Session, User User)?> LoginAsync(string? identifier, string? password, CancellationToken ct)
+    {
+        var id = (identifier ?? "").Trim().ToLowerInvariant();
+        var pw = password ?? "";
+        User? user = null;
+        if (id.Length is > 0 and <= 320 && pw.Length <= CredentialRules.PasswordMax)
+        {
+            var byEmail = id.Contains('@');
+            user = byEmail ? await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == id, ct)
+                           : await db.Users.SingleOrDefaultAsync(u => u.Username == id, ct);
+        }
+        var ok = PasswordHasher.Verify(pw.Length <= CredentialRules.PasswordMax ? pw : "", user?.PasswordHash ?? PasswordHasher.Decoy) && user?.PasswordHash is not null;
+        if (user is null) return null;
+        var now = clock.GetUtcNow();
+        if (user.PasswordHash is null) return null;
+        if (!ok)
+        {
+            await RegisterFailureAsync(user.Id, now, ct);
+            return null;
+        }
+        if (user.LockedUntil > now || user.IsSuspended || user.EmailConfirmedAt is null) return null;
+
+        if (user.FailedLoginCount != 0 || user.LockedUntil is not null || user.FailedLoginWindowStart is not null)
+            await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.FailedLoginCount, 0).SetProperty(u => u.FailedLoginWindowStart, (DateTimeOffset?)null).SetProperty(u => u.LockedUntil, (DateTimeOffset?)null), ct);
+        if (PasswordHasher.NeedsRehash(user.PasswordHash))
+        {
+            var fresh = PasswordHasher.Hash(pw);
+            await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, fresh), ct);
+        }
+        return (await OpenSessionAsync(user.Id, now, ct), user);
+    }
+
+    /// <summary>Un tentativo sbagliato, contato in un colpo solo sul database (due richieste insieme non si perdono). Al decimo nella finestra l'account si ferma per un po'.</summary>
+    private async Task RegisterFailureAsync(Guid userId, DateTimeOffset now, CancellationToken ct)
+    {
+        var cut = now - FailedLoginWindow;
+        var until = now + LockDuration;
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE limbas.users SET
+              "FailedLoginCount" = CASE WHEN "FailedLoginWindowStart" IS NULL OR "FailedLoginWindowStart" < {cut} THEN 1 ELSE "FailedLoginCount" + 1 END,
+              "LockedUntil" = CASE WHEN (CASE WHEN "FailedLoginWindowStart" IS NULL OR "FailedLoginWindowStart" < {cut} THEN 1 ELSE "FailedLoginCount" + 1 END) >= {MaxFailedLogins}
+                                   THEN {until} ELSE "LockedUntil" END,
+              "FailedLoginWindowStart" = CASE WHEN "FailedLoginWindowStart" IS NULL OR "FailedLoginWindowStart" < {cut} THEN {now} ELSE "FailedLoginWindowStart" END
+            WHERE "Id" = {userId}
+            """, ct);
+    }
+
+    /// <summary>«Password dimenticata» e «Imposta la password»: se l'indirizzo ha un account confermato, manda il link. Non dice mai se c'era.</summary>
+    public async Task ForgotPasswordAsync(string normalizedEmail, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, ct);
+        if (user is null || user.EmailConfirmedAt is null || user.IsSuspended || !await UnderMailLimitAsync(user.Id, now, ct)) return;
+        var token = await NewTokenAsync(user.Id, TokenPurposes.ResetPassword, now, ct);
+        await email.SendAsync(user.Email, "Scegli una nuova password per Limbas",
+            "Ciao,\n\nper scegliere una nuova password (o impostarne una, se finora entravi senza) apri questo link: vale 30 minuti e si può usare una volta sola.\n\n" +
+            $"{BaseUrl}/entra/nuova-password/?token={token}\n\n" +
+            "Quando la cambi, le altre sessioni aperte si chiudono. Se non l'hai chiesto tu, ignora questo messaggio: la password di prima resta com'è.\n", ct);
+    }
+
+    /// <summary>Il risultato di una nuova password: <c>null</c> se è andata, altrimenti un codice (`invalid_or_expired` o un errore di <see cref="CredentialRules"/>).</summary>
+    public async Task<string?> ResetPasswordAsync(string token, string newPassword, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var hash = ProjectTokens.Hash(token ?? "");
+        // Si guarda prima, senza consumare: una password troppo corta non deve bruciare il link.
+        var peek = await (from t in db.LoginTokens join u in db.Users on t.UserId equals u.Id
+                          where t.TokenHash == hash && t.Purpose == TokenPurposes.ResetPassword && t.UsedAt == null && t.ExpiresAt > now
+                          select new { u.Id, u.Username, u.Email, u.IsSuspended }).SingleOrDefaultAsync(ct);
+        if (peek is null || peek.IsSuspended) return "invalid_or_expired";
+        var problem = CredentialRules.CheckPassword(newPassword, peek.Username, peek.Email);
+        if (problem is not null) return problem;
+        var newHash = PasswordHasher.Hash(newPassword);
+
+        var userId = await ConsumeAsync(token!, TokenPurposes.ResetPassword, ct);
+        if (userId is null) return "invalid_or_expired";
+        await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s
+            .SetProperty(u => u.PasswordHash, newHash).SetProperty(u => u.PasswordChangedAt, now)
+            .SetProperty(u => u.FailedLoginCount, 0).SetProperty(u => u.FailedLoginWindowStart, (DateTimeOffset?)null).SetProperty(u => u.LockedUntil, (DateTimeOffset?)null), ct);
+        await db.Sessions.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);        // chi aveva la vecchia password perde ogni sessione
+        await db.LoginTokens.Where(t => t.UserId == userId && t.Purpose == TokenPurposes.ResetPassword && t.UsedAt == null).ExecuteDeleteAsync(ct);
+        return null;
+    }
+
+    /// <summary>Cambio dal profilo: serve la password attuale. Le altre sessioni si chiudono, quella in uso resta. <c>null</c> se è andato.</summary>
+    public async Task<string?> ChangePasswordAsync(User user, string? current, string? newPassword, string? sessionToken, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        if (user.PasswordHash is null) return "no_password";
+        var fresh = await db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id, ct);
+        var ok = PasswordHasher.Verify((current ?? "").Length <= CredentialRules.PasswordMax ? current ?? "" : "", fresh.PasswordHash);
+        if (fresh.LockedUntil > now) return "wrong_password";
+        if (!ok) { await RegisterFailureAsync(user.Id, now, ct); return "wrong_password"; }
+        var problem = CredentialRules.CheckPassword(newPassword, fresh.Username, fresh.Email);
+        if (problem is not null) return problem;
+        var newHash = PasswordHasher.Hash(newPassword!);
+        await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
+            .SetProperty(u => u.PasswordHash, newHash).SetProperty(u => u.PasswordChangedAt, now)
+            .SetProperty(u => u.FailedLoginCount, 0).SetProperty(u => u.FailedLoginWindowStart, (DateTimeOffset?)null).SetProperty(u => u.LockedUntil, (DateTimeOffset?)null), ct);
+        var keep = string.IsNullOrEmpty(sessionToken) ? "" : ProjectTokens.Hash(sessionToken);
+        await db.Sessions.Where(s => s.UserId == user.Id && s.TokenHash != keep).ExecuteDeleteAsync(ct);
+        return null;
     }
 
     /// <summary>Apre una sessione per l'utente e restituisce il token (sul database resta l'hash).</summary>

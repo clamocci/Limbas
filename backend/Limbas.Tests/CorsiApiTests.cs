@@ -60,9 +60,7 @@ public class CorsiApiTests : IDisposable
     {
         var email = $"{tag}.{Guid.NewGuid():N}@esempio.it";
         var c = NewClient();
-        await c.PostAsJsonAsync("/v1/auth/link", new { email });
-        var token = Regex.Match(_mail.Sent.Last(m => m.To == email).Body, @"token=(lnk_[A-Za-z0-9_\-]+)").Groups[1].Value;
-        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token })).StatusCode);
+        await Accesso.EntraAsync(c, _mail, email);
         Assert.Equal(HttpStatusCode.OK, (await c.PutAsJsonAsync("/v1/me", new { nickname = nickname ?? $"{tag}-{Guid.NewGuid():N}"[..12], showName = true, acceptTerms = true, over14 = true })).StatusCode);
         await using var db = _pg.NewDb();
         var id = await db.Users.Where(u => u.NormalizedEmail == email).Select(u => u.Id).SingleAsync();

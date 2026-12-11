@@ -63,6 +63,13 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(AvatarEndpoints.ReadPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy(AuthEndpoints.LoginPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = int.TryParse(builder.Configuration["RateLimits:LoginPerHour"], out var n) ? n : 30,
+            Window = TimeSpan.FromHours(1),
+        }));
     o.AddPolicy("auth-link", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions

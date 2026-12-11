@@ -11,27 +11,88 @@ public static class AuthEndpoints
 {
     public const string TermsVersion = "2026-12-06-bozza";     // il testo vero è da scrivere (A5)
 
-    public record LinkRequest(string? Email, string? Next = null);
+    public record RegisterRequest(string? Email, string? Username, string? Password, bool AcceptTerms, bool Over14, string? Next = null);
+    public record LoginRequest(string? Identifier, string? Password);
     public record ConfirmRequest(string? Token);
-    public record ProfileRequest(string? Nickname, bool ShowName, bool AcceptTerms, bool Over14);
+    public record ForgotRequest(string? Email);
+    public record ResetRequest(string? Token, string? Password);
+    public record ChangePasswordRequest(string? Current, string? New);
+    public record ProfileRequest(string? Nickname, bool ShowName, bool AcceptTerms, bool Over14, string? Username = null);
+
+    /// <summary>Limite per IP sull'accesso con password: più ampio di quello delle email, perché non manda niente a nessuno.</summary>
+    public const string LoginPolicy = "auth-login";
 
     public static void MapAuth(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/v1/auth/link", async (LinkRequest req, AuthService auth, CancellationToken ct) =>
+        // Registrazione: crea l'account non confermato e manda il link. Risposta uguale che l'indirizzo esistesse o no.
+        app.MapPost("/v1/auth/register", async (RegisterRequest req, AuthService auth, CancellationToken ct) =>
         {
             var email = AuthService.NormalizeEmail(req.Email);
             if (email is null) return Results.Json(new { error = "invalid_email" }, statusCode: 400);
-            await auth.RequestLinkAsync(email, ct, req.Next);
-            return Results.Accepted(value: new { status = "sent" });      // sempre uguale, l'email esista o no
+            var username = CredentialRules.NormalizeUsername(req.Username);
+            var errors = new List<string>();
+            if (username is null) errors.Add("username_invalid");
+            if (CredentialRules.CheckPassword(req.Password, username, email) is { } problem) errors.Add(problem);
+            if (!req.AcceptTerms) errors.Add("terms_required");
+            if (!req.Over14) errors.Add("age_required");
+            if (errors.Count > 0) return Results.Json(new { error = "invalid_registration", errors }, statusCode: 422);
+            var res = await auth.RegisterAsync(email, username!, req.Password!, TermsVersion, ct, req.Next);
+            return res == AuthService.RegisterResult.UsernameTaken
+                ? Results.Json(new { error = "username_taken" }, statusCode: 409)
+                : Results.Accepted(value: new { status = "sent" });
         }).RequireRateLimiting("auth-link");
 
+        // Un solo errore per tutto: utente sconosciuto, password sbagliata, account non confermato, sospeso o fermo per i troppi tentativi.
+        app.MapPost("/v1/auth/login", async (LoginRequest req, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var res = await auth.LoginAsync(req.Identifier, req.Password, ct);
+            if (res is null) return Results.Json(new { error = "invalid_credentials" }, statusCode: 401);
+            SessionCookie.Set(ctx, res.Value.Session);
+            return Results.Ok(Me(res.Value.User, await CuratorLanguages(db, res.Value.User, ct)));
+        }).RequireRateLimiting(LoginPolicy);
+
+        // Il link di conferma: una volta sola, apre la sessione. Un link di un altro scopo non vale.
         app.MapPost("/v1/auth/confirm", async (ConfirmRequest req, HttpContext ctx, AuthService auth, CancellationToken ct) =>
         {
-            var res = await auth.ConfirmAsync(req.Token ?? "", ct);
+            var res = await auth.ConfirmEmailAsync(req.Token ?? "", ct);
             if (res is null) return Results.Json(new { error = "invalid_or_expired" }, statusCode: 400);
             SessionCookie.Set(ctx, res.Value.Session);
             return Results.Ok(Me(res.Value.User, []));
         }).RequireRateLimiting("auth-link");
+
+        // «Password dimenticata» e «Imposta la password»: sempre la stessa risposta.
+        app.MapPost("/v1/auth/password/forgot", async (ForgotRequest req, AuthService auth, CancellationToken ct) =>
+        {
+            var email = AuthService.NormalizeEmail(req.Email);
+            if (email is null) return Results.Json(new { error = "invalid_email" }, statusCode: 400);
+            await auth.ForgotPasswordAsync(email, ct);
+            return Results.Accepted(value: new { status = "sent" });
+        }).RequireRateLimiting("auth-link");
+
+        app.MapPost("/v1/auth/password/reset", async (ResetRequest req, AuthService auth, CancellationToken ct) =>
+        {
+            var problem = await auth.ResetPasswordAsync(req.Token ?? "", req.Password ?? "", ct);
+            return problem switch
+            {
+                null => Results.NoContent(),
+                "invalid_or_expired" => Results.Json(new { error = problem }, statusCode: 400),
+                _ => Results.Json(new { error = "invalid_password", errors = new[] { problem } }, statusCode: 422),
+            };
+        }).RequireRateLimiting("auth-link");
+
+        app.MapPost("/v1/me/password", async (ChangePasswordRequest req, HttpContext ctx, AuthService auth, CancellationToken ct) =>
+        {
+            var user = await SessionCookie.UserAsync(ctx, auth);
+            if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
+            var problem = await auth.ChangePasswordAsync(user, req.Current, req.New, SessionCookie.Read(ctx), ct);
+            return problem switch
+            {
+                null => Results.NoContent(),
+                "wrong_password" => Results.Json(new { error = problem }, statusCode: 403),
+                "no_password" => Results.Json(new { error = problem }, statusCode: 409),
+                _ => Results.Json(new { error = "invalid_password", errors = new[] { problem } }, statusCode: 422),
+            };
+        }).RequireRateLimiting(LoginPolicy);
 
         app.MapPost("/v1/auth/logout", async (HttpContext ctx, AuthService auth, CancellationToken ct) =>
         {
@@ -59,13 +120,27 @@ public static class AuthEndpoints
             var first = user.ConsentAt is null;
             if (first && !req.AcceptTerms) errors.Add("terms_required");
             if (first && !req.Over14) errors.Add("age_required");
+            // Lo username si sceglie una volta sola (chi si è registrato ce l'ha già); chi entra con un account esterno lo sceglie al primo profilo.
+            string? username = null;
+            if (!string.IsNullOrWhiteSpace(req.Username))
+            {
+                username = CredentialRules.NormalizeUsername(req.Username);
+                if (username is null) errors.Add("username_invalid");
+                else if (user.Username is not null && user.Username != username) errors.Add("username_fixed");
+            }
+            else if (first && user.Username is null) errors.Add("username_required");
             if (errors.Count > 0) return Results.Json(new { error = "invalid_profile", errors }, statusCode: 422);
 
             var tracked = await db.Users.SingleAsync(u => u.Id == user.Id, ct);
             tracked.Nickname = nick;
             tracked.ShowName = req.ShowName;
             if (first) { tracked.ConsentVersion = TermsVersion; tracked.ConsentAt = clock.GetUtcNow(); }
-            await db.SaveChangesAsync(ct);
+            if (username is not null && tracked.Username is null) tracked.Username = username;
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateException)      // lo username è di un altro (corsa fra due richieste)
+            {
+                return Results.Json(new { error = "invalid_profile", errors = new[] { "username_taken" } }, statusCode: 422);
+            }
             return Results.Ok(Me(tracked, await CuratorLanguages(db, tracked, ct)));
         });
 
@@ -114,7 +189,13 @@ public static class AuthEndpoints
                 .SetProperty(u => u.Nickname, (string?)null)
                 .SetProperty(u => u.ShowName, false)
                 .SetProperty(u => u.AvatarFile, (string?)null)
-                .SetProperty(u => u.IsAdmin, false), ct);
+                .SetProperty(u => u.IsAdmin, false)
+                .SetProperty(u => u.Username, (string?)null)
+                .SetProperty(u => u.PasswordHash, (string?)null)
+                .SetProperty(u => u.PasswordChangedAt, (DateTimeOffset?)null)
+                .SetProperty(u => u.FailedLoginCount, 0)
+                .SetProperty(u => u.FailedLoginWindowStart, (DateTimeOffset?)null)
+                .SetProperty(u => u.LockedUntil, (DateTimeOffset?)null), ct);
             await tx.CommitAsync(ct);
             foreach (var file in files) store.Delete(file);
             avatars.Delete(avatarFile);
@@ -132,6 +213,9 @@ public static class AuthEndpoints
         nickname = u.Nickname,
         showName = u.ShowName,
         avatar = u.AvatarFile,
+        username = u.Username,
+        hasPassword = u.PasswordHash != null,
+        consentGiven = u.ConsentAt != null,
         profileComplete = u.ConsentAt != null && !string.IsNullOrEmpty(u.Nickname),
         isAdmin = u.IsAdmin,
         curatorLanguages,

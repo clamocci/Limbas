@@ -41,7 +41,7 @@ public static class Cleanup
         await db.Sessions.Where(s => s.ExpiresAt < now).ExecuteDeleteAsync(ct);
         await db.LoginTokens.Where(t => t.ExpiresAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
         await db.ExternalLoginStates.Where(x => x.ExpiresAt < now).ExecuteDeleteAsync(ct);
-        // Chi ha chiesto un link e non l'ha mai usato: dopo 24 ore l'indirizzo sparisce.
+        // Chi si è registrato e non ha mai confermato l'indirizzo: dopo 24 ore la registrazione (indirizzo, username e password) sparisce.
         await db.Users.Where(u => !u.IsAdmin && u.EmailConfirmedAt == null && u.CreatedAt < now.AddHours(-24)
                 && !db.Proposals.Any(p => p.AuthorId == u.Id)
                 && !db.Curators.Any(c => c.UserId == u.Id))

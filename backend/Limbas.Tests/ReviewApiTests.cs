@@ -67,9 +67,7 @@ public class ReviewApiTests : IDisposable
     {
         var email = $"{tag}.{Guid.NewGuid():N}@esempio.it";
         var c = NewClient();
-        await c.PostAsJsonAsync("/v1/auth/link", new { email });
-        var token = Regex.Match(_mail.Sent.Last(m => m.To == email).Body, @"token=(lnk_[A-Za-z0-9_\-]+)").Groups[1].Value;
-        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token })).StatusCode);
+        await Accesso.EntraAsync(c, _mail, email);
         Assert.Equal(HttpStatusCode.OK, (await c.PutAsJsonAsync("/v1/me", new { nickname = nickname ?? $"{tag}-{Guid.NewGuid():N}"[..12], showName, acceptTerms = true, over14 = true })).StatusCode);
         await using var db = _pg.NewDb();
         var id = await db.Users.Where(u => u.NormalizedEmail == email).Select(u => u.Id).SingleAsync();
@@ -634,14 +632,15 @@ public class ReviewApiTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, (await vol.GetAsync("/v1/me")).StatusCode);          // sessione chiusa subito
 
         var prima = _mail.Sent.Count;
-        await NewClient().PostAsJsonAsync("/v1/auth/link", new { email });
+        await NewClient().PostAsJsonAsync("/v1/auth/password/forgot", new { email });
         Assert.Equal(prima, _mail.Sent.Count);                                                        // nessun nuovo link
 
         await admin.PostAsJsonAsync($"/v1/admin/users/{volId}/suspend", new { suspended = false });
         var c = NewClient();
-        await c.PostAsJsonAsync("/v1/auth/link", new { email });
-        var token = Regex.Match(_mail.Sent.Last(m => m.To == email).Body, @"token=(lnk_[A-Za-z0-9_\-]+)").Groups[1].Value;
-        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token })).StatusCode);
+        await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email });
+        var reset = Accesso.TokenDi(_mail, email, "/entra/nuova-password/");
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/v1/auth/password/reset", new { token = reset, password = Accesso.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/login", new { identifier = email, password = Accesso.Password })).StatusCode);
     }
 
     [Fact]

@@ -347,8 +347,9 @@ public class SocialLoginTests : IAsyncLifetime
         var email = $"social.{Guid.NewGuid():N}@gmail.com"; var id = Guid.NewGuid();
         await using (var db = _pg.NewDb())
         {
-            db.Users.Add(new User { Id = id, Email = email, CreatedAt = DateTimeOffset.UtcNow });
-            db.LoginTokens.Add(new LoginToken { Id = Guid.NewGuid(), UserId = id, TokenHash = "h" + Guid.NewGuid().ToString("N"), ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(20) });
+            // Registrazione con password mai confermata: chi l'ha fatta non deve poter entrare dopo che il proprietario ha usato Google.
+            db.Users.Add(new User { Id = id, Email = email, CreatedAt = DateTimeOffset.UtcNow, Username = "intruso." + id.ToString("N")[..8], PasswordHash = PasswordHasher.Hash("la-password-dell-intruso") });
+            db.LoginTokens.Add(new LoginToken { Id = Guid.NewGuid(), UserId = id, TokenHash = "h" + Guid.NewGuid().ToString("N"), ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(20), Purpose = TokenPurposes.ConfirmEmail });
             db.Sessions.Add(new Session { Id = Guid.NewGuid(), UserId = id, TokenHash = "s" + Guid.NewGuid().ToString("N"), CreatedAt = DateTimeOffset.UtcNow, ExpiresAt = DateTimeOffset.UtcNow.AddDays(1) });
             await db.SaveChangesAsync();
         }
@@ -356,7 +357,9 @@ public class SocialLoginTests : IAsyncLifetime
         var res = await Callback(f, Code(f, Sub(), email));
         Assert.NotNull(SessionCookie(res));
         await using var db2 = _pg.NewDb();
-        Assert.NotNull((await db2.Users.SingleAsync(u => u.Id == id)).EmailConfirmedAt);
+        var tolto = await db2.Users.SingleAsync(u => u.Id == id);
+        Assert.NotNull(tolto.EmailConfirmedAt);
+        Assert.Null(tolto.PasswordHash); Assert.Null(tolto.Username);
         Assert.False(await db2.LoginTokens.AnyAsync(t => t.UserId == id));
         Assert.Equal(1, await db2.Sessions.CountAsync(s => s.UserId == id));      // solo quella appena aperta
         Assert.Single(await db2.ExternalLogins.Where(l => l.UserId == id).ToListAsync());
@@ -485,7 +488,7 @@ public class SocialLoginTests : IAsyncLifetime
             var r = await c.GetAsync("/v1/auth/google/callback?code=x&state=y");
             Assert.StartsWith($"{Web}/entra/?errore=non_riuscito", r.Headers.Location!.ToString());
         }
-        var link = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/link") { Content = JsonContent.Create(new { email = Email() }), Headers = { { "Origin", Web } } };
+        var link = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/password/forgot") { Content = JsonContent.Create(new { email = Email() }), Headers = { { "Origin", Web } } };
         Assert.Equal(HttpStatusCode.Accepted, (await c.SendAsync(link)).StatusCode);
     }
 
@@ -665,7 +668,7 @@ public class SocialLoginTests : IAsyncLifetime
     public async Task Il_controllo_Origin_esenta_solo_il_POST_esatto_del_callback_di_Apple()
     {
         var c = NewClient();
-        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync("/v1/auth/link", new { email = "a@b.it" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = "a@b.it" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsync("/v1/auth/google/callback", new FormUrlEncodedContent([]))).StatusCode);     // altre POST senza Origin: sempre 403
         // il callback di Apple senza Origin arriva fino alla logica (state sconosciuto → non_riuscito)
         var res = await c.PostAsync("/v1/auth/apple/callback", new FormUrlEncodedContent(new Dictionary<string, string> { ["state"] = "x", ["code"] = "y" }));

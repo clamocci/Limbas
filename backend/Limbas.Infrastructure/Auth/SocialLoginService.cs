@@ -168,13 +168,16 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
                     db.ChangeTracker.Clear();
                     continue;
                 }
-                return (null, "usa_email");     // un account già confermato non si aggancia: chi lo possiede entra con il link via email
+                return (null, "usa_email");     // un account già confermato non si aggancia: chi lo possiede entra con username e password (o reimposta la password)
             }
             else if (user.EmailConfirmedAt is null)
             {
                 // Pre-hijacking: chi aveva chiesto un link per questo indirizzo non deve restare in gioco.
                 await db.Sessions.Where(s => s.UserId == user.Id).ExecuteDeleteAsync(ct);
                 await db.LoginTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(ct);
+                // Anche la registrazione con password: chi l'aveva fatta per questo indirizzo senza confermarlo non deve poter entrare dopo.
+                user.PasswordHash = null; user.PasswordChangedAt = null; user.Username = null;
+                user.FailedLoginCount = 0; user.FailedLoginWindowStart = null; user.LockedUntil = null;
                 user.EmailConfirmedAt = now;
             }
             db.ExternalLogins.Add(new ExternalLogin { Id = Guid.NewGuid(), UserId = user.Id, Provider = provider, Subject = subject, CreatedAt = now });

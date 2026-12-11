@@ -54,9 +54,7 @@ public class LingueEComuniTests : IDisposable
         var email = $"l.{Guid.NewGuid():N}@esempio.it";
         var c = _factory.CreateClient();
         c.DefaultRequestHeaders.Add("Origin", Origin);
-        await c.PostAsJsonAsync("/v1/auth/link", new { email });
-        var token = Regex.Match(_mail.Sent.Last(m => m.To == email).Body, @"token=(lnk_[A-Za-z0-9_\-]+)").Groups[1].Value;
-        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token })).StatusCode);
+        await Accesso.EntraAsync(c, _mail, email);
         Assert.Equal(HttpStatusCode.OK, (await c.PutAsJsonAsync("/v1/me", new { nickname = $"l-{Guid.NewGuid():N}"[..12], showName = true, acceptTerms = true, over14 = true })).StatusCode);
         return c;
     }

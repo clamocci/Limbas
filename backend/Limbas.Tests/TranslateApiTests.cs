@@ -89,11 +89,7 @@ public class TranslateApiTests : IDisposable
     {
         var email = EmailFor(tag);
         var c = NewClient();
-        Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsJsonAsync("/v1/auth/link", new { email })).StatusCode);
-        var body = _mail.Sent.Last(m => m.To == email).Body;
-        var token = Regex.Match(body, @"token=(lnk_[A-Za-z0-9_\-]+)").Groups[1].Value;
-        Assert.NotEmpty(token);
-        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token })).StatusCode);
+        await Accesso.EntraAsync(c, _mail, email);
         if (complete)
         {
             var res = await c.PutAsJsonAsync("/v1/me", new { nickname = nickname ?? $"{tag}-{Guid.NewGuid():N}"[..12], showName, acceptTerms = true, over14 = true });
@@ -117,88 +113,20 @@ public class TranslateApiTests : IDisposable
     // ---- accesso --------------------------------------------------------------------------
 
     [Fact]
-    public async Task Il_link_risponde_sempre_allo_stesso_modo_che_l_email_esista_o_no()
-    {
-        var c = NewClient();
-        var nuovo = await c.PostAsJsonAsync("/v1/auth/link", new { email = EmailFor("a") });
-        var email = EmailFor("b");
-        await c.PostAsJsonAsync("/v1/auth/link", new { email });
-        var esistente = await c.PostAsJsonAsync("/v1/auth/link", new { email = email.ToUpperInvariant() });   // maiuscole: stesso utente
-        Assert.Equal(nuovo.StatusCode, esistente.StatusCode);
-        Assert.Equal(await nuovo.Content.ReadAsStringAsync(), await esistente.Content.ReadAsStringAsync());
-        await using var db = _pg.NewDb();
-        Assert.Equal(1, await db.Users.CountAsync(u => u.NormalizedEmail == email));
-    }
-
-    [Fact]
-    public async Task Un_indirizzo_non_valido_da_400()
-    {
-        var c = NewClient();
-        foreach (var e in new[] { "", "senza-chiocciola", "a@", "  ", null })
-            Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/v1/auth/link", new { email = e })).StatusCode);
-    }
-
-    [Fact]
-    public async Task Sul_database_resta_solo_l_hash_del_link_e_dura_30_minuti()
-    {
-        var email = EmailFor("h");
-        await NewClient().PostAsJsonAsync("/v1/auth/link", new { email });
-        var token = Regex.Match(_mail.Sent.Last(m => m.To == email).Body, @"token=(lnk_[A-Za-z0-9_\-]+)").Groups[1].Value;
-        await using var db = _pg.NewDb();
-        var t = await db.LoginTokens.SingleAsync(x => x.UserId == db.Users.Single(u => u.NormalizedEmail == email).Id);
-        Assert.NotEqual(token, t.TokenHash);
-        Assert.DoesNotContain(token, t.TokenHash);
-        Assert.InRange((t.ExpiresAt - DateTimeOffset.UtcNow).TotalMinutes, 29, 30.1);
-        Assert.Contains("/entra/?token=", _mail.Sent.Last(m => m.To == email).Body);
-    }
-
-    private string LinkLine(string email) =>
-        _mail.Sent.Last(m => m.To == email).Body.Split('\n').Single(l => l.Contains("/entra/?token=")).Trim();
-
-    [Fact]
-    public async Task Un_next_valido_finisce_nel_link_codificato()
-    {
-        var email = EmailFor("n");
-        await NewClient().PostAsJsonAsync("/v1/auth/link", new { email, next = "/parole/parola/?lingua=sdc" });
-        var link = LinkLine(email);
-        Assert.Matches(@"^http://limbas\.localhost/entra/\?token=lnk_[A-Za-z0-9_\-]+&next=%2Fparole%2Fparola%2F%3Flingua%3Dsdc$", link);
-    }
-
-    [Fact]
-    public async Task Un_next_malevolo_si_ignora_e_il_link_resta_come_prima()
-    {
-        foreach (var next in new[] { "//sito-cattivo.example", "/\\sito-cattivo.example", "https://sito-cattivo.example/", "javascript:alert(1)",
-                                     "/a\u0000b", "/a\nb", "parole/", "/" + new string('a', 512) })
-        {
-            var email = EmailFor("m");
-            Assert.Equal(HttpStatusCode.Accepted, (await NewClient().PostAsJsonAsync("/v1/auth/link", new { email, next })).StatusCode);
-            Assert.Matches(@"^http://limbas\.localhost/entra/\?token=lnk_[A-Za-z0-9_\-]+$", LinkLine(email));
-        }
-    }
-
-    [Fact]
-    public async Task Senza_next_il_link_e_come_prima()
-    {
-        var email = EmailFor("s");
-        await NewClient().PostAsJsonAsync("/v1/auth/link", new { email });
-        Assert.Matches(@"^http://limbas\.localhost/entra/\?token=lnk_[A-Za-z0-9_\-]+$", LinkLine(email));
-    }
-
-    [Fact]
-    public async Task Il_link_si_usa_una_volta_sola_e_non_dopo_la_scadenza()
+    public async Task Il_link_di_conferma_si_usa_una_volta_sola_e_non_dopo_la_scadenza()
     {
         var email = EmailFor("o");
         var c = NewClient();
-        await c.PostAsJsonAsync("/v1/auth/link", new { email });
-        var token = Regex.Match(_mail.Sent.Last(m => m.To == email).Body, @"token=(lnk_[A-Za-z0-9_\-]+)").Groups[1].Value;
-        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token })).StatusCode);
+        await Accesso.EntraAsync(c, _mail, email);
+        var token = Accesso.TokenDi(_mail, email);
+        Assert.Equal(HttpStatusCode.BadRequest, (await NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token })).StatusCode);       // già usato
 
-        await NewClient().PostAsJsonAsync("/v1/auth/link", new { email });
-        var scaduto = Regex.Match(_mail.Sent.Last(m => m.To == email).Body, @"token=(lnk_[A-Za-z0-9_\-]+)").Groups[1].Value;
+        var scaduto = EmailFor("o2");
+        await NewClient().PostAsJsonAsync("/v1/auth/register", new { email = scaduto, username = Accesso.NuovoUsername(), password = Accesso.Password, acceptTerms = true, over14 = true });
+        var vecchio = Accesso.TokenDi(_mail, scaduto);
         await using (var db = _pg.NewDb())
-            await db.LoginTokens.Where(t => t.TokenHash == ProjectTokens.Hash(scaduto)).ExecuteUpdateAsync(s => s.SetProperty(t => t.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)));
-        Assert.Equal(HttpStatusCode.BadRequest, (await NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token = scaduto })).StatusCode);
+            await db.LoginTokens.Where(t => t.TokenHash == ProjectTokens.Hash(vecchio)).ExecuteUpdateAsync(s => s.SetProperty(t => t.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        Assert.Equal(HttpStatusCode.BadRequest, (await NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token = vecchio })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token = "lnk_inventato" })).StatusCode);
     }
 
@@ -206,8 +134,8 @@ public class TranslateApiTests : IDisposable
     public async Task Due_conferme_insieme_aprono_una_sola_sessione()
     {
         var email = EmailFor("d");
-        await NewClient().PostAsJsonAsync("/v1/auth/link", new { email });
-        var token = Regex.Match(_mail.Sent.Last(m => m.To == email).Body, @"token=(lnk_[A-Za-z0-9_\-]+)").Groups[1].Value;
+        await NewClient().PostAsJsonAsync("/v1/auth/register", new { email, username = Accesso.NuovoUsername(), password = Accesso.Password, acceptTerms = true, over14 = true });
+        var token = Accesso.TokenDi(_mail, email);
         var risultati = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token })));
         Assert.Equal(1, risultati.Count(r => r.StatusCode == HttpStatusCode.OK));
     }
@@ -217,8 +145,8 @@ public class TranslateApiTests : IDisposable
     {
         var email = EmailFor("k");
         var c = NewClient();
-        await c.PostAsJsonAsync("/v1/auth/link", new { email });
-        var token = Regex.Match(_mail.Sent.Last(m => m.To == email).Body, @"token=(lnk_[A-Za-z0-9_\-]+)").Groups[1].Value;
+        await c.PostAsJsonAsync("/v1/auth/register", new { email, username = Accesso.NuovoUsername(), password = Accesso.Password, acceptTerms = true, over14 = true });
+        var token = Accesso.TokenDi(_mail, email);
         var res = await c.PostAsJsonAsync("/v1/auth/confirm", new { token });
         var cookie = res.Headers.GetValues("Set-Cookie").Single(h => h.StartsWith("limbas_session="));
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
@@ -237,17 +165,20 @@ public class TranslateApiTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await NewClient(withOrigin: false).PostAsync("/v1/auth/logout", null)).StatusCode);
         var altro = NewClient(withOrigin: false);
         altro.DefaultRequestHeaders.Add("Origin", "http://sito-cattivo.example");
-        Assert.Equal(HttpStatusCode.Forbidden, (await altro.PostAsJsonAsync("/v1/auth/link", new { email = EmailFor("x") })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await altro.PostAsJsonAsync("/v1/auth/register", new { email = EmailFor("x"), username = Accesso.NuovoUsername(), password = Accesso.Password, acceptTerms = true, over14 = true })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/v1/me")).StatusCode);       // le letture non la richiedono
     }
 
     [Fact]
-    public async Task Troppi_link_dallo_stesso_indirizzo_non_mandano_altre_email_ma_rispondono_uguale()
+    public async Task Troppe_richieste_per_lo_stesso_indirizzo_non_mandano_altre_email_ma_rispondono_uguale()
     {
         var email = EmailFor("t");
         var c = NewClient();
-        for (var i = 0; i < 8; i++) Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsJsonAsync("/v1/auth/link", new { email })).StatusCode);
-        Assert.Equal(5, _mail.Sent.Count(m => m.To == email));
+        await Accesso.EntraAsync(c, _mail, email);                                                  // account confermato
+        var prima = _mail.Sent.Count(m => m.To == email);
+        for (var i = 0; i < 8; i++) Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email })).StatusCode);
+        Assert.Equal(5, _mail.Sent.Count(m => m.To == email));                                      // un solo tetto orario per tutti i messaggi, conferma compresa
+        Assert.True(prima < 5);
     }
 
     [Fact]
@@ -262,7 +193,7 @@ public class TranslateApiTests : IDisposable
         var c = limitata.CreateClient();
         c.DefaultRequestHeaders.Add("Origin", Origin);
         var codici = new List<HttpStatusCode>();
-        for (var i = 0; i < 5; i++) codici.Add((await c.PostAsJsonAsync("/v1/auth/link", new { email = EmailFor("r") })).StatusCode);
+        for (var i = 0; i < 5; i++) codici.Add((await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = EmailFor("r") })).StatusCode);
         Assert.Equal(3, codici.Count(x => x == HttpStatusCode.Accepted));
         Assert.Equal(2, codici.Count(x => x == HttpStatusCode.TooManyRequests));
     }
@@ -273,7 +204,12 @@ public class TranslateApiTests : IDisposable
     public async Task Senza_profilo_completo_non_si_propone_e_il_profilo_chiede_consenso_ed_eta()
     {
         await Load(U("Ciao", "Home", 1, "A"));
-        var (c, _) = await SignIn("p", complete: false);
+        // Un account esterno (Google ecc.): nessun consenso e nessun username, che si danno al primo profilo. (Chi si registra dà il consenso subito.)
+        var uid = Guid.NewGuid();
+        await using (var d = _pg.NewDb()) { d.Users.Add(new User { Id = uid, Email = EmailFor("p"), CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow }); await d.SaveChangesAsync(); }
+        var c = NewClient();
+        using (var scope = _factory.Services.CreateScope())
+            c.DefaultRequestHeaders.Add("Cookie", "limbas_session=" + await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Auth.AuthService>().OpenSessionAsync(uid, DateTimeOffset.UtcNow, default));
         var me = await J(await c.GetAsync("/v1/me"));
         Assert.False(me.GetProperty("profileComplete").GetBoolean());
         Assert.Equal(HttpStatusCode.Forbidden, (await Propose(c, (await UnitIdByKey("A")).ToString(), "[ESEMPIO] Ciao")).StatusCode);
@@ -283,10 +219,11 @@ public class TranslateApiTests : IDisposable
         var err = (await J(senza)).GetProperty("errors").EnumerateArray().Select(e => e.GetString()).ToList();
         Assert.Contains("terms_required", err);
         Assert.Contains("age_required", err);
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await c.PutAsJsonAsync("/v1/me", new { nickname = "<b>x</b>", showName = true, acceptTerms = true, over14 = true })).StatusCode);
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await c.PutAsJsonAsync("/v1/me", new { nickname = "x", showName = true, acceptTerms = true, over14 = true })).StatusCode);
+        Assert.Contains("username_required", err);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await c.PutAsJsonAsync("/v1/me", new { nickname = "<b>x</b>", showName = true, acceptTerms = true, over14 = true, username = Accesso.NuovoUsername() })).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await c.PutAsJsonAsync("/v1/me", new { nickname = "x", showName = true, acceptTerms = true, over14 = true, username = Accesso.NuovoUsername() })).StatusCode);
 
-        Assert.Equal(HttpStatusCode.OK, (await c.PutAsJsonAsync("/v1/me", new { nickname = "Maria S.", showName = true, acceptTerms = true, over14 = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.PutAsJsonAsync("/v1/me", new { nickname = "Maria S.", showName = true, acceptTerms = true, over14 = true, username = Accesso.NuovoUsername() })).StatusCode);
         Assert.True((await J(await c.GetAsync("/v1/me"))).GetProperty("profileComplete").GetBoolean());
         await using var db = _pg.NewDb();
         var u = await db.Users.SingleAsync(x => x.Nickname == "Maria S.");
@@ -583,7 +520,7 @@ public class TranslateApiTests : IDisposable
         await using (var db = _pg.NewDb()) await db.Users.Where(u => u.NormalizedEmail == email).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsSuspended, true));
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/v1/me")).StatusCode);
         var before = _mail.Sent.Count;
-        await NewClient().PostAsJsonAsync("/v1/auth/link", new { email });
+        await NewClient().PostAsJsonAsync("/v1/auth/password/forgot", new { email });
         Assert.Equal(before, _mail.Sent.Count);              // nessuna email, stessa risposta
     }
 
@@ -638,7 +575,7 @@ public class TranslateApiTests : IDisposable
     public async Task L_indirizzo_si_conferma_con_il_primo_link_e_la_pulizia_toglie_chi_non_ha_mai_confermato()
     {
         var mai = EmailFor("mai");
-        await NewClient().PostAsJsonAsync("/v1/auth/link", new { email = mai });          // chiede il link ma non lo usa
+        await NewClient().PostAsJsonAsync("/v1/auth/register", new { email = mai, username = Accesso.NuovoUsername(), password = Accesso.Password, acceptTerms = true, over14 = true });          // si registra ma non conferma
         var (_, entrato) = await SignIn("ok");
         await using var db = _pg.NewDb();
         Assert.Null((await db.Users.SingleAsync(u => u.NormalizedEmail == mai)).EmailConfirmedAt);

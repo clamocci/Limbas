@@ -62,7 +62,6 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
 
         b.Entity<User>(e =>
         {
-            e.ToTable("users");
             e.Property(x => x.NormalizedEmail)
                 .HasComputedColumnSql("lower(btrim(\"Email\"))", stored: true);
             e.HasIndex(x => x.NormalizedEmail).IsUnique();
@@ -70,6 +69,10 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.Nickname).HasMaxLength(60);
             e.Property(x => x.AvatarFile).HasMaxLength(32);
             e.HasIndex(x => x.AvatarFile).IsUnique().HasFilter("\"AvatarFile\" IS NOT NULL");
+            e.Property(x => x.Username).HasMaxLength(30);
+            e.HasIndex(x => x.Username).IsUnique().HasFilter("\"Username\" IS NOT NULL");
+            e.Property(x => x.PasswordHash).HasMaxLength(200);
+            e.ToTable("users", t => t.HasCheckConstraint("ck_users_username_format", "\"Username\" IS NULL OR \"Username\" ~ '^[a-z0-9._-]{3,30}$'"));
         });
 
         b.Entity<Curator>(e =>
@@ -115,6 +118,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
         {
             e.ToTable("login_tokens");
             e.HasIndex(x => x.TokenHash).IsUnique();
+            e.Property(x => x.Purpose).HasMaxLength(20).HasDefaultValue(TokenPurposes.Legacy);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         });
 
