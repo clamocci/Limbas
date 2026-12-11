@@ -38,7 +38,8 @@ begin
     and table_name || '.' || column_name <> all (array[
       -- chiavi esterne (pg_constraint)
       'course_cards.UnitId','course_cards.WordUnitId','course_choices.ChosenById','course_choices.ProposalId','course_choices.UnitId',
-      'course_fields.CardId','curators.UserId','external_logins.UserId','login_tokens.UserId','project_sections.ProjectId',
+      'course_fields.CardId','culture_items.AuthorId','culture_items.DecidedBy','culture_items.SubmittedBy','culture_reports.ClosedById','culture_reports.ReporterId',
+      'curators.UserId','external_logins.UserId','login_tokens.UserId','project_sections.ProjectId',
       'proposal_events.ActorId','proposal_events.ProposalId','proposal_forms.ProposalId','proposals.AuthorId','proposals.CuratorId',
       'proposals.OriginalProposalId','proposals.UnitId','recordings.AuthorId','recordings.ProposalId','recordings.SubmittedProposalId',
       'reports.ProposalId','reports.RecordingId','reports.ReporterId','saying_details.ProposalId','sessions.UserId','word_details.ProposalId',
@@ -64,6 +65,25 @@ create temp table d_recordings as
 
 create temp table d_reports as
   select "Id" from limbas.reports where "ReporterId" in (select "Id" from d_users);
+
+-- «Cultura»: i contributi (poesie, filastrocche…) di un account di prova, con le loro righe, argomenti e segnalazioni, e gli autori che restano
+-- senza nessun elemento (quelli dei file hanno sempre i loro). Gli elementi dei file non si toccano mai.
+create temp table d_culture_items as
+  select "Id" from limbas.culture_items where "SubmittedBy" in (select "Id" from d_users);
+create temp table d_culture_lines as
+  select "ItemId", "Role", "Position" from limbas.culture_lines where "ItemId" in (select "Id" from d_culture_items);
+create temp table d_culture_item_topics as
+  select "ItemId", "Topic" from limbas.culture_item_topics where "ItemId" in (select "Id" from d_culture_items);
+create temp table d_culture_figures as
+  select "ItemId", "Position" from limbas.culture_figures where "ItemId" in (select "Id" from d_culture_items);
+create temp table d_culture_figure_words as
+  select "ItemId", "FigurePosition", "Position" from limbas.culture_figure_words where "ItemId" in (select "Id" from d_culture_items);
+create temp table d_culture_reports as
+  select "Id" from limbas.culture_reports where "ReporterId" in (select "Id" from d_users) or "ItemId" in (select "Id" from d_culture_items);
+create temp table d_culture_authors as
+  select a."Id" from limbas.culture_authors a
+  where exists (select 1 from limbas.culture_items i where i."AuthorId" = a."Id" and i."Id" in (select "Id" from d_culture_items))
+    and not exists (select 1 from limbas.culture_items i where i."AuthorId" = a."Id" and i."Id" not in (select "Id" from d_culture_items));
 
 create temp table d_curator_invitations as
   select "Id" from limbas.curator_invitations where lower(btrim("Email")) like '%@esempio.it';
@@ -118,6 +138,10 @@ create temp table z_recordings_decisore as
   select "Id" from limbas.recordings where "DecidedById" in (select "Id" from d_users) and "Id" not in (select "Id" from d_recordings);
 create temp table z_reports_chiusore as
   select "Id" from limbas.reports where "ClosedById" in (select "Id" from d_users) and "Id" not in (select "Id" from d_reports);
+create temp table z_culture_items_decisore as
+  select "Id" from limbas.culture_items where "DecidedBy" in (select "Id" from d_users) and "Id" not in (select "Id" from d_culture_items);
+create temp table z_culture_reports_chiusore as
+  select "Id" from limbas.culture_reports where "ClosedById" in (select "Id" from d_users) and "Id" not in (select "Id" from d_culture_reports);
 create temp table z_invitations_accettante as
   select "Id" from limbas.curator_invitations where "AcceptedById" in (select "Id" from d_users) and "Id" not in (select "Id" from d_curator_invitations);
 
@@ -135,6 +159,8 @@ begin
     union all select 'segnalazioni altrui su proposte o registrazioni di prova', count(*) from limbas.reports
       where ("ProposalId" in (select "Id" from d_proposals) or "RecordingId" in (select "Id" from d_recordings))
         and "Id" not in (select "Id" from d_reports)
+    union all select 'segnalazioni altrui su contributi di Cultura di prova', count(*) from limbas.culture_reports
+      where "ItemId" in (select "Id" from d_culture_items) and "ReporterId" not in (select "Id" from d_users)
     union all select 'scelte del corso di altri su proposte di prova', count(*) from limbas.course_choices
       where "ProposalId" in (select "Id" from d_proposals) and ("UnitId", "LanguageCode") not in (select "UnitId", "LanguageCode" from d_course_choices)
     union all select 'inviti con email non di prova fatti da un account di prova', count(*) from limbas.curator_invitations
@@ -197,6 +223,16 @@ create temp table controllo_nominati as select nome, n as prima from v_nominati;
   update limbas.recordings t set "DecidedById" = null from z_recordings_decisore z where t."Id" = z."Id";
   update limbas.reports t set "ClosedById" = null from z_reports_chiusore z where t."Id" = z."Id";
   update limbas.curator_invitations t set "AcceptedById" = null from z_invitations_accettante z where t."Id" = z."Id";
+  update limbas.culture_items t set "DecidedBy" = null from z_culture_items_decisore z where t."Id" = z."Id";
+  update limbas.culture_reports t set "ClosedById" = null from z_culture_reports_chiusore z where t."Id" = z."Id";
+
+  delete from limbas.culture_reports t using d_culture_reports d where t."Id" = d."Id";
+  delete from limbas.culture_figure_words t using d_culture_figure_words d where t."ItemId" = d."ItemId" and t."FigurePosition" = d."FigurePosition" and t."Position" = d."Position";
+  delete from limbas.culture_figures t using d_culture_figures d where t."ItemId" = d."ItemId" and t."Position" = d."Position";
+  delete from limbas.culture_item_topics t using d_culture_item_topics d where t."ItemId" = d."ItemId" and t."Topic" = d."Topic";
+  delete from limbas.culture_lines t using d_culture_lines d where t."ItemId" = d."ItemId" and t."Role" = d."Role" and t."Position" = d."Position";
+  delete from limbas.culture_items t using d_culture_items d where t."Id" = d."Id";
+  delete from limbas.culture_authors t using d_culture_authors d where t."Id" = d."Id";
 
   delete from limbas.reports t using d_reports d where t."Id" = d."Id";
   delete from limbas.recordings t using d_recordings d where t."Id" = d."Id";
