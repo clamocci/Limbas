@@ -1,0 +1,78 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Il link per scegliere una nuova password (o impostarne una, per chi non ce l'ha ancora).
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/traduci.css';
+---
+<Base title="Nuova password" active="">
+  <div class="wrap p-entra">
+    <form class="passo" id="s-nuova" novalidate hidden>
+      <div class="occhiello">Password</div>
+      <h1 class="titolo">Scegli la tua password</h1>
+      <p class="intro">Almeno 10 caratteri: una frase va benissimo. Quando la salvi, le altre sessioni aperte si chiudono.</p>
+      <label class="etichetta" for="n-pw">Nuova password</label>
+      <input id="n-pw" class="campo" type="password" autocomplete="new-password" minlength="10" maxlength="128" required aria-describedby="err-n-pw" />
+      <p class="m-err" id="err-n-pw" role="alert" hidden></p>
+      <label class="etichetta" for="n-pw2">Ripeti la password</label>
+      <input id="n-pw2" class="campo" type="password" autocomplete="new-password" maxlength="128" required aria-describedby="err-n-pw2" />
+      <p class="m-err" id="err-n-pw2" role="alert" hidden></p>
+      <p class="errore" id="err-nuova" role="alert" hidden></p>
+      <button class="btn btn-pieno btn-largo" id="salva-nuova" type="submit">Salva la password →</button>
+    </form>
+
+    <div class="passo" id="s-fatto" hidden>
+      <div class="occhiello">Password</div>
+      <h1 class="titolo">Fatto</h1>
+      <p class="intro">La password è cambiata. Entra con il tuo username (o la tua email) e la nuova password.</p>
+      <a class="btn btn-pieno btn-largo" href="/entra/" data-testid="vai-entra">Vai a «Entra» →</a>
+    </div>
+
+    <div class="passo" id="s-scaduto" hidden>
+      <div class="occhiello">Password</div>
+      <h1 class="titolo">Questo link non vale più</h1>
+      <p class="intro">I link valgono 30 minuti e una volta sola. Nessun problema: ne chiedi un altro da «Password dimenticata?».</p>
+      <a class="btn btn-pieno btn-largo" href="/entra/">Vai a «Entra» →</a>
+    </div>
+  </div>
+
+  <script>
+    import { api, initChrome } from '../../../lib/traduci';
+    import { messaggio, passwordProblema } from '../../../lib/credenziali';
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const input = (id: string) => $(id) as HTMLInputElement;
+    const token = new URLSearchParams(location.search).get('token') ?? '';
+    const steps = ['s-nuova', 's-fatto', 's-scaduto'];
+    const show = (id: string) => steps.forEach((s) => ($(s).hidden = s !== id));
+    const err = (id: string, msg: string, campo?: string) => {
+      const e = $(id);
+      e.textContent = msg;
+      e.hidden = !msg;
+      if (campo) { const c = $(campo); c.classList.toggle('sbagliato', !!msg); if (msg) c.setAttribute('aria-invalid', 'true'); else c.removeAttribute('aria-invalid'); }
+    };
+
+    $('s-nuova').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err('err-n-pw', '', 'n-pw'); err('err-n-pw2', '', 'n-pw2'); err('err-nuova', '');
+      const pw = input('n-pw').value;
+      const p = passwordProblema(pw);
+      if (p) { err('err-n-pw', messaggio(p), 'n-pw'); input('n-pw').focus(); return; }
+      if (pw !== input('n-pw2').value) { err('err-n-pw2', 'Le due password non sono uguali.', 'n-pw2'); input('n-pw2').focus(); return; }
+      input('salva-nuova').disabled = true;
+      const r = await api('/v1/auth/password/reset', { body: { token, password: pw } });
+      input('salva-nuova').disabled = false;
+      if (r.status === 429) { err('err-nuova', 'Troppi tentativi. Riprova fra un po\'.'); return; }
+      if (r.status === 0) { err('err-nuova', 'Non riesco a raggiungere Limbas. Riprova.'); return; }
+      if (r.status === 400) { history.replaceState(null, '', '/entra/nuova-password/'); show('s-scaduto'); return; }
+      if (r.status === 422) { err('err-n-pw', messaggio((r.data?.errors ?? [])[0] ?? ''), 'n-pw'); input('n-pw').focus(); return; }
+      if (!r.ok) { err('err-nuova', 'Non sono riuscito a salvare. Riprova.'); return; }
+      history.replaceState(null, '', '/entra/nuova-password/');
+      show('s-fatto');
+    });
+
+    (async () => {
+      await initChrome();
+      show(token ? 's-nuova' : 's-scaduto');
+    })();
+  </script>
+</Base>

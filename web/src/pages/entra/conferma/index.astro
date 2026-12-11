@@ -1,0 +1,59 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Il link di conferma dell'email (arriva dopo la registrazione): serve un tocco, così i programmi di posta non consumano il link da soli.
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/traduci.css';
+---
+<Base title="Conferma l'email" active="">
+  <div class="wrap p-entra">
+    <div class="passo" id="s-link" hidden>
+      <div class="occhiello">Registrati</div>
+      <h1 class="titolo">Eccoti!</h1>
+      <p class="intro">Tocca il bottone per confermare l'indirizzo ed entrare su Limbas. Lo fai una volta sola: dopo entri con username e password.</p>
+      <p class="errore" id="err-conferma" role="alert" hidden></p>
+      <button class="btn btn-pieno btn-largo" id="conferma-btn" type="button">Conferma ed entra →</button>
+    </div>
+
+    <div class="passo" id="s-scaduto" hidden>
+      <div class="occhiello">Registrati</div>
+      <h1 class="titolo">Questo link non vale più</h1>
+      <p class="intro">I link valgono 30 minuti e una volta sola. Se hai già confermato, entra con username e password. Altrimenti registrati di nuovo: ti mandiamo un link nuovo.</p>
+      <a class="btn btn-pieno btn-largo" id="vai-entra" href="/entra/">Vai a «Entra» →</a>
+      <p class="piccolo m-centro"><a id="vai-registrati" href="/entra/?scheda=registrati">Registrati di nuovo</a></p>
+    </div>
+  </div>
+
+  <script>
+    import { api, initChrome, safeNext } from '../../../lib/traduci';
+
+    const $ = (id: string) => document.getElementById(id)!;
+    const params = new URLSearchParams(location.search);
+    const rawNext = params.get('next') ?? '';
+    const next = safeNext(rawNext, '/');
+    const suffisso = rawNext ? '?next=' + encodeURIComponent(next) : '';
+    ($('vai-entra') as HTMLAnchorElement).href = '/entra/' + suffisso;
+    ($('vai-registrati') as HTMLAnchorElement).href = '/entra/?scheda=registrati' + (rawNext ? '&next=' + encodeURIComponent(next) : '');
+
+    $('conferma-btn').addEventListener('click', async () => {
+      const err = $('err-conferma');
+      err.hidden = true;
+      const token = params.get('token') ?? '';
+      const r = await api('/v1/auth/confirm', { body: { token } });
+      if (r.status === 429 || r.status === 0) {
+        err.textContent = r.status === 429 ? 'Troppi tentativi: riprova fra un po\'.' : 'Non riesco a raggiungere Limbas. Riprova.';
+        err.hidden = false;
+        return;
+      }
+      // Il link non resta nell'indirizzo, ne' nella cronologia.
+      history.replaceState(null, '', '/entra/conferma/' + suffisso);
+      if (!r.ok) { $('s-link').hidden = true; $('s-scaduto').hidden = false; return; }
+      // Il soprannome si sceglie nella pagina «Entra», che vede la sessione appena aperta.
+      location.href = r.data.profileComplete ? next : '/entra/' + suffisso;
+    });
+
+    (async () => {
+      await initChrome();
+      $(params.get('token') ? 's-link' : 's-scaduto').hidden = false;
+    })();
+  </script>
+</Base>

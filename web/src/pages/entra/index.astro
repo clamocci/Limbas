@@ -6,15 +6,56 @@ import '../../styles/traduci.css';
 <Base title="Entra" active="">
   <div class="wrap p-entra">
 
-    <form class="passo" id="s-email" hidden>
-      <div class="occhiello" id="email-occhiello">Entra</div>
-      <h1 class="titolo" id="email-titolo">Entra in Limbas</h1>
-      <p class="intro" id="intro-email">Ti mandiamo un link per email: niente password da ricordare. Se è la prima volta, ti registri così.</p>
+    <!-- Entra / Registrati: due schede, stessa pagina. -->
+    <div class="passo" id="s-accesso" hidden>
+      <div class="occhiello" id="acc-occhiello">Entra</div>
+      <h1 class="titolo" id="acc-titolo">Entra in Limbas</h1>
+      <p class="intro" id="intro-acc">Con il tuo username (o la tua email) e la password.</p>
       <p class="errore" id="err-social" role="alert" hidden></p>
-      <label class="etichetta" for="email">La tua email</label>
-      <input id="email" class="campo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="nome@esempio.it" required aria-describedby="err-email" />
-      <p class="m-err" id="err-email" role="alert" hidden></p>
-      <button class="btn btn-pieno btn-largo" id="invia-email" type="submit">Mandami il link →</button>
+
+      <div class="schede-acc" role="tablist" aria-label="Entra o registrati">
+        <button type="button" role="tab" id="tab-entra" aria-controls="p-entra" aria-selected="true" data-testid="scheda-entra">Entra</button>
+        <button type="button" role="tab" id="tab-registrati" aria-controls="p-registrati" aria-selected="false" tabindex="-1" data-testid="scheda-registrati">Registrati</button>
+      </div>
+
+      <form id="p-entra" role="tabpanel" aria-labelledby="tab-entra" novalidate>
+        <label class="etichetta" for="e-id">Username o email</label>
+        <input id="e-id" class="campo" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required />
+        <label class="etichetta" for="e-pw">Password</label>
+        <input id="e-pw" class="campo" type="password" autocomplete="current-password" required aria-describedby="err-entra" />
+        <p class="m-err" id="err-entra" role="alert" hidden></p>
+        <button class="btn btn-pieno btn-largo" id="invia-entra" type="submit">Entra →</button>
+        <p class="piccolo m-centro"><button class="link-btn" id="vai-dimenticata" type="button">Password dimenticata?</button></p>
+      </form>
+
+      <form id="p-registrati" role="tabpanel" aria-labelledby="tab-registrati" novalidate hidden>
+        <label class="etichetta" for="r-email">La tua email</label>
+        <input id="r-email" class="campo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="nome@esempio.it" required aria-describedby="err-r-email" />
+        <p class="m-err" id="err-r-email" role="alert" hidden></p>
+        <label class="etichetta" for="r-user">Username</label>
+        <input id="r-user" class="campo" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" minlength="3" maxlength="30" required aria-describedby="nota-user err-r-user" />
+        <p class="piccolo nota-campo" id="nota-user">Per entrare: da 3 a 30 caratteri, lettere minuscole, numeri, punto, trattino. Non è il nome che vedono gli altri.</p>
+        <p class="m-err" id="err-r-user" role="alert" hidden></p>
+        <label class="etichetta" for="r-pw">Password</label>
+        <input id="r-pw" class="campo" type="password" autocomplete="new-password" minlength="10" maxlength="128" required aria-describedby="nota-pw err-r-pw" />
+        <p class="piccolo nota-campo" id="nota-pw">Almeno 10 caratteri: una frase va benissimo.</p>
+        <p class="m-err" id="err-r-pw" role="alert" hidden></p>
+        <label class="etichetta" for="r-pw2">Ripeti la password</label>
+        <input id="r-pw2" class="campo" type="password" autocomplete="new-password" maxlength="128" required aria-describedby="err-r-pw2" />
+        <p class="m-err" id="err-r-pw2" role="alert" hidden></p>
+        <ul class="m-righe">
+          <li>
+            <label class="spunta">
+              <input type="checkbox" id="r-eta" required />
+              <span>Ho almeno 14 anni e ho letto <a href="/privacy/" target="_blank" rel="noopener">come trattiamo i miei dati</a>.</span>
+            </label>
+          </li>
+        </ul>
+        <p class="m-err" id="err-registrati" role="alert" hidden></p>
+        <button class="btn btn-pieno btn-largo" id="invia-registrati" type="submit">Registrati →</button>
+        <p class="piccolo m-centro">Ti mandiamo un'email con un link per confermare l'indirizzo, una volta sola.</p>
+      </form>
+
       <div id="social" hidden>
         <div class="oppure"><span>oppure</span></div>
         <div class="social">
@@ -33,16 +74,25 @@ import '../../styles/traduci.css';
           </a>
         </div>
       </div>
-      <p class="m-priv">L'email serve solo per entrare: non la vedono gli altri volontari né i curatori, solo chi amministra il sito. In pubblico compare il soprannome, e solo se vuoi. Niente pubblicità. <a href="/privacy/">Come trattiamo i dati</a></p>
+      <p class="m-priv">L'email serve solo per entrare e per ritrovare la password: non la vedono gli altri volontari né i curatori, solo chi amministra il sito. In pubblico compare il soprannome, e solo se vuoi. Niente pubblicità. <a href="/privacy/">Come trattiamo i dati</a></p>
+    </div>
+
+    <!-- Password dimenticata; vale anche per chi non ne ha ancora una («Imposta la password»). -->
+    <form class="passo" id="s-dimenticata" novalidate hidden>
+      <div class="occhiello">Password</div>
+      <h1 class="titolo">Scegli una nuova password</h1>
+      <p class="intro">Scrivi l'email con cui sei registrato: ti mandiamo un link per sceglierla. Vale anche se finora sei entrato con Google o senza password.</p>
+      <label class="etichetta" for="d-email">La tua email</label>
+      <input id="d-email" class="campo" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="nome@esempio.it" required aria-describedby="err-d-email" />
+      <p class="m-err" id="err-d-email" role="alert" hidden></p>
+      <button class="btn btn-pieno btn-largo" id="invia-dimenticata" type="submit">Mandami il link →</button>
+      <p class="piccolo m-centro"><button class="link-btn" id="torna-accesso" type="button">Torna a «Entra»</button></p>
     </form>
 
     <div class="passo" id="s-posta" hidden>
-      <div class="occhiello">Entra</div>
+      <div class="occhiello" id="posta-occhiello">Registrati</div>
       <h1 class="titolo">Controlla la posta</h1>
-      <p class="intro">
-        Abbiamo mandato un link a <span class="email-scritta" id="email-scritta"></span>.
-        Apri l'email e tocca il link: vale 30 minuti e funziona una volta sola.
-      </p>
+      <p class="intro" id="posta-testo"></p>
       <ul class="m-righe">
         <li><b>Non arriva?</b> Guarda nella posta indesiderata.</li>
         <li><b>Indirizzo sbagliato?</b> <button class="link-btn" id="riscrivi" type="button">Scrivilo di nuovo</button></li>
@@ -51,27 +101,17 @@ import '../../styles/traduci.css';
       <p class="piccolo m-centro" id="rimanda-nota">Puoi chiederlo di nuovo fra un minuto.</p>
     </div>
 
-    <!-- Pagina aperta dal link: serve un tocco, così i programmi di posta non consumano il link da soli. -->
-    <div class="passo" id="s-link" hidden>
-      <div class="occhiello">Entra</div>
-      <h1 class="titolo">Eccoti!</h1>
-      <p class="intro">Tocca il bottone per entrare su Limbas.</p>
-      <button class="btn btn-pieno btn-largo" id="entra-btn" type="button">Entra →</button>
-    </div>
-
-    <div class="passo" id="s-scaduto" hidden>
-      <div class="occhiello">Entra</div>
-      <h1 class="titolo">Questo link non vale più</h1>
-      <p class="intro">I link valgono 30 minuti e una volta sola. Nessun problema: te ne mandiamo un altro.</p>
-      <button class="btn btn-pieno btn-largo" id="nuovo-link" type="button">Chiedi un link nuovo →</button>
-    </div>
-
     <form class="passo" id="s-primo" hidden>
       <div class="occhiello">Prima volta</div>
       <h1 class="titolo">Come vuoi farti chiamare?</h1>
       <p class="intro">Bastano un nome o un soprannome. L'email non la vedono gli altri volontari né i curatori.</p>
       <label class="etichetta" for="sopr">Soprannome</label>
       <input id="sopr" class="campo" type="text" autocomplete="nickname" minlength="2" maxlength="40" placeholder="es. Maria S." required />
+      <div id="blocco-username" hidden>
+        <label class="etichetta" for="p-username">Username</label>
+        <input id="p-username" class="campo" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" minlength="3" maxlength="30" aria-describedby="nota-p-user" />
+        <p class="piccolo nota-campo" id="nota-p-user">Serve per entrare insieme a una password, e non si cambia. Da 3 a 30 caratteri: lettere minuscole, numeri, punto, trattino.</p>
+      </div>
       <ul class="m-righe">
         <li>
           <label class="spunta">
@@ -79,9 +119,9 @@ import '../../styles/traduci.css';
             <span>Mostra il mio soprannome fra chi ha aiutato.<br /><span class="piccolo">Puoi cambiare idea quando vuoi, dal tuo profilo.</span></span>
           </label>
         </li>
-        <li>
+        <li id="riga-eta" hidden>
           <label class="spunta">
-            <input type="checkbox" id="eta" required />
+            <input type="checkbox" id="eta" />
             <span>Ho almeno 14 anni e ho letto <a href="/privacy/" target="_blank" rel="noopener" id="informativa">come trattiamo i miei dati</a>.</span>
           </label>
         </li>
@@ -93,9 +133,11 @@ import '../../styles/traduci.css';
 
   <script>
     import { api, getMe, initChrome, safeNext } from '../../lib/traduci';
+    import { messaggio, passwordProblema, usernameValido } from '../../lib/credenziali';
 
     const $ = (id: string) => document.getElementById(id)!;
-    const steps = ['s-email', 's-posta', 's-link', 's-scaduto', 's-primo'];
+    const input = (id: string) => $(id) as HTMLInputElement;
+    const steps = ['s-accesso', 's-dimenticata', 's-posta', 's-primo'];
     const show = (id: string) => steps.forEach((s) => ($(s).hidden = s !== id));
 
     // Dopo l'accesso si torna dove si era: solo percorsi interni del sito.
@@ -103,88 +145,206 @@ import '../../styles/traduci.css';
     const rawNext = params.get('next') ?? '';
     const next = safeNext(rawNext, '/');
 
-    let email = '';
-    // L'errore dell'email sta sotto il campo, che si sottolinea in terra: si legge dove si corregge.
-    const err = (id: string, msg: string) => {
+    // Un errore sta sotto il suo campo, che si sottolinea: si legge (e lo legge il lettore di schermo) dove si corregge.
+    const err = (id: string, msg: string, campo?: string) => {
       const e = $(id);
       e.textContent = msg;
       e.hidden = !msg;
-      if (id === 'err-email') { const c = $('email'); c.classList.toggle('sbagliato', !!msg); if (msg) c.setAttribute('aria-invalid', 'true'); else c.removeAttribute('aria-invalid'); }
+      if (campo) { const c = $(campo); c.classList.toggle('sbagliato', !!msg); if (msg) c.setAttribute('aria-invalid', 'true'); else c.removeAttribute('aria-invalid'); }
     };
-    // Chi arriva da un invito sa perché deve entrare.
-    if (next.startsWith('/invito/')) {
-      $('email-occhiello').textContent = 'Invito';
-      $('email-titolo').textContent = 'Entra per accettare l\'invito';
-      $('intro-email').textContent = 'Usa l\'email a cui è arrivato l\'invito: ti mandiamo un link per entrare, e dopo torni all\'invito.';
-    }
+    const pulisciErrori = () => {
+      for (const [e, c] of [['err-entra', 'e-pw'], ['err-r-email', 'r-email'], ['err-r-user', 'r-user'], ['err-r-pw', 'r-pw'], ['err-r-pw2', 'r-pw2'], ['err-registrati', ''], ['err-d-email', 'd-email']] as const)
+        err(e, '', c || undefined);
+    };
 
-    async function sendLink(): Promise<boolean> {
-      // `next` va nel link dell'email, così chi lo apre dalla posta torna dov'era.
-      const r = await api('/v1/auth/link', { body: rawNext ? { email, next } : { email } });
-      if (r.status === 400) { err('err-email', 'Questo indirizzo non sembra giusto. Controlla e riprova.'); return false; }
-      if (r.status === 429) { err('err-email', 'Troppi tentativi. Riprova fra un po\'.'); return false; }
-      if (!r.ok) { err('err-email', 'Non riesco a mandare il link. Riprova fra poco.'); return false; }
-      err('err-email', '');
+    const emailValida = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+
+    // ---- le due schede ---------------------------------------------------------------------------
+    function scheda(quale: 'entra' | 'registrati', fuoco = false) {
+      const reg = quale === 'registrati';
+      $('tab-entra').setAttribute('aria-selected', String(!reg)); $('tab-entra').tabIndex = reg ? -1 : 0;
+      $('tab-registrati').setAttribute('aria-selected', String(reg)); $('tab-registrati').tabIndex = reg ? 0 : -1;
+      $('p-entra').hidden = reg;
+      $('p-registrati').hidden = !reg;
+      $('acc-occhiello').textContent = reg ? 'Registrati' : 'Entra';
+      $('acc-titolo').textContent = reg ? 'Crea il tuo account' : 'Entra in Limbas';
+      $('intro-acc').textContent = reg
+        ? 'Email, username e password. Confermi l\'email una volta sola: poi entri con username e password.'
+        : 'Con il tuo username (o la tua email) e la password.';
+      // Chi arriva da un invito sa perché deve entrare.
+      if (next.startsWith('/invito/')) {
+        $('acc-occhiello').textContent = 'Invito';
+        $('acc-titolo').textContent = reg ? 'Registrati per accettare l\'invito' : 'Entra per accettare l\'invito';
+        $('intro-acc').textContent = reg
+          ? 'Registrati con l\'email a cui è arrivato l\'invito: la confermi una volta sola, e dopo torni all\'invito.'
+          : 'Entra con il tuo username o con l\'email a cui è arrivato l\'invito, e dopo torni all\'invito.';
+      }
+      pulisciErrori();
+      if (fuoco) input(reg ? 'r-email' : 'e-id').focus();
+    }
+    $('tab-entra').addEventListener('click', () => scheda('entra'));
+    $('tab-registrati').addEventListener('click', () => scheda('registrati'));
+    // Frecce sinistra/destra fra le schede, come ci si aspetta da un gruppo di schede.
+    $('s-accesso').querySelector('[role=tablist]')!.addEventListener('keydown', (e) => {
+      const k = (e as KeyboardEvent).key;
+      if (k !== 'ArrowLeft' && k !== 'ArrowRight') return;
+      const verso = $('tab-entra').getAttribute('aria-selected') === 'true' ? 'registrati' : 'entra';
+      scheda(verso); $('tab-' + verso).focus();
+    });
+
+    // ---- entra ---------------------------------------------------------------------------------
+    $('p-entra').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      pulisciErrori();
+      const identifier = input('e-id').value.trim();
+      const password = input('e-pw').value;
+      if (!identifier || !password) { err('err-entra', 'Scrivi username (o email) e password.', 'e-pw'); return; }
+      input('invia-entra').disabled = true;
+      const r = await api('/v1/auth/login', { body: { identifier, password } });
+      input('invia-entra').disabled = false;
+      if (r.status === 429) { err('err-entra', 'Troppi tentativi. Riprova fra un po\'.', 'e-pw'); return; }
+      if (r.status === 0) { err('err-entra', 'Non riesco a raggiungere Limbas. Riprova.', 'e-pw'); return; }
+      if (!r.ok) {
+        err('err-entra', 'Username, email o password non vanno bene. Se ti sei appena registrato, conferma prima l\'indirizzo dal link che ti abbiamo mandato.', 'e-pw');
+        return;
+      }
+      if (r.data.profileComplete) location.href = next;
+      else preparaPrimo(r.data);
+    });
+    $('vai-dimenticata').addEventListener('click', () => {
+      pulisciErrori();
+      const id = input('e-id').value.trim();
+      if (id.includes('@')) input('d-email').value = id;
+      show('s-dimenticata'); input('d-email').focus();
+    });
+    $('torna-accesso').addEventListener('click', () => { show('s-accesso'); scheda('entra', true); });
+
+    // ---- registrati --------------------------------------------------------------------------------
+    let ultimo: 'registrazione' | 'dimenticata' = 'registrazione';
+    async function inviaRegistrazione(): Promise<boolean> {
+      pulisciErrori();
+      const email = input('r-email').value.trim();
+      const username = usernameValido(input('r-user').value);
+      const password = input('r-pw').value;
+      let ok = true;
+      if (!emailValida(email)) { err('err-r-email', 'Questo indirizzo non sembra giusto. Controlla e riprova.', 'r-email'); ok = false; }
+      if (!username) { err('err-r-user', messaggio('username_invalid'), 'r-user'); ok = false; }
+      const p = passwordProblema(password, username ?? '', email);
+      if (p) { err('err-r-pw', messaggio(p), 'r-pw'); ok = false; }
+      if (!p && password !== input('r-pw2').value) { err('err-r-pw2', 'Le due password non sono uguali.', 'r-pw2'); ok = false; }
+      if (!input('r-eta').checked) { err('err-registrati', messaggio('age_required')); ok = false; }
+      if (!ok) { const primo = $('p-registrati').querySelector('[aria-invalid=true]') as HTMLElement | null; (primo ?? $('err-registrati')).focus?.(); return false; }
+
+      const r = await api('/v1/auth/register', { body: { email, username, password, acceptTerms: true, over14: true, ...(rawNext ? { next } : {}) } });
+      if (r.status === 429) { err('err-registrati', 'Troppi tentativi. Riprova fra un po\'.'); return false; }
+      if (r.status === 0) { err('err-registrati', 'Non riesco a raggiungere Limbas. Riprova.'); return false; }
+      if (r.status === 400) { err('err-r-email', 'Questo indirizzo non sembra giusto. Controlla e riprova.', 'r-email'); return false; }
+      if (r.status === 409) { err('err-r-user', messaggio('username_taken'), 'r-user'); input('r-user').focus(); return false; }
+      if (r.status === 422) {
+        const codes: string[] = r.data?.errors ?? [];
+        const campo = (c: string) => c.startsWith('username') ? ['err-r-user', 'r-user'] : c.startsWith('password') ? ['err-r-pw', 'r-pw'] : ['err-registrati', ''];
+        for (const c of codes) { const [e, f] = campo(c); err(e, messaggio(c), f || undefined); }
+        return false;
+      }
+      if (!r.ok) { err('err-registrati', 'Non riesco a registrarti. Riprova fra poco.'); return false; }
       return true;
     }
-
-    $('s-email').addEventListener('submit', async (e) => {
+    function postaDi(email: string, quale: 'registrazione' | 'dimenticata') {
+      ultimo = quale;
+      $('posta-occhiello').textContent = quale === 'registrazione' ? 'Registrati' : 'Password';
+      const testo = $('posta-testo');
+      testo.textContent = '';
+      const scritta = document.createElement('span');
+      scritta.className = 'email-scritta';
+      scritta.textContent = email;
+      testo.append(quale === 'registrazione' ? 'Abbiamo mandato un link per confermare l\'indirizzo a ' : 'Se c\'è un account con ', scritta,
+        quale === 'registrazione' ? '. Apri l\'email e tocca il link: vale 30 minuti e funziona una volta sola.' : ', ti abbiamo mandato un link per scegliere la nuova password: vale 30 minuti e funziona una volta sola.');
+      show('s-posta');
+      startCooldown();
+    }
+    $('p-registrati').addEventListener('submit', async (e) => {
       e.preventDefault();
-      err('err-email', '');
-      email = ($('email') as HTMLInputElement).value.trim();
-      ($('invia-email') as HTMLButtonElement).disabled = true;
-      const ok = await sendLink();
-      ($('invia-email') as HTMLButtonElement).disabled = false;
-      if (ok) { $('email-scritta').textContent = email; show('s-posta'); startCooldown(); }
+      input('invia-registrati').disabled = true;
+      const ok = await inviaRegistrazione();
+      input('invia-registrati').disabled = false;
+      if (ok) postaDi(input('r-email').value.trim(), 'registrazione');
     });
-    $('riscrivi').addEventListener('click', () => show('s-email'));
-    $('nuovo-link').addEventListener('click', () => { history.replaceState(null, '', '/entra/'); show('s-email'); });
 
+    // ---- password dimenticata ----------------------------------------------------------------------
+    async function inviaDimenticata(): Promise<boolean> {
+      err('err-d-email', '', 'd-email');
+      if (!emailValida(input('d-email').value.trim())) { err('err-d-email', 'Questo indirizzo non sembra giusto. Controlla e riprova.', 'd-email'); return false; }
+      const r = await api('/v1/auth/password/forgot', { body: { email: input('d-email').value.trim() } });
+      if (r.status === 400) { err('err-d-email', 'Questo indirizzo non sembra giusto. Controlla e riprova.', 'd-email'); return false; }
+      if (r.status === 429) { err('err-d-email', 'Troppi tentativi. Riprova fra un po\'.', 'd-email'); return false; }
+      if (!r.ok) { err('err-d-email', 'Non riesco a mandare il link. Riprova fra poco.', 'd-email'); return false; }
+      return true;
+    }
+    $('s-dimenticata').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      input('invia-dimenticata').disabled = true;
+      const ok = await inviaDimenticata();
+      input('invia-dimenticata').disabled = false;
+      if (ok) postaDi(input('d-email').value.trim(), 'dimenticata');
+    });
+
+    // ---- la posta -----------------------------------------------------------------------------------
+    $('riscrivi').addEventListener('click', () => {
+      if (ultimo === 'registrazione') { show('s-accesso'); scheda('registrati', true); }
+      else { show('s-dimenticata'); input('d-email').focus(); }
+    });
     let cooldown: number | undefined;
     function startCooldown() {
       const b = $('rimanda') as HTMLButtonElement;
       let s = 60;
       b.disabled = true;
       clearInterval(cooldown);
+      $('rimanda-nota').textContent = `Puoi chiederlo di nuovo fra ${s} secondi.`;
       cooldown = window.setInterval(() => {
         s--;
         $('rimanda-nota').textContent = s > 0 ? `Puoi chiederlo di nuovo fra ${s} secondi.` : 'Puoi chiederlo di nuovo.';
         if (s <= 0) { clearInterval(cooldown); b.disabled = false; }
       }, 1000);
     }
-    $('rimanda').addEventListener('click', async () => { if (await sendLink()) startCooldown(); });
-
-    // Il link dell'email: serve il tocco su «Entra».
-    $('entra-btn').addEventListener('click', async () => {
-      const token = params.get('token') ?? '';
-      const r = await api('/v1/auth/confirm', { body: { token } });
-      if (r.status === 429 || r.status === 0) { show('s-link'); alert(r.status === 429 ? 'Troppi tentativi: riprova fra un po\'.' : 'Non riesco a raggiungere Limbas. Riprova.'); return; }
-      history.replaceState(null, '', '/entra/' + (rawNext ? '?next=' + encodeURIComponent(next) : ''));
-      if (!r.ok) { show('s-scaduto'); return; }
-      if (r.data.profileComplete) location.href = next;
-      else show('s-primo');
+    $('rimanda').addEventListener('click', async () => {
+      if (await (ultimo === 'registrazione' ? inviaRegistrazione() : inviaDimenticata())) startCooldown();
     });
+
+    // ---- il primo profilo ----------------------------------------------------------------------------
+    function preparaPrimo(me: { username?: string | null; consentGiven?: boolean }) {
+      // Chi si è registrato ha già username e consenso; chi arriva da un account esterno li dà qui.
+      $('blocco-username').hidden = !!me.username;
+      input('p-username').required = !me.username;
+      $('riga-eta').hidden = !!me.consentGiven;
+      input('eta').required = !me.consentGiven;
+      if (!input('sopr').value && me.username) input('sopr').value = me.username;
+      show('s-primo');
+    }
 
     $('s-primo').addEventListener('submit', async (e) => {
       e.preventDefault();
       err('err-primo', '');
-      const r = await api('/v1/me', {
-        method: 'PUT',
-        body: {
-          nickname: ($('sopr') as HTMLInputElement).value.trim(),
-          showName: ($('mostra') as HTMLInputElement).checked,
-          acceptTerms: ($('eta') as HTMLInputElement).checked,
-          over14: ($('eta') as HTMLInputElement).checked,
-        },
-      });
+      const consenso = !$('riga-eta').hidden;
+      const body: Record<string, unknown> = {
+        nickname: input('sopr').value.trim(),
+        showName: input('mostra').checked,
+        acceptTerms: consenso ? input('eta').checked : true,
+        over14: consenso ? input('eta').checked : true,
+      };
+      if (!$('blocco-username').hidden) {
+        const u = usernameValido(input('p-username').value);
+        if (!u) { err('err-primo', messaggio('username_invalid')); return; }
+        body.username = u;
+      }
+      const r = await api('/v1/me', { method: 'PUT', body });
       if (r.ok) { location.href = next; return; }
       const codes: string[] = r.data?.errors ?? [];
       if (codes.includes('nickname_chars')) err('err-primo', 'Nel soprannome non puoi usare i simboli < > { } & ".');
       else if (codes.includes('nickname_length')) err('err-primo', 'Il soprannome deve avere da 2 a 40 caratteri.');
+      else if (codes.some((c) => c.startsWith('username'))) err('err-primo', messaggio(codes.find((c) => c.startsWith('username'))!));
       else if (codes.length) err('err-primo', 'Per continuare serve spuntare la casella sull\'età e sui dati.');
       else err('err-primo', 'Non sono riuscito a salvare. Riprova.');
     });
-
 
     // Google, Apple e Macondo: solo quelli accesi sul server.
     async function initSocial() {
@@ -200,22 +360,24 @@ import '../../styles/traduci.css';
     }
     const SOCIAL_ERR: Record<string, string> = {
       annullato: 'Hai annullato l\'accesso. Puoi riprovare quando vuoi.',
-      email_mancante: 'Non abbiamo ricevuto un\'email verificata. Prova con il link via email.',
-      usa_email: 'Esiste già un account con questa email. Per sicurezza, entra con il link via email.',
+      email_mancante: 'Non abbiamo ricevuto un\'email verificata. Prova con username e password.',
+      usa_email: 'Esiste già un account con questa email. Entra con username e password, o scegli una nuova password con «Password dimenticata?».',
       troppi_tentativi: 'Troppi tentativi. Riprova fra un po\'.',
       sospeso: 'Questo account è sospeso.',
-      non_riuscito: 'L\'accesso non è riuscito. Riprova, o usa il link via email.',
+      non_riuscito: 'L\'accesso non è riuscito. Riprova, o usa username e password.',
     };
+    // Un vecchio link dell'accesso senza password (da un'email di prima): non apre più niente, lo si dice.
+    if (params.get('token')) err('err-social', 'Quel link per entrare non vale più: ora si entra con username e password (o ti registri, se non l\'hai ancora fatto).');
     const socialErr = params.get('errore');
     if (socialErr) err('err-social', SOCIAL_ERR[socialErr] ?? SOCIAL_ERR.non_riuscito);
 
     (async () => {
       await Promise.all([initChrome(), initSocial()]);
-      if (params.get('token')) { show('s-link'); return; }
       const me = await getMe();
-      if (!me) { show('s-email'); return; }
-      if (me.profileComplete) { location.href = next; return; }
-      show('s-primo');
+      if (me && me.profileComplete) { location.href = next; return; }
+      if (me) { preparaPrimo(me); return; }
+      show('s-accesso');
+      scheda(params.get('scheda') === 'registrati' ? 'registrati' : 'entra');
     })();
   </script>
 </Base>

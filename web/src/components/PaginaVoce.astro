@@ -53,14 +53,14 @@ const { tipo } = Astro.props;
     </div>
 
     <div class="invito" id="accedi" tabindex="-1" hidden>
-      <p>Per aggiungere una parola entra con il tuo account. Ti mandiamo un link per email, niente password. Guardare e ascoltare resta libero per tutti.</p>
+      <p>Per aggiungere una parola entra con il tuo account, o registrati: bastano email, username e password. Guardare e ascoltare resta libero per tutti.</p>
       <a class="primario" id="entra">Entra per aggiungere →</a>
       <button type="button" class="neutro" data-chiudi>Non ora</button>
     </div>
 
     <form class="modulo" id="modulo" aria-labelledby="modulo-t" novalidate hidden>
       <div class="invito" id="entra-modulo" hidden>
-        <p>Per mandarla entra con il tuo account: ti mandiamo un link per email, niente password. Intanto puoi vedere cosa ti chiediamo.</p>
+        <p>Per mandarla entra con il tuo account, o registrati: bastano email, username e password. Intanto puoi vedere cosa ti chiediamo.</p>
         <a class="primario" id="entra-su">Entra per aggiungere →</a>
       </div>
       <h2 id="modulo-t" tabindex="-1">Aggiungi come si dice</h2>
@@ -541,7 +541,7 @@ const { tipo } = Astro.props;
       $('accedi').focus({ preventScroll: true });
       $('accedi').scrollIntoView({ block: 'nearest' });
     }
-    const PER_SEGNALARE = 'Per segnalare un errore entra con il tuo account. Ti mandiamo un link per email, niente password. Guardare e ascoltare resta libero per tutti.';
+    const PER_SEGNALARE = 'Per segnalare un errore entra con il tuo account, o registrati: bastano email, username e password. Guardare e ascoltare resta libero per tutti.';
 
     /**
      * Chi non è entrato vede il modulo intero, spento e in sola lettura, con l'invito a entrare in alto e «Entra per mandarlo →» al posto

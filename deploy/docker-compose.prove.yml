@@ -68,6 +68,7 @@ services:
       Web__BaseUrl: http://prove.limbas.localhost:8090
       Web__AllowedOrigins: "http://prove.limbas.localhost:8090"
       RateLimits__AuthPerHour: "1000"     # i test fanno molti accessi dallo stesso IP
+      RateLimits__LoginPerHour: "1000"
       Admin__Email: "admin@limbas.localhost"
       Proxy__TrustedNetworks: "10.213.79.0/24"     # come in esercizio: solo il proxy dice l'IP vero
       # Il doppio locale di Google, Apple e Macondo è sempre acceso qui: chiavi finte, mai in produzione.

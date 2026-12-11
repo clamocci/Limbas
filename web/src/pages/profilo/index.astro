@@ -82,6 +82,40 @@ import '../../styles/traduci.css';
           </div>
           <div class="pr-azioni"><button class="pr-az neutro" id="esci" type="button">Esci</button></div>
         </div>
+
+        <div class="pr-riga" id="r-username">
+          <div class="pr-cosa">
+            <span class="piccolo">Username</span><b class="pr-val" id="p-username"></b>
+            <span class="piccolo" id="p-username-nota"></span>
+          </div>
+          <div class="pr-azioni"><button class="pr-az" id="scegli-username" type="button" hidden>Scegli lo username</button></div>
+          <form class="pr-modifica" id="f-username" novalidate hidden>
+            <label class="piccolo" for="nuovo-username">Username</label>
+            <input class="campo" id="nuovo-username" type="text" minlength="3" maxlength="30" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="username-err" />
+            <p class="pr-err" id="username-err" role="alert" hidden></p>
+            <div class="pr-bottoni"><button class="btn btn-pieno" type="submit">Salva</button><button class="btn btn-vuoto" type="button" id="annulla-username">Annulla</button></div>
+            <span class="piccolo">Da 3 a 30 caratteri: lettere minuscole, numeri, punto, trattino. Una volta scelto non si cambia.</span>
+          </form>
+        </div>
+
+        <div class="pr-riga" id="r-password">
+          <div class="pr-cosa">
+            <span class="piccolo">Password</span><b class="pr-val" id="p-password"></b>
+            <span class="piccolo" id="p-password-nota" role="status"></span>
+          </div>
+          <div class="pr-azioni"><button class="pr-az" id="cambia-password" type="button"></button></div>
+          <form class="pr-modifica" id="f-password" novalidate hidden>
+            <label class="piccolo" for="pw-attuale">Password attuale</label>
+            <input class="campo" id="pw-attuale" type="password" autocomplete="current-password" maxlength="128" />
+            <label class="piccolo" for="pw-nuova">Nuova password</label>
+            <input class="campo" id="pw-nuova" type="password" autocomplete="new-password" minlength="10" maxlength="128" />
+            <label class="piccolo" for="pw-nuova2">Ripeti la nuova password</label>
+            <input class="campo" id="pw-nuova2" type="password" autocomplete="new-password" maxlength="128" aria-describedby="password-err" />
+            <p class="pr-err" id="password-err" role="alert" hidden></p>
+            <div class="pr-bottoni"><button class="btn btn-pieno" type="submit">Salva la password</button><button class="btn btn-vuoto" type="button" id="annulla-password">Annulla</button></div>
+            <span class="piccolo">Almeno 10 caratteri. Le altre sessioni aperte si chiudono.</span>
+          </form>
+        </div>
         <div class="pr-riga" id="r-cancella">
           <div class="pr-cosa">
             <button class="pr-az rosso" id="cancella" type="button">Cancella il mio account</button>
@@ -98,6 +132,7 @@ import '../../styles/traduci.css';
 
   <script>
     import { api, avatarUrl, initChrome, paintChrome, type Me } from '../../lib/traduci';
+    import { messaggio, passwordProblema, usernameValido } from '../../lib/credenziali';
     import { delParlato } from '../../lib/staff';
     import { carica, controllaFile, inDataUrl, dentro, messaggioErrore, PASSO, ritaglia, baseScala, type Ritaglio } from '../../lib/immagine';
 
@@ -127,6 +162,12 @@ import '../../styles/traduci.css';
     function disegnaProfilo() {
       $('p-nick').textContent = me.nickname;
       $('p-email').textContent = me.email;
+      $('p-username').textContent = me.username ?? 'Non l\'hai ancora scelto';
+      $('p-username-nota').textContent = me.username ? 'Per entrare, insieme alla password. Non si cambia e non lo vede nessuno.' : 'Serve per entrare con una password.';
+      $('scegli-username').hidden = !!me.username;
+      $('p-password').textContent = me.hasPassword ? '••••••••••' : 'Non impostata';
+      $('cambia-password').textContent = me.hasPassword ? 'Cambia' : 'Imposta la password';
+      $('cambia-password').setAttribute('aria-label', me.hasPassword ? 'Cambia la password' : 'Imposta la password');
       ($('p-mostra') as HTMLInputElement).checked = me.showName;
       $('p-mostra-nota').textContent = me.showName ? 'Puoi cambiare idea quando vuoi.' : 'Oggi non compare. Puoi cambiare idea quando vuoi.';
       $('av-nota').textContent = me.showName
@@ -143,6 +184,63 @@ import '../../styles/traduci.css';
 
     /** Tutto il profilo cambia insieme alla testata: il tondo in alto è lo stesso di qui. */
     const aggiorna = (m: Me) => { me = m; paintChrome(m); disegnaProfilo(); };
+
+    // ---- username e password --------------------------------------------------------------------
+
+    const fUser = $('f-username');
+    function modificaUsername(si: boolean) {
+      fUser.hidden = !si;
+      $('r-username').querySelector<HTMLElement>('.pr-cosa')!.hidden = si;
+      $('r-username').querySelector<HTMLElement>('.pr-azioni')!.hidden = si;
+      $('username-err').hidden = true;
+      if (si) ($('nuovo-username') as HTMLInputElement).focus(); else $('scegli-username').focus();
+    }
+    $('scegli-username').addEventListener('click', () => modificaUsername(true));
+    $('annulla-username').addEventListener('click', () => modificaUsername(false));
+    fUser.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errore = (m: string) => { $('username-err').textContent = m; $('username-err').hidden = false; };
+      const u = usernameValido(($('nuovo-username') as HTMLInputElement).value);
+      if (!u) { errore(messaggio('username_invalid')); return; }
+      const r = await api('/v1/me', { method: 'PUT', body: { nickname: me.nickname, showName: me.showName, acceptTerms: true, over14: true, username: u } });
+      if (r.ok) { aggiorna(r.data); fail(''); modificaUsername(false); return; }
+      const codice = (r.data?.errors as string[] | undefined)?.find((c) => c.startsWith('username'));
+      errore(codice ? messaggio(codice) : 'Non sono riuscito a salvare. Riprova.');
+    });
+
+    const fPw = $('f-password');
+    const campoPw = (id: string) => $(id) as HTMLInputElement;
+    function modificaPassword(si: boolean) {
+      fPw.hidden = !si;
+      $('r-password').querySelector<HTMLElement>('.pr-cosa')!.hidden = si;
+      $('r-password').querySelector<HTMLElement>('.pr-azioni')!.hidden = si;
+      $('password-err').hidden = true;
+      for (const id of ['pw-attuale', 'pw-nuova', 'pw-nuova2']) campoPw(id).value = '';
+      if (si) campoPw('pw-attuale').focus(); else $('cambia-password').focus();
+    }
+    $('cambia-password').addEventListener('click', async () => {
+      if (me.hasPassword) { modificaPassword(true); return; }
+      // «Imposta la password»: chi non ne ha una la sceglie dal link che arriva all'email.
+      const r = await api('/v1/auth/password/forgot', { body: { email: me.email } });
+      $('p-password-nota').textContent = r.ok ? `Ti abbiamo mandato un link a ${me.email}: aprilo per scegliere la password.` : 'Non sono riuscito a mandare il link. Riprova fra poco.';
+    });
+    $('annulla-password').addEventListener('click', () => modificaPassword(false));
+    fPw.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errore = (m: string) => { $('password-err').textContent = m; $('password-err').hidden = false; };
+      $('password-err').hidden = true;
+      const nuova = campoPw('pw-nuova').value;
+      const p = passwordProblema(nuova, me.username ?? '', me.email);
+      if (!campoPw('pw-attuale').value) { errore('Scrivi la password di adesso.'); return; }
+      if (p) { errore(messaggio(p)); return; }
+      if (nuova !== campoPw('pw-nuova2').value) { errore('Le due password non sono uguali.'); return; }
+      const r = await api('/v1/me/password', { body: { current: campoPw('pw-attuale').value, new: nuova } });
+      if (r.status === 204) { modificaPassword(false); $('p-password-nota').textContent = 'Password cambiata. Le altre sessioni aperte si sono chiuse.'; return; }
+      if (r.status === 403) { errore('La password di adesso non è questa.'); return; }
+      if (r.status === 429) { errore('Troppi tentativi. Riprova fra un po\'.'); return; }
+      const codice = (r.data?.errors as string[] | undefined)?.[0];
+      errore(codice ? messaggio(codice) : 'Non sono riuscito a salvare. Riprova.');
+    });
 
     // ---- soprannome e spunta -----------------------------------------------------------------
 
