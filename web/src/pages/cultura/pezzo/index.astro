@@ -1,14 +1,14 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Un pezzo di «Cultura»: una filastrocca, un canto, una ninna nanna o una curiosità: /cultura/pezzo/?id=… (GET /api/v1/culture/{id}).
-// Mockup approvati: docs/Da fare/2026-12-10-cultura/mockup/02-canto.html e 04-curiosita.html.
+// Mockup: docs/Da fare/2026-12-10-cultura/mockup/02-canto.html, mockup-sezioni/05-poesia.html e 07-curiosita.html.
 import Base from '../../../layouts/Base.astro';
 import '../../../styles/frasi.css';
 import '../../../styles/cultura.css';
 ---
 <Base title="Cultura" active="cultura">
   <div class="wrap frasi">
-    <a class="torna" href="/cultura/">← Cultura</a>
+    <a class="torna" id="torna" href="/cultura/">← Cultura</a>
     <p class="stato" id="stato" role="status">Carico…</p>
     <div id="pagina" hidden>
       <div class="tipo-t" id="tipo"></div>
@@ -16,7 +16,10 @@ import '../../../styles/cultura.css';
       <div class="meta" id="meta"></div>
       <p class="cu-intro" id="intro" hidden></p>
       <div class="cu-canto" id="canto" hidden></div>
+      <p class="cu-nota-fonte" id="nota-schede" hidden>Tocca un nome per leggere tutto quello che ne dice la fonte. Dove la fonte non dice una cosa, lo scriviamo: niente è inventato.</p>
       <ul class="cu-fig" id="figure" hidden></ul>
+      <div id="schede"></div>
+      <section class="cu-autore" id="autore" hidden><div class="et">L'autore</div><div><h2><a id="autore-nome"></a></h2><p class="anni" id="autore-anni"></p><p class="chi-era" id="autore-bio" hidden></p><small id="autore-da" hidden></small><a class="cu-vai" id="autore-vai"></a></div></section>
       <dl class="dati" id="dati" style="margin-top:0;border-top:0"></dl>
     </div>
   </div>
@@ -25,6 +28,8 @@ import '../../../styles/cultura.css';
     import { api } from '../../../lib/traduci';
     import { $, mk } from '../../../lib/staff';
     import { chipLingua, cita, colore, conCitazioni, idValido, licenzaELink, occhiello, type Pezzo } from '../../../lib/cultura';
+    import { elencoSchede, sonoSchede } from '../../../lib/cultura-figure';
+    import { anni, indirizzoAutore } from '../../../lib/cultura-sezioni';
 
     const id = new URLSearchParams(location.search).get('id');
 
@@ -37,7 +42,9 @@ import '../../../styles/cultura.css';
       $('pagina').style.setProperty('--c', colore(p.language.code));
       $('tipo').textContent = occhiello(p.kind, p.when);
       $('titolo').textContent = p.title;
-      $('meta').replaceChildren(chipLingua(p.language), ...(p.place ? [mk('span', '', p.place)] : []));
+      $('meta').replaceChildren(chipLingua(p.language), ...(p.place ? [mk('span', '', p.place)] : []), ...(p.topics ?? []).map((t) => mk('span', 'tema', t.label)));
+      // dove si torna: le poesie hanno il loro elenco, le altre l'ingresso di Cultura
+      if (p.kind === 'poesia') { $<HTMLAnchorElement>('torna').href = '/cultura/poesie/'; $('torna').textContent = '← Poesie'; }
       if (p.intro) { $('intro').replaceChildren(...conCitazioni(p.intro)); $('intro').hidden = false; }
 
       // i versi: il testo e la traduzione stanno riga per riga (sul telefono una sotto l'altra)
@@ -46,9 +53,28 @@ import '../../../styles/cultura.css';
         $('canto').hidden = false;
       }
       // le figure di una curiosità: il nome e che cosa è
-      if (p.figures.length) {
-        $('figure').replaceChildren(...p.figures.map((f) => mk('li', '', mk('b', '', f.text), mk('span', '', ...conCitazioni(f.translation)))));
+      if (sonoSchede(p.figures)) {
+        // ogni figura è una scheda che si apre sul posto; il passo citato porta autore e anno della fonte
+        $('schede').replaceChildren(elencoSchede(p.figures, p.language.code, p.source.author, p.source.year));
+        $('nota-schede').hidden = false;
+      } else if (p.figures.length) {
+        $('figure').replaceChildren(...(p.figures as { text: string; translation: string }[]).map((f) => mk('li', '', mk('b', '', f.text), mk('span', '', ...conCitazioni(f.translation)))));
         $('figure').hidden = false;
+      }
+      // le poesie: chi l'ha scritta, con il collegamento alla sua pagina (le altre sue poesie stanno lì)
+      const au = p.author;
+      if (au) {
+        const nome = $<HTMLAnchorElement>('autore-nome');
+        nome.textContent = au.name;
+        nome.href = indirizzoAutore(au.id);
+        $('autore-anni').textContent = `${au.place} · ${anni(au.born, au.died, au.bornApprox)}`;
+        if (au.bio) { $('autore-bio').textContent = au.bio; $('autore-bio').hidden = false; }
+        if (au.bioBy) { $('autore-da').textContent = `Lo racconta ${au.bioBy}`; $('autore-da').hidden = false; }
+        const vai = $<HTMLAnchorElement>('autore-vai');
+        vai.href = indirizzoAutore(au.id);
+        vai.textContent = `Tutte le poesie di ${au.name} →`;
+        $('autore').hidden = false;
+        $('autore').style.setProperty('--c', colore(p.language.code));
       }
 
       const righe: HTMLElement[] = [];
@@ -63,6 +89,8 @@ import '../../../styles/cultura.css';
         p.words.forEach((w, i) => dd.push(i ? ' · ' : '', mk('b', '', w.text), ' ' + w.translation));
         righe.push(riga('Parole', ...dd));
       }
+      // «Inserita da» c'è solo quando la poesia l'ha portata una persona (S2): in S1 non arriva mai
+      if (p.insertedBy) righe.push(riga('Inserita da', `${p.insertedBy.name}, ${p.insertedBy.relation}`));
       const origine = riga('Da dove viene', cita(p.source) + (p.note ? ' ' + p.note : ''), licenzaELink(p.source));
       righe.push(origine);
       $('dati').replaceChildren(...righe);

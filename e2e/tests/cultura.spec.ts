@@ -59,15 +59,17 @@ test('cultura: la curiosità si apre dall\'elenco, con le figure e la fonte', as
   await voce.click();
   await expect(page.getByRole('heading', { name: 'Gli spauracchi dei bambini', level: 1 })).toBeVisible();
   await expect(page.locator('#tipo')).toHaveText('Curiosità');
-  await expect(page.locator('#figure li')).toHaveCount(6);
-  await expect(page.locator('#figure li').first().locator('b')).toHaveText('Bobboi');
+  // ogni figura è una scheda che si apre sul posto (S1: schede al posto delle coppie)
+  await expect(page.locator('.cu-figs > li')).toHaveCount(6);
+  await expect(page.locator('.cu-figs > li').first().locator('summary b')).toHaveText('Bobboi');
   await expect(page.locator('#canto')).toBeHidden();
   await expect(page.locator('#dati dd').last()).toContainText('pagine 89 e 90');
 });
 
 test('indovinelli: la risposta si scopre con un bottone vero, anche da tastiera', async ({ page }) => {
   await page.goto('/cultura/indovinelli/');
-  await expect(page.getByRole('heading', { name: 'Indovinelli', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cultura', level: 1 })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Sezioni di Cultura' }).locator('a[aria-current=page]')).toContainText('Indovinelli');
   const bottoni = page.getByRole('button', { name: 'Scopri la risposta' });
   await expect(bottoni).toHaveCount(3);
   const primo = bottoni.first();
