@@ -1,0 +1,42 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// L'involucro dei moduli di «Cultura» (poesia, filastrocca, indovinello): titolo, invito a entrare, bottoni. I campi li disegna lib/cultura-modulo.ts.
+// Testi di licenza e consenso: BOZZA da approvare.
+import Base from '../layouts/Base.astro';
+import '../styles/voce.css';
+import '../styles/cultura.css';
+interface Props { pagina: 'poesia' | 'filastrocca' | 'indovinello'; titolo: string; sotto: string; bottone: string; nota: string }
+const { pagina, titolo, sotto, bottone, nota } = Astro.props;
+---
+<Base title={titolo} active="cultura">
+  <div class="wrap voce aggiungi" data-pagina={pagina}>
+    <a class="torna" id="torna" href="/cultura/aggiungi/">← Cosa vuoi aggiungere</a>
+    <h1>{titolo}</h1>
+    <p class="sotto">{sotto}</p>
+    <p class="stato" id="stato" role="status">Carico…</p>
+
+    <div class="invito" id="accedi" hidden>
+      <p>Per mandarlo entra con il tuo account: ti mandiamo un link per email, niente password. Intanto puoi vedere cosa ti chiediamo.</p>
+      <a class="primario" id="entra">Entra per aggiungere →</a>
+    </div>
+
+    <form id="modulo" novalidate hidden>
+      <section class="modulo" id="campi"></section>
+      <div class="invia">
+        <p class="errore" id="err-invio" role="alert" hidden></p>
+        <div class="bottoni">
+          <button type="submit" class="primario" id="manda">{bottone}</button>
+          <a class="primario" id="entra-invio" hidden>Entra per mandarlo →</a>
+          <a class="neutro" id="annulla" href="/cultura/aggiungi/">Annulla</a>
+        </div>
+        <p class="nota">{nota}</p>
+      </div>
+    </form>
+    <noscript><p class="stato">Per aggiungere qualcosa serve JavaScript.</p></noscript>
+  </div>
+  <script>
+    import { montaModulo } from '../lib/cultura-modulo';
+    const pagina = document.querySelector<HTMLElement>('.wrap.aggiungi')!.dataset.pagina as 'poesia' | 'filastrocca' | 'indovinello';
+    void montaModulo(pagina);
+  </script>
+</Base>
