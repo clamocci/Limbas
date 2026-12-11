@@ -1,0 +1,35 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Le curiosità: un elenco di storie brevi; ognuna si apre nella sua pagina, dove ogni figura ha la sua scheda che si apre sul posto.
+// Dati: GET /api/v1/culture/items?section=curiosita.
+import Base from '../../../layouts/Base.astro';
+import CulturaTesta from '../../../components/CulturaTesta.astro';
+import '../../../styles/frasi.css';
+import '../../../styles/cultura.css';
+---
+<Base title="Curiosità" active="cultura">
+  <div class="wrap frasi">
+    <CulturaTesta corrente="curiosita" sotto="Storie brevi su usanze e parole, ognuna con la sua fonte." />
+    <p class="cu-conta" id="conta" role="status"></p>
+    <p class="stato" id="stato" role="status">Carico…</p>
+    <ul class="cu-cur" id="elenco" style="margin-top:14px" hidden></ul>
+  </div>
+  <script>
+    import { api } from '../../../lib/traduci';
+    import { $ } from '../../../lib/staff';
+    import { ERRORE_CARICAMENTO, riempiConteggi, rigaCuriosita } from '../../../lib/cultura-elenchi';
+    import { conto, queryElenco, FILTRI_VUOTI, type RispostaItems } from '../../../lib/cultura-sezioni';
+    import { indirizzoPezzo } from '../../../lib/cultura';
+
+    api<RispostaItems>(queryElenco('curiosita', FILTRI_VUOTI, 0, 50)).then((r) => {
+      if (!r.ok || !r.data) { $('stato').textContent = ERRORE_CARICAMENTO; return; }
+      const items = r.data.items ?? [];
+      if (!items.length) { $('stato').textContent = 'Qui non ci sono ancora curiosità.'; return; }
+      $('stato').hidden = true;
+      $('conta').textContent = conto(r.data.total ?? items.length, 'curiosità', 'curiosità');
+      $('elenco').replaceChildren(...items.map((i) => rigaCuriosita(i.title, i.firstVerse?.translation ?? i.firstVerse?.text ?? null, indirizzoPezzo(i.id))));
+      $('elenco').hidden = false;
+    });
+    void riempiConteggi();
+  </script>
+</Base>

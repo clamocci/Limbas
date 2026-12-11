@@ -1,0 +1,25 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Filastrocche, canti e ninne nanne, con il filtro piccolo. Mockup: docs/Da fare/2026-12-10-cultura/mockup-sezioni/03-filastrocche.html.
+// Dati: GET /api/v1/culture/items?section=filastrocche[&kind=]. Il filtro sta nell'indirizzo (?tipo=).
+import Base from '../../../layouts/Base.astro';
+import CulturaTesta from '../../../components/CulturaTesta.astro';
+import '../../../styles/frasi.css';
+import '../../../styles/cultura.css';
+---
+<Base title="Filastrocche" active="cultura">
+  <div class="wrap frasi">
+    <CulturaTesta corrente="filastrocche" />
+    <div class="sit" id="sit" aria-label="Che cosa"></div>
+    <p class="cu-conta" id="conta" role="status"></p>
+    <p class="stato" id="stato" role="status">Carico…</p>
+    <div id="elenco"></div>
+    <button type="button" class="altre" id="altre" hidden>Mostra altri 20</button>
+    <div class="invito" id="invito" hidden><p id="invito-t"></p><a class="agg" id="invito-a" hidden></a></div>
+  </div>
+  <script>
+    import { avviaFilastrocche, riempiConteggi } from '../../../lib/cultura-elenchi';
+    avviaFilastrocche('/cultura/filastrocche/', [['', 'Tutte'], ['filastrocca', 'Filastrocche'], ['canto', 'Canti'], ['ninna-nanna', 'Ninne nanne']]);
+    void riempiConteggi();
+  </script>
+</Base>
