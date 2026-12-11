@@ -585,11 +585,11 @@ test('archivio con 3000 parole: numeri col punto, ricerca, e un luogo che non è
   await expect(page.getByText('e2e-non-un-comune')).toHaveCount(0);
 });
 
-test('menu: quattro voci per leggere e «Contribuisci» con quattro azioni', async ({ page }, info) => {
+test('menu: cinque voci (con «Chi siamo») e «Contribuisci» con quattro azioni', async ({ page }, info) => {
   await finto(page, PIENO);
   await page.goto('/archivio/');
   const voci = await page.locator('.nav-voci > a, .nav-voci > .cu-voce > a').allTextContents();
-  expect(voci.map((v) => v.trim())).toEqual(['Parole', 'Frasi e proverbi', 'Cultura', 'Atlante']);
+  expect(voci.map((v) => v.trim())).toEqual(['Parole', 'Frasi e proverbi', 'Cultura', 'Atlante', 'Chi siamo']);
   await expect(page.locator('.nav-voci > a', { hasText: 'Cerca' })).toHaveCount(0);
   // «Dati aperti» non è nella barra
   const nomi = ['Traduci le parole', 'Aggiungi una parola', 'Traduci Macondo', 'Aggiungi un proverbio', 'Tutti i modi di contribuire'];
@@ -600,10 +600,10 @@ test('menu: quattro voci per leggere e «Contribuisci» con quattro azioni', asy
   // la voce attiva è «Parole»
   await expect(page.locator('.nav-voci a[style*="color:#1C1A17"]')).toHaveText('Parole');
   if (info.project.name !== 'telefono') return;
-  // telefono: il pannello ha le quattro voci e, sotto «Contribuisci», le azioni senza descrizioni
+  // telefono: il pannello ha le cinque voci e, sotto «Contribuisci», le azioni senza descrizioni
   await page.getByRole('button', { name: 'Menu' }).click();
   const pannello = page.locator('#pannello-voci');
-  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Atlante', 'Traduci le parole', 'Aggiungi una parola', 'Traduci Macondo', 'Aggiungi un proverbio']);
+  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Atlante', 'Chi siamo', 'Traduci le parole', 'Aggiungi una parola', 'Traduci Macondo', 'Aggiungi un proverbio']);
   await expect(pannello.locator('.mp-et')).toHaveText('Contribuisci');
 });
 

@@ -62,6 +62,7 @@ services:
       Smtp__User: "${SMTP_USER:-}"
       Smtp__Password: "${SMTP_PASSWORD:-}"
       Smtp__From: "${SMTP_FROM:?Manca SMTP_FROM in deploy/.env}"
+      Contact__Recipient: "${CONTACT_EMAIL:-contatti@limbas.app}"     # dove arriva il modulo «Scrivici» di Chi siamo
       # Accesso con Macondo: vuoti = il bottone non compare.
       Auth__Macondo__ClientId: "${AUTH_MACONDO_CLIENT_ID:-}"
       Auth__Macondo__ClientSecret: "${AUTH_MACONDO_CLIENT_SECRET:-}"

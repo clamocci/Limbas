@@ -70,6 +70,13 @@ builder.Services.AddRateLimiter(o =>
             PermitLimit = int.TryParse(builder.Configuration["RateLimits:LoginPerHour"], out var n) ? n : 30,
             Window = TimeSpan.FromHours(1),
         }));
+    o.AddPolicy(ContactEndpoints.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = int.TryParse(builder.Configuration["RateLimits:ContactPerHour"], out var n) ? n : 5,
+            Window = TimeSpan.FromHours(1),
+        }));
     o.AddPolicy("auth-link", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions
@@ -247,6 +254,7 @@ app.MapVoices();
 app.MapInvitations();
 app.MapAdmin();
 app.MapPublic();
+app.MapContact();
 app.MapArchive();
 app.MapPhrases();
 app.MapWords();

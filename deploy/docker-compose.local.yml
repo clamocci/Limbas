@@ -82,6 +82,7 @@ services:
       Voices__Publish: "true"      # solo in locale: in produzione la pubblicazione delle voci è spenta finché la licenza non è confermata
       Smtp__Host: mail
       Smtp__Port: 1025
+      Contact__Recipient: "${CONTACT_EMAIL:-contatti@limbas.app}"     # il modulo «Scrivici»: in prova la posta resta nella casella finta
       PublicBaseUrl: http://api.limbas.localhost
       Web__BaseUrl: http://limbas.localhost
       RateLimits__AuthPerHour: "1000"     # solo in locale: i test E2E fanno molti accessi dallo stesso IP

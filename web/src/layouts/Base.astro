@@ -5,9 +5,10 @@ import { SEZIONI } from '../lib/cultura-sezioni';
 
 interface Props {
   title: string;
-  active?: 'parole' | 'frasi' | 'cultura' | 'atlante' | 'contribuisci' | '';
+  active?: 'parole' | 'frasi' | 'cultura' | 'atlante' | 'chi-siamo' | 'contribuisci' | '';
+  description?: string;
 }
-const { title, active = '' } = Astro.props;
+const { title, active = '', description = 'Archivio e servizio di traduzione delle cinque lingue di Sardegna.' } = Astro.props;
 
 // Quattro voci per leggere e un menu per contribuire (mockup 01 e 02 della revisione della UI). «Parole» sta ancora su /archivio/.
 const navItems = [
@@ -15,6 +16,7 @@ const navItems = [
   { key: 'frasi', href: '/frasi/', label: 'Frasi e proverbi' },
   { key: 'cultura', href: '/cultura/', label: 'Cultura' },
   { key: 'atlante', href: '/atlante/', label: 'Atlante' },
+  { key: 'chi-siamo', href: '/chi-siamo/', label: 'Chi siamo' },
 ];
 // Icone fisse del sito (mai dati dell'utente): tracciati dentro un svg 24×24.
 const icona = (d: string, n: number) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -36,7 +38,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <title>{title} · Limbas</title>
-  <meta name="description" content="Archivio e servizio di traduzione delle cinque lingue di Sardegna." />
+  <meta name="description" content={description} />
   <link rel="stylesheet" href="/fonts/fonts.css" />
   <!-- Accesso in sola lettura: il gate mette un cookie non segreto che serve solo a questo avviso. Il blocco vero sta nel proxy. -->
   <script is:inline>
@@ -47,6 +49,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     .wrap.piede { padding-top:22px; padding-bottom:22px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 24px; font-size:12.5px; color:#9A9184; }
     .piede-lic { font-size:11.5px; margin-left:10px; }
     .piede-dx { display:flex; flex-wrap:wrap; gap:8px 24px; }
+    .piede-dx a[aria-current="page"] { color:#1C1A17; }
     @media (max-width: 640px) { .wrap.piede { flex-direction:column; } .piede-lic { display:block; margin:2px 0 0; } }
     /* Sola lettura: niente «Contribuisci» né «Entra», e in cima una fascia che lo dice. */
     html.lettura .contrib, html.lettura #user-slot, html.lettura #pannello-voci .mp-et, html.lettura #pannello-voci a.mp-sub, html.lettura #mp-utente { display:none !important; }
@@ -315,7 +318,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
   <footer style="border-top:1px solid #DFD8CD; margin-top:64px;">
     <div class="wrap piede">
       <span>Limbas — archivio delle lingue di Sardegna <small class="piede-lic">Testi CC BY-SA 4.0 · Software AGPL</small></span>
-      <span class="piede-dx"><a href="/dati-aperti/">Dati aperti</a><a href="/dati-aperti/#licenze">Fonti e licenze</a><a href="/privacy/">Privacy (bozza)</a></span>
+      <span class="piede-dx"><a href="/chi-siamo/" aria-current={active === 'chi-siamo' ? 'page' : undefined}>Chi siamo</a><a href="/chi-siamo/#scrivici">Contatti</a><a href="/dati-aperti/">Dati aperti</a><a href="/dati-aperti/#licenze">Fonti e licenze</a><a href="/privacy/">Privacy (bozza)</a></span>
     </div>
   </footer>
 </body>

@@ -61,6 +61,7 @@ services:
       Smtp__User: "${SMTP_USER:?Manca SMTP_USER (la casella che invia)}"
       Smtp__Password: "${SMTP_PASSWORD:?Manca SMTP_PASSWORD}"
       Smtp__From: "${SMTP_FROM:?Manca SMTP_FROM (Limbas <accesso@limbas.app>)}"
+      Contact__Recipient: "${CONTACT_EMAIL:-contatti@limbas.app}"     # dove arriva il modulo «Scrivici» di Chi siamo
       Auth__Macondo__ClientId: "${AUTH_MACONDO_CLIENT_ID:-}"
       Auth__Macondo__ClientSecret: "${AUTH_MACONDO_CLIENT_SECRET:-}"
       Auth__Macondo__Authority: "${AUTH_MACONDO_AUTHORITY:-}"

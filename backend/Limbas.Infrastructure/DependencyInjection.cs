@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddSingleton<Images.AvatarStore>();
         services.AddSingleton<Images.AvatarConverter>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<IContactMailSender, SmtpEmailSender>();
         return services;
     }
 }

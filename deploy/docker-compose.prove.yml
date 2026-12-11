@@ -64,11 +64,13 @@ services:
       Voices__Publish: "true"
       Smtp__Host: mail
       Smtp__Port: 1025
+      Contact__Recipient: "${CONTACT_EMAIL:-contatti@limbas.app}"     # il modulo «Scrivici»: in prova la posta resta nella casella finta
       PublicBaseUrl: http://api.prove.limbas.localhost:8090
       Web__BaseUrl: http://prove.limbas.localhost:8090
       Web__AllowedOrigins: "http://prove.limbas.localhost:8090"
       RateLimits__AuthPerHour: "1000"     # i test fanno molti accessi dallo stesso IP
       RateLimits__LoginPerHour: "1000"
+      RateLimits__ContactPerHour: "1000"     # il modulo «Scrivici» ha 5 l'ora per IP; gli E2E ne mandano di più
       Admin__Email: "admin@limbas.localhost"
       Proxy__TrustedNetworks: "10.213.79.0/24"     # come in esercizio: solo il proxy dice l'IP vero
       # Il doppio locale di Macondo è sempre acceso qui: chiavi finte, mai in produzione.
