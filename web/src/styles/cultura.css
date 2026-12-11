@@ -52,3 +52,71 @@ main .cu-home p.cu-et { font-size: 11px; color: #6B655C; }
 .cu-cur a:hover b { color: #A9522C; }
 .cu-apre:hover h2 { color: #A9522C; }
 .cu-fonte a { text-decoration: underline; text-underline-offset: 2px; }
+
+/* Le sezioni di Cultura, le poesie, gli autori e le schede delle figure (mockup: docs/Da fare/2026-12-10-cultura/mockup-sezioni/sezioni.css) */
+/* Le linguette in testa a ogni pagina di Cultura */
+.frasi .schede.cu-schede { margin-top: 26px; }
+
+/* Righe degli elenchi (filastrocche, poesie): titolo, versi, traduzione; a destra la lingua */
+.cu-el { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid #1C1A17; }
+.cu-el > li { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 6px 40px; align-items: start; padding: 20px 0; border-bottom: 1px solid #DFD8CD; }
+.cu-el a { display: block; color: inherit; min-width: 0; }
+.cu-el a:hover b { color: #A9522C; }
+.cu-el b { display: block; font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: 23px; line-height: 1.25; color: #1C1A17; margin-top: 6px; }
+.cu-el i { display: block; font-family: 'Bodoni Moda', Didot, Georgia, serif; font-size: 19px; line-height: 1.45; color: var(--c); margin-top: 6px; }
+.cu-el .it { display: block; font-size: 15px; line-height: 1.5; color: #6B655C; margin-top: 2px; }
+.cu-el .chi { display: block; font-size: 15.5px; line-height: 1.5; color: #3A362F; margin-top: 6px; }
+.cu-el .chi em { font-style: normal; color: #6B655C; }
+.cu-el .dx { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 22px; }
+.cu-el .dx small { font-size: 13px; color: #9A9184; line-height: 1.4; }
+.cu-conta { font-size: 14px; color: #6B655C; margin: 4px 0 0; }
+
+/* Una poesia: il blocco «L'autore» */
+.cu-autore { margin: 0; display: grid; grid-template-columns: 200px minmax(0, 620px); gap: 4px 32px; padding: 22px 0 24px; border-bottom: 1px solid #DFD8CD; }
+.cu-autore .et { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #6B655C; padding-top: 9px; }
+.cu-autore h2 { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: 28px; line-height: 1.2; margin: 0; color: #1C1A17; }
+.cu-autore .anni { font-size: 15.5px; color: #6B655C; margin: 4px 0 12px; }
+.cu-autore p.chi-era { font-size: 17px; line-height: 1.65; color: #3A362F; margin: 0; }
+.cu-autore small { display: block; font-size: 13.5px; color: #9A9184; margin-top: 10px; }
+
+/* Curiosità: una scheda per figura, che si apre */
+.cu-figs { list-style: none; margin: 30px 0 0; padding: 0; border-top: 1px solid #1C1A17; }
+.cu-figs > li { border-bottom: 1px solid #DFD8CD; }
+.cu-figs summary { display: grid; grid-template-columns: 300px minmax(0, 1fr) auto; gap: 4px 40px; align-items: baseline; padding: 18px 0; cursor: pointer; list-style: none; }
+.cu-figs summary::-webkit-details-marker { display: none; }
+.cu-figs summary b { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: 25px; line-height: 1.2; color: var(--c); }
+.cu-figs summary > .desc { font-size: 16.5px; line-height: 1.6; color: #3A362F; max-width: 620px; }
+.cu-figs summary .piu { font-size: 14px; font-weight: 600; color: #A9522C; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+.cu-figs details[open] summary .piu svg { transform: rotate(180deg); }
+.cu-figs .chiudi-t, .cu-figs details[open] .apri-t { display: none; }
+.cu-figs details[open] .chiudi-t { display: inline; }
+.cu-figs .scheda { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 40px; padding: 0 0 22px; }
+.cu-figs .scheda dl { grid-column: 2; margin: 0; max-width: 720px; border-top: 1px solid #E4DED4; }
+.cu-figs .scheda dl > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 24px; padding: 12px 0; border-bottom: 1px solid #E4DED4; }
+.cu-figs .scheda dt { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #6B655C; padding-top: 4px; }
+.cu-figs .scheda dd { margin: 0; font-size: 16px; line-height: 1.6; color: #3A362F; }
+.cu-figs .scheda dd.manca { color: #9A9184; font-style: italic; }
+.cu-figs blockquote { margin: 0; font-family: 'Bodoni Moda', Didot, Georgia, serif; font-style: italic; font-size: 18px; line-height: 1.5; color: #1C1A17; }
+.cu-figs blockquote + small { display: block; font-size: 13px; color: #9A9184; margin-top: 4px; }
+.cu-figs .parole b { font-weight: 600; color: var(--c); }
+.cu-figs .parole a { font-weight: 600; }
+.cu-nota-fonte { font-size: 14.5px; color: #6B655C; margin: 14px 0 0; max-width: 700px; }
+
+@media (max-width: 860px) {
+  .cu-el > li { grid-template-columns: 1fr; gap: 2px; padding: 16px 0; }
+  .cu-el .dx { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 8px; }
+  .cu-autore { grid-template-columns: 1fr; }
+  .cu-autore .et { padding-top: 0; }
+  .cu-figs summary { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .cu-figs summary > .desc { grid-column: 1 / -1; grid-row: 2; }
+  .cu-figs .scheda { grid-template-columns: 1fr; }
+  .cu-figs .scheda dl { grid-column: 1; }
+  .cu-figs .scheda dl > div { grid-template-columns: 1fr; gap: 2px; }
+  .cu-figs blockquote { font-size: 17px; }
+}
+.meta .tema { border: 1px solid #DFD8CD; border-radius: 999px; padding: 2px 10px; font-size: 13px; color: #5C564B; }
+.omonimo { font-size: 15px; color: #6B655C; margin: 0 0 18px; }
+.cu-autore h2 a { color: inherit; }
+.cu-autore h2 a:hover { color: #A9522C; }
+.cu-autore a.cu-vai { margin-top: 6px; }
+.cu-autore .chi-era:empty, .cu-autore small:empty { display: none; }

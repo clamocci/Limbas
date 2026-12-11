@@ -5,6 +5,8 @@ import { mk, linguaTag } from './staff';
 import { sigla } from './sigla';
 import { COLORE_LINGUA } from './lingue';
 import '../styles/fonte.css';
+import type { AutoreRiga, TemaC } from './cultura-sezioni';
+import type { Figura } from './cultura-figure';
 
 export type Lingua = { code: string; name: string };
 export type Fonte = { author: string; work: string; publisher: string | null; year: number; page: string; pageImage: string; copy: string | null; license: string };
@@ -16,10 +18,14 @@ export type Curiosita = { id: string; title: string; preview: string | null; lan
 export type Panoramica = { featured: InEvidenza | null; riddles: Indovinelli[]; curiosities: Curiosita[] };
 export type Pezzo = {
   id: string; kind: string; title: string; language: Lingua; place: string | null; when: string | null; intro: string | null; note: string | null;
-  verses: Riga[]; alternative: Riga[]; words: Riga[]; figures: Riga[]; riddles: Indovinello[]; source: Fonte;
+  verses: Riga[]; alternative: Riga[]; words: Riga[]; figures: (Riga | Figura)[]; riddles: Indovinello[]; source: Fonte;
+  /** Le poesie: l'autore (con «chi era» se c'è il permesso) e gli argomenti; `insertedBy` arriva con le persone (S2). */
+  author?: (AutoreRiga & { bornApprox?: boolean; bio?: string | null; bioBy?: string | null }) | null;
+  topics?: TemaC[];
+  insertedBy?: { name: string; relation: string } | null;
 };
 
-export const TIPO_CULTURA: Record<string, string> = { filastrocca: 'Filastrocca', canto: 'Canto', 'ninna-nanna': 'Ninna nanna', indovinelli: 'Indovinelli', curiosita: 'Curiosità' };
+export const TIPO_CULTURA: Record<string, string> = { filastrocca: 'Filastrocca', canto: 'Canto', 'ninna-nanna': 'Ninna nanna', poesia: 'Poesia', indovinelli: 'Indovinelli', curiosita: 'Curiosità' };
 
 export const colore = (code: string) => COLORE_LINGUA[code] ?? '#6B655C';
 /** Un id del server (minuscole, cifre e trattini): niente altro entra in un indirizzo. */
@@ -54,10 +60,13 @@ const paginaDi = (p: string) => (/^\d+\s*-\s*\d+$/.test(p) ? `pagine ${p.split('
 const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** «Grazia Deledda, «Tradizioni popolari di Nuoro in Sardegna», 1894, pagina 90.» */
-export const cita = (f: Fonte, punto = true) => `${f.author}, «${f.work}», ${f.year}, ${paginaDi(f.page)}${punto ? '.' : ''}`;
+export const cita = (f: Fonte, punto = true) => `${f.author}, «${f.work}», ${f.year}${f.page ? `, ${paginaDi(f.page)}` : ''}${punto ? '.' : ''}`;
 /** «Pubblico dominio · Vedi la pagina originale ↗» */
 export function licenzaELink(f: Fonte) {
-  return mk('small', '', maiuscola(f.license), ' · ', collegamentoEsterno('Vedi la pagina originale ↗', f.pageImage));
+  const small = mk('small', '', maiuscola(f.license));
+  // una poesia di una persona non ha la pagina di un libro: il collegamento c'è solo se la fonte ne ha una
+  if (/^https?:\/\//i.test(f.pageImage ?? '')) small.append(' · ', collegamentoEsterno('Vedi la pagina originale ↗', f.pageImage));
+  return small;
 }
 
 /** Gli indovinelli di una raccolta: la risposta si scopre con un bottone vero (aria-expanded, tastiera, lettore di schermo).

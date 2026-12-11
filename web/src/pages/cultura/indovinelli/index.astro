@@ -3,14 +3,13 @@
 // Gli indovinelli: la domanda si legge subito, la risposta si scopre con un tocco. Mockup approvato: docs/Da fare/2026-12-10-cultura/mockup/03-indovinelli.html.
 // Dati: GET /api/v1/culture (le raccolte di indovinelli, una per fonte).
 import Base from '../../../layouts/Base.astro';
+import CulturaTesta from '../../../components/CulturaTesta.astro';
 import '../../../styles/frasi.css';
 import '../../../styles/cultura.css';
 ---
 <Base title="Indovinelli" active="cultura">
   <div class="wrap frasi">
-    <a class="torna" href="/cultura/">← Cultura</a>
-    <h1 class="cu-tit">Indovinelli</h1>
-    <p class="sotto">Prova a rispondere prima di guardare.</p>
+    <CulturaTesta corrente="indovinelli" sotto="Indovinelli: prova a rispondere prima di guardare." />
     <p class="stato" id="stato" role="status">Carico…</p>
     <div id="raccolte"></div>
     <noscript><p class="cu-vuoto">Per leggere gli indovinelli serve JavaScript.</p></noscript>
@@ -20,9 +19,12 @@ import '../../../styles/cultura.css';
     import { api } from '../../../lib/traduci';
     import { $, mk } from '../../../lib/staff';
     import { chipLingua, cita, collegamentoEsterno, elencoIndovinelli, type Panoramica } from '../../../lib/cultura';
+    import { mettiConteggi } from '../../../lib/cultura-elenchi';
+    import { leggiSezioni } from '../../../lib/cultura-sezioni';
 
     api<Panoramica>('/v1/culture').then((r) => {
       if (!r.ok || !r.data) { $('stato').textContent = 'Non riesco a caricare la pagina, riprova fra poco.'; return; }
+      mettiConteggi(leggiSezioni(r.data).conti);
       if (!r.data.riddles.length) { $('stato').textContent = 'Ancora nessun indovinello.'; return; }
       $('stato').hidden = true;
       $('raccolte').replaceChildren(...r.data.riddles.map((s, i) => {

@@ -1,0 +1,14 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// La testata di ogni pagina di «Cultura»: il titolo, una frase e le linguette delle quattro sezioni (le stesse di «Frasi e proverbi»).
+// I collegamenti ci sono subito, senza JavaScript; i conteggi li aggiunge lib/cultura-elenchi.ts (riempiConteggi).
+import { SEZIONI, type ChiaveSezione } from '../lib/cultura-sezioni';
+interface Props { corrente: ChiaveSezione | ''; sotto?: string }
+const { corrente, sotto = 'Canti, filastrocche, indovinelli, poesie e storie, nelle lingue di Sardegna.' } = Astro.props;
+---
+<h1 class="tit">Cultura</h1>
+<p class="sotto">{sotto}</p>
+<nav class="schede cu-schede" aria-label="Sezioni di Cultura">
+  <a href="/cultura/" aria-current={corrente === '' ? 'page' : undefined}>Tutto</a>
+  {SEZIONI.map((s) => <a href={s.href} data-sezione={s.chiave} aria-current={corrente === s.chiave ? 'page' : undefined}>{s.nome}</a>)}
+</nav>

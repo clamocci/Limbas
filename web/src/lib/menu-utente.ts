@@ -53,3 +53,12 @@ export function initContribuisci(): void {
   if (!box || !btn || !menu) return;
   creaTendina({ box, btn, menu });
 }
+
+/** «Cultura» nella barra del computer: la freccia accanto al link apre la tendina con le sezioni, come «Contribuisci». */
+export function initCultura(): void {
+  const box = document.getElementById('cu-box');
+  const btn = document.getElementById('cu-btn');
+  const menu = document.getElementById('cu-menu');
+  if (!box || !btn || !menu) return;
+  creaTendina({ box, btn, menu });
+}

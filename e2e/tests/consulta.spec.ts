@@ -588,7 +588,7 @@ test('archivio con 3000 parole: numeri col punto, ricerca, e un luogo che non è
 test('menu: quattro voci per leggere e «Contribuisci» con quattro azioni', async ({ page }, info) => {
   await finto(page, PIENO);
   await page.goto('/archivio/');
-  const voci = await page.locator('.nav-voci > a').allTextContents();
+  const voci = await page.locator('.nav-voci > a, .nav-voci > .cu-voce > a').allTextContents();
   expect(voci.map((v) => v.trim())).toEqual(['Parole', 'Frasi e proverbi', 'Cultura', 'Atlante']);
   await expect(page.locator('.nav-voci > a', { hasText: 'Cerca' })).toHaveCount(0);
   // «Dati aperti» non è nella barra
@@ -598,12 +598,12 @@ test('menu: quattro voci per leggere e «Contribuisci» con quattro azioni', asy
   await expect(page.locator('.nav-voci').getByText('Dati aperti')).toHaveCount(0);
   await expect(page.locator('footer').getByRole('link', { name: 'Dati aperti' })).toHaveAttribute('href', '/dati-aperti/');
   // la voce attiva è «Parole»
-  await expect(page.locator('.nav-voci > a[style*="color:#1C1A17"]')).toHaveText('Parole');
+  await expect(page.locator('.nav-voci a[style*="color:#1C1A17"]')).toHaveText('Parole');
   if (info.project.name !== 'telefono') return;
   // telefono: il pannello ha le quattro voci e, sotto «Contribuisci», le azioni senza descrizioni
   await page.getByRole('button', { name: 'Menu' }).click();
   const pannello = page.locator('#pannello-voci');
-  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Cultura', 'Atlante', 'Traduci le parole', 'Aggiungi una parola', 'Traduci Macondo', 'Aggiungi un proverbio']);
+  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Atlante', 'Traduci le parole', 'Aggiungi una parola', 'Traduci Macondo', 'Aggiungi un proverbio']);
   await expect(pannello.locator('.mp-et')).toHaveText('Contribuisci');
 });
 

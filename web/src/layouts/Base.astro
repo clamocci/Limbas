@@ -1,6 +1,7 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import Logo from '../components/Logo.astro';
+import { SEZIONI } from '../lib/cultura-sezioni';
 
 interface Props {
   title: string;
@@ -105,6 +106,14 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     .menu-contrib small { display:block; font-size:12.5px; color:#6B655C; margin-top:2px; line-height:1.4; text-wrap:balance; }
     .menu-contrib hr { border:0; border-top:1px solid #E4DED4; margin:0; }
     .menu-contrib a.tutti { align-items:center; justify-content:space-between; min-height:46px; padding:0 18px; font-size:13.5px; font-weight:600; color:#A9522C; border-radius:0 0 7px 7px; }
+    /* «Cultura»: il link resta un link, la freccia apre la tendina con le quattro sezioni */
+    .cu-voce { position:relative; display:inline-flex; align-items:center; gap:4px; }
+    .cu-giu { display:inline-flex; align-items:center; justify-content:center; background:none; border:0; padding:0 0 4px; margin:0; cursor:pointer; color:#9A9184; }
+    .cu-giu svg { transition:transform .15s; }
+    .cu-voce.aperto .cu-giu svg { transform:rotate(180deg); }
+    .menu-contrib.menu-cu { left:-18px; right:auto; width:330px; }
+    .menu-cu [role=menuitem] { padding:13px 18px; }
+    #menu-pannello a.mp-cu { min-height:44px; padding-left:18px; font-size:14.5px; color:#3A362F; border-left:2px solid #E4DED4; margin-left:2px; }
     /* Il pannello del telefono: le tre voci e, sotto l'etichetta «Contribuisci», le azioni */
     #menu-pannello .mp-et { font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#9A9184; padding:18px 0 6px; border-bottom:1px solid #E4DED4; }
     #menu-pannello a.mp-sub { display:flex; align-items:center; gap:14px; padding-left:14px; }
@@ -164,15 +173,25 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
       </a>
       <nav style="display:flex; gap:24px; font-size:13.5px; color:#6B655C; align-items:center;" aria-label="Sezioni">
         <span class="nav-voci" style="display:flex; gap:24px; align-items:center;">
-        {navItems.map((item) => (
-          <a
-            href={item.href}
-            style={active === item.key
-              ? 'color:#1C1A17; border-bottom:1.5px solid #A9522C; padding-bottom:4px;'
-              // la riga trasparente tiene tutte le voci alla stessa altezza di quella attiva
-              : 'color:#6B655C; border-bottom:1.5px solid transparent; padding-bottom:4px;'}
-          >{item.label}</a>
-        ))}
+        {navItems.map((item) => {
+          const stile = active === item.key
+            ? 'color:#1C1A17; border-bottom:1.5px solid #A9522C; padding-bottom:4px;'
+            // la riga trasparente tiene tutte le voci alla stessa altezza di quella attiva
+            : 'color:#6B655C; border-bottom:1.5px solid transparent; padding-bottom:4px;';
+          // «Cultura» resta un link e ha la sua tendina con le quattro sezioni (stesso modello di «Contribuisci»)
+          return item.key === 'cultura' ? (
+            <span id="cu-box" class="cu-voce">
+              <a href={item.href} style={stile}>{item.label}</a>
+              <button id="cu-btn" class="cu-giu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="cu-menu" aria-label="Le sezioni di Cultura">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+              </button>
+              <div id="cu-menu" class="menu-contrib menu-cu" role="menu" aria-label="Cultura" hidden>
+                {SEZIONI.map((c) => <><a role="menuitem" tabindex="-1" href={c.href}><span class="mc-ic" set:html={icona(c.icona, 21)}></span><span class="mc-tx"><b>{c.nome}</b><small>{c.descrizione}</small></span></a><hr role="separator" /></>)}
+                <a role="menuitem" class="tutti" tabindex="-1" href="/cultura/">Tutta la Cultura <span set:html={icona(freccia, 16)}></span></a>
+              </div>
+            </span>
+          ) : <a href={item.href} style={stile}>{item.label}</a>;
+        })}
         <span id="contrib-box" class="contrib">
           <button id="contrib-btn" class={`nav-btn${active === 'contribuisci' ? ' attiva' : ''}`} type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="contrib-menu">Contribuisci
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
@@ -207,7 +226,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     <div id="menu-pannello" hidden>
       <div class="wrap" style="padding-top:4px; padding-bottom:8px;">
         <div id="pannello-voci">
-          {navItems.map((item) => <a href={item.href}>{item.label}</a>)}
+          {navItems.map((item) => <><a href={item.href}>{item.label}</a>{item.key === 'cultura' && SEZIONI.map((c) => <a class="mp-cu" href={c.href}>{c.nome}</a>)}</>)}
           <div class="mp-et">Contribuisci</div>
           {contribuisci.map((c) => <a class="mp-sub" href={c.href}><span class="mc-ic" set:html={icona(c.d, 20)}></span>{c.label}</a>)}
         </div>
