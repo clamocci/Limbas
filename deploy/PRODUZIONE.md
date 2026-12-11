@@ -120,7 +120,7 @@ Le altre variabili (database, `AUTH_*`, limiti) hanno già un valore adatto. Se 
 
 Le immagini **non si costruiscono sulla VM** (picchi di memoria che Macondo non deve sentire): le costruisci sul Mac e le carichi su GHCR con `scripts/release-develop.sh`, come per Macondo.
 
-1. **[Mac]** `cp scripts/.deploy.env.example scripts/.deploy.env` e compilarlo (il file non si versiona: il repository è pubblico). Servono:
+1. **[Mac]** `cp scripts/.deploy.env.example scripts/.deploy.env` (copiare, non rinominare) e compilarlo: **ogni valore fra apici singoli** (un token di Coolify contiene `|`). Il file non si versiona e va tenuto riservato (`chmod 600`). Servono:
    - `GHCR_TOKEN`: GitHub › Settings › Developer settings › Personal access tokens, con il solo permesso `write:packages`;
    - `COOLIFY_WEBHOOK_URL`: **[Coolify]** la risorsa Limbas › Webhooks › «Deploy Webhook» (il link che finisce con `/api/v1/deploy?uuid=…`);
    - `COOLIFY_WEBHOOK_TOKEN`: **[Coolify]** Keys & Tokens › API tokens › nuovo, con il permesso di deploy;
