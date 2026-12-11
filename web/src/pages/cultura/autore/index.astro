@@ -19,6 +19,7 @@ import '../../../styles/cultura.css';
       <p class="omonimo" id="omonimi" hidden></p>
       <h2 class="cu-h" id="conta" role="status"></h2>
       <ul class="cu-el" id="poesie"></ul>
+      <div class="invito" id="invito"><p id="invito-t"></p><a class="agg" id="invito-a"></a></div>
     </div>
   </div>
   <script>
@@ -26,7 +27,7 @@ import '../../../styles/cultura.css';
     import { $, mk } from '../../../lib/staff';
     import { chipLingua, colore } from '../../../lib/cultura';
     import { ERRORE_CARICAMENTO, rigaPezzo } from '../../../lib/cultura-elenchi';
-    import { anni, conto, idAutoreValido, indirizzoAutore, type AutorePagina } from '../../../lib/cultura-sezioni';
+    import { anni, conto, idAutoreValido, indirizzoAutore, indirizzoPoesiaDi, type AutorePagina } from '../../../lib/cultura-sezioni';
 
     const id = new URLSearchParams(location.search).get('id');
 
@@ -53,6 +54,11 @@ import '../../../styles/cultura.css';
         $('omonimi').replaceChildren(...parti);
         $('omonimi').hidden = false;
       }
+      // «Hai altre poesie di …?»: il modulo con questo autore già scelto
+      $('invito-t').textContent = `Hai altre poesie di ${a.name}? Aggiungile: restano sotto il suo nome.`;
+      const agg = $<HTMLAnchorElement>('invito-a');
+      agg.href = indirizzoPoesiaDi(a.id);
+      agg.textContent = `+ Aggiungi una poesia di ${a.name}`;
       $('conta').textContent = conto(a.poems.length, 'poesia', 'poesie');
       // l'autore è già nella pagina: le righe non lo ripetono
       $('poesie').replaceChildren(...a.poems.map((p) => rigaPezzo(p, { verso: true, autore: false })));

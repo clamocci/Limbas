@@ -1,0 +1,22 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// «Cosa vuoi aggiungere?»: la scelta del tipo, poi il modulo giusto. Pagina senza mockup: righe piatte, come gli elenchi di Cultura.
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/frasi.css';
+import '../../../styles/cultura.css';
+const tipi = [
+  ['Poesia', 'Tua o di una persona che conosci, con il nome di chi l\'ha scritta.', '/cultura/aggiungi/poesia/'],
+  ['Filastrocca, canto o ninna nanna', 'Quello che si diceva o si cantava a casa tua.', '/cultura/aggiungi/filastrocca/'],
+  ['Indovinello', 'Una domanda di una volta, con la sua risposta.', '/cultura/aggiungi/indovinello/'],
+];
+---
+<Base title="Aggiungi a Cultura" active="cultura">
+  <div class="wrap frasi">
+    <a class="torna" href="/cultura/">← Cultura</a>
+    <h1 class="cu-tit">Cosa vuoi aggiungere?</h1>
+    <p class="sotto">Ogni cosa resta «in revisione» finché un curatore non l'ha letta.</p>
+    <ul class="cu-scelta">
+      {tipi.map(([t, s, h]) => <li><a href={h}><b>{t}</b><span>{s}</span><i aria-hidden="true">→</i></a></li>)}
+    </ul>
+  </div>
+</Base>

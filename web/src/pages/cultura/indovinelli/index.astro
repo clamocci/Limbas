@@ -12,6 +12,7 @@ import '../../../styles/cultura.css';
     <CulturaTesta corrente="indovinelli" sotto="Indovinelli: prova a rispondere prima di guardare." />
     <p class="stato" id="stato" role="status">Carico…</p>
     <div id="raccolte"></div>
+    <div class="invito" id="invito" hidden><p id="invito-t"></p><a class="agg" id="invito-a" hidden></a></div>
     <noscript><p class="cu-vuoto">Per leggere gli indovinelli serve JavaScript.</p></noscript>
   </div>
 
@@ -19,12 +20,13 @@ import '../../../styles/cultura.css';
     import { api } from '../../../lib/traduci';
     import { $, mk } from '../../../lib/staff';
     import { chipLingua, cita, collegamentoEsterno, elencoIndovinelli, type Panoramica } from '../../../lib/cultura';
-    import { mettiConteggi } from '../../../lib/cultura-elenchi';
+    import { disegnaInvito, mettiConteggi } from '../../../lib/cultura-elenchi';
     import { leggiSezioni } from '../../../lib/cultura-sezioni';
 
     api<Panoramica>('/v1/culture').then((r) => {
       if (!r.ok || !r.data) { $('stato').textContent = 'Non riesco a caricare la pagina, riprova fra poco.'; return; }
       mettiConteggi(leggiSezioni(r.data).conti);
+      disegnaInvito('indovinelli');
       if (!r.data.riddles.length) { $('stato').textContent = 'Ancora nessun indovinello.'; return; }
       $('stato').hidden = true;
       $('raccolte').replaceChildren(...r.data.riddles.map((s, i) => {

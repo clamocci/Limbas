@@ -77,7 +77,7 @@ export function rigaCuriosita(titolo: string, anteprima: string | null | undefin
   return mk('li', '', a);
 }
 
-/** L'invito a contribuire: in S1 è solo una frase (vedi CONTRIBUTI_APERTI), con il collegamento solo quando i contributi sono aperti. */
+/** L'invito a contribuire: la frase e il collegamento al modulo. */
 export function disegnaInvito(chiave: string, box = $('invito')) {
   const i = invitoDi(chiave);
   box.hidden = !i.testo;

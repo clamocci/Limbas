@@ -3,11 +3,6 @@
 // Solo funzioni pure (niente DOM, niente importazioni): le prova `node --test` in web/test/cultura-sezioni.test.mjs.
 // Contratto: docs/Da fare/2026-12-10-cultura/contratto-sezioni.md.
 
-/** Un punto solo per gli inviti a contribuire («Aggiungi la tua», «Aggiungi una poesia»…).
- *  In S1 le persone non inseriscono ancora niente: gli inviti sono frasi senza collegamento, perché la pagina del modulo non c'è.
- *  S2 li accende cambiando questa costante in `true` e scrivendo gli indirizzi in `INVITI`. */
-export const CONTRIBUTI_APERTI = false;
-
 export type ChiaveSezione = 'filastrocche' | 'indovinelli' | 'poesie' | 'curiosita';
 export type Sezione = { chiave: ChiaveSezione; nome: string; descrizione: string; href: string; icona: string };
 
@@ -18,21 +13,22 @@ export const SEZIONI: Sezione[] = [
   { chiave: 'curiosita', nome: 'Curiosità', descrizione: 'Storie brevi su usanze e parole.', href: '/cultura/curiosita/', icona: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>' },
 ];
 
-/** Il testo di un invito: in S1 solo la frase, in S2 anche l'etichetta e l'indirizzo del collegamento. */
-export type Invito = { testo: string; etichetta?: string; href?: string };
+/** Un punto solo per gli inviti a contribuire («Aggiungi il tuo», «Aggiungi una poesia»…): la frase, l'etichetta e la pagina del modulo. */
+export type Invito = { testo: string; etichetta: string; href: string };
+export const INDIRIZZO_AGGIUNGI = '/cultura/aggiungi/';
 export const INVITI: Record<string, Invito> = {
-  filastrocche: { testo: 'Da te si cantava una filastrocca, un canto o una ninna nanna? Le persone potranno scriverla presto, come la dicevano a casa loro.' },
-  poesie: { testo: 'Le poesie le porteranno chi le ha scritte e chi le custodisce, con il nome di chi le ha scritte: presto si potranno inserire anche da qui.' },
-  autori: { testo: 'Gli autori compaiono con le loro poesie.' },
-  ingresso: { testo: 'Un canto, una filastrocca, un indovinello o una poesia di famiglia? Presto si potranno aggiungere anche da qui.' },
+  filastrocche: { testo: 'Da te si cantava una filastrocca, un canto o una ninna nanna? Scrivila come la dicevano a casa tua.', etichetta: '+ Aggiungi la tua', href: `${INDIRIZZO_AGGIUNGI}filastrocca/` },
+  indovinelli: { testo: 'Conosci un indovinello che si faceva a casa tua?', etichetta: '+ Aggiungi un indovinello', href: `${INDIRIZZO_AGGIUNGI}indovinello/` },
+  poesie: { testo: 'Hai una poesia, tua o di una persona della tua famiglia? Aggiungila con il nome di chi l\'ha scritta: resta sua, e qui la leggono tutti.', etichetta: '+ Aggiungi una poesia', href: `${INDIRIZZO_AGGIUNGI}poesia/` },
+  autori: { testo: 'Manca un autore? Si aggiunge inserendo una sua poesia.', etichetta: '+ Aggiungi una poesia', href: `${INDIRIZZO_AGGIUNGI}poesia/` },
+  ingresso: { testo: 'Ricordi un canto, una filastrocca o un indovinello di famiglia? O hai una poesia, tua o di famiglia?', etichetta: '+ Aggiungi il tuo', href: INDIRIZZO_AGGIUNGI },
 };
-/** L'invito da mostrare: con il collegamento solo quando i contributi sono aperti e l'indirizzo c'è. */
-export function invitoDi(chiave: string): { testo: string; etichetta: string | null; href: string | null } {
-  const i = INVITI[chiave];
-  if (!i) return { testo: '', etichetta: null, href: null };
-  const aperto = CONTRIBUTI_APERTI && !!i.href && !!i.etichetta;
-  return { testo: i.testo, etichetta: aperto ? i.etichetta! : null, href: aperto ? i.href! : null };
+/** L'invito da mostrare; chiave sconosciuta = niente. */
+export function invitoDi(chiave: string): Invito | { testo: ''; etichetta: null; href: null } {
+  return INVITI[chiave] ?? { testo: '', etichetta: null, href: null };
 }
+/** «Aggiungi una poesia di <autore>»: il modulo con l'autore già scelto (`?autore=<id>`). */
+export const indirizzoPoesiaDi = (idAutore: string) => `${INDIRIZZO_AGGIUNGI}poesia/?autore=${encodeURIComponent(idAutore)}`;
 
 // ---- tipi del contratto ---------------------------------------------------------------------------
 export type LinguaC = { code: string; name: string };

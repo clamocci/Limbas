@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CONTRIBUTI_APERTI, SEZIONI, TIPI_FILASTROCCA, anni, citaBreve, conSpaziInsecabili, conto, dovePiuFonte, idAutoreValido,
+  INVITI, indirizzoPoesiaDi, SEZIONI, TIPI_FILASTROCCA, anni, citaBreve, conSpaziInsecabili, conto, dovePiuFonte, idAutoreValido,
   indirizzoEsternoValido, indirizzoFiltri, invitoDi, leggiFiltri, leggiSezioni, menuUtile, queryAutori, queryElenco, FILTRI_VUOTI,
 } from '../src/lib/cultura-sezioni.ts';
 
@@ -80,15 +80,18 @@ test('sezioni: quattro, nell\'ordine del menu, con indirizzi propri', () => {
   assert.deepEqual(SEZIONI.map((s) => s.href), ['/cultura/filastrocche/', '/cultura/indovinelli/', '/cultura/poesie/', '/cultura/curiosita/']);
 });
 
-test('inviti: in S1 mai un collegamento', () => {
-  assert.equal(CONTRIBUTI_APERTI, false);
-  for (const k of ['filastrocche', 'poesie', 'autori', 'ingresso']) {
+test('inviti: ognuno ha la frase, l\'etichetta e la pagina del modulo (in S2 sono collegamenti veri)', () => {
+  for (const k of ['filastrocche', 'indovinelli', 'poesie', 'autori', 'ingresso']) {
     const i = invitoDi(k);
     assert.ok(i.testo.length > 0);
-    assert.equal(i.href, null);
-    assert.equal(i.etichetta, null);
+    assert.match(i.href, /^\/cultura\/aggiungi\//);
+    assert.ok(i.etichetta.startsWith('+ '));
   }
+  assert.equal(invitoDi('ingresso').href, '/cultura/aggiungi/');
   assert.equal(invitoDi('non-esiste').testo, '');
+  assert.equal(invitoDi('non-esiste').href, null);
+  assert.equal(Object.keys(INVITI).length, 5);
+  assert.equal(indirizzoPoesiaDi('abc def'), '/cultura/aggiungi/poesia/?autore=abc%20def');
 });
 
 test('GET /v1/culture: conteggi e assaggi nelle due forme, e forme che non si capiscono', () => {
