@@ -1,0 +1,41 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Revisione dei contributi di Cultura (S2): coda dei curatori della lingua, dettaglio, Approva (con correzioni, o unendo all'autore esistente) e Rifiuta con motivo.
+// Pagina senza mockup: stesse righe, schede e bottoni della revisione di «Frasi e proverbi».
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/traduci.css';
+import '../../../styles/revisione.css';
+import '../../../styles/cultura.css';
+---
+<Base title="Revisione · Cultura" active="">
+  <div class="wrap p-rev rev-cu" id="pagina">
+    <div id="fatto" class="fatto" role="status" hidden><span id="fatto-testo"></span></div>
+    <p class="errore" id="errore" role="alert" style="margin-top:16px;" hidden></p>
+
+    <div id="testa" hidden>
+      <div class="cima-rev">
+        <div class="lingue" id="lingue" role="radiogroup" aria-label="Lingua"></div>
+        <span class="mono" id="conteggi" role="status"></span>
+      </div>
+      <nav class="schede" aria-label="Viste">
+        <a id="s-prossima">La prossima</a>
+        <a id="s-elenco">Elenco</a>
+        <a id="s-segnalazioni">Segnalazioni</a>
+        <a id="s-corso">Corso</a>
+        <a id="s-cultura" href="/revisione/cultura/" class="on" aria-current="page">Cultura</a>
+      </nav>
+    </div>
+
+    <div id="v-coda" hidden>
+      <h1 class="titolo" style="margin-top:28px">Cultura</h1>
+      <p class="piccolo" id="coda-nota"></p>
+      <ul class="rc-coda" id="coda"></ul>
+      <p class="piccolo" id="coda-vuota" hidden>Niente da decidere per questa lingua.</p>
+    </div>
+
+    <div id="v-dettaglio" hidden></div>
+  </div>
+  <script>
+    import '../../../lib/revisione-cultura';
+  </script>
+</Base>
