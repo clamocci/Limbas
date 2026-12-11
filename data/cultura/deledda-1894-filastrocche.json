@@ -54,7 +54,7 @@
       ],
       "paroleDaRicordare": [["abba", "acqua"], ["anzònes", "agnelli"], ["pane", "pane"]],
       "argomenti": ["fede-feste", "natura"],
-      "nota": "La traduzione è di Grazia Deledda, che la chiama «questa specie di preghiera popolare». L'ultimo verso è stampato «Dazenos», con una z sola e senza accento: è la grafia del libro.",
+      "nota": "La traduzione è di Grazia Deledda, che la chiama «questa specie di preghiera popolare». Nel quarto verso il libro stampa «pedimu», uno spazio e una «s» coricata di traverso, staccata dalla parola: è una lettera spostata in tipografia, non si può scrivere in testo normale, e qui è rimessa al suo posto («pedimus»). L'ultimo verso è stampato «Dazenos», con una z sola e senza accento: è la grafia del libro.",
       "fonte": { "pagina": 45, "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055721" },
       "verificato": true
     },
@@ -93,7 +93,7 @@
       "introduzione": "I bambini di Nuoro cantavano questi versi quando il sole compariva d'inverno.",
       "anteprima": "Si cantava quando d'inverno compariva il sole: «sotto la cappa di Monsignore».",
       "versi": [
-        ["Sole, sole,", "Sole, sole,"],
+        ["Sole. sole,", "Sole, sole,"],
         ["sutta sa gappa 'e Mussennore,", "sotto la cappa di Monsignore,"],
         ["sutta sa gappa 'e Zesu Gristu,", "sotto la cappa di Gesù Cristo,"],
         ["sos cordones de Santu Franziscu,", "i cordoni di San Francesco,"],
@@ -109,7 +109,7 @@
       ],
       "paroleDaRicordare": [["sole", "sole"], ["pizzinnu", "ragazzo"], ["oro", "oro"]],
       "argomenti": ["natura"],
-      "nota": "La traduzione è di Grazia Deledda. «pizzinnu» e, due versi dopo, «pizzunnu» sono tutte e due come nel libro. Il verso «in Santu Basile nche tenzo sos pannos» nel libro va a capo a metà parola («pan-nos»): qui è scritto intero.",
+      "nota": "La traduzione è di Grazia Deledda. Il primo verso è stampato «Sole. sole,», con il punto: è come nel libro (la traduzione di Deledda ha la virgola). «pizzinnu» e, due versi dopo, «pizzunnu» sono tutte e due come nel libro. Il verso «in Santu Basile nche tenzo sos pannos» nel libro va a capo a metà parola («pan-nos»): qui è scritto intero.",
       "fonte": { "pagina": 45, "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1055721" },
       "verificato": true
     },
