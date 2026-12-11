@@ -193,6 +193,7 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
         noText = false;
         if (!IdRule().IsMatch(id)) throw Invalid(file, $"id «{id}» non valido (minuscole, cifre e trattini)");
         if (ReservedIds.Contains(id)) throw Invalid(file, $"id «{id}» riservato (è una rotta del sito)");
+        if (id.StartsWith(CultureContributions.IdPrefix, StringComparison.Ordinal)) throw Invalid(file, $"id «{id}» riservato (i contributi delle persone cominciano con «{CultureContributions.IdPrefix}»)");
         var kind = Text(element, "tipo", 20, file, id, true)!;
         if (!CultureKinds.All.Contains(kind)) throw Invalid(file, $"{id}: tipo «{kind}» sconosciuto");
         var language = Text(element, "lingua", 20, file, id, true)!;

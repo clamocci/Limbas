@@ -330,6 +330,20 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AuthorId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AuthorRelation")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("Intro")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
@@ -356,6 +370,14 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<string>("OriginKind")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("OriginNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("PeriodFrom")
                         .HasMaxLength(5)
                         .HasColumnType("character varying(5)");
@@ -372,11 +394,27 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("RelationWord")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTimeOffset?>("RightsConsentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RightsConsentVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("SearchText")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text")
                         .HasDefaultValue("");
+
+                    b.Property<bool>("ShowBio")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<string>("SourceAuthor")
                         .IsRequired()
@@ -414,6 +452,19 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.Property<int>("SourceYear")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("approved");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -430,19 +481,33 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AuthorId");
 
+                    b.HasIndex("DecidedBy");
+
                     b.HasIndex("LanguageCode");
 
+                    b.HasIndex("SubmittedBy");
+
                     b.HasIndex("Active", "Kind");
+
+                    b.HasIndex("Status", "LanguageCode");
 
                     b.ToTable("culture_items", "limbas", t =>
                         {
                             t.HasCheckConstraint("ck_culture_items_author", "(\"Kind\" = 'poesia') = (\"AuthorId\" IS NOT NULL)");
 
+                            t.HasCheckConstraint("ck_culture_items_contribution", "(\"SourceFile\" = 'contributo' OR \"Status\" = 'approved') AND (\"SourceFile\" <> 'contributo' OR (\"RightsConsentAt\" IS NOT NULL AND \"RightsConsentVersion\" IS NOT NULL AND \"License\" = 'CC BY-SA 4.0'))");
+
                             t.HasCheckConstraint("ck_culture_items_kind", "\"Kind\" IN ('filastrocca','canto','ninna-nanna','indovinelli','curiosita','poesia')");
 
                             t.HasCheckConstraint("ck_culture_items_license", "\"License\" IN ('pubblico dominio','CC BY-SA 4.0','permesso scritto')");
 
+                            t.HasCheckConstraint("ck_culture_items_origin", "\"OriginKind\" IS NULL OR \"OriginKind\" IN ('quaderno','foglio','stampata','orale')");
+
                             t.HasCheckConstraint("ck_culture_items_period", "(\"PeriodFrom\" IS NULL) = (\"PeriodTo\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_culture_items_relation", "\"AuthorRelation\" IS NULL OR \"AuthorRelation\" IN ('autore','erede','permesso','altro')");
+
+                            t.HasCheckConstraint("ck_culture_items_status", "\"Status\" IN ('pending','approved','rejected','withdrawn','removed')");
                         });
                 });
 
@@ -503,6 +568,55 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_culture_lines_role", "\"Role\" IN ('verse','alt','word','figure','riddle')");
                         });
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CultureReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ClosedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ItemId")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("ReporterId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedById");
+
+                    b.HasIndex("ReporterId");
+
+                    b.HasIndex("ItemId", "ReporterId")
+                        .IsUnique()
+                        .HasFilter("\"ClosedAt\" IS NULL");
+
+                    b.ToTable("culture_reports", "limbas");
                 });
 
             modelBuilder.Entity("Limbas.Domain.Curator", b =>
@@ -1875,11 +1989,21 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasForeignKey("AuthorId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Limbas.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Limbas.Domain.Language", null)
                         .WithMany()
                         .HasForeignKey("LanguageCode")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Limbas.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("SubmittedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Limbas.Domain.CultureItemTopic", b =>
@@ -1897,6 +2021,26 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ItemId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Limbas.Domain.CultureReport", b =>
+                {
+                    b.HasOne("Limbas.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Limbas.Domain.CultureItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Limbas.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

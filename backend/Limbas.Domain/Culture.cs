@@ -110,6 +110,27 @@ public class CultureItem
     /// Lo scrive solo chi inserisce l'elemento; la ricerca lo cerca con una semplice sottostringa, mai con un'espressione dell'utente.
     /// </summary>
     public string SearchText { get; set; } = "";
+    /// <summary>`pending`, `approved`, `rejected`, `withdrawn`, `removed` (<see cref="CultureStatus"/>). Ciò che viene dai file è sempre `approved`.</summary>
+    public string Status { get; set; } = CultureStatus.Approved;
+    /// <summary>Chi l'ha inserito (solo per i contributi); resta vuoto per i file e dopo la cancellazione dell'account.</summary>
+    public Guid? SubmittedBy { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    /// <summary>Il curatore che ha approvato, rifiutato o tolto; per un ritiro resta vuoto.</summary>
+    public Guid? DecidedBy { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    /// <summary>Il motivo di un rifiuto o di una rimozione: lo legge chi ha inserito.</summary>
+    public string? DecisionNote { get; set; }
+    /// <summary>Solo per le poesie dei contributi: «Tu chi sei per l'autore» (<see cref="CultureRelations"/>) e la parola libera facoltativa («nipote»).</summary>
+    public string? AuthorRelation { get; set; }
+    public string? RelationWord { get; set; }
+    public DateTimeOffset? RightsConsentAt { get; set; }
+    public string? RightsConsentVersion { get; set; }
+    /// <summary>Da dove viene (<see cref="CultureOrigins"/>) e dove: il titolo del libro, per una stampata.</summary>
+    public string? OriginKind { get; set; }
+    public string? OriginNote { get; set; }
+    /// <summary>Se chi inserisce ha permesso di mostrare «chi era» l'autore; passa all'autore quando il contributo lo crea.</summary>
+    public bool ShowBio { get; set; } = true;
+
 
     // Fonte: sempre presente.
     public string SourceAuthor { get; set; } = "";

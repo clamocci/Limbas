@@ -38,6 +38,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<CultureItem> CultureItems => Set<CultureItem>();
     public DbSet<CultureLine> CultureLines => Set<CultureLine>();
     public DbSet<CultureAuthor> CultureAuthors => Set<CultureAuthor>();
+    public DbSet<CultureReport> CultureReports => Set<CultureReport>();
     public DbSet<CultureItemTopic> CultureItemTopics => Set<CultureItemTopic>();
     public DbSet<CultureFigure> CultureFigures => Set<CultureFigure>();
     public DbSet<CultureFigureWord> CultureFigureWords => Set<CultureFigureWord>();
@@ -364,6 +365,11 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
                 t.HasCheckConstraint("ck_culture_items_author", "(\"Kind\" = 'poesia') = (\"AuthorId\" IS NOT NULL)");
                 t.HasCheckConstraint("ck_culture_items_license", "\"License\" IN ('pubblico dominio','CC BY-SA 4.0','permesso scritto')");
                 t.HasCheckConstraint("ck_culture_items_period", "(\"PeriodFrom\" IS NULL) = (\"PeriodTo\" IS NULL)");
+                t.HasCheckConstraint("ck_culture_items_status", "\"Status\" IN ('pending','approved','rejected','withdrawn','removed')");
+                t.HasCheckConstraint("ck_culture_items_relation", "\"AuthorRelation\" IS NULL OR \"AuthorRelation\" IN ('autore','erede','permesso','altro')");
+                t.HasCheckConstraint("ck_culture_items_origin", "\"OriginKind\" IS NULL OR \"OriginKind\" IN ('quaderno','foglio','stampata','orale')");
+                // Solo un contributo può non essere approvato, e un contributo non si salva senza il consenso registrato e la licenza dichiarata.
+                t.HasCheckConstraint("ck_culture_items_contribution", "(\"SourceFile\" = 'contributo' OR \"Status\" = 'approved') AND (\"SourceFile\" <> 'contributo' OR (\"RightsConsentAt\" IS NOT NULL AND \"RightsConsentVersion\" IS NOT NULL AND \"License\" = 'CC BY-SA 4.0'))");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasMaxLength(80);
@@ -386,10 +392,38 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.License).HasMaxLength(30);
             e.Property(x => x.SourceFile).HasMaxLength(200);
             e.Property(x => x.SearchText).HasDefaultValue("");
+            e.Property(x => x.Status).HasMaxLength(10).HasDefaultValue(CultureStatus.Approved);
+            e.Property(x => x.DecisionNote).HasMaxLength(500);
+            e.Property(x => x.AuthorRelation).HasMaxLength(10);
+            e.Property(x => x.RelationWord).HasMaxLength(CultureRelations.WordMax);
+            e.Property(x => x.RightsConsentVersion).HasMaxLength(20);
+            e.Property(x => x.OriginKind).HasMaxLength(10);
+            e.Property(x => x.OriginNote).HasMaxLength(CultureOrigins.NoteMax);
+            e.Property(x => x.ShowBio).HasDefaultValue(true);
             e.HasIndex(x => new { x.Active, x.Kind });
             e.HasIndex(x => x.AuthorId);
+            e.HasIndex(x => new { x.Status, x.LanguageCode });
+            e.HasIndex(x => x.SubmittedBy);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.SubmittedBy).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.DecidedBy).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<CultureAuthor>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CultureReport>(e =>
+        {
+            e.ToTable("culture_reports");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ItemId).HasMaxLength(80);
+            e.Property(x => x.Reason).HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(CultureContributions.NoteMax);
+            e.Property(x => x.Outcome).HasMaxLength(10);
+            // Una segnalazione aperta per persona e elemento: ripetere non ne aggiunge.
+            e.HasIndex(x => new { x.ItemId, x.ReporterId }).IsUnique().HasFilter("\"ClosedAt\" IS NULL");
+            e.HasIndex(x => x.ReporterId);
+            e.HasOne<CultureItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ReporterId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ClosedById).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<CultureAuthor>(e =>
