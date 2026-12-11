@@ -41,7 +41,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
         )}
         {parole && <a class="btn btn-pieno btn-largo" id="inizia" href={iniziaHref}>Inizia le 10 parole →</a>}
         {parole && <div style="text-align:center" id="preferisco" hidden><a class="co-link" id="preferisco-a" href={iniziaHref}>Preferisco le parole più usate</a></div>}
-        {parole && <p class="piccolo" id="nota-inizia" style="margin:10px 0 0; text-align:center;">La prima volta ti chiediamo solo l'email. Niente password.</p>}
+        {parole && <p class="piccolo" id="nota-inizia" style="margin:10px 0 0; text-align:center;">La prima volta ti registri con email, username e password: l'email la confermi una volta sola.</p>}
 
         {!parole && (
           <div id="categorie" hidden>
@@ -56,7 +56,7 @@ const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/par
             </div>
           </div>
         )}
-        {!parole && <p class="piccolo" id="nota-inizia" style="margin:22px 0 0; text-align:center;">La prima volta ti chiediamo solo l'email. Niente password.</p>}
+        {!parole && <p class="piccolo" id="nota-inizia" style="margin:22px 0 0; text-align:center;">La prima volta ti registri con email, username e password: l'email la confermi una volta sola.</p>}
 
         <div style="margin-top:48px; padding-top:28px; border-top:1px solid var(--linea);">
           <span class="etichetta">Come funziona</span>

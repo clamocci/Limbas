@@ -165,6 +165,12 @@ kbd { font-family: var(--mono); font-size: 11px; min-width: 20px; display: inlin
 .p-entra .m-righe b { font-weight: 600; }
 .p-entra .m-centro { text-align: center; margin: 10px 0 0; }
 .p-entra .btn-vuoto[disabled] { color: var(--grigio-chiaro); cursor: not-allowed; }
+/* Entra / Registrati: due schede, stesso stile delle altre schede del sito. */
+.p-entra .schede-acc { display: flex; gap: 26px; margin: 0 0 28px; border-bottom: 1px solid var(--linea); }
+.p-entra .schede-acc button { min-height: 44px; padding: 0; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; font: inherit; font-size: 15.5px; font-weight: 600; color: var(--grigio); cursor: pointer; }
+.p-entra .schede-acc button[aria-selected='true'] { color: var(--inchiostro); border-bottom-color: var(--terra); }
+.p-entra .nota-campo { margin: -12px 0 22px; }
+.p-entra .campo.sbagliato + .nota-campo { margin-top: 0; }
 .p-entra .m-priv { margin: 28px 0 0; padding-top: 16px; border-top: 1px solid var(--linea-chiara); font-size: 13px; line-height: 1.6; color: var(--grigio); }
 @media (max-width: 640px) { .wrap.p-entra { padding-top: 36px; } }
 /* ===== p-contrib ===== */

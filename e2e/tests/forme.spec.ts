@@ -4,7 +4,7 @@
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { expect, test, type BrowserContext } from '@playwright/test';
-import { linkFromMail, uniqueEmail } from '../helpers';
+import { registraDaEntra, uniqueEmail } from '../helpers';
 import { BASE } from '../ambiente';
 
 type Mine = { id: string; unitId: string; text: string; status: string; language: string; place: string | null };
@@ -50,13 +50,7 @@ test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro
     await domu.getByRole('button', { name: 'Anche da me si dice così' }).click();
     await page.getByRole('link', { name: /Entra per aggiungere/ }).click();
     const email = uniqueEmail('forme');
-    await page.getByLabel('La tua email').fill(email);
-    await page.getByRole('button', { name: /Mandami il link/ }).click();
-    await page.goto(await linkFromMail(email));
-    await page.getByRole('button', { name: /^Entra/ }).click();
-    await page.getByRole('textbox', { name: 'Soprannome' }).fill(`E2E forme ${Date.now().toString(36).slice(-4)}`);
-    await page.getByLabel(/Ho almeno 14 anni/).check();
-    await page.getByRole('button', { name: /Comincia/ }).click();
+    await registraDaEntra(page, email, { nickname: `E2E forme ${Date.now().toString(36).slice(-4)}` });
 
     // ---- solo il paese ------------------------------------------------------------------------
     await expect(page).toHaveURL(/\/parola\/\?p=casa&aggiungi=1&forma=[0-9a-f-]+&modo=anche$/);

@@ -9,7 +9,7 @@
 Come è fatto: Coolify scarica da GHCR (le costruisce e le carica `scripts/release-develop.sh` dal tuo Mac) e avvia cinque contenitori da `deploy/docker-compose.coolify.yml` (database, API, sito, **gate** e **proxy**).
 Il certificato lo fa Traefik di Coolify; Caddy (il `proxy`) ascolta solo in HTTP dentro la rete e non pubblica porte. **Tutto il sito sta dietro
 una pagina «Entra»** (nome utente e password, il servizio `gate`) riservata alle persone che scegli tu: non è l'account di Limbas, quello
-resta il link via email. Solo tre cose sono aperte senza accesso: `PUT /api/v1/projects/<progetto>/source` (ha il suo token),
+resta quello con username e password. Solo tre cose sono aperte senza accesso: `PUT /api/v1/projects/<progetto>/source` (ha il suo token),
 `GET /api/v1/catalogs/…` e `GET /api/health`. Ogni risposta dice `noindex` e `robots.txt` vieta tutto.
 Ogni contenitore ha un tetto di memoria e di CPU, così Limbas non toglie risorse a Macondo. **Il compose e le variabili di Macondo non si toccano mai.**
 
@@ -178,8 +178,8 @@ fermano quell'indirizzo per un po' (anche con la password giusta): riprovare dop
 
 ### 9. Primo ingresso e curatori
 
-Entrati dall'accesso, aprire `https://limbas.example/entra/`, scrivere `ADMIN_EMAIL`, aprire il link che arriva (vale 30 minuti, una volta sola; arriva a quell'indirizzo,
-da `accesso@limbas.example`). Poi **Amministrazione** › nominare i curatori delle lingue. I curatori e i collaboratori entrano come sempre col link via email,
+Entrati dall'accesso, aprire `https://limbas.example/entra/`, scegliere «Password dimenticata?», scrivere `ADMIN_EMAIL`, aprire il link che arriva (vale 30 minuti, una volta sola; arriva a quell'indirizzo,
+da `accesso@limbas.example`) e scegliere la password: l'amministratore nasce senza (l'account c'è già, confermato). Poi entrare con l'email e quella password. Poi **Amministrazione** › nominare i curatori delle lingue. I curatori e i collaboratori si registrano da «Entra» › «Registrati» (email, username, password; l'email si conferma una volta sola),
 **ma devono anche avere un utente dell'accesso** (punto 8), altrimenti non aprono il sito.
 Se il link non arriva: spam; poi `docker logs $API | grep -i smtp`.
 
@@ -387,8 +387,10 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
   fissa del compose, `172.28.0.0/24`). Se quella rete si scontra con un'altra del server, cambiarla in entrambi i punti
   del compose.
 - **Cookie**: in produzione hanno `Secure` (l'ambiente è `Production`). Provare l'accesso solo via `https://`.
-- **Limite di accessi**: 20 richieste l'ora per indirizzo IP (link e conferma insieme). Si cambia aggiungendo `RateLimits__AuthPerHour: "100"`
-  fra le variabili dell'API nel compose, se un'associazione o una scuola accede da un'unica connessione.
+- **Limite di accessi**: per indirizzo IP, 20 richieste l'ora alle rotte che mandano un'email (registrazione, conferma, password dimenticata e nuova password) e 30 l'ora
+  agli accessi con password (e al cambio di password dal profilo). Si cambiano con `RateLimits__AuthPerHour` e `RateLimits__LoginPerHour` (per esempio `"100"`)
+  fra le variabili dell'API nel compose, se un'associazione o una scuola accede da un'unica connessione. In più, ogni account si ferma 15 minuti dopo 10 password
+  sbagliate in 15 minuti (non cancella niente; scade da solo o con «Password dimenticata?»).
 - **Dati di prova**: il database di produzione parte vuoto (solo lingue e progetti). Le frasi di Macondo si caricano con
   `make carica` indicando il file vero, `FILE=…`, adattato all'indirizzo `https://…/api/v1/projects/macondo/source` e con il
   token del punto 7. **Mai senza `FILE`**: il predefinito è `data/demo/macondo-source.json`, che sono frasi di prova.

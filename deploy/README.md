@@ -43,8 +43,8 @@ la rete `limbas-prove-traefik` (10.213.78.0/24) fa le veci di quella di Coolify 
 
 Il `global-setup` degli E2E rifiuta di partire se `LIMBAS_URL`, `LIMBAS_MAIL`, `LIMBAS_DB_CONTAINER`, `POSTGRES_DB` o `AMBIENTE`
 puntano altrove (il sito vero, `limbas_dev`, il contenitore di sviluppo) e controlla che il database interrogato sia `limbas_prove`.
-Con `LIMBAS_PROVE_RIUSA=1` non lo ricrea (per rilanciare un solo test mentre lo si scrive). I limiti sui link d'accesso restano
-quelli di sviluppo (`RateLimits__AuthPerHour`, mille all'ora). I modi di dire e i proverbi delle prove sono inventati
+Con `LIMBAS_PROVE_RIUSA=1` non lo ricrea (per rilanciare un solo test mentre lo si scrive). I limiti sugli accessi restano
+quelli di sviluppo (`RateLimits__AuthPerHour` e `RateLimits__LoginPerHour`, mille all'ora). I modi di dire e i proverbi delle prove sono inventati
 (`e2e/fixtures/frasario-prove.tsv`, segnati [ESEMPIO]): il frasario vero sta fuori dal repository.
 
 ## Note

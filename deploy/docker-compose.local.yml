@@ -85,6 +85,7 @@ services:
       PublicBaseUrl: http://api.limbas.localhost
       Web__BaseUrl: http://limbas.localhost
       RateLimits__AuthPerHour: "1000"     # solo in locale: i test E2E fanno molti accessi dallo stesso IP
+      RateLimits__LoginPerHour: "1000"
       Admin__Email: "admin@limbas.localhost"   # solo in locale: chi amministra, creato all'avvio
       Web__AllowedOrigins: "http://limbas.localhost,http://localhost:4321"
       # Accesso con Google e Apple: vuoti = il bottone non c'è. `make up-social` li riempie col doppio locale (Authority solo qui, mai in produzione).

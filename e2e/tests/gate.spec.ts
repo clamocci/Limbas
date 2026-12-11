@@ -271,7 +271,7 @@ test.describe('accesso riservato', () => {
   test('i corpi delle richieste hanno un tetto: un megabyte per tutto, di più solo per i file; anche per chi non è entrato', async () => {
     const corpo = (mb: number) => JSON.stringify({ x: 'a'.repeat(Math.floor(mb * 1024 * 1024)) });
     const H = { 'Content-Type': 'application/json', Origin: BASE };
-    for (const [metodo, path] of [['PUT', '/api/v1/me'], ['POST', '/api/v1/reports'], ['POST', '/api/v1/auth/link'], ['POST', '/api/v1/units/00000000-0000-0000-0000-000000000000/proposals']] as const) {
+    for (const [metodo, path] of [['PUT', '/api/v1/me'], ['POST', '/api/v1/reports'], ['POST', '/api/v1/auth/login'], ['POST', '/api/v1/units/00000000-0000-0000-0000-000000000000/proposals']] as const) {
       const x = await cruda({ method: metodo, path, headers: H, body: corpo(1.5) });
       expect(x.status, `${metodo} ${path}`).toBe(413);
     }
@@ -321,7 +321,7 @@ test.describe('accesso riservato', () => {
 
 test.describe('accesso in sola lettura', () => {
   /** Vero se il proxy ferma una scrittura di questo contesto (l'API, con l'Origin giusto, risponde altro). */
-  const bloccato = async (ctx: BrowserContext) => (await (await ctx.request.post(BASE + '/api/v1/auth/link', { data: {}, headers: { Origin: BASE } })).text()).includes('read_only');
+  const bloccato = async (ctx: BrowserContext) => (await (await ctx.request.post(BASE + '/api/v1/auth/login', { data: {}, headers: { Origin: BASE } })).text()).includes('read_only');
   const ENTRA = async (browser: Browser, nome: string, pw: string) => {
     const ctx = await anonimo(browser);
     const page = await ctx.newPage();
@@ -335,7 +335,12 @@ test.describe('accesso in sola lettura', () => {
   const SCRITTURE: Array<[string, string, string?]> = [
     ['POST', '/api/v1/units/00000000-0000-0000-0000-000000000000/proposals/voice', '{}'],
     ['POST', '/api/v1/reports', '{}'],
-    ['POST', '/api/v1/auth/link', '{"email":"x@esempio.it"}'],
+    ['POST', '/api/v1/auth/login', '{"identifier":"x","password":"y"}'],
+    ['POST', '/api/v1/auth/register', '{"email":"x@esempio.it","username":"xxx","password":"una-password-lunga","acceptTerms":true,"over14":true}'],
+    ['POST', '/api/v1/auth/password/forgot', '{"email":"x@esempio.it"}'],
+    ['POST', '/api/v1/auth/password/reset', '{"token":"x","password":"una-password-lunga"}'],
+    ['POST', '/api/v1/auth/confirm', '{"token":"x"}'],
+    ['POST', '/api/v1/me/password', '{"current":"x","new":"y"}'],
     ['GET', '/api/v1/auth/google/start'],
     ['GET', '/api/v1/AUTH/google/start'],
     ['POST', '/api/v1/auth/google/callback', '{}'],
@@ -364,7 +369,7 @@ test.describe('accesso in sola lettura', () => {
     expect(await (await ctx.request.fetch(BASE + '/api/v1/home', { method: 'OPTIONS' })).text()).not.toContain('read_only');
     // un'intestazione scritta da chi chiama non cambia niente
     for (const falso of ['pieno', 'lettura', '']) {
-      const r = await ctx.request.post(BASE + '/api/v1/auth/link', { data: {}, headers: { 'X-Accesso-Ruolo': falso, 'X-Accesso-Cookie': 'x=1' } });
+      const r = await ctx.request.post(BASE + '/api/v1/auth/login', { data: {}, headers: { 'X-Accesso-Ruolo': falso, 'X-Accesso-Cookie': 'x=1' } });
       expect(r.status(), `intestazione «${falso}»`).toBe(403);
     }
     await ctx.close();
@@ -415,7 +420,7 @@ test.describe('accesso in sola lettura', () => {
     const anon = await anonimo(browser);
     const r = await anon.request.get(BASE + '/api/v1/home', { headers: { 'X-Accesso-Ruolo': 'pieno' } });
     expect(r.status()).toBe(401);
-    expect((await anon.request.post(BASE + '/api/v1/auth/link', { data: {}, headers: { 'X-Accesso-Ruolo': 'pieno' } })).status()).toBe(401);
+    expect((await anon.request.post(BASE + '/api/v1/auth/login', { data: {}, headers: { 'X-Accesso-Ruolo': 'pieno' } })).status()).toBe(401);
     await anon.close();
   });
 
@@ -470,7 +475,7 @@ test.describe('accesso in sola lettura', () => {
     await page.goto('/parole/');
     await expect(page.locator('.fascia-lettura')).toHaveCount(0);
     expect((await page.context().cookies()).find((c) => c.name === 'limbas_lettura')).toBeUndefined();
-    const r = await request.post(BASE + '/api/v1/auth/link', { data: {}, headers: { 'X-Accesso-Ruolo': 'lettura', Origin: BASE } });
+    const r = await request.post(BASE + '/api/v1/auth/login', { data: {}, headers: { 'X-Accesso-Ruolo': 'lettura', Origin: BASE } });
     expect(await r.text()).not.toContain('read_only');   // la risposta è dell'API (bad_origin o altro), non del blocco
     if (test.info().project.name !== 'telefono') await expect(page.locator('#contrib-box')).toBeVisible();
   });

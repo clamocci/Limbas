@@ -10,6 +10,11 @@ export type Me = {
   /** La chiave dell'immagine di profilo (se c'è): l'indirizzo è `avatarUrl(chiave)`. */
   avatar: string | null;
   profileComplete: boolean;
+  /** Lo username per entrare (null per chi ha un account esterno e non l'ha ancora scelto). */
+  username: string | null;
+  hasPassword: boolean;
+  /** Termini e età già accettati (alla registrazione o al primo profilo). */
+  consentGiven: boolean;
   isAdmin: boolean;
   curatorLanguages: string[];
 };
