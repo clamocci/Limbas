@@ -114,7 +114,7 @@ public static class PhraseEndpoints
             Also(saved);
             await db.SaveChangesAsync(ct);
             return Results.Json(new { id = saved.Id, warnings = draft!.Warnings }, statusCode: 201);
-        });
+        }).LimitBody(BodyLimits.Voice);
 
         // L'elenco e le situazioni delle frasi di tutti i giorni sono dei curatori (di qualunque lingua) e dell'amministratore.
         app.MapPost("/v1/phrases/daily", async (PhraseRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, CancellationToken ct) =>

@@ -6,6 +6,7 @@ using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Macondo;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Limbas.Api.Endpoints;
 
@@ -19,9 +20,12 @@ public static class TranslateEndpoints
 
     public static void MapTranslate(this IEndpointRouteBuilder app)
     {
-        // Avanzamento: pubblico.
-        app.MapGet("/v1/projects/{slug}/progress", async (string slug, LimbasDb db, CatalogBuilder catalog, CancellationToken ct) =>
+        // Avanzamento: pubblico e anonimo, con il limite per IP delle altre rotte pubbliche e in cache per poco (si rifà dopo ogni approvazione).
+        app.MapGet("/v1/projects/{slug}/progress", async (string slug, LimbasDb db, CatalogBuilder catalog, IMemoryCache cache, IConfiguration config, CancellationToken ct) =>
         {
+            var seconds = PublicEndpoints.CatalogCacheSeconds(config);
+            var cacheKey = PublicEndpoints.CatalogKey("progress", slug);
+            if (seconds > 0 && cache.TryGetValue(cacheKey, out object? hit) && hit is not null) return Results.Ok(hit);
             var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
             // I modi di dire in attesa li vede solo chi li ha mandati: di qui non si sfogliano.
             // Le schede del corso hanno la loro strada (/v1/course): di qui non si sfogliano.
@@ -63,8 +67,10 @@ public static class TranslateEndpoints
                     people = l.OpenIn(project) ? (await catalog.ContributorPeopleAsync(project.Id, l.Code, ct)).Select(p => new { name = p.Name, avatar = p.Avatar }).ToList() : [],
                 });
             }
-            return Results.Ok(new { project = project.Slug, languages = result });
-        });
+            var payload = new { project = project.Slug, languages = result };
+            if (seconds > 0) cache.Set(cacheKey, payload, TimeSpan.FromSeconds(seconds));      // solo un progetto che esiste: le chiavi restano poche
+            return Results.Ok(payload);
+        }).RequireRateLimiting(PublicEndpoints.Policy);
 
         // La prossima frase da tradurre.
         app.MapGet("/v1/projects/{slug}/next", async (string slug, string language, string? section,

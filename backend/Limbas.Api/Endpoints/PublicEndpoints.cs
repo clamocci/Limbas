@@ -229,12 +229,21 @@ public static class PublicEndpoints
         return sb.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
     }
 
+    // Catalogo e avanzamento sono in cache per ogni progetto e lingua: invece di tenere l'elenco delle chiavi, la «generazione» fa parte della
+    // chiave e ogni invalidazione la cambia (le voci vecchie scadono da sole).
+    private static int _catalogGeneration;
+    internal static string CatalogKey(string kind, string slug, string? language = null) =>
+        $"public:{kind}:{Volatile.Read(ref _catalogGeneration)}:{slug}:{language}";
+    /// <summary>Secondi di cache in memoria di catalogo e avanzamento (`Public:CatalogCacheSeconds`, 0 = niente cache).</summary>
+    internal static int CatalogCacheSeconds(IConfiguration config) => int.TryParse(config["Public:CatalogCacheSeconds"], out var s) ? s : 30;
+
     private const string IndexKey = "public:search-index";
     private static string HomeKey(DateTimeOffset now) => $"public:home:{now.UtcDateTime:yyyy-MM-dd}";
 
     /// <summary>Dopo una rimozione le pagine pubbliche si rifanno subito (nel browser resta al massimo un minuto).</summary>
     internal static void Forget(IMemoryCache cache, DateTimeOffset now)
     {
+        Interlocked.Increment(ref _catalogGeneration);
         cache.Remove(IndexKey);
         cache.Remove(HomeKey(now));
         cache.Remove(PhraseEndpoints.CacheKey);

@@ -45,7 +45,7 @@ public static class VoiceEndpoints
             if (bad is not null) return bad;
             return await SaveWithVoice(form!, user!, now => TranslateEndpoints.Prepare(db, id, form!["language"], form["text"], form["comune"], null, user!, now, ct),
                 null, db, clock, store, converter, ct);
-        });
+        }).LimitBody(BodyLimits.Voice);
 
         // Una voce approvata si ascolta liberamente solo se la pubblicazione è accesa; altrimenti, e finché aspetta,
         // la sentono solo chi l'ha mandata, i curatori della sua lingua e l'amministratore.

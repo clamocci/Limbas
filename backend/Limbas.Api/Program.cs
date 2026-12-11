@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+// Un corpo oltre un megabyte non entra (le rotte dei file hanno il loro tetto: BodyLimits).
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = BodyLimits.Default);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMemoryCache();     // home e indice della ricerca pubblica, 60 s
 builder.Services.AddSingleton<VoiceUploadLimit>();
@@ -76,6 +78,7 @@ var allowReserved = !app.Environment.IsProduction() || app.Configuration.GetValu
 _ = app.Services.GetRequiredService<SocialConfig>();    // configurazione dell'accesso con Google e Apple: se non è ammessa, l'avvio fallisce qui
 app.UseForwardedHeaders();
 app.UseRateLimiter();
+app.UseMiddleware<BodyLimitMiddleware>();
 app.UseMiddleware<OriginCheckMiddleware>();
 
 // `dotnet Limbas.Api.dll project-token macondo`: crea il token di caricamento e lo mostra una volta sola.

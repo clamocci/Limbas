@@ -7,6 +7,7 @@ using Limbas.Infrastructure;
 using Limbas.Infrastructure.Macondo;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Limbas.Api.Endpoints;
 
@@ -14,13 +15,14 @@ public static class MacondoEndpoints
 {
     public static void MapMacondo(this IEndpointRouteBuilder app)
     {
-        app.MapPut("/v1/projects/{slug}/source", UploadSource);
-        app.MapGet("/v1/catalogs/{slug}/{language}/latest", GetCatalog);
+        app.MapPut("/v1/projects/{slug}/source", UploadSource).LimitBody(BodyLimits.Source);
+        // Pubblico e anonimo: limite per IP come le altre rotte pubbliche, e il catalogo in cache per poco (si rifà dopo ogni approvazione).
+        app.MapGet("/v1/catalogs/{slug}/{language}/latest", GetCatalog).RequireRateLimiting(PublicEndpoints.Policy);
     }
 
     private static async Task<IResult> UploadSource(
         string slug, bool? force, string? section, HttpRequest request,
-        LimbasDb db, SourceImporter importer, CancellationToken ct)
+        LimbasDb db, SourceImporter importer, IMemoryCache cache, TimeProvider clock, CancellationToken ct)
     {
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
         var header = request.Headers.Authorization.ToString();
@@ -38,7 +40,9 @@ public static class MacondoEndpoints
 
         try
         {
-            return Results.Ok(await importer.ImportAsync(project, upload, force ?? false, ct, section));
+            var result = await importer.ImportAsync(project, upload, force ?? false, ct, section);
+            PublicEndpoints.Forget(cache, clock.GetUtcNow());
+            return Results.Ok(result);
         }
         catch (SourceException e) when (e.Code == "too_many_removed")
         {
@@ -50,18 +54,26 @@ public static class MacondoEndpoints
         }
     }
 
-    private static async Task<IResult> GetCatalog(
-        string slug, string language, HttpRequest request, HttpResponse response, CatalogBuilder builder, CancellationToken ct)
-    {
-        var catalog = await builder.BuildAsync(slug, language, ct);
-        if (catalog is null) return Results.NotFound(new { error = "not_found" });
+    /// <summary>Un catalogo già pronto con il suo ETag: la risposta e il 304 si fanno da qui, senza rifare niente.</summary>
+    private sealed record CachedCatalog(CatalogResponse Catalog, string ETag);
 
-        // L'ETag copre tutta la risposta (anche ringraziamenti e revisione della sorgente), non solo `entries`.
-        var body = JsonSerializer.Serialize(catalog);
-        var etag = $"\"{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body))).ToLowerInvariant()}\"";
-        response.Headers.ETag = etag;
+    private static async Task<IResult> GetCatalog(
+        string slug, string language, HttpRequest request, HttpResponse response, CatalogBuilder builder, IMemoryCache cache, IConfiguration config, CancellationToken ct)
+    {
+        var seconds = PublicEndpoints.CatalogCacheSeconds(config);
+        var key = PublicEndpoints.CatalogKey("catalog", slug, language);
+        if (seconds <= 0 || !cache.TryGetValue(key, out CachedCatalog? cached) || cached is null)
+        {
+            var catalog = await builder.BuildAsync(slug, language, ct);
+            if (catalog is null) return Results.NotFound(new { error = "not_found" });   // ciò che non esiste non si tiene in cache: le chiavi restano poche
+            // L'ETag copre tutta la risposta (anche ringraziamenti e revisione della sorgente), non solo `entries`.
+            var body = JsonSerializer.Serialize(catalog);
+            cached = new CachedCatalog(catalog, $"\"{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body))).ToLowerInvariant()}\"");
+            if (seconds > 0) cache.Set(key, cached, TimeSpan.FromSeconds(seconds));
+        }
+        response.Headers.ETag = cached.ETag;
         response.Headers.CacheControl = "no-cache";   // si può tenere, ma va riconfermato con l'ETag
-        if (request.Headers.IfNoneMatch.Any(v => v == etag)) return Results.StatusCode(StatusCodes.Status304NotModified);
-        return Results.Ok(catalog);
+        if (request.Headers.IfNoneMatch.Any(v => v == cached.ETag)) return Results.StatusCode(StatusCodes.Status304NotModified);
+        return Results.Ok(cached.Catalog);
     }
 }

@@ -57,7 +57,7 @@ public static class AvatarEndpoints
             store.Delete(old);
             user.AvatarFile = key;
             return Results.Ok(AuthEndpoints.Me(user, await db.Curators.Where(c => c.UserId == user.Id).Select(c => c.LanguageCode).OrderBy(c => c).ToArrayAsync(ct)));
-        });
+        }).LimitBody(BodyLimits.Avatar);
 
         app.MapDelete("/v1/me/avatar", async (HttpContext ctx, AuthService auth, LimbasDb db, AvatarStore store, CancellationToken ct) =>
         {

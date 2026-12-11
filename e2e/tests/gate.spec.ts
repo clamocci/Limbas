@@ -268,6 +268,26 @@ test.describe('accesso riservato', () => {
     }
   });
 
+  test('i corpi delle richieste hanno un tetto: un megabyte per tutto, di più solo per i file; anche per chi non è entrato', async () => {
+    const corpo = (mb: number) => JSON.stringify({ x: 'a'.repeat(Math.floor(mb * 1024 * 1024)) });
+    const H = { 'Content-Type': 'application/json', Origin: BASE };
+    for (const [metodo, path] of [['PUT', '/api/v1/me'], ['POST', '/api/v1/reports'], ['POST', '/api/v1/auth/link'], ['POST', '/api/v1/units/00000000-0000-0000-0000-000000000000/proposals']] as const) {
+      const x = await cruda({ method: metodo, path, headers: H, body: corpo(1.5) });
+      expect(x.status, `${metodo} ${path}`).toBe(413);
+    }
+    expect((await cruda({ method: 'POST', path: '/_accesso/entra', headers: FORM, body: 'x=' + 'a'.repeat(2 * 1024 * 1024) })).status).toBe(413);
+    // il sorgente di un progetto: fino a 8 MiB arriva all'API (che chiede il token), oltre no
+    const tre = await cruda({ method: 'PUT', path: '/api/v1/projects/macondo/source', headers: H, body: corpo(3) });
+    expect(tre.status).toBe(401);
+    expect(tre.body).toContain('"error"');
+    expect((await cruda({ method: 'PUT', path: '/api/v1/projects/macondo/source', headers: H, body: corpo(8.5) })).status).toBe(413);
+    // le rotte dei file: oltre il tetto del file no (2 MB più il modulo), sotto sì (arrivano al gate: 401 per chi non è entrato)
+    for (const path of ['/api/v1/me/avatar', '/api/v1/words', '/api/v1/sayings', '/api/v1/units/00000000-0000-0000-0000-000000000000/proposals/voice']) {
+      expect((await cruda({ method: path.endsWith('avatar') ? 'PUT' : 'POST', path, headers: H, body: corpo(2.5) })).status, path).toBe(413);
+      expect((await cruda({ method: path.endsWith('avatar') ? 'PUT' : 'POST', path, headers: H, body: corpo(1.9) })).status, path).toBe(401);
+    }
+  });
+
   test('l\'IP del visitatore: dal computer X-Forwarded-For scritto da chi chiama si butta; da Traefik si crede, con l\'ultimo indirizzo non fidato', async () => {
     const eco = (xff?: string): Richiesta => ({ path: '/__e2e/eco', headers: { ...(xff ? { 'X-Forwarded-For': xff, 'X-Forwarded-Proto': 'https' } : {}) } });
     const dalComputer = JSON.parse((await cruda(eco('1.2.3.4, 5.6.7.8'))).body);

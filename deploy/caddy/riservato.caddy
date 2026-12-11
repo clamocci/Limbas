@@ -43,6 +43,24 @@
 		respond "Percorso non valido." 400
 	}
 
+	# Tetti per il corpo delle richieste, prima di ogni inoltro (e prima della verifica del gate: nessun anonimo può far leggere megabyte).
+	# Un megabyte per tutto; le sole rotte che ricevono file hanno il loro tetto, lo stesso dell'API (BodyLimits): voci e immagine del
+	# profilo 2 MB più il modulo, il file sorgente di un progetto 8 MiB (ha il suo token).
+	@fileVoce path_regexp ^/api/v1/(me/avatar|units/[^/]+/proposals/voice|words|sayings)$
+	@fileSorgente path_regexp ^/api/v1/projects/[A-Za-z0-9_-]+/source$
+	@corpoNormale {
+		not path_regexp ^/api/v1/(me/avatar|units/[^/]+/proposals/voice|words|sayings|projects/[A-Za-z0-9_-]+/source)$
+	}
+	request_body @corpoNormale {
+		max_size 1MiB
+	}
+	request_body @fileVoce {
+		max_size 2200KB
+	}
+	request_body @fileSorgente {
+		max_size 8MiB
+	}
+
 	# Visibile a tutti, anche a chi non è entrato: vieta tutto.
 	@robots path /robots.txt
 	handle @robots {

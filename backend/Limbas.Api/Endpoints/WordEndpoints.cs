@@ -79,7 +79,7 @@ public static class WordEndpoints
                 result = Results.Json(new { id = saved.Id, warnings = draft.Warnings }, statusCode: 201);
             }
             return result;
-        });
+        }).LimitBody(BodyLimits.Voice);
     }
 
     private static Guid ArchiveId => PublicEndpoints.ArchiveId;
