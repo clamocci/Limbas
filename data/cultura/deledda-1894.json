@@ -52,26 +52,6 @@
       ],
       "fonte": { "pagina": 64, "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1077556" },
       "verificato": true
-    },
-    {
-      "id": "spauracchi-dei-bimbi",
-      "tipo": "curiosita",
-      "titolo": "Gli spauracchi dei bambini",
-      "lingua": "nuorese",
-      "paese": "Nuoro",
-      "anteprima": "Maria Pettèna, la madre dei venti e gli altri che aspettavano chi usciva senza permesso.",
-      "introduzione": "A Nuoro, alla fine dell'Ottocento, ogni pericolo aveva il suo mostro: uno per il freddo, uno per il sole, uno per la campagna. Li raccontò Grazia Deledda, che da bambina ne aveva paura anche lei: tappava i buchi delle serrature per non far entrare le «surbiles».",
-      "figure": [
-        ["Bobboi", "Un mostro nero dalla voce terribile: rapiva e divorava i bambini cattivi."],
-        ["Ziu Orcu", "L'orco, simile a un orso. Quasi sempre era sposato con «zia Orca»."],
-        ["Sa mama 'e sos bentos", "La madre dei venti, una vecchia dai lunghi capelli grigi e gli occhi di fuoco. Serviva a tenere i bambini in casa d'inverno."],
-        ["Maria Pettèna", "Piena di chiodi, con un pettine di ferro: aspettava chi usciva sotto il sole."],
-        ["Maria Lettòlu", "Tutta avvolta in un lenzuolo."],
-        ["Gatta marrùda", "Un gatto selvatico spaventoso, per chi andava in campagna senza permesso."]
-      ],
-      "fonte": { "pagina": "89-90", "immagine": "https://digitale-sammlungen.ulb.uni-bonn.de/ulbbndfg/content/pageview/1077575" },
-      "nota": "Testo riassunto da Grazia Deledda, non copiato.",
-      "verificato": true
     }
   ]
 }
