@@ -24,9 +24,20 @@ public static class CultureEndpoints
     public record Featured(string Id, string Kind, string Title, Language Language, string? Place, string? When, string? Preview, IReadOnlyList<string> Verses, bool MoreVerses, bool InPeriod);
     public record RiddleSet(string Id, string Title, Language Language, string? Place, IReadOnlyList<Riddle> Riddles, SourceInfo Source);
     public record CuriosityEntry(string Id, string Title, string? Preview, Language Language, string? Place);
-    public record Overview(Featured? Featured, IReadOnlyList<RiddleSet> Riddles, IReadOnlyList<CuriosityEntry> Curiosities);
+    /// <summary>I conteggi delle quattro sezioni: lo stesso numero che dà `total` di `/items?section=…`.</summary>
+    public record SectionCounts(int Filastrocche, int Indovinelli, int Poesie, int Curiosita);
+    /// <summary>Al massimo due elementi per sezione, i più recenti.</summary>
+    public record SectionTeasers(IReadOnlyList<CultureQueries.ItemSummary> Filastrocche, IReadOnlyList<CultureQueries.ItemSummary> Indovinelli,
+        IReadOnlyList<CultureQueries.ItemSummary> Poesie, IReadOnlyList<CultureQueries.ItemSummary> Curiosita);
+    public record Overview(Featured? Featured, IReadOnlyList<RiddleSet> Riddles, IReadOnlyList<CuriosityEntry> Curiosities, SectionCounts Sections, SectionTeasers Teasers);
+    public record Quote(string Text, string Page, string ImageUrl);
+    /// <summary>`UnitId` c'è solo se la parola ha una forma approvata e pubblica nell'archivio in quella lingua.</summary>
+    public record FigureWord(string Word, string Language, Guid? UnitId);
+    /// <summary>La scheda di una figura. `Looks`, `Threatens`, `WhenWhere` nulli = la fonte non lo dice (lo scrive il sito, mai il server).</summary>
+    public record Figure(string Name, string Summary, string? Looks, string? Threatens, string? WhenWhere, Quote? Quote, IReadOnlyList<FigureWord> Words);
     public record Detail(string Id, string Kind, string Title, Language Language, string? Place, string? When, string? Intro, string? Note,
-        IReadOnlyList<Pair> Verses, IReadOnlyList<Pair> Alternative, IReadOnlyList<Pair> Words, IReadOnlyList<Pair> Figures, IReadOnlyList<Riddle> Riddles, SourceInfo Source);
+        IReadOnlyList<Pair> Verses, IReadOnlyList<Pair> Alternative, IReadOnlyList<Pair> Words, IReadOnlyList<Figure> Figures, IReadOnlyList<Riddle> Riddles, SourceInfo Source,
+        IReadOnlyList<CultureQueries.TopicRef> Topics, CultureQueries.AuthorFull? Author);
 
     public static void MapCulture(this IEndpointRouteBuilder app)
     {
@@ -40,6 +51,8 @@ public static class CultureEndpoints
             return Results.Ok(overview);
         });
 
+        group.MapCultureSections();
+
         group.MapGet("/{id}", async (string id, HttpContext ctx, LimbasDb db, CancellationToken ct) =>
         {
             var item = await (from i in db.CultureItems.AsNoTracking()
@@ -50,10 +63,13 @@ public static class CultureEndpoints
             var lines = await db.CultureLines.AsNoTracking().Where(l => l.ItemId == id).OrderBy(l => l.Position).ToListAsync(ct);
             IReadOnlyList<Pair> Of(string role) => lines.Where(l => l.Role == role).Select(l => new Pair(l.Text, l.Translation)).ToList();
             var found = item.Item;
+            var topics = (await db.CultureItemTopics.AsNoTracking().Where(t => t.ItemId == id).ToListAsync(ct))
+                .OrderBy(t => CultureTopics.Order(t.Topic)).Select(t => new CultureQueries.TopicRef(t.Topic, CultureTopics.Label(t.Topic))).ToList();
+            var author = found.AuthorId is { } authorId ? await db.CultureAuthors.AsNoTracking().SingleOrDefaultAsync(a => a.Id == authorId, ct) : null;
             PublicEndpoints.Cache(ctx);
             return Results.Ok(new Detail(found.Id, found.Kind, found.Title, new Language(found.LanguageCode, item.Name), found.Place, found.When, found.Intro, found.Note,
-                Of(CultureLineRoles.Verse), Of(CultureLineRoles.Alternative), Of(CultureLineRoles.Word), Of(CultureLineRoles.Figure),
-                Riddles(lines), SourceOf(found)));
+                Of(CultureLineRoles.Verse), Of(CultureLineRoles.Alternative), Of(CultureLineRoles.Word), await FiguresOf(db, id, ct),
+                Riddles(lines), SourceOf(found), topics, author is null ? null : CultureQueries.Full(author)));
         });
     }
 
@@ -61,6 +77,18 @@ public static class CultureEndpoints
 
     private static IReadOnlyList<Riddle> Riddles(IEnumerable<CultureLine> lines) =>
         lines.Where(l => l.Role == CultureLineRoles.Riddle).OrderBy(l => l.Position).Select(l => new Riddle(l.Text, l.Translation, l.Answer ?? "", l.AnswerTranslation ?? "")).ToList();
+
+    /// <summary>Le schede di una curiosità con le parole collegate; le parole si risolvono con l'archivio in una sola interrogazione.</summary>
+    private static async Task<IReadOnlyList<Figure>> FiguresOf(LimbasDb db, string id, CancellationToken ct)
+    {
+        var figures = await db.CultureFigures.AsNoTracking().Where(f => f.ItemId == id).OrderBy(f => f.Position).ToListAsync(ct);
+        if (figures.Count == 0) return [];
+        var words = await db.CultureFigureWords.AsNoTracking().Where(w => w.ItemId == id).OrderBy(w => w.FigurePosition).ThenBy(w => w.Position).ToListAsync(ct);
+        var units = await CultureWordLinks.Resolve(db, words.Select(w => (w.LanguageCode, w.Word)), ct);
+        return figures.Select(f => new Figure(f.Name, f.Summary, f.Looks, f.Threatens, f.WhenWhere,
+            f.QuoteText is null ? null : new Quote(f.QuoteText, f.QuotePage!, f.QuoteImageUrl!),
+            words.Where(w => w.FigurePosition == f.Position).Select(w => new FigureWord(w.Word, w.LanguageCode, units.GetValueOrDefault((w.LanguageCode, CultureKeys.Fold(w.Word))))).ToList())).ToList();
+    }
 
     private static async Task<Overview> Build(LimbasDb db, DateOnly day, CancellationToken ct)
     {
@@ -92,10 +120,28 @@ public static class CultureEndpoints
         // Le curiosità senza testo non esistono: il caricamento non le prende, qui si controlla ancora.
         var curiosityItems = rows.Where(r => r.Item.Kind == CultureKinds.Curiosity).ToList();
         var curiosityIds = curiosityItems.Select(r => r.Item.Id).ToList();
-        var withFigures = await db.CultureLines.AsNoTracking().Where(l => curiosityIds.Contains(l.ItemId) && l.Role == CultureLineRoles.Figure).Select(l => l.ItemId).Distinct().ToListAsync(ct);
+        var withFigures = await db.CultureFigures.AsNoTracking().Where(f => curiosityIds.Contains(f.ItemId)).Select(f => f.ItemId).Distinct().ToListAsync(ct);
         var curiosities = curiosityItems.Where(r => r.Item.Intro is not null || withFigures.Contains(r.Item.Id))
             .Select(r => new CuriosityEntry(r.Item.Id, r.Item.Title, r.Item.Preview, LanguageOf(r.Item.LanguageCode), r.Item.Place)).ToList();
 
-        return new Overview(featured, sets, curiosities);
+        return new Overview(featured, sets, curiosities, await Counts(db, ct), await Teasers(db, ct));
+    }
+
+    private static async Task<SectionCounts> Counts(LimbasDb db, CancellationToken ct)
+    {
+        var byKind = await CultureQueries.Visible(db).GroupBy(i => i.Kind).Select(g => new { Kind = g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Kind, x => x.N, ct);
+        int Of(string section) => CultureSections.KindsOf(section)!.Sum(k => byKind.GetValueOrDefault(k));
+        return new SectionCounts(Of(CultureSections.Rhymes), Of(CultureSections.Riddles), Of(CultureSections.Poems), Of(CultureSections.Curiosities));
+    }
+
+    private static async Task<SectionTeasers> Teasers(LimbasDb db, CancellationToken ct)
+    {
+        async Task<IReadOnlyList<CultureQueries.ItemSummary>> Of(string section)
+        {
+            var kinds = CultureSections.KindsOf(section)!;
+            var rows = await CultureQueries.Newest(CultureQueries.Visible(db).Where(i => kinds.Contains(i.Kind))).Take(CultureQueries.TeaserCount).ToListAsync(ct);
+            return await CultureQueries.Summaries(db, rows, ct);
+        }
+        return new SectionTeasers(await Of(CultureSections.Rhymes), await Of(CultureSections.Riddles), await Of(CultureSections.Poems), await Of(CultureSections.Curiosities));
     }
 }
