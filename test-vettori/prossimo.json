@@ -1,0 +1,247 @@
+[
+ {
+  "nome": "home",
+  "input": "/",
+  "atteso": "/"
+ },
+ {
+  "nome": "pagina",
+  "input": "/parole/",
+  "atteso": "/parole/"
+ },
+ {
+  "nome": "con query",
+  "input": "/parole/?p=casa&x=1",
+  "atteso": "/parole/?p=casa&x=1"
+ },
+ {
+  "nome": "con frammento",
+  "input": "/parola/?p=casa#forme",
+  "atteso": "/parola/?p=casa#forme"
+ },
+ {
+  "nome": "invito",
+  "input": "/invito/abc123",
+  "atteso": "/invito/abc123"
+ },
+ {
+  "nome": "traduzione",
+  "input": "/traduci/frase/?lingua=sdc",
+  "atteso": "/traduci/frase/?lingua=sdc"
+ },
+ {
+  "nome": "accenti codificati",
+  "input": "/parola/?p=citt%C3%A0",
+  "atteso": "/parola/?p=citt%C3%A0"
+ },
+ {
+  "nome": "accenti nel percorso",
+  "input": "/parole/citt%C3%A0/",
+  "atteso": "/parole/citt%C3%A0/"
+ },
+ {
+  "nome": "due barre in mezzo",
+  "input": "/a//b",
+  "atteso": "/a//b"
+ },
+ {
+  "nome": "punto nel nome",
+  "input": "/file.v2/x",
+  "atteso": "/file.v2/x"
+ },
+ {
+  "nome": "percorso con punto e virgola nella query",
+  "input": "/p/?a=1;b=2",
+  "atteso": "/p/?a=1;b=2"
+ },
+ {
+  "nome": "barra codificata nella query",
+  "input": "/p/?u=%2Fa%2Fb",
+  "atteso": "/p/?u=%2Fa%2Fb"
+ },
+ {
+  "nome": "punti dentro la query",
+  "input": "/p/?x=/../..//evil.example",
+  "atteso": "/p/?x=/../..//evil.example"
+ },
+ {
+  "nome": "punto semplice risolto",
+  "input": "/a/./b",
+  "atteso": "/a/b"
+ },
+ {
+  "nome": "doppio punto risolto",
+  "input": "/a/../b",
+  "atteso": "/b"
+ },
+ {
+  "nome": "doppio punto oltre la radice",
+  "input": "/../../b",
+  "atteso": "/b"
+ },
+ {
+  "nome": "doppio punto finale",
+  "input": "/a/b/..",
+  "atteso": "/a/"
+ },
+ {
+  "nome": "punto finale",
+  "input": "/a/b/.",
+  "atteso": "/a/b/"
+ },
+ {
+  "nome": "nullo",
+  "input": null,
+  "atteso": "/"
+ },
+ {
+  "nome": "vuoto",
+  "input": "",
+  "atteso": "/"
+ },
+ {
+  "nome": "senza barra iniziale",
+  "input": "parole/",
+  "atteso": "/"
+ },
+ {
+  "nome": "indirizzo assoluto",
+  "input": "https://evil.example/x",
+  "atteso": "/"
+ },
+ {
+  "nome": "protocollo relativo",
+  "input": "//evil.example/x",
+  "atteso": "/"
+ },
+ {
+  "nome": "barra rovesciata subito",
+  "input": "/\\evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "due barre rovesciate",
+  "input": "\\\\evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "barra e barra rovesciata",
+  "input": "/\\/evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "punto e doppia barra",
+  "input": "/.//evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "punto codificato e doppia barra",
+  "input": "/%2e//evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "punto codificato maiuscolo",
+  "input": "/%2E//evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "doppio punto e doppia barra",
+  "input": "/a/..//evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "punto, punto e barre",
+  "input": "/././/evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "doppio punto codificato",
+  "input": "/a/%2e%2e//evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "barra codificata",
+  "input": "/%2f/evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "barra codificata dopo un segmento",
+  "input": "/a%2f%2fevil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "barra rovesciata codificata",
+  "input": "/%5cevil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "doppia codifica del punto",
+  "input": "/%252e//evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "doppia codifica della barra",
+  "input": "/a%252f%252fevil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "a capo",
+  "input": "/a\nb",
+  "atteso": "/"
+ },
+ {
+  "nome": "ritorno a capo",
+  "input": "/a\rb",
+  "atteso": "/"
+ },
+ {
+  "nome": "tabulazione e barra",
+  "input": "/\t/evil.example",
+  "atteso": "/"
+ },
+ {
+  "nome": "carattere nullo",
+  "input": "/a\u0000b",
+  "atteso": "/"
+ },
+ {
+  "nome": "nullo codificato",
+  "input": "/a%00b",
+  "atteso": "/"
+ },
+ {
+  "nome": "a capo codificato nel percorso",
+  "input": "/%0d%0aSet-Cookie:x=1",
+  "atteso": "/"
+ },
+ {
+  "nome": "barra rovesciata in mezzo",
+  "input": "/a\\b",
+  "atteso": "/"
+ },
+ {
+  "nome": "javascript",
+  "input": "javascript:alert(1)",
+  "atteso": "/"
+ },
+ {
+  "nome": "data",
+  "input": "data:text/html,x",
+  "atteso": "/"
+ },
+ {
+  "nome": "indirizzo con credenziali",
+  "input": "http://sito@evil.example/",
+  "atteso": "/"
+ },
+ {
+  "nome": "solo il nome",
+  "input": "evil",
+  "atteso": "/"
+ },
+ {
+  "nome": "a capo dentro la query",
+  "input": "/a?x=\n",
+  "atteso": "/"
+ }
+]

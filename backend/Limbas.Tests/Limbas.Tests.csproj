@@ -22,6 +22,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- I casi di `?next=` condivisi con il gate e con il sito. -->
+    <None Include="..\..\test-vettori\prossimo.json" Link="vettori\prossimo.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Limbas.Api\Limbas.Api.csproj" />
     <ProjectReference Include="..\Limbas.Infrastructure\Limbas.Infrastructure.csproj" />
     <ProjectReference Include="..\Limbas.Domain\Limbas.Domain.csproj" />

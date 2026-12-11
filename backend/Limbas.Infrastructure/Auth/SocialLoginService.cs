@@ -20,14 +20,38 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
     public static readonly TimeSpan FlowLifetime = TimeSpan.FromMinutes(10);
     public const string DefaultNext = "/";
 
-    /// <summary>Solo un percorso locale: niente `//`, `\`, schema o caratteri di controllo.</summary>
+    /// <summary>
+    /// Solo un percorso locale, e sempre uno che comincia con UNA sola barra: i segmenti `.` e `..` si risolvono qui (un `/.//host` non
+    /// diventa `//host`), mai `\`, mai caratteri di controllo, mai `.`, `/` o `\` scritti con la percentuale (nemmeno codificati due
+    /// volte). La stessa regola sta nel gate e nel sito; i tre si provano con gli stessi casi (test-vettori/prossimo.json).
+    /// </summary>
     public static string SafeNext(string? raw)
     {
         if (string.IsNullOrEmpty(raw) || raw.Length > 512 || raw[0] != '/') return DefaultNext;
-        if (raw.Length > 1 && raw[1] is '/' or '\\') return DefaultNext;
         foreach (var c in raw) if (c < 0x20 || c == 0x7f || c == '\\') return DefaultNext;
-        return raw;
+        var fine = raw.AsSpan().IndexOfAny('?', '#');
+        var percorso = fine < 0 ? raw : raw[..fine];
+        var coda = fine < 0 ? "" : raw[fine..];
+        if (PercentEncodedRx.IsMatch(percorso)) return DefaultNext;
+
+        var parti = percorso[1..].Split('/');
+        var fuori = new List<string>();
+        var barraFinale = false;
+        for (var i = 0; i < parti.Length; i++)
+        {
+            var ultima = i == parti.Length - 1;
+            if (parti[i] == ".") { barraFinale |= ultima; continue; }
+            if (parti[i] == "..") { if (fuori.Count > 0) fuori.RemoveAt(fuori.Count - 1); barraFinale |= ultima; continue; }
+            if (parti[i].Length == 0 && ultima) { barraFinale = true; continue; }
+            fuori.Add(parti[i]);
+        }
+        var risolto = "/" + string.Join('/', fuori) + (barraFinale && fuori.Count > 0 ? "/" : "");
+        return risolto.StartsWith("//", StringComparison.Ordinal) ? DefaultNext : risolto + coda;
     }
+
+    private static readonly System.Text.RegularExpressions.Regex PercentEncodedRx = new(
+        "%(25)?(2e|2f|5c|[01][0-9a-f]|7f)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+        TimeSpan.FromMilliseconds(50));
 
     public static string RedirectUri(IConfiguration config, string provider) =>
         $"{(config["Web:BaseUrl"] ?? "http://limbas.localhost").TrimEnd('/')}/api/v1/auth/{provider}/callback";

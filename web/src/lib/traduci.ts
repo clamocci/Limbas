@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Codice comune delle pagine di traduzione. Parla con l'API su /api (D8: stesso host, nessun CORS).
 import { initContribuisci, initUserMenu } from './menu-utente';
+import { percorsoInterno } from './prossimo';
 
 export type Me = {
   email: string;
@@ -196,16 +197,9 @@ export function initChrome(): Promise<Me | null> {
   return chrome;
 }
 
-/** Dopo l'accesso si torna dove si era: solo percorsi del nostro sito, mai un altro indirizzo. */
+/** Dopo l'accesso si torna dove si era: solo percorsi del nostro sito, mai un altro indirizzo (regola e casi in `prossimo.ts`). */
 export function safeNext(raw: string | null, fallback: string): string {
-  if (!raw) return fallback;
-  try {
-    const u = new URL(raw, location.origin);
-    if (u.origin !== location.origin || !u.pathname.startsWith('/')) return fallback;
-    return u.pathname + u.search + u.hash;
-  } catch {
-    return fallback;
-  }
+  return percorsoInterno(raw) ?? fallback;
 }
 
 /** Inserisce `ins` nella textarea dove sta il cursore, con gli spazi giusti. */
