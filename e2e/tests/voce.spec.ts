@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type BrowserContext } from '@playwright/test';
-import { linkFromMail, signIn, uniqueEmail, invitaCuratore } from '../helpers';
+import { registraDaEntra, signIn, uniqueEmail, invitaCuratore } from '../helpers';
 import { ADMIN, BASE } from '../ambiente';
 
 
@@ -43,13 +43,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
 
     // ---- entra con il link e torna alla stessa parola, col modulo aperto --------------------------
     const email = uniqueEmail('voce');
-    await page.getByLabel('La tua email').fill(email);
-    await page.getByRole('button', { name: /Mandami il link/ }).click();
-    await page.goto(await linkFromMail(email));
-    await page.getByRole('button', { name: /^Entra/ }).click();
-    await page.getByRole('textbox', { name: 'Soprannome' }).fill(`E2E voce ${run.slice(-4)}`);
-    await page.getByLabel(/Ho almeno 14 anni/).check();
-    await page.getByRole('button', { name: /Comincia/ }).click();
+    await registraDaEntra(page, email, { nickname: `E2E voce ${run.slice(-4)}` });
     await expect(page).toHaveURL(/\/parola\/\?p=questo&aggiungi=1$/);
     await expect(page.getByRole('heading', { name: 'Aggiungi come si dice' })).toBeVisible();
 

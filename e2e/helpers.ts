@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type BrowserContext, type Page } from '@playwright/test';
-import { MAIL, psql } from './ambiente';
+import { BASE, MAIL, psql } from './ambiente';
 
 export const uniqueEmail = (tag: string) => `${tag}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@esempio.it`;
 
-/** Legge dalla posta in uscita (mailpit) il link mandato a `email` (di accesso, se non si dice altro). */
-export async function linkFromMail(email: string, since = 0, link = /https?:\/\/\S+\/entra\/\?token=\S+/): Promise<string> {
+/** La password di tutti gli account di prova: nessun valore vero, serve solo a entrare nell'ambiente delle prove. */
+export const PASSWORD_PROVA = 'password-di-prova-per-gli-e2e';
+const LINK_CONFERMA = /https?:\/\/\S+\/entra\/conferma\/\?token=\S+/;
+const LINK_NUOVA_PASSWORD = /https?:\/\/\S+\/entra\/nuova-password\/\?token=\S+/;
+
+/** Legge dalla posta in uscita (mailpit) il link mandato a `email` (di conferma, se non si dice altro). */
+export async function linkFromMail(email: string, since = 0, link = LINK_CONFERMA): Promise<string> {
   for (let i = 0; i < 30; i++) {
     const res = await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent('to:' + email)}`);
     const list = (await res.json()) as { messages?: { ID: string; Created: string }[] };
@@ -22,28 +27,55 @@ export async function linkFromMail(email: string, since = 0, link = /https?:\/\/
   throw new Error('Nessuna email arrivata a ' + email);
 }
 
-/** Entra come un volontario nuovo: email → link dalla posta → «Entra» → soprannome e consenso. */
-export async function signUp(page: Page, tag: string, opts: { nickname?: string; showName?: boolean } = {}) {
-  const email = uniqueEmail(tag);
-  // il giro intero di Macondo (senza categoria): le pagine di Traduci hanno ora più «Inizia», una per categoria
-  await page.goto('/entra/?next=' + encodeURIComponent('/traduci/frase/?lingua=sdc'));
-  await page.getByLabel('La tua email').fill(email);
-  await page.getByRole('button', { name: /Mandami il link/ }).click();
+/** Compila la scheda «Registrati» di /entra/ (senza inviare). */
+export async function compilaRegistrazione(page: Page, dati: { email: string; username: string; password?: string; eta?: boolean }) {
+  const pw = dati.password ?? PASSWORD_PROVA;
+  const modulo = page.locator('#p-registrati');
+  await modulo.getByLabel('La tua email').fill(dati.email);
+  await modulo.getByLabel('Username', { exact: true }).fill(dati.username);
+  await modulo.getByLabel('Password', { exact: true }).fill(pw);
+  await modulo.getByLabel('Ripeti la password').fill(pw);
+  if (dati.eta !== false) await modulo.getByLabel(/Ho almeno 14 anni/).check();
+}
+
+/** Dalla pagina /entra/ già aperta: scheda «Registrati» → link di conferma letto dalla posta → «Conferma» → soprannome → «Comincia». */
+export async function registraDaEntra(page: Page, email: string, opts: { nickname?: string; showName?: boolean; username?: string } = {}) {
+  const username = opts.username ?? 'e2e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const since = Date.now() - 2000;
+  await page.getByRole('tab', { name: 'Registrati' }).click();
+  await compilaRegistrazione(page, { email, username });
+  await page.getByRole('button', { name: /^Registrati/ }).click();
   await expect(page.getByRole('heading', { name: 'Controlla la posta' })).toBeVisible();
 
-  const link = await linkFromMail(email);
-  await page.goto(link);
+  await page.goto(await linkFromMail(email, since));
   await expect(page.getByRole('heading', { name: 'Eccoti!' })).toBeVisible();
-  await page.getByRole('button', { name: /^Entra/ }).click();
+  await page.getByRole('button', { name: /^Conferma/ }).click();
 
   await expect(page.getByRole('heading', { name: 'Come vuoi farti chiamare?' })).toBeVisible();
-  await page.getByRole('textbox', { name: 'Soprannome' }).fill(opts.nickname ?? `E2E ${tag} ${Date.now().toString(36).slice(-4)}`);
+  await page.getByRole('textbox', { name: 'Soprannome' }).fill(opts.nickname ?? `E2E ${username.slice(3, 9)} ${Date.now().toString(36).slice(-4)}`);
   if (opts.showName === false) await page.getByLabel(/Mostra il mio soprannome/).uncheck();
-  await page.getByLabel(/Ho almeno 14 anni/).check();
   await page.getByRole('button', { name: /Comincia/ }).click();
+  return { username };
+}
+
+/**
+ * Registra un indirizzo dall'interfaccia. `next` è la pagina dove si torna alla fine (il link dell'email la porta con sé).
+ */
+export async function registra(page: Page, email: string, opts: { nickname?: string; showName?: boolean; next?: string; username?: string } = {}) {
+  const next = opts.next ?? '/traduci/frase/?lingua=sdc';
+  // il giro intero di Macondo (senza categoria): le pagine di Traduci hanno ora più «Inizia», una per categoria
+  await page.goto('/entra/?next=' + encodeURIComponent(next));
+  const { username } = await registraDaEntra(page, email, opts);
   // il link dell'email porta con sé la pagina di partenza: dopo il profilo si torna lì
-  await expect(page).toHaveURL(/\/traduci\/frase\/\?lingua=sdc$/);
-  return { email };
+  await expect(page).toHaveURL(new RegExp(next.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'));
+  return { username };
+}
+
+/** Entra come un volontario nuovo: registrazione, conferma dell'email, soprannome. */
+export async function signUp(page: Page, tag: string, opts: { nickname?: string; showName?: boolean } = {}) {
+  const email = uniqueEmail(tag);
+  const { username } = await registra(page, email, opts);
+  return { email, username };
 }
 
 /** Salta finché la frase mostrata ha almeno una parte colorata (segnaposto o tag). */
@@ -57,17 +89,25 @@ export async function goToPhraseWithPlaceholder(page: Page) {
   throw new Error('Nessuna frase con segnaposto trovata');
 }
 
-/** Entra con un indirizzo già noto al sito (admin, curatore). Se manca il profilo lo compila. */
+/**
+ * Entra con un indirizzo. Se l'account non c'è, lo registra (con il soprannome dato). Se c'è già (l'amministratore, un curatore invitato) e
+ * non ha una password, la sceglie dal link di «Password dimenticata?» come farebbe una persona; poi entra da «Entra» con email e password.
+ */
 export async function signIn(page: Page, email: string, nickname = 'E2E ' + Math.random().toString(36).slice(2, 6)) {
+  const esiste = psql(`SELECT count(*) FROM limbas.users WHERE "NormalizedEmail" = '${email.replace(/'/g, '')}'`) !== '0';
+  if (!esiste) { await registra(page, email, { nickname, next: '/' }); await expect(page.locator('#user-btn')).toBeVisible(); return; }
+
   resetLinks(email);
   const since = Date.now() - 2000;
+  const origin = { Origin: BASE };
+  expect((await page.request.post('/api/v1/auth/password/forgot', { data: { email }, headers: origin })).status()).toBe(202);
+  const token = new URL(await linkFromMail(email, since, LINK_NUOVA_PASSWORD)).searchParams.get('token');
+  expect((await page.request.post('/api/v1/auth/password/reset', { data: { token, password: PASSWORD_PROVA }, headers: origin })).status()).toBe(204);
+
   await page.goto('/entra/');
-  await page.getByLabel('La tua email').fill(email);
-  await page.getByRole('button', { name: /Mandami il link/ }).click();
-  await expect(page.getByRole('heading', { name: 'Controlla la posta' })).toBeVisible();
-  await page.goto(await linkFromMail(email, since));
-  await expect(page.getByRole('heading', { name: 'Eccoti!' })).toBeVisible();
-  await page.getByRole('button', { name: /^Entra/ }).click();
+  await page.locator('#p-entra').getByLabel('Username o email').fill(email);
+  await page.locator('#p-entra').getByLabel('Password', { exact: true }).fill(PASSWORD_PROVA);
+  await page.locator('#p-entra').getByRole('button', { name: /^Entra/ }).click();
   const profilo = page.getByRole('heading', { name: 'Come vuoi farti chiamare?' });
   const nuovo = await Promise.race([
     profilo.waitFor({ timeout: 10000 }).then(() => true),
@@ -75,7 +115,8 @@ export async function signIn(page: Page, email: string, nickname = 'E2E ' + Math
   ]);
   if (nuovo) {
     await page.getByRole('textbox', { name: 'Soprannome' }).fill(nickname);
-    await page.getByLabel(/Ho almeno 14 anni/).check();
+    if (await page.locator('#blocco-username').isVisible()) await page.locator('#p-username').fill('e2e' + Math.random().toString(36).slice(2, 10));
+    if (await page.locator('#riga-eta').isVisible()) await page.locator('#s-primo').getByLabel(/Ho almeno 14 anni/).check();
     await page.getByRole('button', { name: /Comincia/ }).click();
   }
   await expect(page.locator('#user-btn')).toBeVisible();

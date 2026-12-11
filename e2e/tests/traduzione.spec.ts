@@ -96,10 +96,14 @@ test('si può ritirare una proposta in attesa e cancellare l\'account', async ({
   await expect(page).toHaveURL(/\/entra\//);           // la sessione non c'è più
 });
 
-test('un link usato o inventato non fa entrare', async ({ page }) => {
-  await page.goto('/entra/?token=lnk_inventato');
-  await page.getByRole('button', { name: /^Entra/ }).click();
+test('un link usato o inventato non fa entrare, e un vecchio link dell\'accesso senza password lo dice', async ({ page }) => {
+  await page.goto('/entra/conferma/?token=lnk_inventato');
+  await page.getByRole('button', { name: /^Conferma/ }).click();
   await expect(page.getByRole('heading', { name: 'Questo link non vale più' })).toBeVisible();
+  expect((await page.request.get('/api/v1/me')).status()).toBe(401);
+  await page.goto('/entra/?token=lnk_di_una_volta');
+  await expect(page.locator('#err-social')).toContainText('non vale più');
+  await expect(page.getByRole('tab', { name: 'Entra' })).toBeVisible();
 });
 
 test('da telefono e da computer la pagina non scorre in orizzontale, anche con un soprannome lunghissimo', async ({ page }) => {

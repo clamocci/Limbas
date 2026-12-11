@@ -21,7 +21,9 @@ import { HOST } from '../ambiente';
 async function completaProfilo(page: Page) {
   await expect(page.getByRole('heading', { name: 'Come vuoi farti chiamare?' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Soprannome' }).fill(nickname());
-  await page.getByLabel(/Ho almeno 14 anni/).check();
+  // un account esterno sceglie lo username (per poter entrare anche con una password) e dà il consenso qui
+  await page.locator('#p-username').fill('soc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  await page.locator('#s-primo').getByLabel(/Ho almeno 14 anni/).check();
   await page.getByRole('button', { name: /Comincia/ }).click();
   await expect(page).toHaveURL(HOME);
 }
@@ -49,7 +51,7 @@ for (const provider of ['google', 'apple', 'macondo'] as const) {
   });
 }
 
-test('un indirizzo già registrato col link via email si collega all\'utente esistente', async ({ page, context }) => {
+test('un indirizzo già registrato si collega all\'utente esistente', async ({ page, context }) => {
   const email = uniqueEmail('collega');
   await viaProvider(page, 'google', email);
   await completaProfilo(page);
@@ -58,7 +60,7 @@ test('un indirizzo già registrato col link via email si collega all\'utente esi
   await expect(page).toHaveURL(HOME);
   expect((await (await page.request.get('/api/v1/me')).json()).email).toBe(email);
 
-  // Macondo non aggancia un account già confermato: chi lo possiede entra con il link via email.
+  // Macondo non aggancia un account già confermato: chi lo possiede entra con username e password.
   await esciDaLimbas(context);
   await viaProvider(page, 'macondo', email);
   await expect(page).toHaveURL(/\/entra\/\?errore=usa_email/);

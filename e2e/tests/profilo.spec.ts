@@ -3,7 +3,7 @@
 // (mockup approvato 09/12/2026: docs/Da fare/2026-12-09-contributi-profilo-e-accesso/).
 import { deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
-import { goToPhraseWithPlaceholder, signIn, signUp } from '../helpers';
+import { compilaRegistrazione, goToPhraseWithPlaceholder, signIn, signUp } from '../helpers';
 import { ADMIN } from '../ambiente';
 
 
@@ -134,7 +134,7 @@ test('profilo: cambia il soprannome sul posto, la spunta, e cancellare l\'accoun
   await expect(page.getByRole('heading', { name: 'I tuoi ruoli' })).toHaveCount(0);        // chi non ha ruoli non vede il gruppo
 
   // «Cambia» apre il campo al posto della riga (niente finestre del browser)
-  await page.getByRole('button', { name: 'Cambia', exact: true }).click();
+  await page.locator('#cambia').click();
   await expect(page.locator('#f-nick')).toBeVisible();
   await page.locator('#nuovo-nick').fill('Nome <x>');
   await page.getByRole('button', { name: 'Salva' }).click();
@@ -196,25 +196,59 @@ test('I miei contributi: da vuota niente filtri né tabella, poi solo i filtri c
   await expect(page.locator('#filtri .filtro')).toHaveText(['Tutte 1', 'Ritirate 1']);
 });
 
-test('Entra: una colonna, prima l\'email poi «oppure» con gli altri, errore sotto il campo, e l\'invito', async ({ page }) => {
+test('Entra: due schede, prima i campi poi «oppure» con gli altri, errori sotto il campo, e l\'invito', async ({ page }) => {
   await page.goto('/entra/');
   await expect(page.getByRole('heading', { name: 'Entra in Limbas' })).toBeVisible();
-  const campo = page.getByLabel('La tua email');
+  await expect(page.getByRole('tab', { name: 'Entra' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Registrati' })).toHaveAttribute('aria-selected', 'false');
+  const entra = page.locator('#p-entra');
+  const id = entra.getByLabel('Username o email');
+  await expect(id).toHaveAttribute('autocomplete', 'username');
+  await expect(entra.getByLabel('Password', { exact: true })).toHaveAttribute('autocomplete', 'current-password');
   const oppure = page.locator('.oppure');
   await expect(oppure).toBeVisible();
-  const [yEmail, yOppure, yGoogle] = await Promise.all([campo, oppure, page.getByTestId('accedi-google')].map(async (l) => (await l.boundingBox())!.y));
-  expect(yEmail).toBeLessThan(yOppure);
+  const [yId, yOppure, yGoogle] = await Promise.all([id, oppure, page.getByTestId('accedi-google')].map(async (l) => (await l.boundingBox())!.y));
+  expect(yId).toBeLessThan(yOppure);
   expect(yOppure).toBeLessThan(yGoogle);
   await expect(page.locator('.p-entra aside')).toHaveCount(0);                                  // niente seconda colonna
+  await expect(page.getByRole('button', { name: 'Password dimenticata?' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);   // nemmeno a 390 px scorre di lato
 
-  // l'errore dell'email sta sotto il campo, che si segna
-  await campo.fill('maria@esempio');
-  await page.route('**/api/v1/auth/link', (r) => r.fulfill({ status: 400, json: { error: 'invalid_email' } }));
-  await page.getByRole('button', { name: /Mandami il link/ }).click();
-  await expect(page.locator('#err-email')).toHaveText('Questo indirizzo non sembra giusto. Controlla e riprova.');
-  await expect(campo).toHaveAttribute('aria-invalid', 'true');
-  await expect(campo).toHaveClass(/sbagliato/);
-  await page.unroute('**/api/v1/auth/link');
+  // l'errore sta sotto il campo, che si segna; è un avviso letto dal lettore di schermo
+  await id.fill('maria');
+  await entra.getByLabel('Password', { exact: true }).fill('quella-sbagliata-1');
+  await page.route('**/api/v1/auth/login', (r) => r.fulfill({ status: 401, json: { error: 'invalid_credentials' } }));
+  await entra.getByRole('button', { name: /^Entra/ }).click();
+  await expect(page.locator('#err-entra')).toHaveAttribute('role', 'alert');
+  await expect(page.locator('#err-entra')).toContainText('Username, email o password non vanno bene');
+  await expect(entra.getByLabel('Password', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  await page.unroute('**/api/v1/auth/login');
+
+  // la scheda «Registrati»: gli errori stanno sotto ciascun campo
+  await page.getByRole('tab', { name: 'Registrati' }).click();
+  await expect(page.getByRole('heading', { name: 'Crea il tuo account' })).toBeVisible();
+  const reg = page.locator('#p-registrati');
+  await expect(reg.getByLabel('Username', { exact: true })).toHaveAttribute('autocomplete', 'username');
+  await expect(reg.getByLabel('Password', { exact: true })).toHaveAttribute('autocomplete', 'new-password');
+  await reg.getByLabel('La tua email').fill('maria@esempio');
+  await reg.getByLabel('Username', { exact: true }).fill('ab');
+  await reg.getByLabel('Password', { exact: true }).fill('corta');
+  await reg.getByRole('button', { name: /^Registrati/ }).click();
+  await expect(page.locator('#err-r-email')).toHaveText('Questo indirizzo non sembra giusto. Controlla e riprova.');
+  await expect(page.locator('#err-r-user')).toContainText('da 3 a 30 caratteri');
+  await expect(page.locator('#err-r-pw')).toHaveText('La password deve avere almeno 10 caratteri.');
+  await expect(page.locator('#err-registrati')).toContainText('casella sull\'età');
+  await expect(reg.getByLabel('Username', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+
+  await compilaRegistrazione(page, { email: 'maria@esempio.it', username: 'maria.rossi', password: 'una-password-lunga-1' });
+  await reg.getByLabel('Ripeti la password').fill('una-password-lunga-2');
+  await reg.getByRole('button', { name: /^Registrati/ }).click();
+  await expect(page.locator('#err-r-pw2')).toHaveText('Le due password non sono uguali.');
+  await reg.getByLabel('Ripeti la password').fill('una-password-lunga-1');
+  await page.route('**/api/v1/auth/register', (r) => r.fulfill({ status: 409, json: { error: 'username_taken' } }));
+  await reg.getByRole('button', { name: /^Registrati/ }).click();
+  await expect(page.locator('#err-r-user')).toHaveText('Questo username è già preso. Scegline un altro.');
+  await page.unroute('**/api/v1/auth/register');
 
   // un errore di Google resta nel riquadro in alto
   await page.goto('/entra/?errore=annullato');
@@ -223,7 +257,9 @@ test('Entra: una colonna, prima l\'email poi «oppure» con gli altri, errore so
   // da un invito si sa perché
   await page.goto('/entra/?next=' + encodeURIComponent('/invito/?id=esempio'));
   await expect(page.getByRole('heading', { name: "Entra per accettare l'invito" })).toBeVisible();
-  await expect(page.getByText("Usa l'email a cui è arrivato l'invito")).toBeVisible();
+  await expect(page.locator('#intro-acc')).toContainText("l'email a cui è arrivato l'invito");
+  await page.getByRole('tab', { name: 'Registrati' }).click();
+  await expect(page.getByRole('heading', { name: "Registrati per accettare l'invito" })).toBeVisible();
   // nessuna voce della barra è sottolineata in Entra
   await expect(page.locator('.nav-voci a[style*="color:#1C1A17"]')).toHaveCount(0);
 });
