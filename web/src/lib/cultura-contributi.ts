@@ -19,8 +19,6 @@ export const ROTTE = {
   togli: (id: string) => `/v1/review/culture/${encodeURIComponent(id)}/remove`,
 } as const;
 
-/** La versione del testo di consenso mostrato (CC BY-SA 4.0 e nome dell'autore): il server la registra con la data. Testo in bozza. */
-
 // ---- i diritti: una funzione sola per i 70 anni ------------------------------------------------------------------
 export const ANNI_DIRITTI = 70;
 
