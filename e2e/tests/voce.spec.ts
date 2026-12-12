@@ -147,7 +147,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
       // ---- elenco e storia --------------------------------------------------------------------------
       await cur.getByRole('link', { name: 'Elenco' }).click();
       await cur.getByRole('button', { name: /^Rifiutate/ }).click();
-      await cur.getByLabel('Progetto').selectOption('archivio');
+      await cur.getByLabel('Progetto', { exact: true }).selectOption('archivio');
       await expect(cur).toHaveURL(/stato=rejected/);
       const voce = cur.locator('a.el-riga', { hasText: run });
       await expect(voce).toContainText('questo');
