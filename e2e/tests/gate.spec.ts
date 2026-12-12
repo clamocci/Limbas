@@ -39,7 +39,7 @@ function dalProxyFidato(richieste: Richiesta[]): Risposta[] {
       q.on('error', no); q.end(r.body);
     });
     (async () => { const out = []; for (const r of rich) out.push(await una(r)); console.log(JSON.stringify(out)); })();`;
-  const out = execFileSync('docker', ['run', '--rm', '--network', 'limbas-prove-traefik', '--ip', '10.213.78.200', '-e', `RICH=${JSON.stringify(richieste)}`, 'node:22-alpine', 'node', '-e', script], { encoding: 'utf8' });
+  const out = execFileSync('docker', ['run', '--rm', '--network', 'limbas-prove-davanti', '--ip', '10.213.78.200', '-e', `RICH=${JSON.stringify(richieste)}`, 'node:22-alpine', 'node', '-e', script], { encoding: 'utf8' });
   return JSON.parse(out.trim().split('\n').pop()!);
 }
 
