@@ -603,7 +603,7 @@ test('menu: cinque voci (con «Chi siamo») e «Contribuisci» con quattro azion
   // telefono: il pannello ha le cinque voci e, sotto «Contribuisci», le azioni senza descrizioni
   await page.getByRole('button', { name: 'Menu' }).click();
   const pannello = page.locator('#pannello-voci');
-  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Atlante', 'Chi siamo', 'Traduci le parole', 'Aggiungi una parola', 'Traduci Macondo', 'Aggiungi un proverbio']);
+  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Atlante', 'Traduci le parole', 'Aggiungi una parola', 'Traduci Macondo', 'Aggiungi un proverbio', 'Chi siamo']);
   await expect(pannello.locator('.mp-et')).toHaveText('Contribuisci');
 });
 

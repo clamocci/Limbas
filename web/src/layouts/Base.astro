@@ -16,8 +16,12 @@ const navItems = [
   { key: 'frasi', href: '/frasi/', label: 'Frasi e proverbi' },
   { key: 'cultura', href: '/cultura/', label: 'Cultura' },
   { key: 'atlante', href: '/atlante/', label: 'Atlante' },
-  { key: 'chi-siamo', href: '/chi-siamo/', label: 'Chi siamo' },
 ];
+// «Chi siamo» sta in fondo alla barra, dopo «Contribuisci».
+const chiSiamo = { key: 'chi-siamo', href: '/chi-siamo/', label: 'Chi siamo' };
+const stileVoce = (attiva: boolean) => attiva
+  ? 'color:#1C1A17; border-bottom:1.5px solid #A9522C; padding-bottom:4px;'
+  : 'color:#6B655C; border-bottom:1.5px solid transparent; padding-bottom:4px;';
 // Icone fisse del sito (mai dati dell'utente): tracciati dentro un svg 24×24.
 const icona = (d: string, n: number) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const contribuisci = [
@@ -83,6 +87,10 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     /* Intestazione: utente e menu da telefono */
     .nav-voci a { white-space:nowrap; }
     .utente { display:flex; align-items:center; gap:8px; font-size:13.5px; color:#1C1A17; padding-left:24px; border-left:1px solid #DFD8CD; min-height:44px; }
+    /* «Entra»: un tondo con la figura di una persona; al passaggio si riempie del colore del sito */
+    .utente.utente-entra { justify-content:center; width:38px; height:38px; min-height:0; padding:0; margin-left:6px; border:1px solid #DFD8CD; border-radius:50%; background:#FCFAF5; color:#6B655C; transition:background .15s, color .15s, border-color .15s, box-shadow .15s; }
+    .utente.utente-entra:hover { background:#A9522C; border-color:#A9522C; color:#FCFAF5; box-shadow:0 3px 10px rgba(169,82,44,.25); }
+    .utente.utente-entra:focus-visible { outline:2px solid #A9522C; outline-offset:2px; }
     .utente-nome { max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
     .utente-tondo { flex-shrink:0; width:26px; height:26px; border-radius:50%; background:#6E7331; color:#F7F4EE; display:inline-flex; align-items:center; justify-content:center; font-size:12px; }
     #menu-tel { display:none; width:44px; height:44px; align-items:center; justify-content:center; border:none; background:transparent; cursor:pointer; margin-right:-10px; }
@@ -209,9 +217,12 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
             <a role="menuitem" class="tutti" tabindex="-1" href="/contribuisci/">Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
           </div>
         </span>
+        <a id="voce-chi-siamo" href={chiSiamo.href} style={stileVoce(active === 'chi-siamo')}>{chiSiamo.label}</a>
         </span>
         <div id="user-slot" class="utente-menu">
-          <a id="user-entra" class="utente" href="/entra/">Entra</a>
+          <a id="user-entra" class="utente utente-entra" href="/entra/" aria-label="Entra" title="Entra">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.6 20.2c.7-3.7 3.6-5.9 7.4-5.9s6.7 2.2 7.4 5.9"/></svg>
+          </a>
           <button id="user-btn" class="utente" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" hidden>
             <span id="user-tondo" class="utente-tondo"></span><span id="user-nome" class="utente-nome"></span>
             <svg class="utente-giu" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
@@ -237,6 +248,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
           {navItems.map((item) => <><a href={item.href}>{item.label}</a>{item.key === 'cultura' && SEZIONI.map((c) => <a class="mp-cu" href={c.href}>{c.nome}</a>)}</>)}
           <div class="mp-et">Contribuisci</div>
           {contribuisci.map((c) => <a class="mp-sub" href={c.href}><span class="mc-ic" set:html={iconaVoce(c, 20)}></span>{c.label}</a>)}
+          <a id="mp-chi-siamo" class="mp-ultima" href={chiSiamo.href}>{chiSiamo.label}</a>
         </div>
         <div id="mp-utente" class="mp-utente" hidden>
           <div class="mp-chi"><span id="mp-tondo" class="utente-tondo"></span><span><b id="mp-nome"></b><small id="mp-email"></small></span></div>
@@ -286,7 +298,8 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
             a.href = href;
             a.dataset.extra = href;
             if (box.classList.contains('nav-voci')) a.setAttribute('style', 'color:inherit; text-decoration:none; border-bottom:1.5px solid transparent; padding-bottom:4px;');
-            box.append(a);
+            const ultima = box.querySelector('#voce-chi-siamo, #mp-chi-siamo');
+            if (ultima) box.insertBefore(a, ultima); else box.append(a);
           }
         }
       };

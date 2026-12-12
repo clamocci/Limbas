@@ -5,7 +5,7 @@ import { signUp } from '../helpers';
 
 const posizioni = (page: Page) => page.$$eval('.nav-voci > a, .nav-voci #contrib-btn, #user-slot .utente:not([hidden])', (a) => a.map((e) => {
   const r = e.getBoundingClientRect();
-  return `${e.textContent!.trim()} ${Math.round(r.x)},${Math.round(r.y)}`;
+  return `${(e.getAttribute("aria-label") ?? e.textContent)!.trim()} ${Math.round(r.x)},${Math.round(r.y)}`;
 }));
 
 test('testata: stesse posizioni su ogni scheda, da ospite e da entrato', async ({ page }, info) => {
