@@ -10,7 +10,7 @@ public class DesignTimeFactory : IDesignTimeDbContextFactory<LimbasDb>
     public LimbasDb CreateDbContext(string[] args)
     {
         var cs = Environment.GetEnvironmentVariable("ConnectionStrings__LimbasDb")
-                 ?? "Host=localhost;Port=15433;Database=limbas_dev;Username=limbas_api_user;Password=limbas_api_dev_password";
+                 ?? "Host=localhost;Port=15433;Database=limbas_dev;Username=limbas_app;Password=limbas_app_dev_password";
         var o = new DbContextOptionsBuilder<LimbasDb>()
             .UseNpgsql(cs, n => n.MigrationsHistoryTable("__ef_migrations", LimbasDb.Schema)).Options;
         return new LimbasDb(o);
