@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Ambiente delle prove (E2E): un secondo cluster, in tutto separato da quello di sviluppo.
 # Database proprio (limbas_prove), cartelle dei file proprie (volumi di questo progetto), posta propria e indirizzo
 # proprio: http://prove.limbas.localhost:8090. Si butta giù e si ricrea da zero a ogni giro (`make prove-su`).

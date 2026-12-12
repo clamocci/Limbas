@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Nomi *.localhost: i browser li risolvono da soli su 127.0.0.1.
 # Nessuna modifica a /etc/hosts, nessun certificato da installare.
 {

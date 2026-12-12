@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Produzione. Differenze dal locale: niente adminer né mailpit, nessuna porta del database aperta,
 # HTTPS automatico (Caddy), posta vera (SMTP), ambiente Production (cookie `Secure`).
 #

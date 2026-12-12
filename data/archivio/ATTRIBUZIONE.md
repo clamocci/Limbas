@@ -10,10 +10,10 @@
 
 L'elenco finale (`lemmi-10000.tsv`, 10000 lemmi) contiene solo lemma, categoria e conteggi derivati; le righe aggiunte a mano (`correzioni-lemmi.tsv`, nota `aggiunta a mano`) sono scelte nostre e non vengono dalle fonti.
 
-## Da verificare prima di pubblicarlo
-Le due fonti hanno versioni diverse di CC BY-SA (4.0 e 2.0). Il corpus di Limbas è CC BY-SA 4.0: **prima di mettere
-l'elenco in rete serve controllare** che l'uso sia compatibile (un parere, come per la licenza CC0 delle frasi di Macondo).
-La mia lettura è che un elenco di lemmi con conteggi, senza i testi dei sottotitoli, è un uso leggero, ma non è un parere legale.
+## Compatibilità delle licenze
+Le due fonti hanno versioni diverse di CC BY-SA (4.0 e 2.0). L'elenco è ridistribuito con la **CC BY-SA 4.0**, la licenza dei dati di Limbas: la CC BY-SA 2.0 (sezione 4b)
+permette di distribuire un'opera derivata con una versione successiva della stessa licenza. L'elenco contiene solo lemma, categoria e conteggi derivati, senza i testi dei sottotitoli.
+Non è un parere legale: chi ha dubbi può aprire una issue.
 
 # Forme in sassarese (`sassarese-standard.tsv`)
 
@@ -44,7 +44,7 @@ cronologia di quella pagina.
 `sdc.tsv`, `sdn.tsv` e `tabarchino.tsv` sono vuoti: nessuna fonte pubblicabile.
 
 **Escluso: il Wikizionario italiano** (anche via Kaikki). Dichiara CC BY-SA, ma molte voci sarde copiano il dizionario
-protetto di Antonino Rubattu (`docs/Da fare/2026-12-07-fonti-parole/verifica-licenze.md`). Il caricatore rifiuta ogni
+protetto di Antonino Rubattu, *Dizionario universale della lingua di Sardegna*. Il caricatore rifiuta ogni
 file che lo cita e in produzione l'API non parte se il database ne contiene. Una forma che c'è anche lì resta solo se
 una delle fonti in tabella la dà da sé, ed è attribuita a quella.
 

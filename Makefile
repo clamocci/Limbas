@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Cluster locale Limbas.  `make` senza argomenti mostra questo elenco.
 # AMBIENTE=dev (predefinito) è il cluster vero di sviluppo; AMBIENTE=prove è l'ambiente degli E2E: altro database,
 # altre cartelle dei file, altra posta, altro indirizzo (deploy/docker-compose.prove.yml). I comandi che caricano

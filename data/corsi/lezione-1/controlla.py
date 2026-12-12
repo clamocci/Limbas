@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Controlla la lezione (la colonna «categoria» di parole.tsv è quella dell'archivio): ogni frase usa solo parole, verbi e parole di servizio dell'elenco, e tutto l'elenco compare in almeno una frase."""
 import csv, re
 from pathlib import Path

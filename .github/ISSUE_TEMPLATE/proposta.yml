@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Proposta
+description: Un'idea per il sito, l'API o gli strumenti
+labels: [proposta]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Che problema risolve
+      description: Chi ne ha bisogno e perché oggi non basta ciò che c'è.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Cosa proponi
+  - type: textarea
+    id: alternative
+    attributes:
+      label: Alternative che hai considerato

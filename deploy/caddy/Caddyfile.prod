@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Produzione: HTTPS automatico (Let's Encrypt) sul dominio di LIMBAS_DOMAIN.
 # I nomi del dominio devono già puntare al server, e le porte 80 e 443 essere raggiungibili.
 {

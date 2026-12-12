@@ -1,0 +1,10 @@
+Nomi e loghi
+
+I nomi «Limbas» e «Macondo», i loghi e i segni distintivi (per esempio `web/public/favicon.svg`, `web/public/macondo-logo.svg` e i disegni in `docs/logo/`)
+sono di Claudio Mocci e non sono coperti dalla licenza AGPL-3.0-or-later né dalla licenza CC BY-SA 4.0 del resto del repository: tutti i diritti sono riservati.
+
+Si possono vedere, citare per dire di che progetto si parla e riprodurre così come sono dentro una copia fedele del repository o del sito.
+Non si possono usare, modificati o no, per far credere che un altro sito, un'altra app o un'altra organizzazione siano Limbas o Macondo, o siano da loro approvati.
+Una versione modificata del software deve usare un altro nome e un altro logo.
+
+Per un uso diverso: support@limbas.app.

@@ -1,16 +1,19 @@
-# Limbas — indicazioni per chi lavora nel repository
+# Limbas — indicazioni per chi lavora nel repository (persone e strumenti automatici)
 
-## Modelli (regola per tutto il repo)
+Per cos'è il progetto e come provarlo: [README.md](README.md). Per le regole di contribuzione (dati, commit firmati, pull request): [CONTRIBUTING.md](CONTRIBUTING.md). Sotto, solo le regole tecniche che non si indovinano.
 
-- Lo **sviluppo** (codice, test, migration, CI, script, e anche pagine e stili che realizzano un mockup approvato) lo fa sempre **Sonnet**.
-- I **mockup** (le proposte di aspetto di pagine o design, prima del codice) li fa sempre **Opus**.
-- Le **review** (del codice e di ogni altro lavoro) le fa sempre **Opus**.
-- A **fine di ogni lavoro sul codice** la review con Opus si fa **sempre**, senza che Claudio lo chieda: prima di dire che è finito e prima di rilasciare. Una review per lavoro, sul diff dei commit del lavoro; si correggono i difetti veri e si riporta l'esito.
-- Quando Claudio dice di **rilasciare**, i test si eseguono **sempre prima** (`scripts/release-develop.sh` senza `--skip-tests`, più gli E2E toccati): mai `--skip-tests`. Se qualcosa è rosso si dice e non si rilascia finché Claudio non decide.
-- Non scambiarli, in nessun piano o attività.
+## Regole tecniche
 
-## Generale
-
-- Rispondere a Claudio in italiano.
-- Segreti solo in `deploy/.env`, mai nel repository.
-- `make reset` cancella il database: non usarlo senza chiedere.
+- **Segreti**: mai nel repository. I segreti veri stanno in `deploy/.env` (e sul server nel suo `.env`), in `scripts/.deploy.env` (rilascio, non versionato) o nelle variabili d'ambiente. I valori d'esempio sono finti e lo dicono.
+  Niente indirizzi di server, host o percorsi del proprio computer nei file versionati.
+- **Dati**: solo fonti con licenza libera scritta, ognuna con fonte, indirizzo e licenza; mai testi protetti (dizionari, libri, siti senza licenza). Le forme dell'Istituto Bellieni sono un'eccezione già concordata e non si estende
+  (`LICENSES/LicenseRef-Bellieni.txt`). Dettagli in CONTRIBUTING.md.
+- **Licenze**: i file di codice portano `SPDX-License-Identifier: AGPL-3.0-or-later` in testa; dati e testi sono coperti da `REUSE.toml` (CC BY-SA 4.0 e le eccezioni). Nomi e loghi sono esclusi (`LICENSES/LicenseRef-Marchi.txt`).
+- **Commit**: firmati (`git commit -s`), in italiano, nel formato `tipo(ambito): cosa e perché`.
+- **Database**: lo schema è `limbas`; le migration (EF Core) partono all'avvio dell'API. L'API entra con il ruolo `limbas_app`, **non superutente**; l'amministratore (`POSTGRES_USER`) serve solo a estensioni, copie e `psql`.
+  Dopo un ripristino da copia si rilancia `deploy/postgres/init/ruoli.psql` (`make ruoli` in locale). `make reset` cancella database e registrazioni: non usarlo senza chiedere.
+- **Prove**: `dotnet test backend/Limbas.slnx`, `cd web && npm test && npm run build`, `node --test deploy/gate/test/*.test.mjs`. Gli E2E (`make e2e`) girano **solo** sull'ambiente delle prove (`deploy/docker-compose.prove.yml`, database `limbas_prove`),
+  mai sul cluster di sviluppo: il `global-setup` rifiuta di partire altrove.
+- **Rilascio**: `scripts/release-develop.sh` (o `limbas-rilascia`) fa i test prima di costruire; non si salta (`--skip-tests`) per rilasciare. Il server esegue l'immagine di uno **sha** preciso (`LIMBAS_TAG`), mai un tag mobile
+  (`deploy/PRODUZIONE.md`, «Rilascio per sha»). Il token con cui si carica su GHCR ha il solo permesso `write:packages` e sta solo sul computer di chi rilascia.
+- **Sito dietro l'accesso riservato** (`deploy/gate`, `LIMBAS_ACCESSO=riservato`) o aperto (`aperto`): le protezioni del proxy valgono in entrambi i casi.

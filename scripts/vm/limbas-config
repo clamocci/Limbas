@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Variabili d'ambiente di Limbas sulla VM (~/limbas/.env).
 #   limbas-config                    mostra tutte, con le chiavi e le password mascherate
 #   limbas-config NOME               chiede il valore (nascosto) e lo scrive

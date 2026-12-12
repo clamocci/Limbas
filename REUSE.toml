@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: CC0-1.0
+# Licenze del repository (convenzione REUSE, https://reuse.software). Il file di un'intestazione SPDX nel file stesso vale più di queste voci;
+# fra le voci qui sotto, l'ultima che corrisponde a un file vince: prima il caso generale, poi le eccezioni.
+version = 1
+SPDX-PackageName = "Limbas"
+SPDX-PackageDownloadLocation = "https://github.com/clamocci/Limbas"
+
+# --- il caso generale: software -------------------------------------------------
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 i contributori di Limbas"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# --- documentazione e testi del progetto ----------------------------------------
+[[annotations]]
+path = ["*.md", "**/*.md", "docs/**"]
+SPDX-FileCopyrightText = "2026 i contributori di Limbas"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = ["CODE_OF_CONDUCT.md"]
+SPDX-FileCopyrightText = "2021 Contributor Covenant (https://www.contributor-covenant.org), adattato"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["LICENSE"]
+SPDX-FileCopyrightText = "2007 Free Software Foundation, Inc. <https://fsf.org/>"
+SPDX-License-Identifier = "CC0-1.0"
+
+# --- dati (CC BY-SA 4.0), poi le eccezioni ---------------------------------------
+[[annotations]]
+path = "data/**"
+SPDX-FileCopyrightText = "2026 i contributori di Limbas, e gli autori delle fonti indicate in data/archivio/ATTRIBUZIONE.md e data/seed/ATTRIBUZIONE.md"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = ["data/**/*.py", "data/**/*.sh"]
+SPDX-FileCopyrightText = "2026 i contributori di Limbas"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = ["data/**/.gitkeep"]
+SPDX-FileCopyrightText = "2026 i contributori di Limbas"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = ["data/archivio/lemmi-10000.tsv", "data/archivio/lemmi-500.tsv"]
+SPDX-FileCopyrightText = ["2026 i contributori di Limbas", "Marco Baroni ed Eros Zanchetta (Morph-it!)", "Hermit Dave, Pierre Lison e Jörg Tiedemann (FrequencyWords, OpenSubtitles)"]
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "data/archivio/wikimedia/**"
+SPDX-FileCopyrightText = "i contributori del Wikizionario sardo (Incubator), del Wikizionario inglese e del Wikizionario catalano (fonte e indirizzo per riga)"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "data/archivio/sassarese-standard.tsv"
+SPDX-FileCopyrightText = "Istituto di Studi e Ricerche «Camillo Bellieni», proprietà letteraria riservata (usato con permesso)"
+SPDX-License-Identifier = "LicenseRef-Bellieni"
+
+[[annotations]]
+path = "data/seed/comuni-sardegna.tsv"
+SPDX-FileCopyrightText = "ISTAT (confini e località puntuali, basi territoriali)"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = "data/seed/lingua-per-comune.json"
+SPDX-FileCopyrightText = ["2026 i contributori di Limbas", "Dch (Sardinia Language Map, Wikimedia Commons), adattato"]
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = ["data/cultura/**", "data/frasi/**"]
+SPDX-FileCopyrightText = ["2026 i contributori di Limbas (trascrizione e note)", "Grazia Deledda, Pintor Sirigu, Pischedda: opere di pubblico dominio"]
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "data/demo/macondo-source.json"
+SPDX-FileCopyrightText = "2026 Claudio Mocci"
+SPDX-License-Identifier = "CC0-1.0"
+
+# --- caratteri, nomi e loghi ------------------------------------------------------
+[[annotations]]
+path = ["web/public/fonts/*.woff2", "web/public/fonts/OFL-*.txt"]
+SPDX-FileCopyrightText = ["2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)", "2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)", "2017 IBM Corp. (IBM Plex)"]
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = ["web/public/favicon.svg", "web/public/macondo-logo.svg", "docs/logo/**"]
+SPDX-FileCopyrightText = "2026 Claudio Mocci"
+SPDX-License-Identifier = "LicenseRef-Marchi"

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Una volta sola, su una VM nuova con Docker: copia compose e script di copia, crea ~/limbas/.env con le password generate sul server
 # (non passano mai da qui), poi si compilano i valori che mancano con limbas-config. Se .env esiste già non lo tocca.
 source "$(dirname "$(readlink "$0" || echo "$0")")/_comune.sh"

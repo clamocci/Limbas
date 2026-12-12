@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Difetto
+description: Qualcosa non funziona come dovrebbe (non di sicurezza: per quelli vedi SECURITY.md)
+labels: [difetto]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Se il difetto riguarda la **sicurezza** (accessi, dati di altre persone, permessi) **non scriverlo qui**: segui [SECURITY.md](https://github.com/clamocci/Limbas/blob/develop/SECURITY.md).
+  - type: textarea
+    id: cosa
+    attributes:
+      label: Cosa succede
+      description: Cosa hai fatto, cosa ti aspettavi e cosa è successo invece. Se puoi, l'indirizzo della pagina.
+    validations:
+      required: true
+  - type: textarea
+    id: passi
+    attributes:
+      label: Come ripeterlo
+      placeholder: "1. Apro … 2. Cerco … 3. Vedo …"
+  - type: input
+    id: ambiente
+    attributes:
+      label: Dove
+      description: Il sito limbas.app o un'installazione locale; browser e telefono o computer.

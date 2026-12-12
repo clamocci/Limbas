@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Chi deve approvare ciò che tocca la messa in rete, i rilasci e i dati.
+*             @clamocci
+/deploy/      @clamocci
+/scripts/     @clamocci
+/.github/     @clamocci
+/data/        @clamocci
+/SECURITY.md  @clamocci

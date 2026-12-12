@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Fonte di dati
+description: Una fonte di parole, forme o testi da aggiungere (prima di copiare qualunque cosa, leggi CONTRIBUTING.md)
+labels: [dati]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Non incollare qui il contenuto della fonte** e non caricare niente prima di avere la risposta: sui dati valgono le regole di [CONTRIBUTING.md](https://github.com/clamocci/Limbas/blob/develop/CONTRIBUTING.md) (solo fonti con licenza libera scritta, mai testi protetti).
+  - type: input
+    id: fonte
+    attributes:
+      label: La fonte
+      description: Titolo, autore o ente, editore e anno, e l'indirizzo se è online.
+    validations:
+      required: true
+  - type: input
+    id: licenza
+    attributes:
+      label: Licenza
+      description: Quale (CC BY, CC BY-SA, CC0, pubblico dominio, un permesso scritto…) e dove lo dice. Se non lo sai, scrivi «non so».
+    validations:
+      required: true
+  - type: dropdown
+    id: lingua
+    attributes:
+      label: Lingua o varietà
+      options: [Sardo logudorese, Sardo campidanese, Sardo nuorese, Sassarese, Gallurese, Catalano di Alghero, Tabarchino, Più di una]
+    validations:
+      required: true
+  - type: textarea
+    id: cosa
+    attributes:
+      label: Che cosa contiene e quanto è grande
+      description: Parole, frasi, proverbi, testi; più o meno quante righe; in che formato.
+  - type: checkboxes
+    id: regole
+    attributes:
+      label: Controlli
+      options:
+        - label: Non l'ho copiata da un dizionario, un libro o un sito senza licenza libera
+          required: true
+        - label: Non contiene dati di persone (email, nomi, voci, immagini)
+          required: true
