@@ -182,9 +182,13 @@ test('un modo di dire da un volume riservato lo dice in elenco e nella sua pagin
   };
   await page.route('**/api/v1/phrases', (r) => r.fulfill({ json: { sayings: [saying], daily: [] } }));
   await page.route('**/api/v1/phrases/saying/1', (r) => r.fulfill({ json: { status: 'approved', saying, elsewhere: [] } }));
-  for (const indirizzo of ['/frasi/', '/frasi/modo/?id=1']) {
-    await page.goto(indirizzo);
-    await expect(page.getByText(`Fonte: ${fonte} · con il permesso dell’Istituto Bellieni, non CC BY-SA`)).toBeVisible();
-    await senzaScorrimento(page);
-  }
+  await page.goto('/frasi/');
+  await expect(page.locator('.fonte-una')).toContainText(`${fonte} · con il permesso dell’Istituto Bellieni, non CC BY-SA`);   // detto una volta
+  await expect(page.locator('.el .fonte-breve')).toHaveText('Bellieni, p. 72');                                              // sulla riga, la forma breve
+  expect(await page.evaluate(() => document.body.innerText.split('con il permesso').length - 1)).toBe(1);        // il resto sta nella «i», chiusa
+  await senzaScorrimento(page);
+  await page.goto('/frasi/modo/?id=1');
+  await expect(page.getByText('Letto in «[ESEMPIO] libro», pagina 72.')).toBeVisible();
+  await expect(page.locator('.fonte-nota')).toHaveText('© Istituto Bellieni, con il suo permesso: non CC BY-SA.');
+  await senzaScorrimento(page);
 });

@@ -42,7 +42,7 @@ import '../../../styles/frasi.css';
     import { $, mk, bottone, linguaTag, entra } from '../../../lib/staff';
     import { TIPO, colore, ascolti, indirizzoDetto, type Detto, type Fonte } from '../../../lib/frasi';
     import { bersagliDi, segnalazioni } from '../../../lib/segnala';
-    import { riservato, testoRiservato } from '../../../lib/fonte';
+    import { riservato, fonteBreve } from '../../../lib/fonte';
 
     type Risposta = { status: 'approved' | 'pending' | 'rejected'; reason?: string | null; saying: Detto; elsewhere: Detto[] };
 
@@ -77,10 +77,10 @@ import '../../../styles/frasi.css';
       righe.push(riga('Vuol dire', d.meaning));
       if (d.usage) righe.push(riga('Quando si usa', d.usage));
       const fonti = [...new Set(d.sources.map(daDove))];
-      const origine = riga('Da dove viene', fonti[0]);
+      const origine = riga('Da dove viene', fonti[0], 'cita');
       for (const f of fonti.slice(1)) origine.querySelector('dd')!.append(mk('small', '', `Anche: ${f[0].toLowerCase()}${f.slice(1)}`));
       const r = riservato(d.forms);
-      if (r) origine.querySelector('dd')!.append(mk('small', 'fonte-r', testoRiservato(r)));
+      if (r) origine.querySelector('dd')!.append(mk('small', 'fonte-nota', '© Istituto Bellieni, con il suo permesso: non CC BY-SA.'));
       righe.push(origine);
       $('dati').replaceChildren(...righe);
 
@@ -91,7 +91,7 @@ import '../../../styles/frasi.css';
         const li = mk('li', '', testo, mk('span', 'voci', ...ascolti(x.forms)), mk('span', 'dx', linguaTag(x.language)));
         li.style.setProperty('--c', colore(x.language));
         const r = riservato(x.forms);
-        if (r) li.append(mk('small', 'fonte-r', testoRiservato(r)));
+        if (r) li.append(mk('small', 'fonte-breve', fonteBreve(r)));
         return li;
       }));
       $('invito').hidden = mia;

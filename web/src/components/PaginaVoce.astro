@@ -148,7 +148,7 @@ const { tipo } = Astro.props;
     import { bersagliDi, segnalazioni } from '../lib/segnala';
     import { descriviCategoria, pezziEsempio } from '../lib/categorie';
     import { campoComune, PAESE_DALL_ELENCO, type Comune } from '../lib/comuni';
-    import { libera, rigaFonte, LICENZA, infoFonte, nonRivista, rigaFonteUna, type Credito } from '../lib/fonte';
+    import { libera, rigaFonte, fonteBreve, LICENZA, infoFonte, nonRivista, rigaFonteUna, type Credito } from '../lib/fonte';
     import { registralaTu } from '../lib/registrala';
     import { sigla } from '../lib/sigla';
     import { apriCondividi } from '../lib/condividi-parola';
@@ -297,10 +297,10 @@ const { tipo } = Astro.props;
       return anche ? 'Aggiunta anche su Limbas' : 'Aggiunta su Limbas';
     }
 
-    /** Sulla riga restano la fonte a licenza riservata (anche se detta una volta sotto l'elenco) e chi l'ha scritta; la CC BY-SA sta nella «i». */
+    /** Sulla riga restano la fonte a licenza riservata in forma breve («Bellieni, p. 11»: il permesso è detto una volta sotto l'elenco e nella «i») e chi l'ha scritta; la CC BY-SA sta nella «i». */
     function fontiBrevi(r: Riga) {
       const persone = scrittaDa(r);
-      return [...crediti(r).filter((c) => !ccBySa(c)).map((c) => `${nomi(c)} · ${licenzaDetta(c)}`), ...(persone ? [persone] : [])];
+      return [...crediti(r).filter((c) => !ccBySa(c)).map(fonteBreve), ...(persone ? [persone] : [])];
     }
 
     /** Le fonti per intero, nella forma aperta: con i collegamenti per ciò che è CC BY-SA. */
@@ -337,9 +337,12 @@ const { tipo } = Astro.props;
       // Dove la fonte non dice il paese non lo si ripete riga per riga: lo dice la riga della fonte sotto l'elenco e la «i».
       if (paesi.length) dove.append(el('span', 'fr-paesi', paesi.join(' · ')));
       else if (!crediti(r).length) dove.append(el('span', 'fr-paesi vuoto', 'Paese non indicato'));
-      if (!si) for (const f of fontiBrevi(r)) dove.append(el('span', 'fr-fonte', f));
+      const brevi = si ? [] : fontiBrevi(r);
       const nonRiv = crediti(r).length && crediti(r).some((c) => !c.reviewed) ? nonRivista(crediti(r).find((c) => !c.reviewed)) : null;
-      if (nonRiv) dove.append(nonRiv);
+      // «Bellieni, p. 11 · non rivista»: una riga sola, non una per ognuna.
+      const dellaFonte = brevi.length - (scrittaDa(r) ? 1 : 0);
+      brevi.forEach((f, i) => dove.append(el('span', i < dellaFonte ? 'fr-fonte fonte-breve' : 'fr-fonte', nonRiv && i === 0 && !scrittaDa(r) ? `${f} · non rivista` : f)));
+      if (nonRiv && !(brevi.length && !scrittaDa(r))) dove.append(nonRiv);
       // A destra: «Ascolta» col paese se c'è una voce, «Registrala tu» se non c'è; poi la «i» della fonte.
       const az = el('span', 'cluster-az');
       if (r.voci.length) {

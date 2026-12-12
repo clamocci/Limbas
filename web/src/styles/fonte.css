@@ -1,7 +1,15 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* La fonte detta una volta sopra l'elenco, la «i» con il suo foglietto, «Registrala tu», «Non ancora rivista».
-   Misure del mockup docs/Da fare/2026-12-09-revisione-ui (schermate 3 e 7). */
-.fonte-una { font-size: 13px; line-height: 1.55; color: #6B655C; margin: 14px 0 0; max-width: 900px; }
+   Misure del mockup docs/Da fare/2026-12-09-revisione-ui (schermate 3 e 7).
+   Il punto unico del carattere delle fonti (12/12/2026, docs/Da fare/2026-12-12-fonti-su-telefono): le pagine usano queste tre
+   variabili e non scrivono i propri numeri. #6B655C ha contrasto 5,2:1 sul crema; il #9A9184 di prima 2,8:1 e non passava. */
+:root { --fonte-fs: 13px; --fonte-lh: 1.5; --fonte-col: #6B655C; }
+@media (max-width: 640px) { :root { --fonte-fs: 12px; --fonte-lh: 1.4; } }
+/* Una riga sola per riga di elenco: «Bellieni, p. 72». Il resto sta nella «i» e, una volta, in `.fonte-una`. */
+.fonte-breve { display: block; font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: 4px; }
+/* La citazione intera di una scheda (modo di dire, pezzo di Cultura): una volta, piccola. */
+.dati dd.cita, .dati dd.cita small, .fonte-nota, .fonte-e, .fonte-r, .nota-fonti, .fr-fonte, .fr-fonte-intera, .non-rivista { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); }
+.fonte-una { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); margin: 14px 0 0; max-width: 900px; }
 .fonte-una b { font-weight: 600; color: #3A362F; }
 .fonte-una a { text-decoration: underline; text-underline-offset: 2px; }
 .fonte-i { position: relative; display: inline-flex; vertical-align: middle; flex-shrink: 0; }
@@ -14,6 +22,11 @@
 .fonte-pop a { display: inline-block; margin-top: 6px; color: #A9522C; }
 .registrala { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: inherit; font-size: 13.5px; color: #A9522C; border: 1px solid #E2CDBF; border-radius: 999px; padding: 6px 12px 6px 10px; background: #FCFAF5; cursor: pointer; min-height: 32px; text-decoration: none; }
 .registrala:hover { border-color: #A9522C; }
-.non-rivista { font-size: 12.5px; color: #9A9184; line-height: 1.45; }
-.nota-fonti .fonte-r { display: block; margin-top: 2px; }
+.fonte-r { display: block; margin-top: 2px; overflow-wrap: anywhere; }
+.fonte-nota { display: block; margin: 6px 0 0; }
+.fonte-nota a, details.note a { color: #A9522C; }
+details.note { margin-top: 8px; }
+details.note summary { font-size: 14px; color: #A9522C; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+details.note p { font-size: 15px; line-height: 1.6; margin: 6px 0 0; color: #3A362F; }
 .cluster-az { display: inline-flex; align-items: center; gap: 14px; }
+.fr-dove .fonte-breve { margin-top: 0; }

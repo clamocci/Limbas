@@ -8,7 +8,7 @@
 .atl .ey { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #9A9184; }
 .atl h1 { font-family: var(--serif); font-weight: 600; font-size: 44px; line-height: 1.08; margin: 10px 0 8px; }
 .atl .sotto { font-size: 15.5px; line-height: 1.55; color: #6B655C; margin: 0; max-width: 720px; }
-.atl .nota-fonti { font-size: 13px; line-height: 1.55; color: #6B655C; margin: 8px 0 0; max-width: 720px; }
+.atl .nota-fonti { margin: 8px 0 0; max-width: 720px; }
 .atl .nota-fonti a { text-decoration: underline; text-underline-offset: 2px; }
 .atl .stato { font-size: 16px; color: #3A362F; margin: 24px 0 0; }
 .atl .pal { width: 10px; height: 10px; border-radius: 50%; background: var(--l); flex-shrink: 0; display: inline-block; }
@@ -233,7 +233,7 @@
 .atl .detti p { grid-column: 1; margin: 0; font-size: 14.5px; line-height: 1.5; color: #3A362F; }
 .atl .detti .az { grid-column: 2; grid-row: 1; align-self: center; text-align: right; }
 .atl .detti .lng, .atl .detti .dove { grid-column: 1; justify-self: start; }
-.atl .fonte-e { font-size: 13px; line-height: 1.55; color: #6B655C; margin: 14px 0 0; max-width: 620px; }
+.atl .fonte-e { margin: 14px 0 0; max-width: 620px; }
 .atl .ponte-l { font-size: 14.5px; color: #3A362F; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid #E4DED4; }
 .atl .ponte-l a, .atl .vai-l { font-weight: 600; }
 .atl .ponte-l a svg, .atl .vai-l svg { vertical-align: -3px; }

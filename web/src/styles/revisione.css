@@ -96,7 +96,7 @@ main { padding-bottom: 72px; }
 .storia .s-ok { color: var(--verde); } .storia .s-no { color: var(--terra); } .storia .s-att { color: var(--ocra); }
 .azioni-riga { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 18px; }
 .azioni-riga a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14.5px; }
-.fonte { font-size: 13.5px; color: var(--grigio); margin: 10px 0 0; }
+.fonte { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); margin: 10px 0 0; }
 @media (max-width: 860px) {
   .storia li { grid-template-columns: 1fr; gap: 3px; }
   .storia .chi { text-align: left; }

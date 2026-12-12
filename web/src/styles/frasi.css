@@ -44,8 +44,7 @@
 .frasi .sit a[aria-current] { background: var(--inchiostro); border-color: var(--inchiostro); color: var(--carta); }
 
 /* materiale di un volume riservato: la fonte si legge sempre */
-.frasi .fonte-r { display: block; font-size: 13px; line-height: 1.5; color: var(--grigio); margin-top: 4px; overflow-wrap: anywhere; }
-.frasi .forme .fonte-r { flex-basis: 100%; grid-column: 1 / -1; }
+.frasi .forme .fonte-r, .frasi .forme .fonte-breve { flex-basis: 100%; grid-column: 1 / -1; }
 
 /* elenco */
 .frasi .el { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--linea); }
@@ -88,6 +87,8 @@
 .frasi .dati dd { margin: 0; font-size: 16px; line-height: 1.6; color: var(--testo); white-space: pre-line; overflow-wrap: anywhere; }
 .frasi .dati dd.ser { font-family: var(--serif); font-style: italic; font-size: 20px; line-height: 1.45; color: var(--inchiostro); }
 .frasi .dati dd small { display: block; font-size: 13px; color: var(--grigio-chiaro); margin-top: 2px; }
+.frasi .dati dd.cita { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); }
+.frasi .dati dd.cita small { font-size: var(--fonte-fs); color: var(--fonte-col); }
 .frasi h2.sez { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: var(--grigio); margin: 40px 0 10px; }
 .frasi .forme { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); }
 .frasi .forme > li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; padding: 12px 0; border-bottom: 1px solid var(--linea); min-height: 67px; }

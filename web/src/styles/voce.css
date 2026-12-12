@@ -179,14 +179,14 @@
 .voce .fr-dove { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1 1 280px; }
 .voce .fr-paesi { font-size: 14.5px; color: #1C1A17; }
 .voce .fr-paesi.vuoto { color: #6B655C; }
-.voce .fr-fonte { font-size: 12.5px; color: #9A9184; line-height: 1.45; overflow-wrap: anywhere; }
+.voce .fr-fonte { overflow-wrap: anywhere; }
 .voce .fr-dove .voci { margin: 4px 0 0; width: auto; order: 0; }
 .voce .fr-dove .st { margin-left: 0; width: auto; }
 .voce .fr-apri { margin-left: auto; align-self: center; flex-shrink: 0; background: none; border: 0; padding: 0; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: flex-end; color: #9A9184; }
 .voce .fr.aperta { background: #F1ECE3; }
 .voce .fr.aperta > .fr-riga { padding-left: 14px; }
 .voce .fr-dett { padding: 0 14px 18px; display: flex; flex-direction: column; gap: 12px; }
-.voce .fr-fonte-intera { margin: 0; font-size: 13px; line-height: 1.5; color: #6B655C; overflow-wrap: anywhere; }
+.voce .fr-fonte-intera { margin: 0; overflow-wrap: anywhere; }
 .voce .fr-azioni { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; padding-top: 10px; border-top: 1px solid #E4DCCF; }
 .voce .fr-az { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 14.5px; font-weight: 600; color: #A9522C; background: none; border: 0; padding: 0; text-align: left; }
 .voce .fr-az.quieto { font-weight: 400; color: #6B655C; }
@@ -245,7 +245,7 @@
 .voce .dd-tipo { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #9A9184; }
 .voce .dd-testo b { font-family: var(--mono); font-weight: 400; font-size: 17px; color: #1B7055; overflow-wrap: anywhere; }
 .voce .dd-testo i { font-family: var(--serif); font-size: 16px; color: #3A362F; }
-.voce .dd-testo .fonte-r { display: block; font-size: 13px; line-height: 1.5; color: #6B655C; margin-top: 4px; overflow-wrap: anywhere; }
+
 .voce .attr-dove { font-size: 12px; color: #9A9184; }
 .voce .dd-dx { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .voce .dd-tutte { display: inline-block; margin-top: 14px; font-weight: 600; }

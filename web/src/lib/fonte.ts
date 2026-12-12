@@ -52,7 +52,18 @@ export function notaFonti(p: HTMLElement, forme: { credit?: Credito | null }[], 
 
 /** Materiale di un volume di proprietà riservata: si dice da dove viene e che non è sotto CC BY-SA. */
 export const riservato = (forme: { credit?: Credito | null }[]) => forme.map((f) => f.credit).find((c) => c?.license === 'riservata') ?? null;
-export const testoRiservato = (c: Credito) => `Fonte: ${c.sources.map((s) => s.name).join('; ')} · con il permesso dell’Istituto Bellieni, non CC BY-SA`;
+/**
+ * La forma breve di una riga: «Bellieni, p. 72». Il titolo, gli autori e il permesso stanno nella «i» e, una volta per pagina,
+ * nella riga `.fonte-una` (rigaFonteUna): sulle righe ripetute non si scrivono mai.
+ */
+export function fonteBreve(c: Credito) {
+  const pagine = [...new Set(c.sources.map((s) => /pagin[ae] (.+?)(?:,|$)/.exec(s.name)?.[1]).filter((x): x is string => !!x))];
+  const nome = c.license === 'riservata' ? 'Bellieni' : nomiFonti(c);
+  if (!pagine.length) return nome;
+  return `${nome}, ${pagine.length > 1 || /\D/.test(pagine[0]) ? 'pp.' : 'p.'} ${pagine.join(' e ')}`;
+}
+export const PERMESSO = 'con il permesso dell’Istituto Bellieni, non CC BY-SA';
+export const testoRiservato = (c: Credito) => `Fonte: ${c.sources.map((s) => s.name).join('; ')} · ${PERMESSO}`;
 
 // ---- la fonte detta una volta, e la «i» di ogni riga -------------------------------------------------------------
 // CC BY-SA chiede l'attribuzione «ragionevole per il mezzo»: una riga sopra l'elenco quando la fonte è la stessa per tutti, e per ogni
@@ -93,7 +104,7 @@ export function rigaFonteUna(forme: { credit?: Credito | null; place?: string | 
   const [primo, ...resto] = u.nome.split(', ');
   const p = elemento('p', 'fonte-una');
   p.append(opts.intro ?? (n === 1 ? 'Fonte della forma: ' : `Fonte delle ${NUMERI[n] || n} forme: `), Object.assign(elemento('b'), { textContent: primo }), resto.length ? `, ${resto.join(', ')}` : '');
-  p.append(' · ', u.licenza === LICENZA ? collegamento(LICENZA, LICENZA_URL) : u.licenza === 'riservata' ? 'con il permesso dell’Istituto Bellieni, non CC BY-SA' : u.licenza);
+  p.append(' · ', u.licenza === LICENZA ? collegamento(LICENZA, LICENZA_URL) : u.licenza === 'riservata' ? PERMESSO : u.licenza);
   if (forme.every((f) => !f.place)) p.append(' · il paese non è indicato');
   p.append('. ', aiuto);
   return p;
@@ -126,7 +137,7 @@ export function infoFonte(c: Credito, opts: { senzaPaese?: boolean; etichetta?: 
   pop.hidden = true;
   pop.setAttribute('role', 'group');
   pop.setAttribute('aria-label', 'Fonte');
-  const licenza = c.license === LICENZA ? `Licenza ${LICENZA}.` : c.license === 'riservata' ? 'Proprietà riservata, non CC BY-SA.' : `Licenza ${c.license}.`;
+  const licenza = c.license === LICENZA ? `Licenza ${LICENZA}.` : c.license === 'riservata' ? `Con il permesso dell’Istituto Bellieni, non CC BY-SA.` : `Licenza ${c.license}.`;
   pop.append(elemento('p', '', `${c.sources.map((s) => s.name).join('; ')}. ${licenza}${opts.senzaPaese ? ' Il paese non è indicato.' : ''}`));
   pop.append(elemento('p', '', c.reviewed ? 'Corretta da un curatore.' : 'Non ancora rivista da un curatore.'));
   for (const s of c.sources) {

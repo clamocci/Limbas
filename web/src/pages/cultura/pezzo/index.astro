@@ -94,7 +94,14 @@ import '../../../styles/cultura.css';
       // quello che ha inserito una persona (S2): chi, da dove viene, i diritti. Per gli elementi dei file c'è la fonte con la sua pagina.
       if (p.insertedBy) righe.push(riga(p.kind === 'indovinelli' ? 'Inserito da' : 'Inserita da', inseritoDa(p.insertedBy.name, p.insertedBy.relation)));
       if (p.origin) righe.push(riga('Da dove viene', origineTesto(p.origin.kind, p.origin.note)));
-      else righe.push(riga('Da dove viene', cita(p.source) + (p.note ? ' ' + p.note : ''), licenzaELink(p.source)));
+      else {
+        // La citazione resta una volta, piccola; le note sul testo e sulla traduzione (a volte lunghe) si aprono con un tocco.
+        const dove = riga('Da dove viene', cita(p.source), licenzaELink(p.source));
+        const dd = dove.querySelector('dd')!;
+        dd.classList.add('cita');
+        if (p.note) dd.append(mk('details', 'note', mk('summary', '', 'Note sul testo'), mk('p', '', p.note)));
+        righe.push(dove);
+      }
       if (p.rights) {
         const dd = mk('small', '', `${p.rights.licence}${p.author ? ` · chi la copia deve citare ${p.author.name}` : ''} · `);
         const dove = mk('span');

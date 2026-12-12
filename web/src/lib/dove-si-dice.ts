@@ -8,7 +8,7 @@ import { api } from './traduci';
 import { COLORE_LINGUA, NOME_LINGUA, RIFERIMENTO_LINGUA } from './lingue';
 import { SARDEGNA_PATH } from './sardegna-path';
 import { projectSardegna } from './sardegna-projection';
-import { infoFonte, rigaFonteUna, testoRiservato, NUMERI, type Credito } from './fonte';
+import { infoFonte, rigaFonteUna, fonteBreve, NUMERI, type Credito } from './fonte';
 import { sigla } from './sigla';
 import { indirizzoDetto, TIPO } from './frasi';
 
@@ -118,8 +118,8 @@ function rigaDetto(d: Trovato) {
   const a = mk('a', 'dd-testo');
   a.href = indirizzoDetto(d.id);
   a.append(mk('span', 'dd-tipo', TIPO[d.kind] ?? d.kind), mk('b', '', d.text), mk('i', '', `«${d.meaning}»`));
-  // La fonte a licenza riservata sta anche su ogni riga, come nell'elenco di Frasi e proverbi.
-  if (d.credit?.license === 'riservata') a.append(mk('span', 'fonte-r', testoRiservato(d.credit)));
+  // La fonte a licenza riservata sta su ogni riga in forma breve, come nell'elenco di Frasi e proverbi.
+  if (d.credit?.license === 'riservata') a.append(mk('span', 'fonte-breve', fonteBreve(d.credit)));
   const dx = mk('span', 'dd-dx');
   const lng = mk('span', 'lng');
   lng.style.setProperty('--l', COLORE_LINGUA[d.language] ?? '#6B655C');
