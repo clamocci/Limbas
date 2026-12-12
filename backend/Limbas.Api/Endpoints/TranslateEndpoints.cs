@@ -74,7 +74,7 @@ public static class TranslateEndpoints
 
         // La prossima frase da tradurre.
         app.MapGet("/v1/projects/{slug}/next", async (string slug, string language, string? section,
-            HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+            HttpContext ctx, AuthService auth, LimbasDb db, UnitReservations reservations, CancellationToken ct) =>
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
@@ -89,6 +89,8 @@ public static class TranslateEndpoints
             var candidates = db.Units.AsNoTracking().Where(u => u.ProjectId == project.Id && u.Active && !u.AddedByPeople
                 && (section == null || (u.Section ?? "Altro") == section)
                 && (variants || !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved))
+                // Con le varianti una parola che ha già una proposta in attesa (di chiunque) non si propone mai: se ne occupa chi decide.
+                && (!variants || !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending))
                 && !db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.AuthorId == user.Id
                     && (p.Status == ProposalStatus.Pending || (variants && p.Status == ProposalStatus.Approved)))
                 // D12: se ha già detto «Va bene così» a una proposta di questa frase, non la rivede
@@ -106,19 +108,27 @@ public static class TranslateEndpoints
                 return Results.NotFound(new { error = "section_not_found" });
 
             var remaining = await notSkipped.CountAsync(ct);
-            // Prima tutto il nucleo (Unit.Core), poi le altre; dentro ciascun gruppo, per priorità.
-            var unit = await notSkipped.OrderByDescending(u => u.Core).ThenByDescending(u => u.Priority).ThenBy(u => u.Text).FirstOrDefaultAsync(ct);
+            // L'ordine, uguale per tutti: con le varianti prima le parole senza nessuna forma approvata, poi quelle con meno forme approvate;
+            // senza varianti prima le frasi senza proposte in attesa, poi quelle con proposte di altri da sostenere. Dentro ogni gruppo il nucleo, la priorità, il testo.
+            IOrderedQueryable<Unit> Ordered(IQueryable<Unit> q) => (variants
+                ? q.OrderBy(u => db.Proposals.Count(p => p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Approved))
+                : q.OrderBy(u => db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending) ? 1 : 0))
+                .ThenByDescending(u => u.Core).ThenByDescending(u => u.Priority).ThenBy(u => u.Text);
+            // Una parola data a una persona è sua per cinque minuti: un'altra persona nella stessa lingua ne riceve un'altra (se ce ne sono).
+            var unitId = reservations.Claim(await Ordered(notSkipped).Select(u => u.Id).Take(50).ToListAsync(ct), project.Id, language, user.Id);
             var skippedOnly = false;
-            if (unit is null)       // finite le altre, si ripropongono le saltate
+            if (unitId is null)       // finite le altre, si ripropongono le saltate
             {
                 // dalla saltata meno di recente, così saltandola di nuovo passa in fondo
-                unit = await (from u in candidates
-                              join s in db.Skips on u.Id equals s.UnitId
-                              where s.LanguageCode == language && s.UserId == user.Id
-                              orderby s.SkippedAt, u.Core descending, u.Priority descending
-                              select u).FirstOrDefaultAsync(ct);
-                skippedOnly = unit is not null;
+                var again = await (from u in candidates
+                                   join s in db.Skips on u.Id equals s.UnitId
+                                   where s.LanguageCode == language && s.UserId == user.Id
+                                   orderby s.SkippedAt, u.Core descending, u.Priority descending
+                                   select u.Id).Take(50).ToListAsync(ct);
+                unitId = reservations.Claim(again, project.Id, language, user.Id);
+                skippedOnly = unitId is not null;
             }
+            var unit = unitId is null ? null : await db.Units.AsNoTracking().SingleAsync(u => u.Id == unitId, ct);
             if (unit is null) return Results.Ok(new { unit = (object?)null, approved = Array.Empty<object>(), proposals = Array.Empty<object>(), remaining = 0, finished = true });
 
             var sectionName = await db.ProjectSections.AsNoTracking()
@@ -150,7 +160,7 @@ public static class TranslateEndpoints
         });
 
         app.MapPost("/v1/units/{id:guid}/proposals", async (Guid id, ProposalRequest req, HttpContext ctx,
-            AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+            AuthService auth, LimbasDb db, TimeProvider clock, UnitReservations reservations, CancellationToken ct) =>
         {
             var (user, error) = await CompleteUser(ctx, auth);
             if (error is not null) return error;
@@ -173,16 +183,18 @@ public static class TranslateEndpoints
 
             var proposal = NewProposal(db, draft, user!.Id, now);
             await db.SaveChangesAsync(ct);
+            reservations.Release(id, draft.Language, user.Id);
             return Results.Json(new { id = proposal.Id, warnings = draft.Warnings }, statusCode: 201);
         });
 
-        app.MapPost("/v1/units/{id:guid}/skip", async (Guid id, SkipRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/v1/units/{id:guid}/skip", async (Guid id, SkipRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, UnitReservations reservations, CancellationToken ct) =>
         {
             var (user, error) = await CompleteUser(ctx, auth);
             if (error is not null) return error;
             var language = req.Language ?? "";
             if (!await OpenFor(db, id, language, ct)) return Results.NotFound(new { error = "not_found" });
             var now = clock.GetUtcNow();
+            reservations.Release(id, language, user!.Id);
             var updated = await db.Skips.Where(s => s.UnitId == id && s.LanguageCode == language && s.UserId == user!.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.SkippedAt, now), ct);
             if (updated == 0)
@@ -193,7 +205,7 @@ public static class TranslateEndpoints
             return Results.NoContent();
         });
 
-        app.MapPost("/v1/proposals/{id:guid}/support", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/v1/proposals/{id:guid}/support", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, UnitReservations reservations, CancellationToken ct) =>
         {
             var (user, error) = await CompleteUser(ctx, auth);
             if (error is not null) return error;
@@ -203,6 +215,7 @@ public static class TranslateEndpoints
             if (!await OpenFor(db, p.UnitId, p.LanguageCode, ct))
                 return Results.Json(new { error = "not_available" }, statusCode: 409);
             if (p.AuthorId == user!.Id) return Results.Json(new { error = "own_proposal" }, statusCode: 403);
+            reservations.Release(p.UnitId, p.LanguageCode, user.Id);
             if (!await db.Supports.AnyAsync(s => s.ProposalId == id && s.UserId == user.Id, ct))
             {
                 // Sotto il blocco della frase: un sostegno non si infila su una proposta che sta passando di mano.

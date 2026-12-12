@@ -35,7 +35,7 @@ public static class VoiceEndpoints
     {
         // La parola scritta e la voce, insieme: la voce da sola non si manda.
         app.MapPost("/v1/units/{id:guid}/proposals/voice", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock,
-            AudioStore store, AudioConverter converter, VoiceUploadLimit uploads, CancellationToken ct) =>
+            AudioStore store, AudioConverter converter, VoiceUploadLimit uploads, UnitReservations reservations, CancellationToken ct) =>
         {
             var (user, error) = await TranslateEndpoints.CompleteUser(ctx, auth);
             if (error is not null) return error;
@@ -43,8 +43,10 @@ public static class VoiceEndpoints
             if (!uploads.Try(user!.Id)) return Results.Json(new { error = "too_many_requests" }, statusCode: 429);
             var (form, bad) = await ReadVoiceForm(ctx, ct);
             if (bad is not null) return bad;
-            return await SaveWithVoice(form!, user!, now => TranslateEndpoints.Prepare(db, id, form!["language"], form["text"], form["comune"], null, user!, now, ct),
+            var saved = await SaveWithVoice(form!, user!, now => TranslateEndpoints.Prepare(db, id, form!["language"], form["text"], form["comune"], null, user!, now, ct),
                 null, db, clock, store, converter, ct);
+            reservations.Release(id, form!["language"].ToString(), user!.Id);
+            return saved;
         }).LimitBody(BodyLimits.Voice);
 
         // Una voce non si manda da sola: quando c'è già una forma da sostenere, la voce è il sostegno.

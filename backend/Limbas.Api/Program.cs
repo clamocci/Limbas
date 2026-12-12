@@ -14,6 +14,7 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = BodyLimits.D
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMemoryCache();     // home e indice della ricerca pubblica, 60 s
 builder.Services.AddSingleton<VoiceUploadLimit>();
+builder.Services.AddSingleton<UnitReservations>();
 builder.Services.AddSingleton<AvatarUploadLimit>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MailBudget>();

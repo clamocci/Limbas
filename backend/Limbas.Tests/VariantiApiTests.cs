@@ -284,14 +284,21 @@ public partial class VariantiApiTests : IDisposable
         var pa = await Proposed(a, alta, "[ESEMPIO] alta", "Sassari");
         Assert.Equal(HttpStatusCode.OK, (await Approve(cur, pa)).StatusCode);
 
-        // b: la parola con priorità maggiore è ancora lì, con la forma approvata e il luogo
+        // b: prima la parola senza nessuna forma («bassa»), anche se ha meno priorità
+        var first = await J(await b.GetAsync($"/v1/projects/{_var}/next?language=sdc"));
+        Assert.Equal("bassa", first.GetProperty("unit").GetProperty("text").GetString());
+        Assert.Equal(2, first.GetProperty("remaining").GetInt32());
+        var bassa = await UnitId(_varId, "bassa");
+        Assert.Equal(HttpStatusCode.NoContent, (await b.PostAsJsonAsync($"/v1/units/{bassa}/skip", new { language = "sdc" })).StatusCode);
+
+        // poi «alta», ancora lì con la forma approvata e il luogo
         var nb = await J(await b.GetAsync($"/v1/projects/{_var}/next?language=sdc"));
         Assert.Equal("alta", nb.GetProperty("unit").GetProperty("text").GetString());
         var appr = nb.GetProperty("approved");
         Assert.Equal(1, appr.GetArrayLength());
         Assert.Equal("[ESEMPIO] alta", appr[0].GetProperty("text").GetString());
         Assert.Equal("Sassari", appr[0].GetProperty("place").GetString());
-        Assert.Equal(2, nb.GetProperty("remaining").GetInt32());
+        Assert.Equal(1, nb.GetProperty("remaining").GetInt32());
 
         // a: ha già una sua approvata su «alta», passa a «bassa»
         var na = await J(await a.GetAsync($"/v1/projects/{_var}/next?language=sdc"));
@@ -494,7 +501,7 @@ public partial class VariantiApiTests : IDisposable
         var (cur, _) = await SignIn("c", curator: ["sdc"]);
         var daApprovare = await Proposed(autore, unit, "[ESEMPIO] pane", "Sassari");
         var daCorreggere = await Proposed(await Task.FromResult(sost2), unit, "[ESEMPIO] pane bianco", "Stintino");
-        Assert.True(await Offered(sost1, "pane"));
+        Assert.False(await Offered(sost1, "pane"));            // ha proposte in attesa: all'archivio non si propone
         Assert.Equal(HttpStatusCode.OK, (await sost1.PostAsync($"/v1/proposals/{daApprovare}/support", null)).StatusCode);
         Assert.False(await Offered(sost1, "pane"));            // sostenuta e ancora in attesa
 
