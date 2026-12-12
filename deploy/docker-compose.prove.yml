@@ -47,7 +47,7 @@ services:
       prove:
         # Il doppio dei provider di accesso risponde allo stesso indirizzo dal browser e dal contenitore dell'API.
         aliases: [accesso.prove.limbas.localhost]
-      traefik-finto: {}
+      davanti-finto: {}
 
   api:
     build:
@@ -149,8 +149,8 @@ networks:
       config:
         - subnet: 10.213.79.0/24
   # Fa le veci della rete dove sta il Caddy che prende il certificato: solo per provare l'IP del visitatore.
-  traefik-finto:
-    name: limbas-prove-traefik
+  davanti-finto:
+    name: limbas-prove-davanti
     ipam:
       config:
         - subnet: 10.213.78.0/24

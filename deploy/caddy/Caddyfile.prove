@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Proxy dell'ambiente delle prove (docker-compose.prove.yml): gli stessi instradamenti di Caddyfile, con nomi *.prove.limbas.localhost e porta 8090.
 # Dietro l'accesso riservato (servizio `gate`), come in esercizio: le regole stanno in riservato.caddy, le stesse di Caddyfile.proxy.
-# Il Caddy che sta davanti qui non c'è: la rete `traefik-finto` (10.213.78.0/24) ne fa le veci per le prove sull'IP del visitatore, e solo la sua metà
+# Il Caddy che sta davanti qui non c'è: la rete `davanti-finto` (10.213.78.0/24) ne fa le veci per le prove sull'IP del visitatore, e solo la sua metà
 # alta (10.213.78.128/25) è «fidata»: il cancello della rete (.1), da cui arrivano le richieste del computer, no.
 {
 	admin off
