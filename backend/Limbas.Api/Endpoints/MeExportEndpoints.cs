@@ -34,6 +34,14 @@ public static class MeExportEndpoints
                 .Select(r => new { r.ProposalId, r.RecordingId, r.Reason, r.Note, r.CreatedAt }).ToListAsync(ct);
             var culture = await db.CultureItems.AsNoTracking().Where(i => i.SubmittedBy == user.Id).OrderBy(i => i.SubmittedAt)
                 .Select(i => new { i.Id, i.Kind, i.Title, i.LanguageCode, i.Place, i.Status, i.SubmittedAt }).ToListAsync(ct);
+            var cultureReports = await db.CultureReports.AsNoTracking().Where(r => r.ReporterId == user.Id).OrderBy(r => r.CreatedAt)
+                .Select(r => new { r.ItemId, r.Reason, r.Note, r.CreatedAt }).ToListAsync(ct);
+            var sayings = await (from d in db.Sayings.AsNoTracking() join p in db.Proposals on d.ProposalId equals p.Id
+                                 where p.AuthorId == user.Id orderby p.CreatedAt
+                                 select new { proposalId = d.ProposalId, d.Kind, d.Meaning, d.Literal, d.Usage, d.Source, d.BookTitle, d.BookAuthor, d.BookYear, d.BookPage }).ToListAsync(ct);
+            var meanings = await (from d in db.WordDetails.AsNoTracking() join p in db.Proposals on d.ProposalId equals p.Id
+                                  where p.AuthorId == user.Id orderby p.CreatedAt
+                                  select new { proposalId = d.ProposalId, d.Meaning }).ToListAsync(ct);
             var curators = await db.Curators.AsNoTracking().Where(c => c.UserId == user.Id).Select(c => c.LanguageCode).OrderBy(c => c).ToListAsync(ct);
 
             ctx.Response.Headers.ContentDisposition = "attachment; filename=\"limbas-i-miei-dati.json\"";
@@ -53,6 +61,9 @@ public static class MeExportEndpoints
                 supports,
                 reports,
                 cultureContributions = culture,
+                cultureReports,
+                sayings,
+                meanings,
             });
         }).RequireRateLimiting(Policy);
     }

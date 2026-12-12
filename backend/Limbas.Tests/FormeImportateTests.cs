@@ -94,7 +94,7 @@ public class FormeImportateTests(PostgresFixture pg)
     public async Task Le_riservate_si_fermano_in_produzione_si_escludono_e_non_si_confondono()
     {
         await Pulisci();
-        var volume = Path.Combine(Archivio, "sassarese-standard.tsv");
+        var volume = Path.GetFullPath(Path.Combine(Archivio, "..", "..", "backend", "Limbas.Tests", "Fixtures", "forme-riservate-prova.tsv"));   // 4 righe inventate, formato del volume riservato
         var e = await Assert.ThrowsAsync<SourceException>(() => WithLoader(l => l.LoadFormsAsync(volume, "sdc", allowReserved: false)));
         Assert.Equal("reserved_not_allowed", e.Code);
 

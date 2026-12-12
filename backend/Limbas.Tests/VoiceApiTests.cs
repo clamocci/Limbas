@@ -495,6 +495,7 @@ public class VoiceApiTests : IDisposable
         Assert.Equal(p, json.GetProperty("proposals").EnumerateArray().Single().GetProperty("id").GetGuid());
         Assert.Equal(v, json.GetProperty("voices").EnumerateArray().Single().GetProperty("id").GetGuid());
         Assert.DoesNotContain("di un altro", text);
+        foreach (var k in new[] { "cultureReports", "sayings", "meanings" }) Assert.Equal(System.Text.Json.JsonValueKind.Array, json.GetProperty(k).ValueKind);
         Assert.DoesNotContain("passwordHash", text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("tokenHash", text, StringComparison.OrdinalIgnoreCase);
         await using (var db = _pg.NewDb())

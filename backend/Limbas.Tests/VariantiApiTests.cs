@@ -375,7 +375,7 @@ public partial class VariantiApiTests : IDisposable
     public async Task Load_forms_approva_senza_autore_sulle_parole_esistenti_e_non_duplica()
     {
         var lemmi = Tsv();
-        var forme = Path.Combine(Path.GetDirectoryName(lemmi)!, "sassarese-standard.tsv");
+        var forme = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(lemmi)!, "..", "..", "backend", "Limbas.Tests", "Fixtures", "forme-riservate-prova.tsv"));   // 4 righe inventate, formato del volume riservato
         var righe = File.ReadAllLines(forme).Length - 1;
 
         async Task<WordLoader.FormsResult> Run()
