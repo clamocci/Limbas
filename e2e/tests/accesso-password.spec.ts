@@ -104,7 +104,7 @@ test('chi non ha confermato non entra, e un indirizzo già registrato riceve un 
   await page.goto(await linkFromMail(email, since));
   await page.getByLabel('La password che hai scelto').fill('una-password-sbagliata');
   await page.getByRole('button', { name: /^Conferma/ }).click();
-  await expect(page.locator('#err-conferma')).toContainText('Inserisci la password che hai scelto registrandoti');   // il link resta valido
+  await expect(page.locator('#err-conferma')).toContainText('La password non è quella che hai scelto registrandoti');   // il link resta valido
   await confermaEmail(page);
   await entraConPassword(page, username);
   await page.getByRole('textbox', { name: 'Soprannome' }).fill('Nc ' + sigla().slice(0, 5));

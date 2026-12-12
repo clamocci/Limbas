@@ -6,8 +6,8 @@ const CATTIVI = ['javascript:window.__eseguito=1', 'JaVaScRiPt:window.__eseguito
 const PERICOLOSO = /^[\s\u0000-\u001f]*(javascript|data|vbscript):/i;
 
 const href = (page: Page) => page.locator('a[href]').evaluateAll((v) => v.map((a) => a.getAttribute('href') ?? ''));
-/** Clicca davvero ogni collegamento senza destinazione: se un indirizzo malevolo fosse passato, `__eseguito` sarebbe impostato. */
-const cliccaTutto = (page: Page) => page.locator('a').evaluateAll((v) => v.forEach((a) => (a as HTMLAnchorElement).click()));
+/** Clicca davvero ogni collegamento senza destinazione (quelli con destinazione portano fuori pagina): se un indirizzo malevolo fosse passato, `__eseguito` sarebbe impostato. */
+const cliccaTutto = (page: Page) => page.locator('a:not([href])').evaluateAll((v) => v.forEach((a) => (a as HTMLAnchorElement).click()));
 
 test('la fonte di una forma con un indirizzo malevolo non diventa un collegamento, nemmeno cliccandolo', async ({ page }) => {
   const forme = CATTIVI.map((url, i) => ({ text: `[ESEMPIO] forma${i}`, language: 'sdc', languageName: 'Sassarese', place: 'Sassari', id: `m${i}`, voices: [], author: null,
