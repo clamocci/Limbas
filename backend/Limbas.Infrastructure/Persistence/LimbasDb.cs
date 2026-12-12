@@ -97,6 +97,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.Detail).HasMaxLength(300);
             e.Property(x => x.Reason).HasMaxLength(500);
             e.HasIndex(x => x.At);
+            // «Le decisioni di una persona nel periodo» (numeri dei revisori).
+            e.HasIndex(x => new { x.ActorId, x.At });
         });
 
         b.Entity<CuratorInvitation>(e =>
@@ -231,6 +233,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.FromStatus).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.ToStatus).HasConversion<string>().HasMaxLength(20);
             e.HasIndex(x => x.ProposalId);
+            e.HasIndex(x => new { x.ActorId, x.At });
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.ActorId);
         });
@@ -254,6 +257,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasIndex(x => x.ProposalId);
             e.HasIndex(x => x.SubmittedProposalId);
             e.HasIndex(x => x.Status);
+            e.HasIndex(x => x.DecidedById);
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.SubmittedProposalId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.AuthorId);

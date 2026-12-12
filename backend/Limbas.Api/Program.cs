@@ -256,6 +256,7 @@ app.MapCourse();
 app.MapVoices();
 app.MapInvitations();
 app.MapAdmin();
+app.MapNumbers();
 app.MapPublic();
 app.MapContact();
 app.MapArchive();

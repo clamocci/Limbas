@@ -1356,9 +1356,9 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ActorId");
-
                     b.HasIndex("ProposalId");
+
+                    b.HasIndex("ActorId", "At");
 
                     b.ToTable("proposal_events", "limbas");
                 });
@@ -1441,6 +1441,8 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AuthorId");
+
+                    b.HasIndex("DecidedById");
 
                     b.HasIndex("ProposalId");
 
@@ -1696,6 +1698,8 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("At");
+
+                    b.HasIndex("ActorId", "At");
 
                     b.ToTable("staff_actions", "limbas");
                 });

@@ -44,10 +44,9 @@ public static partial class ReviewEndpoints
             var waiting = await db.Proposals.AsNoTracking()
                 .Where(p => mine.Contains(p.LanguageCode) && p.Status == ProposalStatus.Pending && db.Units.Any(u => u.Id == p.UnitId && (u.Active || u.AddedByPeople)))
                 .GroupBy(p => p.LanguageCode).Select(g => new { g.Key, Count = g.Count(), Oldest = g.Min(p => p.CreatedAt) }).ToListAsync(ct);
-            var since = clock.GetUtcNow().AddHours(-24);
-            var decided = await db.ProposalEvents.CountAsync(e => e.ActorId == user.Id
-                && (e.ToStatus == ProposalStatus.Approved || e.ToStatus == ProposalStatus.Rejected) && e.At > since
-                && (e.Reason == null || !e.Reason.StartsWith(MovedPrefix)), ct);
+            // Le decisioni delle ultime 24 ore con la regola unica dei «Numeri»: le annullate e gli spostamenti non contano.
+            var now = clock.GetUtcNow();
+            var decided = (await Limbas.Api.Numbers.StaffDecisions.LoadAsync(db, now.AddHours(-24), now.AddMinutes(1), user.Id, ct)).Decisions.Count;
             var reported = (await (from x in db.Reports.AsNoTracking() join p in db.Proposals on x.ProposalId equals p.Id
                                    where x.ClosedAt == null && mine.Contains(p.LanguageCode)
                                    select new { p.LanguageCode, x.ProposalId, x.RecordingId }).Distinct().ToListAsync(ct))
@@ -530,7 +529,7 @@ public static partial class ReviewEndpoints
         });
     }
 
-    private static (string Label, string Text)[] DefaultReasons(string language)
+    internal static (string Label, string Text)[] DefaultReasons(string language)
     {
         var name = language.ToLowerInvariant();
         var of = "aeiou".Contains(name[0]) ? "dell'" : "del ";

@@ -161,7 +161,10 @@ public static class AdminEndpoints
         return users.ToDictionary(u => u.Id, u => u.Nickname ?? (Anonymous(u.Email) ? Gone : u.Email));
     }
 
-    private static bool Anonymous(string email) => email.EndsWith("@anonimo.invalid", StringComparison.Ordinal);
+    private static bool Anonymous(string email) => IsAnonymous(email);
+
+    /// <summary>L'account cancellato: l'email è sostituita da un indirizzo anonimo e la persona non ha più nome.</summary>
+    internal static bool IsAnonymous(string email) => email.EndsWith("@anonimo.invalid", StringComparison.Ordinal);
 
     private static string? Reason(string? raw) => raw?.Trim() is { Length: > 0 and <= ReasonMax } r ? r : null;
 
