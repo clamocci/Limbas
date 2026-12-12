@@ -15,7 +15,7 @@ public static class MacondoEndpoints
 {
     public static void MapMacondo(this IEndpointRouteBuilder app)
     {
-        app.MapPut("/v1/projects/{slug}/source", UploadSource).LimitBody(BodyLimits.Source);
+        app.MapPut("/v1/projects/{slug}/source", UploadSource).LimitBody(BodyLimits.Source).RequireRateLimiting(PublicEndpoints.Policy);
         // Pubblico e anonimo: limite per IP come le altre rotte pubbliche, e il catalogo in cache per poco (si rifà dopo ogni approvazione).
         app.MapGet("/v1/catalogs/{slug}/{language}/latest", GetCatalog).RequireRateLimiting(PublicEndpoints.Policy);
     }

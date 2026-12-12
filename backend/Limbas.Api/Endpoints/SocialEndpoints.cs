@@ -14,7 +14,7 @@ public static class SocialEndpoints
     public static void MapSocial(this IEndpointRouteBuilder app)
     {
         app.MapGet("/v1/auth/providers", (SocialConfig social) =>
-            Results.Ok(new { providers = SocialConfig.Names.Where(social.Providers.ContainsKey).ToArray() }));
+            Results.Ok(new { providers = SocialConfig.Names.Where(social.Providers.ContainsKey).ToArray() })).RequireRateLimiting(PublicEndpoints.Policy);
 
         app.MapGet("/v1/auth/{provider}/start", async (string provider, string? next, HttpContext ctx, SocialConfig social, SocialLoginService svc, IConfiguration config, CancellationToken ct) =>
         {
@@ -35,7 +35,7 @@ public static class SocialEndpoints
             if (!social.Providers.TryGetValue(provider, out var p)) return Results.NotFound();
             var q = ctx.Request.Query;
             return await Finish(ctx, svc, config, p, q["state"], q["code"], q["error"], ct);
-        });
+        }).RequireRateLimiting(PublicEndpoints.Policy);
     }
 
     private static async Task<IResult> Finish(HttpContext ctx, SocialLoginService svc, IConfiguration config, SocialProvider p,
