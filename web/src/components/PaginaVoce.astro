@@ -521,7 +521,7 @@ const { tipo } = Astro.props;
       const r = await api(`/v1/proposals/${p.id}/withdraw`, { method: 'POST' });
       conferma = null;
       $('err-ritiro').hidden = r.ok;
-      $('err-ritiro').textContent = r.ok ? '' : 'Non sono riuscito a ritirarla: forse è già stata decisa. Ricarica la pagina.';
+      $('err-ritiro').textContent = r.ok ? '' : r.data?.error === 'try_again' ? 'Riprova fra un momento.' : 'Non sono riuscito a ritirarla: forse è già stata decisa. Ricarica la pagina.';
       if (r.ok) {
         mie = mie.filter((x) => x.id !== p.id);
         if (!$('grazie').hidden) mostra(riposo);         // il «grazie» parlava di questa; un modulo aperto resta

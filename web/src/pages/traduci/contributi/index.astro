@@ -107,7 +107,7 @@ import '../../../styles/traduci.css';
         b.type = 'button';
         b.addEventListener('click', async () => {
           const r = await api(`/v1/proposals/${p.id}/withdraw`, { method: 'POST' });
-          if (r.ok) { p.status = 'withdrawn'; p.voice = null; renderFiltri(); renderRighe(); } else fail('Non sono riuscito a ritirarla: forse è già stata decisa.');
+          if (r.ok) { p.status = 'withdrawn'; p.voice = null; renderFiltri(); renderRighe(); } else fail(r.data?.error === 'try_again' ? 'Riprova fra un momento.' : 'Non sono riuscito a ritirarla: forse è già stata decisa.');
         });
         c.append(b);
       } else if ((p.status === 'approved' || p.status === 'approved_corrected') && !p.nameHidden) {
@@ -212,7 +212,7 @@ import '../../../styles/traduci.css';
           b.addEventListener('click', async () => {
             const r = await api(`/v1/proposals/${s.proposalId}/support`, { method: 'DELETE' });
             if (r.ok) { sostegni = sostegni.filter((x) => x.proposalId !== s.proposalId); renderSostegni(); }
-            else fail('Non sono riuscito a ritirare il sostegno: forse la proposta è già stata decisa.');
+            else fail(r.data?.error === 'try_again' ? 'Riprova fra un momento.' : 'Non sono riuscito a ritirare il sostegno: forse la proposta è già stata decisa.');
           });
           az.append(b);
         }
@@ -248,7 +248,7 @@ import '../../../styles/traduci.css';
           ritira.type = 'button';
           ritira.addEventListener('click', async () => {
             const r = await api(ROTTE.contributo(c.id), { method: 'DELETE' });
-            if (r.ok) { c.status = 'withdrawn'; renderCultura(); } else fail('Non sono riuscito a ritirarla: forse è già stata decisa.');
+            if (r.ok) { c.status = 'withdrawn'; renderCultura(); } else fail(r.data?.error === 'try_again' ? 'Riprova fra un momento.' : 'Non sono riuscito a ritirarla: forse è già stata decisa.');
           });
           azione.append(modifica, ritira);
         } else if (c.status === 'approved') {

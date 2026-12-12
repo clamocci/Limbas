@@ -29,8 +29,10 @@ test('archivio: una parola alla volta, con il paese; forma uguale all\'italiano 
     await a.getByRole('link', { name: /Inizia/ }).click();
     await expect(a).toHaveURL(/\/parole\/parola\/\?lingua=sdc/);
 
-    // la prima parola è quella a priorità più alta
-    await expect(a.locator('#frase')).toHaveText('essere');
+    // l'ordine è deciso dal server (prima chi non ha ancora forme approvate, nucleo e priorità):
+    // la prima parola non si fissa a mano, la si legge e si controlla solo che ci sia
+    await expect(a.locator('#frase')).not.toHaveText('');
+    const prima = (await a.locator('#frase').innerText()).trim();
     const forma = `[ESEMPIO] ${run}`;
     // la pagina svuota il campo a fine caricamento: si riscrive finché «Invia» non si accende
     await expect(async () => {
@@ -50,7 +52,7 @@ test('archivio: una parola alla volta, con il paese; forma uguale all\'italiano 
 
     // la seconda parola è un'altra: la salta
     await a.getByRole('button', { name: /Prossima parola/ }).click();
-    await expect(a.locator('#frase')).not.toHaveText('essere');
+    await expect(a.locator('#frase')).not.toHaveText(prima);
     const seconda = (await a.locator('#frase').innerText()).trim();
     await a.getByRole('button', { name: 'Salta' }).click();
     await expect(a.locator('#frase')).not.toHaveText(seconda);
@@ -73,17 +75,17 @@ test('archivio: una parola alla volta, con il paese; forma uguale all\'italiano 
     await expect(riga).toBeVisible();
     await expect(riga).toContainText('Sassari');
     await expect(riga).toContainText('In attesa');
-    await expect(a.locator('.riga', { hasText: 'essere' })).toHaveCount(1);
+    await expect(a.locator('.riga', { hasText: prima })).toHaveCount(1);
 
-    // ---- B: un altro volontario vede la proposta con il paese ----------------------------------
+    // ---- B: stessa lingua, un'altra persona: riceve un'altra parola; quella con una proposta
+    // in attesa non si dà a nessuno (se ne occupa chi decide) ----------------------------------
     const ctxB = await browser.newContext(opt);
     const b = await ctxB.newPage();
     await signUp(b, 'pb');
     await b.goto('/parole/parola/?lingua=sdc');
-    await expect(b.locator('#frase')).toHaveText('essere');
-    const card = b.locator('.proposta', { hasText: run });
-    await expect(card).toBeVisible();
-    await expect(card).toContainText('Sassari');
+    await expect(b.locator('#frase')).not.toHaveText('');
+    await expect(b.locator('#frase')).not.toHaveText(prima);
+    await expect(b.locator('.proposta', { hasText: run })).toHaveCount(0);
     await ctxB.close();
 
     // ---- il curatore la vede in revisione, con il paese, e non la approva -----------------------
@@ -179,4 +181,30 @@ test('chi entra da /parole/ con il link dell\'email torna alla parola, non alla 
   await page.getByRole('textbox', { name: 'Soprannome' }).fill(`E2E pn ${Date.now().toString(36).slice(-4)}`);
   await page.getByRole('button', { name: /Comincia/ }).click();
   await expect(page).toHaveURL(/\/parole\/parola\/\?lingua=sdc$/);
+});
+
+test('ordine: due persone nella stessa lingua ricevono parole diverse (prenotazione), la stessa persona riavuta la sua', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const opt = test.info().project.use;
+  const ctxA = await browser.newContext(opt);
+  const ctxB = await browser.newContext(opt);
+  try {
+    const a = await ctxA.newPage();
+    const b = await ctxB.newPage();
+    await signUp(a, 'oa');
+    await signUp(b, 'ob');
+    await a.goto('/parole/parola/?lingua=sdc');
+    await expect(a.locator('#frase')).not.toHaveText('');
+    const parolaA = (await a.locator('#frase').innerText()).trim();
+    // B arriva dopo: la parola di A è prenotata e non la riceve
+    await b.goto('/parole/parola/?lingua=sdc');
+    await expect(b.locator('#frase')).not.toHaveText('');
+    expect((await b.locator('#frase').innerText()).trim()).not.toBe(parolaA);
+    // A ricarica: gli ridanno la stessa
+    await a.reload();
+    await expect(a.locator('#frase')).toHaveText(parolaA);
+  } finally {
+    await ctxA.close();
+    await ctxB.close();
+  }
 });
