@@ -1,10 +1,12 @@
-# Limbas su una VM propria, senza Coolify. Stesse immagini di docker-compose.coolify.yml (costruite e caricate su GHCR da
-# scripts/release-develop.sh dal Mac di chi rilascia; la VM le scarica, non costruisce niente) e stesso accesso riservato (`gate`).
-# Differenza: davanti c'è un secondo Caddy (`tls`), l'unico con le porte 80 e 443, che prende il certificato e passa tutto al `proxy`
-# di Limbas: è il lavoro che a Coolify fa Traefik. Nessun file montato dall'host: la configurazione di `tls` sta qui sotto (`configs`).
-# Sulla VM bastano due file in ~/limbas: questo (come docker-compose.yml) e .env (modello: deploy/.env.vm.example).
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Limbas su un server proprio con Docker (una VM). Le immagini le costruisce e le carica su GHCR scripts/release-develop.sh dal computer
+# di chi rilascia; il server le scarica, non costruisce niente. Davanti a tutto c'è un Caddy (`tls`), l'unico con le porte 80 e 443:
+# prende il certificato e passa al `proxy` di Limbas. Nessun file montato dall'host: la configurazione di `tls` sta qui sotto (`configs`).
+# Sul server bastano due file in ~/limbas: questo (come docker-compose.yml) e .env (modello: deploy/.env.vm.example).
+# Le immagini hanno il tag dello sha rilasciato (LIMBAS_TAG nel .env, scritto dallo script di rilascio): mai un tag mobile come `develop`,
+# così ciò che gira corrisponde a un commit preciso e un'immagine ricaricata sotto lo stesso nome non parte da sola.
 # Comandi dal Mac: scripts/vm/ (limbas-rilascia, limbas-config, limbas-stato, limbas-log, limbas-riavvia, limbas-backup).
-# Istruzioni: deploy/PRODUZIONE.md, sezione «Su una VM propria, senza Coolify».
+# Istruzioni: deploy/PRODUZIONE.md.
 
 x-log: &log
   driver: json-file
@@ -13,8 +15,7 @@ x-log: &log
 services:
 
   db:
-    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-db:${LIMBAS_TAG:-develop}
-    pull_policy: always
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-db:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}
     restart: unless-stopped
     logging: *log
     mem_limit: ${DB_MEM_LIMIT:-512m}
@@ -35,8 +36,7 @@ services:
     networks: [limbas]
 
   api:
-    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-api:${LIMBAS_TAG:-develop}
-    pull_policy: always
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-api:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}
     restart: unless-stopped
     logging: *log
     mem_limit: ${API_MEM_LIMIT:-768m}      # API e conversioni audio (ffmpeg)
@@ -76,8 +76,7 @@ services:
     networks: [limbas]
 
   web:
-    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-web:${LIMBAS_TAG:-develop}
-    pull_policy: always
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-web:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}
     restart: unless-stopped
     logging: *log
     mem_limit: ${WEB_MEM_LIMIT:-256m}
@@ -88,8 +87,7 @@ services:
 
   # L'accesso riservato: pagina «Entra», cookie firmato, verifica per il proxy. Gli utenti stanno nel volume limbas_gate_dati.
   gate:
-    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-gate:${LIMBAS_TAG:-develop}
-    pull_policy: always
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-gate:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}
     restart: unless-stopped
     logging: *log
     mem_limit: ${GATE_MEM_LIMIT:-64m}
@@ -103,8 +101,7 @@ services:
 
   # Caddy di Limbas: solo HTTP dentro la rete, nessuna porta pubblicata (le porte pubbliche sono del servizio `tls`).
   proxy:
-    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-proxy:${LIMBAS_TAG:-develop}
-    pull_policy: always
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-proxy:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}
     restart: unless-stopped
     logging: *log
     mem_limit: ${PROXY_MEM_LIMIT:-128m}

@@ -1,7 +1,7 @@
 # Comandi per la VM di Limbas (senza Coolify)
 
 Si installano sul Mac con `scripts/vm/installa-comandi.sh` (collegamenti in `~/.local/bin`). Servono la voce `limbas-vm` in `~/.ssh/config`
-e, per il rilascio, `LIMBAS_SSH_HOST='limbas-vm'` in `scripts/.deploy.env`. Sulla VM vivono due file in `~/limbas`: `docker-compose.yml`
+e, per il rilascio, `LIMBAS_SSH_HOST='limbas-vm'` in `scripts/.deploy.env`. Il rilascio scrive lo sha rilasciato in `LIMBAS_TAG` del `.env` sul server (`~/limbas/rilasci.log` li elenca). Sulla VM vivono due file in `~/limbas`: `docker-compose.yml`
 (da `deploy/docker-compose.vm.yml`) e `.env` (modello: `deploy/.env.vm.example`).
 
 | Comando | Cosa fa |

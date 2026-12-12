@@ -487,3 +487,18 @@ Dove si scrive: `[Mac]` sul tuo computer, `[VM]` sul server, nella cartella del 
 
 Dopo **ogni ripristino da copia** (`pg_restore --no-owner` rende tutto proprietà di chi ripristina) rilanciare il passo 3 (o `make ruoli` in locale): rimette lo schema all'API.
 In locale, un database nato prima dei ruoli si aggiorna con `make ruoli` (oppure `make reset`, che lo cancella).
+
+## Rilascio per sha (e tornare indietro)
+
+Il server **non** esegue mai un tag mobile come `develop`: `deploy/docker-compose.vm.yml` usa `limbas-*:${LIMBAS_TAG}` e `LIMBAS_TAG` è lo **sha** del commit rilasciato,
+scritto nel `.env` del server da `scripts/release-develop.sh` (`limbas-rilascia`) a ogni rilascio. Nessun `pull_policy: always`: un'immagine che qualcuno
+ricaricasse su GHCR sotto un nome già usato non parte da sola, e ciò che gira corrisponde a un commit di questo repository (anche per l'obbligo dell'AGPL di offrire
+il sorgente di ciò che è in esercizio).
+
+- Lo script rifiuta di rilasciare con modifiche non salvate in un commit nei sorgenti delle immagini, e controlla che le cinque immagini di quello sha esistano su GHCR prima di toccare il server.
+- Ogni rilascio aggiunge una riga a `~/limbas/rilasci.log` sul server: data, sha, sha precedente.
+- **Tornare a un rilascio precedente**: `limbas-rilascia --deploy-only --sha <sha-della-riga-precedente>` (se le sue immagini sono ancora su GHCR), oppure `limbas-config LIMBAS_TAG <sha>` e
+  `limbas-riavvia`. Le migration non si annullano da sole: se il rilascio sbagliato ne aveva, ripristinare prima la copia di sicurezza fatta prima del rilascio.
+- Il computer che rilascia ha un token GitHub con il **solo** `write:packages` (in `scripts/.deploy.env`, permessi `600`, con una scadenza). **Il server non ne ha bisogno**: le immagini sono pubbliche
+  e si scaricano senza account. Se un giorno si rendono private, sul server va un token con il **solo** `read:packages` (`docker login ghcr.io`), mai quello che scrive.
+- Il tag `develop` si continua a caricare (comodo da guardare su GHCR) ma il server non lo usa.

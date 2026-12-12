@@ -1,40 +1,39 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# release-develop.sh — rilascia Limbas su develop dal proprio computer, senza GitHub Actions.
+# release-develop.sh — rilascia Limbas dal proprio computer, senza GitHub Actions.
 # Fa quattro cose, in quest'ordine:
 #   1. (opz.) test            -> dotnet test del backend + test del servizio dell'accesso
-#   2. build e push immagini  -> ghcr.io/<proprietario>/limbas-{api,web,gate,db,proxy}:{develop,<sha>,src-<chiave>}
+#   2. build e push immagini  -> ghcr.io/<proprietario>/limbas-{api,web,gate,db,proxy}:{<sha>,develop,src-<chiave>}
 #      (le immagini il cui sorgente non è cambiato NON si ricostruiscono: si ritaggano su GHCR)
 #   3. (opz.) backup          -> il comando che metti in LIMBAS_BACKUP_CMD; se fallisce il deploy non parte
 #      (le migration girano all'avvio dell'API)
-#   4. deploy                 -> POST al webhook di Coolify (oppure, con LIMBAS_SSH_HOST, aggiornamento della VM via SSH), e (opz.) attesa che il sito risponda
+#   4. deploy                 -> sul server (SSH): copia il compose, SCRIVE LO SHA RILASCIATO nel .env (LIMBAS_TAG), `docker compose pull && up -d`
+#      Il server esegue sempre l'immagine di uno sha preciso, mai un tag mobile; gli sha rilasciati restano in ~/limbas/rilasci.log.
 #
 # Questo file è pubblico: NON contiene indirizzi, utenti, token né segreti. Tutto ciò che è tuo sta in
 # scripts/.deploy.env (non versionato, vedi scripts/.deploy.env.example) o nelle variabili d'ambiente:
 #   GHCR_OWNER            proprietario delle immagini su GHCR, minuscolo (se manca: il proprietario di `origin`)
 #   GHCR_USER             nome per il login a GHCR (se manca: GHCR_OWNER); conta il token, non il nome
-#   GHCR_TOKEN            token GitHub con permesso `write:packages`
-#   COOLIFY_WEBHOOK_URL   indirizzo del webhook di deploy della risorsa Limbas su Coolify
-#   COOLIFY_WEBHOOK_TOKEN token delle API di Coolify (Bearer) per quel webhook
-#   LIMBAS_SSH_HOST       (opz.) voce di ~/.ssh/config di una VM propria senza Coolify: se c'è, il deploy è un `docker compose pull && up -d` lì
-#   LIMBAS_VM_DIR         (opz.) cartella sulla VM (predefinita: limbas, nella casa dell'utente)
+#   GHCR_TOKEN            token GitHub con il solo permesso `write:packages`, SOLO su questo computer (sul server, se serve, un token `read:packages`)
+#   LIMBAS_SSH_HOST       voce di ~/.ssh/config del server
+#   LIMBAS_VM_DIR         (opz.) cartella sul server (predefinita: limbas, nella casa dell'utente)
 #   LIMBAS_BACKUP_CMD     (opz.) comando che fa il backup prima del deploy, da lanciare su questo computer
 #   LIMBAS_HEALTH_URL     (opz.) indirizzo dello stato di salute (…/api/health): dopo il deploy si aspetta che risponda 200
 #
 # Uso:
-#   scripts/release-develop.sh                 # test + build e push + backup + deploy
+#   scripts/release-develop.sh                 # test + build e push + backup + deploy (dello sha di HEAD)
 #   scripts/release-develop.sh --skip-tests    # salta i test
 #   scripts/release-develop.sh --build-only    # solo build e push, senza deploy
-#   scripts/release-develop.sh --deploy-only   # solo backup e webhook (immagini già su GHCR)
-#   scripts/release-develop.sh --sha <sha>     # forza il tag sha (default: HEAD)
+#   scripts/release-develop.sh --deploy-only   # solo backup e deploy (le immagini dello sha devono essere già su GHCR)
+#   scripts/release-develop.sh --sha <sha>     # forza lo sha (default: HEAD); con --deploy-only serve per tornare a uno sha già rilasciato
 #   scripts/release-develop.sh --force-build   # ricostruisce tutto, niente skip
 #   scripts/release-develop.sh --skip-backup   # deploy senza backup
 #   scripts/release-develop.sh --dry-run       # stampa cosa farebbe per ogni immagine, senza costruire né caricare
 #
 # Per ogni immagine la chiave è lo sha256 (16 caratteri) degli hash git (HEAD:<percorso>) dei suoi sorgenti,
 # del Dockerfile e della piattaforma. Se `src-<chiave>` esiste già su GHCR, l'immagine viene solo ritaggata.
-# Con modifiche non salvate (commit) nei sorgenti di un'immagine si costruisce e il tag `src-` NON si carica.
+# Con modifiche non salvate (commit) nei sorgenti di un'immagine si costruisce, il tag `src-` NON si carica e il deploy si rifiuta.
 #
 set -euo pipefail
 
@@ -46,6 +45,7 @@ cd "$REPO_ROOT"
 # shellcheck disable=SC1091
 [ -f "$SCRIPT_DIR/.deploy.env" ] && source "$SCRIPT_DIR/.deploy.env"
 
+ANY_DIRTY=false
 REGISTRY="ghcr.io"
 PLATFORM="linux/amd64"   # il server è x86: l'immagine del database lo è soltanto
 
@@ -66,7 +66,7 @@ while [ $# -gt 0 ]; do
     --force-build) FORCE_BUILD=true ;;
     --dry-run) DRY_RUN=true ;;
     --sha) SHA="${2:?--sha vuole un valore}"; shift ;;
-    -h|--help) sed -n '2,38p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
     *) echo "Opzione sconosciuta: $1" >&2; exit 2 ;;
   esac
   shift
@@ -97,16 +97,11 @@ IMAGES=(
   "limbas-web:web/Dockerfile:.:web .dockerignore"
   "limbas-gate:deploy/gate/Dockerfile:.:deploy/gate web/public/fonts .dockerignore"
   "limbas-db:deploy/postgres/Dockerfile:.:deploy/postgres .dockerignore"
-  "limbas-proxy:deploy/caddy/Dockerfile.coolify:.:deploy/caddy/Caddyfile.coolify deploy/caddy/riservato.caddy .dockerignore"
+  "limbas-proxy:deploy/caddy/Dockerfile.proxy:.:deploy/caddy/Caddyfile.proxy deploy/caddy/riservato.caddy .dockerignore"
 )
 
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 [ "$BRANCH" = "develop" ] || echo "⚠  Non sei su 'develop' (sei su '$BRANCH'): rilascerai lo stato di $SHA."
-# Coolify legge docker-compose.coolify.yml da GitHub: un file di deploy non spinto non arriva.
-if UPSTREAM_AHEAD="$(git rev-list --count '@{u}..HEAD' 2>/dev/null)" && [ "$UPSTREAM_AHEAD" -gt 0 ]; then
-  echo "⚠  Hai $UPSTREAM_AHEAD commit non ancora su GitHub: le immagini li avranno, ma Coolify leggerà il compose di GitHub (fai prima git push)."
-fi
-
 # --- 1. test ----------------------------------------------------------------
 if ! $DEPLOY_ONLY && ! $SKIP_TESTS && ! $DRY_RUN; then
   log "Test del servizio dell'accesso"
@@ -141,6 +136,7 @@ if ! $DEPLOY_ONLY; then
     # shellcheck disable=SC2086
     DIRTY=false
     [ -n "$(git status --porcelain --untracked-files=no -- $paths)" ] && DIRTY=true
+    $DIRTY && ANY_DIRTY=true
 
     ACTION=build
     if ! $FORCE_BUILD && ! $DIRTY && \
@@ -183,8 +179,18 @@ $DRY_RUN && exit 0
 
 # --- 3. backup + 4. deploy --------------------------------------------------
 if ! $BUILD_ONLY; then
-  [ -n "${COOLIFY_WEBHOOK_URL:-}" ] || [ -n "${LIMBAS_SSH_HOST:-}" ] || \
-    die "Né COOLIFY_WEBHOOK_URL né LIMBAS_SSH_HOST: dove devo rilasciare? (scripts/.deploy.env)"
+  [ -n "${LIMBAS_SSH_HOST:-}" ] || die "LIMBAS_SSH_HOST mancante: su quale server devo rilasciare? (scripts/.deploy.env)"
+  [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "Lo sha deve essere un commit intero (40 cifre esadecimali): $SHA"
+  # Il tag dello sha deve corrispondere al codice di quel commit: con modifiche non salvate nei sorgenti non si rilascia.
+  ! $ANY_DIRTY || die "Ci sono modifiche non salvate in un commit nei sorgenti delle immagini: fai il commit, poi rilascia (il server esegue l'immagine di uno sha preciso)."
+
+  # Il server esegue le immagini di QUELLO sha: devono esserci tutte, altrimenti il deploy si fermerebbe a metà.
+  log "Controllo che le immagini di ${SHA:0:12} ci siano"
+  for entry in "${IMAGES[@]}"; do
+    name="${entry%%:*}"
+    docker buildx imagetools inspect "${IMAGE_PREFIX}/${name}:${SHA}" >/dev/null 2>&1 \
+      || die "Manca ${IMAGE_PREFIX}/${name}:${SHA}: costruiscila prima (senza --deploy-only) o scegli uno sha già rilasciato."
+  done
 
   if $SKIP_BACKUP; then
     echo "⚠  Backup saltato (--skip-backup)."
@@ -195,24 +201,20 @@ if ! $BUILD_ONLY; then
     echo "⚠  Nessun backup: LIMBAS_BACKUP_CMD non è impostato. Le migration girano all'avvio dell'API."
   fi
 
-  if [ -n "${LIMBAS_SSH_HOST:-}" ]; then
-    # VM propria, senza Coolify: si copia il compose e si aggiornano i contenitori (le migration girano all'avvio dell'API).
-    VMDIR="${LIMBAS_VM_DIR:-limbas}"
-    log "Aggiorno la VM ($LIMBAS_SSH_HOST)"
-    scp -q deploy/docker-compose.vm.yml "$LIMBAS_SSH_HOST:$VMDIR/docker-compose.yml"
-    ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" "cd $VMDIR && docker compose pull --quiet && docker compose up -d --remove-orphans && docker image prune -f >/dev/null && docker compose ps --format 'table {{.Service}}\t{{.Status}}'" \
-      || die "L'aggiornamento della VM è fallito"
-    echo "✔ VM aggiornata. Le migration si applicano all'avvio dell'API."
-  else
-    log "Deploy su Coolify"
-    STATUS="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 \
-      -X POST "$COOLIFY_WEBHOOK_URL" \
-      ${COOLIFY_WEBHOOK_TOKEN:+-H "Authorization: Bearer $COOLIFY_WEBHOOK_TOKEN"} \
-      -H "Content-Type: application/json")"
-    echo "Risposta del webhook: $STATUS"
-    [[ "$STATUS" =~ ^2 ]] || die "Il webhook ha risposto $STATUS"
-    echo "✔ Deploy avviato. Le migration si applicano all'avvio dell'API."
-  fi
+  # Si copia il compose, si scrive lo sha usato nel .env del server (LIMBAS_TAG) e si aggiornano i contenitori: le migration girano
+  # all'avvio dell'API. Il .env si riscrive in un file nuovo e si sostituisce, mai a pezzi. Lo sha precedente resta in rilasci.log:
+  # per tornare indietro basta rimettere uno sha di quell'elenco in LIMBAS_TAG (limbas-config LIMBAS_TAG <sha>, poi limbas-riavvia).
+  VMDIR="${LIMBAS_VM_DIR:-limbas}"
+  log "Aggiorno il server ($LIMBAS_SSH_HOST) allo sha ${SHA:0:12}"
+  scp -q deploy/docker-compose.vm.yml "$LIMBAS_SSH_HOST:$VMDIR/docker-compose.yml"
+  ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" "cd $VMDIR && test -f .env && umask 077 \
+    && prima=\$(grep '^LIMBAS_TAG=' .env | cut -d= -f2- | tr -d \"'\") \
+    && { grep -v '^LIMBAS_TAG=' .env > .env.nuovo || true; } && printf 'LIMBAS_TAG=%s\n' '$SHA' >> .env.nuovo && chmod 600 .env.nuovo && mv .env.nuovo .env \
+    && printf '%s %s (prima: %s)\n' \"\$(date -u +%FT%TZ)\" '$SHA' \"\${prima:-nessuno}\" >> rilasci.log \
+    && docker compose pull --quiet && docker compose up -d --remove-orphans && docker image prune -f >/dev/null \
+    && docker compose ps --format 'table {{.Service}}\t{{.Status}}'" \
+    || die "L'aggiornamento del server è fallito (il .env potrebbe già dire il nuovo sha: guarda rilasci.log)"
+  echo "✔ Server aggiornato allo sha $SHA. Le migration si applicano all'avvio dell'API."
 
   if [ -n "${LIMBAS_HEALTH_URL:-}" ]; then
     log "Attendo che il sito risponda (fino a 5 minuti)"
@@ -223,7 +225,7 @@ if ! $BUILD_ONLY; then
       sleep 10
     done
     [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$LIMBAS_HEALTH_URL" || true)" = 200 ] \
-      || echo "⚠  Non risponde ancora: guarda il log del deploy su Coolify."
+      || echo "⚠  Non risponde ancora: guarda i log con limbas-log."
   fi
 fi
 
