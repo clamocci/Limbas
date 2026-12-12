@@ -17,12 +17,13 @@ public static partial class ReviewEndpoints
     private const int ReasonTextMax = 500;
 
     private const string MovedPrefix = "spostata:";
+    private const string HandoverPrefix = "sostegno:";
 
     /// <summary>`VoiceSays`: se la forma ha delle voci, dicono proprio la grafia corretta?</summary>
     public record CorrectRequest(string? Text, bool? VoiceSays = null, Dictionary<string, string?>? Forms = null, string? Italian = null, string? Meaning = null);
     public record MoveRequest(Guid? UnitId);
     public record HistoryLine(DateTimeOffset at, string what, string who, bool curator, string text, string? place, string? reason, bool self,
-        string? from, string? voice, string? voiceReason, string? report);
+        string? from, string? voice, string? voiceReason, string? report, IReadOnlyList<string>? people = null);
     public record Meaning(Guid id, string context, string? example);
     public record ReasonItem(string? Label, string? Text);
     public record ReasonsRequest(string? Language, List<ReasonItem>? Items);
@@ -162,7 +163,7 @@ public static partial class ReviewEndpoints
                         author = own ? user.Nickname : p.AuthorNameHidden ? "una persona" : Display(a),
                         own,
                         blocked = own && shared && p.Status == ProposalStatus.Pending,
-                        voiceSeconds = recorded.FirstOrDefault(r => r.ProposalId == p.Id || r.SubmittedProposalId == p.Id) is { } v ? v.DurationMs / 1000.0 : (double?)null,
+                        voiceSeconds = (recorded.FirstOrDefault(r => (r.ProposalId == p.Id || r.SubmittedProposalId == p.Id) && r.AuthorId == p.AuthorId) ?? recorded.FirstOrDefault(r => r.ProposalId == p.Id || r.SubmittedProposalId == p.Id)) is { } v ? v.DurationMs / 1000.0 : (double?)null,
                         suspended = a?.IsSuspended == true,
                         card = cards.TryGetValue(p.UnitId, out var card) ? CourseView.CardDto(card) : null,
                         forms = CourseView.FormsDto(cards.GetValueOrDefault(p.UnitId), forms.GetValueOrDefault(p.Id)),
@@ -197,10 +198,11 @@ public static partial class ReviewEndpoints
             var events = await db.ProposalEvents.AsNoTracking().Where(e => related.Contains(e.ProposalId)).OrderBy(e => e.At).ToListAsync(ct);
             var recordings = await db.Recordings.AsNoTracking().Where(r => related.Contains(r.ProposalId) || related.Contains(r.SubmittedProposalId)).ToListAsync(ct);
             var reports = await db.Reports.AsNoTracking().Where(r => related.Contains(r.ProposalId)).OrderBy(r => r.CreatedAt).ToListAsync(ct);
-            var ids = events.Where(e => e.ActorId != null).Select(e => e.ActorId!.Value)
+            var backers = await db.Supports.AsNoTracking().Where(x => related.Contains(x.ProposalId) && x.CreatedAt != null).OrderBy(x => x.CreatedAt).ToListAsync(ct);
+            var ids = backers.Select(x => x.UserId).Concat(events.Where(e => e.ActorId != null).Select(e => e.ActorId!.Value)
                 .Concat(byId.Values.Where(p => p.AuthorId != null).Select(p => p.AuthorId!.Value))
                 .Concat(recordings.Where(r => r.DecidedById != null).Select(r => r.DecidedById!.Value))
-                .Concat(reports.Where(r => r.ClosedById != null).Select(r => r.ClosedById!.Value)).Distinct().ToList();
+                .Concat(reports.Where(r => r.ClosedById != null).Select(r => r.ClosedById!.Value))).Distinct().ToList();
             var people = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
 
             var contexts = await db.Units.AsNoTracking().Where(u => u.ProjectId == unit.ProjectId && u.Text == unit.Text).ToDictionaryAsync(u => u.Id, u => u.Context, ct);
@@ -211,6 +213,9 @@ public static partial class ReviewEndpoints
                 var reason = e.Reason ?? "";
                 string what;
                 string? from = null;
+                IReadOnlyList<string>? merged = null;
+                // Le copie chiuse da un'unione non hanno una riga: ce n'è una sola, quella della scelta.
+                if (e.ToStatus == ProposalStatus.Superseded && reason.StartsWith(MergePrefix, StringComparison.Ordinal)) continue;
                 if (reason.StartsWith(MovedPrefix, StringComparison.Ordinal))
                 {
                     what = "moved";
@@ -218,11 +223,20 @@ public static partial class ReviewEndpoints
                 }
                 else if (reason.StartsWith(VoicePrefix, StringComparison.Ordinal)) what = "voice_added";
                 else if (reason.StartsWith(JoinedPrefix, StringComparison.Ordinal)) what = "joined";
+                else if (reason.StartsWith(CopyPrefix, StringComparison.Ordinal)) what = "copy_closed";
+                else if (reason.StartsWith(HandoverPrefix, StringComparison.Ordinal)) what = "handed_over";
                 else if (e.ToStatus == ProposalStatus.Removed) what = "removed";
                 else if (reason == "annullata") what = e.ToStatus == ProposalStatus.Withdrawn ? "correction_undone" : "undone";
                 else if (e.ToStatus == ProposalStatus.Pending) what = p.Origin == ProposalOrigin.Import ? "in_app" : "proposed";
                 else if (e.ToStatus == ProposalStatus.Approved && p.Origin == ProposalOrigin.Import && e.ActorId is null) what = "imported";
-                else if (e.ToStatus == ProposalStatus.Approved) what = reason.StartsWith("correzione:", StringComparison.Ordinal) ? "corrected" : "approved";
+                else if (e.ToStatus == ProposalStatus.Approved)
+                {
+                    var mergeReason = MergePrefix + p.Id;
+                    var copies = events.Where(x => x.Reason == mergeReason && x.ToStatus == ProposalStatus.Superseded && byId.ContainsKey(x.ProposalId)).ToList();
+                    what = copies.Count > 0 ? "merged" : reason.StartsWith("correzione:", StringComparison.Ordinal) ? "corrected" : "approved";
+                    if (copies.Count > 0)
+                        merged = copies.Select(x => byId[x.ProposalId]).Select(c => c.AuthorNameHidden ? "una persona" : Display(c.AuthorId is { } ca && people.TryGetValue(ca, out var cu) ? cu : null)).ToList();
+                }
                 else if (e.ToStatus == ProposalStatus.Rejected) what = "rejected";
                 else if (e.ToStatus == ProposalStatus.Withdrawn) what = "withdrawn";
                 else what = "superseded";
@@ -237,15 +251,16 @@ public static partial class ReviewEndpoints
                 {
                     "imported" => "fonte scritta",
                     "in_app" => "l'app",
+                    "handed_over" => Display(actor),
                     _ when byAuthor => p.AuthorNameHidden ? "una persona" : Display(actor),
                     _ => actor?.Nickname ?? "una persona cancellata",
                 };
                 // La voce arrivata con la proposta, e che cosa ne ha deciso chi ha deciso la forma.
                 string? voiceOutcome = null, voiceReason = null;
-                if (what == "proposed" && recordings.Any(r => r.SubmittedProposalId == p.Id)) voiceOutcome = "sent";
-                else if (what is "approved" or "corrected" or "voice_added" or "rejected")
+                if (what == "proposed" && recordings.Any(r => r.SubmittedProposalId == p.Id && r.AuthorId == p.AuthorId)) voiceOutcome = "sent";
+                else if (what is "approved" or "corrected" or "voice_added" or "rejected" or "merged")
                 {
-                    var decided = recordings.FirstOrDefault(r => (r.SubmittedProposalId == p.Id || r.SubmittedProposalId == p.OriginalProposalId)
+                    var decided = recordings.OrderByDescending(r => r.AuthorId == p.AuthorId).FirstOrDefault(r => (r.SubmittedProposalId == p.Id || r.SubmittedProposalId == p.OriginalProposalId)
                         && r.DecidedById == e.ActorId && (r.Status != RecordingStatus.Pending) && (r.DecidedAt == e.At || r.Status is RecordingStatus.Removed or RecordingStatus.Approved));
                     if (decided is not null)
                     {
@@ -254,8 +269,10 @@ public static partial class ReviewEndpoints
                     }
                 }
                 lines.Add(new HistoryLine(e.At, what, name, !byAuthor, p.Text, p.Place,
-                    what is "rejected" or "removed" ? reason : null, reason == "autoapprovazione", from, voiceOutcome, voiceReason, null));
+                    what is "rejected" or "removed" ? reason : what == "copy_closed" ? p.RejectionReason : null, reason == "autoapprovazione", from, voiceOutcome, voiceReason, null, merged));
             }
+            foreach (var b in backers.Where(x => byId.ContainsKey(x.ProposalId)))
+                lines.Add(new HistoryLine(b.CreatedAt!.Value, "supported", Display(people.GetValueOrDefault(b.UserId)), false, byId[b.ProposalId].Text, byId[b.ProposalId].Place, null, false, null, b.RecordingId != null ? "sent" : null, null, null));
             string Curator_(Guid? id) => id is { } c && people.TryGetValue(c, out var u) ? u.Nickname ?? "una persona cancellata" : "una persona cancellata";
             // Voci tolte e segnalazioni stanno nella stessa storia, in ordine di tempo.
             foreach (var rec in recordings.Where(x => x.Status == RecordingStatus.Removed && x.DecidedAt != null && byId.ContainsKey(x.ProposalId)))

@@ -352,6 +352,10 @@ public class Support
 {
     public Guid ProposalId { get; set; }
     public Guid UserId { get; set; }
+    /// <summary>Quando ha detto «d'accordo»: ordina il passaggio della proposta a chi sostiene e la storia. Nullo per le righe di prima.</summary>
+    public DateTimeOffset? CreatedAt { get; set; }
+    /// <summary>La voce mandata insieme al sostegno (una `Recording` normale della proposta sostenuta).</summary>
+    public Guid? RecordingId { get; set; }
 }
 
 public class Skip

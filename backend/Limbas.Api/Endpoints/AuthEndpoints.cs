@@ -174,12 +174,11 @@ public static class AuthEndpoints
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.WithdrawnAt, closedAt), ct);
             await db.CuratorInvitations.Where(i => i.Email == address || i.AcceptedById == user.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.Email, gone), ct);
-            var pending = await db.Proposals.Where(p => p.AuthorId == user.Id && p.Status == ProposalStatus.Pending).Select(p => p.Id).ToListAsync(ct);
-            await db.Proposals.Where(p => pending.Contains(p.Id) && p.Status == ProposalStatus.Pending)
-                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProposalStatus.Withdrawn), ct);
+            // Le proposte in attesa si ritirano; chi le sosteneva eredita la prima (con la sua voce).
             var now = clock.GetUtcNow();
-            db.ProposalEvents.AddRange(pending.Select(id => new ProposalEvent
-                { Id = Guid.NewGuid(), ProposalId = id, FromStatus = ProposalStatus.Pending, ToStatus = ProposalStatus.Withdrawn, ActorId = user.Id, At = now }));
+            var pending = await db.Proposals.Where(p => p.AuthorId == user.Id && p.Status == ProposalStatus.Pending).OrderBy(p => p.CreatedAt).Select(p => p.Id).ToListAsync(ct);
+            var withdrawnFiles = new List<string?>();
+            foreach (var proposalId in pending) withdrawnFiles.AddRange(await Limbas.Api.Endpoints.ProposalHandover.WithdrawAsync(db, proposalId, user.Id, now, ct) ?? []);
             // Le segnalazioni restano, senza le parole scritte da chi se ne va.
             await db.Reports.Where(r => r.ReporterId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Note, (string?)null), ct);
             await db.CultureReports.Where(r => r.ReporterId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Note, (string?)null), ct);
@@ -190,7 +189,7 @@ public static class AuthEndpoints
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.SubmittedBy, (Guid?)null).SetProperty(i => i.RelationWord, (string?)null), ct);
             // Le voci in attesa se ne vanno col file; quelle approvate restano nell'archivio, senza il nome.
             var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && r.Status == RecordingStatus.Pending).ToListAsync(ct);
-            var files = voices.Select(r => r.FileName).ToList();
+            var files = voices.Select(r => r.FileName).Concat(withdrawnFiles).ToList();
             foreach (var r in voices) { r.Status = RecordingStatus.Withdrawn; r.DecidedAt = now; r.FileName = null; }
             await db.SaveChangesAsync(ct);
             await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s

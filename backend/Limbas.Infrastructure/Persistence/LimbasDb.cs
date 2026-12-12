@@ -244,6 +244,8 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasKey(x => new { x.ProposalId, x.UserId });
             e.HasOne<Proposal>().WithMany().HasForeignKey(x => x.ProposalId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+            e.HasOne<Recording>().WithMany().HasForeignKey(x => x.RecordingId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.RecordingId).IsUnique().HasFilter("\"RecordingId\" IS NOT NULL");
         });
 
         b.Entity<Recording>(e =>

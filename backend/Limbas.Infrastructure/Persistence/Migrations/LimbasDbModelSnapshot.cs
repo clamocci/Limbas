@@ -1712,7 +1712,17 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RecordingId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("ProposalId", "UserId");
+
+                    b.HasIndex("RecordingId")
+                        .IsUnique()
+                        .HasFilter("\"RecordingId\" IS NOT NULL");
 
                     b.HasIndex("UserId");
 
@@ -2242,6 +2252,11 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ProposalId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Limbas.Domain.Recording", null)
+                        .WithMany()
+                        .HasForeignKey("RecordingId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Limbas.Domain.User", null)
                         .WithMany()

@@ -251,6 +251,7 @@ app.MapSocial();
 app.MapTranslate();
 app.MapReview();
 app.MapReviewMore();
+app.MapReviewCopies();
 app.MapReviewCourse();
 app.MapCourse();
 app.MapVoices();

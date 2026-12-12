@@ -39,6 +39,8 @@ public static class DecisionTypes
 /// che c'era già) e i contributi di Cultura decisi, con queste regole:
 /// <list type="bullet">
 /// <item>quelle annullate dalla stessa persona subito dopo («annullata» sulla stessa proposta) non contano;</item>
+/// <item>«Chiudi come copia» (`copia:`) è una decisione rifiutata, con il motivo fisso «Chiusa come copia»; un'unione conta **una** decisione, l'approvazione della scelta
+/// (le copie chiuse da `unione:` non sono decisioni);</item>
 /// <item>gli spostamenti di significato (`spostata:`) e le righe `scelta:` (una forma messa da parte da un'altra approvazione) non sono decisioni;</item>
 /// <item>una proposta nuova nata da `correzione:` conta come «corretta» solo se corregge una proposta in attesa; se corregge una forma già approvata è
 /// un'altra attività dello staff, non una decisione;</item>
@@ -69,7 +71,7 @@ public static class StaffDecisions
                                && (e.FromStatus == null || e.FromStatus != e.ToStatus)
                                && (e.ToStatus == ProposalStatus.Rejected
                                    || (e.ToStatus == ProposalStatus.Approved && (e.Reason == null || e.Reason != "annullata"))
-                                   || (e.ToStatus == ProposalStatus.Superseded && e.Reason != null && e.Reason.StartsWith("voce:")))
+                                   || (e.ToStatus == ProposalStatus.Superseded && e.Reason != null && (e.Reason.StartsWith("voce:") || e.Reason.StartsWith("copia:"))))
                          select new { e.Id, e.ProposalId, ActorId = e.ActorId!.Value, e.At, e.FromStatus, e.ToStatus, e.Reason, p.LanguageCode, p.CreatedAt, p.OriginalProposalId, u.ProjectId })
             .ToListAsync(ct);
 
@@ -85,7 +87,8 @@ public static class StaffDecisions
         var candidates = new List<(Guid Event, Guid Proposal, StaffDecision Decision, ProposalStatus To)>();
         foreach (var r in raw)
         {
-            var outcome = r.ToStatus == ProposalStatus.Rejected ? DecisionOutcomes.Rejected : DecisionOutcomes.Approved;
+            var closedAsCopy = r.ToStatus == ProposalStatus.Superseded && r.Reason != null && r.Reason.StartsWith("copia:");
+            var outcome = r.ToStatus == ProposalStatus.Rejected || closedAsCopy ? DecisionOutcomes.Rejected : DecisionOutcomes.Approved;
             var created = r.CreatedAt;
             if (r.ToStatus == ProposalStatus.Approved && r.Reason != null && r.Reason.StartsWith("correzione:") && r.OriginalProposalId is { } original)
             {
@@ -97,9 +100,9 @@ public static class StaffDecisions
             }
             var type = r.ProjectId == PhraseProjects.SayingsId || r.ProjectId == PhraseProjects.DailyId ? DecisionTypes.Phrases
                 : r.ProjectId == CourseProject.Id ? DecisionTypes.Course : DecisionTypes.Words;
-            var reason = outcome == DecisionOutcomes.Rejected ? r.Reason : null;
+            var reason = closedAsCopy ? "Chiusa come copia" : outcome == DecisionOutcomes.Rejected ? r.Reason : null;
             candidates.Add((r.Id, r.ProposalId, new StaffDecision(r.ActorId, r.At, r.LanguageCode, type, outcome, r.ProposalId, null,
-                Math.Max(0, (r.At - created).TotalSeconds), reason, r.ToStatus == ProposalStatus.Superseded), r.ToStatus));
+                Math.Max(0, (r.At - created).TotalSeconds), reason, r.ToStatus == ProposalStatus.Superseded && !closedAsCopy), r.ToStatus));
         }
 
         // «Annulla»: una riga `annullata` della stessa persona sulla stessa proposta, dopo, che parte dallo stato deciso. Una riga annulla una decisione sola.

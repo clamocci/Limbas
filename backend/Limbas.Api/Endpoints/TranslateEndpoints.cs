@@ -193,7 +193,7 @@ public static class TranslateEndpoints
             return Results.NoContent();
         });
 
-        app.MapPost("/v1/proposals/{id:guid}/support", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        app.MapPost("/v1/proposals/{id:guid}/support", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
             var (user, error) = await CompleteUser(ctx, auth);
             if (error is not null) return error;
@@ -205,17 +205,42 @@ public static class TranslateEndpoints
             if (p.AuthorId == user!.Id) return Results.Json(new { error = "own_proposal" }, statusCode: 403);
             if (!await db.Supports.AnyAsync(s => s.ProposalId == id && s.UserId == user.Id, ct))
             {
-                db.Supports.Add(new Support { ProposalId = id, UserId = user.Id });
-                try { await db.SaveChangesAsync(ct); } catch (DbUpdateException) { }
+                // Sotto il blocco della frase: un sostegno non si infila su una proposta che sta passando di mano.
+                await using var tx = await db.Database.BeginTransactionAsync(ct);
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {p.UnitId} FOR UPDATE", ct);
+                if (!await db.Proposals.AnyAsync(x => x.Id == id && x.Status == ProposalStatus.Pending, ct)) return Results.Json(new { error = "not_pending" }, statusCode: 409);
+                db.Supports.Add(new Support { ProposalId = id, UserId = user.Id, CreatedAt = clock.GetUtcNow() });
+                try { await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); } catch (DbUpdateException) { }
             }
             return Results.Ok(new { supports = await db.Supports.CountAsync(s => s.ProposalId == id, ct) });
         });
 
-        app.MapDelete("/v1/proposals/{id:guid}/support", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        app.MapDelete("/v1/proposals/{id:guid}/support", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, AudioStore store, CancellationToken ct) =>
         {
             var (user, error) = await CompleteUser(ctx, auth);
             if (error is not null) return error;
-            await db.Supports.Where(s => s.ProposalId == id && s.UserId == user!.Id).ExecuteDeleteAsync(ct);
+            var now = clock.GetUtcNow();
+            var unitId = await db.Proposals.AsNoTracking().Where(p => p.Id == id).Select(p => (Guid?)p.UnitId).SingleOrDefaultAsync(ct);
+            var files = new List<string?>();
+            if (unitId is not null)
+            {
+                await using var tx = await db.Database.BeginTransactionAsync(ct);
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {unitId} FOR UPDATE", ct);
+                var support = await db.Supports.SingleOrDefaultAsync(s => s.ProposalId == id && s.UserId == user!.Id, ct);
+                if (support is not null)
+                {
+                    // Tolto il sostegno si ritira anche la sua voce, se aspetta ancora; una già decisa resta dov'è.
+                    if (support.RecordingId is { } rid && await db.Recordings.SingleOrDefaultAsync(r => r.Id == rid && r.Status == RecordingStatus.Pending, ct) is { } voice)
+                    {
+                        files.Add(voice.FileName);
+                        voice.Status = RecordingStatus.Withdrawn; voice.DecidedAt = now; voice.FileName = null;
+                    }
+                    db.Supports.Remove(support);
+                    await db.SaveChangesAsync(ct);
+                }
+                await tx.CommitAsync(ct);
+            }
+            foreach (var file in files) store.Delete(file);
             return Results.Ok(new { supports = await db.Supports.CountAsync(s => s.ProposalId == id, ct) });
         });
 
@@ -226,15 +251,9 @@ public static class TranslateEndpoints
             if (error is not null) return error;
             var now = clock.GetUtcNow();
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            var changed = await db.Proposals.Where(p => p.Id == id && p.AuthorId == user!.Id && p.Status == ProposalStatus.Pending)
-                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProposalStatus.Withdrawn), ct);
-            if (changed == 0) return Results.Json(new { error = "not_withdrawable" }, statusCode: 409);
-            db.ProposalEvents.Add(new ProposalEvent { Id = Guid.NewGuid(), ProposalId = id, FromStatus = ProposalStatus.Pending, ToStatus = ProposalStatus.Withdrawn, ActorId = user!.Id, At = now });
-            // Ritirata la proposta si ritira anche la sua voce, e il file si cancella subito.
-            var voices = await db.Recordings.Where(r => r.ProposalId == id && r.Status == RecordingStatus.Pending).ToListAsync(ct);
-            var files = voices.Select(r => r.FileName).ToList();
-            foreach (var r in voices) { r.Status = RecordingStatus.Withdrawn; r.DecidedAt = now; r.FileName = null; }
-            await db.SaveChangesAsync(ct);
+            // Ritirata la proposta si ritira anche la sua voce (e il file si cancella subito); chi la sostiene la eredita.
+            var files = await ProposalHandover.WithdrawAsync(db, id, user!.Id, now, ct);
+            if (files is null) return Results.Json(new { error = "not_withdrawable" }, statusCode: 409);
             await tx.CommitAsync(ct);
             foreach (var file in files) store.Delete(file);
             return Results.NoContent();
@@ -248,6 +267,81 @@ public static class TranslateEndpoints
             var changed = await db.Proposals.Where(p => p.Id == id && p.AuthorId == user!.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.AuthorNameHidden, true), ct);
             return changed == 0 ? Results.NotFound(new { error = "not_found" }) : Results.NoContent();
+        });
+
+        // «Questa forma c'è già?»: mentre si scrive, per sapere se aggiungere la voce, sostenere o mandare lo stesso. Di chi ha proposto non esce niente.
+        app.MapGet("/v1/units/{id:guid}/same-form", async (Guid id, string? language, string? text, string? comune, HttpContext ctx, AuthService auth,
+            LimbasDb db, CancellationToken ct) =>
+        {
+            var user = await SessionCookie.UserAsync(ctx, auth);
+            if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
+            var none = Results.Ok(new { state = "none" });
+            var lang = language ?? "";
+            if (!await OpenFor(db, id, lang, ct)) return none;
+            var unit = await db.Units.AsNoTracking().SingleAsync(u => u.Id == id, ct);
+            var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == unit.ProjectId, ct);
+            if (!project.AllowsVariants || project.Slug == PhraseProjects.Sayings) return none;
+            var kind = project.Slug == CourseProject.Slug ? await CourseView.KindOfUnitAsync(db, id, ct) : null;
+            if (kind is not null && CourseRules.HasFields(kind)) return none;
+            var check = CourseView.CheckText(project.Slug, kind, true, unit.Text, text ?? "");
+            if (!check.Ok) return none;
+            var place = string.IsNullOrWhiteSpace(comune) ? null : Comuni.Find(comune)?.Name;
+            // La stessa regola di ogni scrittura: paese e lingua combaciano, prima di ogni altra cosa.
+            if (PlaceLanguage.Mismatch(place, lang) is { } mismatch) return mismatch;
+
+            var lower = check.Normalized.ToLower();
+            var lowerPlace = place?.ToLower();
+            var same = db.Proposals.AsNoTracking().Where(p => p.UnitId == id && p.LanguageCode == lang && p.Text.ToLower() == lower
+                && (p.Place == null ? lowerPlace == null : p.Place.ToLower() == lowerPlace));
+            var slots = place is null ? 0 : Math.Max(0, VoiceEndpoints.MaxPerFormAndPlace - await VoiceEndpoints.VoicesOf(db, id, lang, check.Normalized, place, ct));
+            var approved = await same.Where(p => p.Status == ProposalStatus.Approved).OrderBy(p => p.DecidedAt).Select(p => new { p.Id, p.Text, p.Place }).FirstOrDefaultAsync(ct);
+            if (approved is not null)
+            {
+                var voices = await db.Recordings.CountAsync(r => r.ProposalId == approved.Id && r.Status == RecordingStatus.Approved, ct);
+                return Results.Ok(new { state = "approved", formId = approved.Id, text = approved.Text, place = approved.Place, voices, voiceSlots = slots });
+            }
+            var mine = await same.Where(p => p.Status == ProposalStatus.Pending && p.AuthorId == user.Id).Select(p => (Guid?)p.Id).FirstOrDefaultAsync(ct);
+            if (mine is not null) return Results.Ok(new { state = "mine", proposalId = mine });
+            var pending = await same.Where(p => p.Status == ProposalStatus.Pending).OrderBy(p => p.CreatedAt).Select(p => new { p.Id, p.Text, p.Place }).FirstOrDefaultAsync(ct);
+            if (pending is null) return none;
+            var support = await db.Supports.AsNoTracking().Where(s => s.ProposalId == pending.Id && s.UserId == user.Id).Select(s => new { Voice = s.RecordingId != null }).FirstOrDefaultAsync(ct);
+            return Results.Ok(new
+            {
+                state = "pending", proposalId = pending.Id, text = pending.Text, place = pending.Place,
+                supportedByMe = support is not null, myVoice = support?.Voice == true, voiceSlots = slots,
+            });
+        }).RequireRateLimiting(PublicEndpoints.Policy);
+
+        // Le proposte che ho sostenuto: solo la mia voce e lo stato, mai chi ha proposto né gli altri.
+        app.MapGet("/v1/me/supports", async (HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var user = await SessionCookie.UserAsync(ctx, auth);
+            if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
+            var rows = await (from s in db.Supports.AsNoTracking()
+                              join p in db.Proposals on s.ProposalId equals p.Id
+                              join u in db.Units on p.UnitId equals u.Id
+                              join pr in db.Projects on u.ProjectId equals pr.Id
+                              where s.UserId == user.Id
+                              orderby s.CreatedAt descending
+                              select new { s.CreatedAt, s.RecordingId, p.Id, p.UnitId, UnitText = u.Text, Project = pr.Slug, p.LanguageCode, p.Text, p.Place, p.Status, p.RejectionReason }).ToListAsync(ct);
+            var ids = rows.Select(r => r.Id).ToList();
+            var superseded = await LastSupersededAsync(db, ids, ct);
+            var recordingIds = rows.Where(r => r.RecordingId != null).Select(r => r.RecordingId!.Value).ToList();
+            var voices = await db.Recordings.AsNoTracking().Where(r => recordingIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
+            return Results.Ok(rows.Select(r =>
+            {
+                var voice = r.RecordingId is { } v ? voices.GetValueOrDefault(v) : null;
+                return new
+                {
+                    proposalId = r.Id, unitId = r.UnitId, unitText = r.UnitText, project = r.Project, language = r.LanguageCode, text = r.Text, place = r.Place,
+                    status = StatusOf(r.Status, superseded.GetValueOrDefault(r.Id), false), createdAt = r.CreatedAt,
+                    voice = voice is null ? null : new
+                    {
+                        id = voice.Id, status = voice.Status.ToString().ToLowerInvariant(), seconds = voice.DurationMs / 1000.0,
+                        reason = voice.Status is RecordingStatus.Rejected or RecordingStatus.Removed ? voice.Reason : null,
+                    },
+                };
+            }));
         });
 
         app.MapGet("/v1/me/proposals", async (HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
@@ -274,8 +368,10 @@ public static class TranslateEndpoints
             var ids = mine.Select(p => p.Id).ToList();
             var cards = await CourseView.ByUnitsAsync(db, mine.Where(p => p.Project == CourseProject.Slug).Select(p => p.UnitId), ct);
             var forms = await CourseView.FormsAsync(db, ids.Concat(mine.Where(p => p.CorrectedId != null).Select(p => p.CorrectedId!.Value)), ct);
-            var voices = (await db.Recordings.AsNoTracking().Where(r => ids.Contains(r.SubmittedProposalId)).ToListAsync(ct))
-                .ToDictionary(r => r.SubmittedProposalId);
+            // Una voce sola per proposta: quella di chi l'ha proposta (le altre sono di chi la sostiene).
+            var voices = (await db.Recordings.AsNoTracking().Where(r => ids.Contains(r.SubmittedProposalId) && r.AuthorId == user.Id).ToListAsync(ct))
+                .GroupBy(r => r.SubmittedProposalId).ToDictionary(g => g.Key, g => g.OrderBy(r => r.CreatedAt).First());
+            var superseded = await LastSupersededAsync(db, ids, ct);
             return Results.Ok(mine.Select(p =>
             {
                 var context = PhraseProjects.Context(p.Project, p.Context);
@@ -289,7 +385,7 @@ public static class TranslateEndpoints
                     forms = CourseView.FormsDto(card, forms.GetValueOrDefault(p.Id)),
                     correctedForms = p.CorrectedId is { } cid ? CourseView.FormsDto(card, forms.GetValueOrDefault(cid)) : [],
                     id = p.Id, unitId = p.UnitId, project = p.Project, place = p.Place, added = p.Added, means = p.Means, unitText = p.UnitText, context, language = p.LanguageCode, text = p.Text,
-                    status = p.Corrected != null ? "approved_corrected" : added ? "approved" : p.Status.ToString().ToLowerInvariant(),
+                    status = p.Corrected != null ? "approved_corrected" : StatusOf(p.Status, superseded.GetValueOrDefault(p.Id), added),
                     correctedText = p.Corrected, rejectionReason = p.RejectionReason, createdAt = p.CreatedAt,
                     supports = p.Supports, nameHidden = p.AuthorNameHidden,
                     voice = voice is null ? null : new
@@ -300,6 +396,22 @@ public static class TranslateEndpoints
                 };
             }));
         });
+    }
+
+    /// <summary>Il motivo dell'ultima riga di storia «messa da parte» di ciascuna proposta (`copia:`, `unione:`, `voce:`, `scelta:`).</summary>
+    private static async Task<Dictionary<Guid, string?>> LastSupersededAsync(LimbasDb db, List<Guid> ids, CancellationToken ct) =>
+        (await db.ProposalEvents.AsNoTracking().Where(e => ids.Contains(e.ProposalId) && e.ToStatus == ProposalStatus.Superseded).OrderBy(e => e.At)
+            .Select(e => new { e.ProposalId, e.Reason }).ToListAsync(ct)).GroupBy(e => e.ProposalId).ToDictionary(g => g.Key, g => g.Last().Reason);
+
+    /// <summary>Lo stato che si mostra: una copia chiusa dal curatore è «duplicate», una unita ad altre è approvata come la scelta.</summary>
+    private static string StatusOf(ProposalStatus status, string? supersededReason, bool added)
+    {
+        if (status == ProposalStatus.Superseded)
+        {
+            if (supersededReason?.StartsWith("copia:", StringComparison.Ordinal) == true) return "duplicate";
+            if (supersededReason?.StartsWith("unione:", StringComparison.Ordinal) == true || added) return "approved";
+        }
+        return status.ToString().ToLowerInvariant();
     }
 
     /// <summary>
@@ -392,7 +504,7 @@ public static class TranslateEndpoints
     }
 
     /// <summary>La frase è attiva e il suo progetto accetta proposte in quella lingua.</summary>
-    private static async Task<bool> OpenFor(LimbasDb db, Guid unitId, string language, CancellationToken ct)
+    internal static async Task<bool> OpenFor(LimbasDb db, Guid unitId, string language, CancellationToken ct)
     {
         var project = await (from u in db.Units.AsNoTracking()
                              join p in db.Projects on u.ProjectId equals p.Id
