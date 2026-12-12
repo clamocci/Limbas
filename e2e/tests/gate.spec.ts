@@ -446,7 +446,8 @@ test.describe('accesso in sola lettura', () => {
       await expect(page.locator('#menu-pannello')).toBeVisible();
       await expect(page.locator('#pannello-voci a:not(.mp-sub)', { hasText: 'Parole' })).toBeVisible();
       await expect(page.locator('#pannello-voci .mp-et')).toBeHidden();
-      await expect(page.locator('#pannello-voci a.mp-sub')).toHaveCount(4);
+      await expect(page.locator('#pannello-voci a.mp-sub')).toHaveCount(8);
+      await expect(page.locator('#pannello-voci .mp-sg:not(.mp-sg-vuota)').first()).toBeHidden();
       await expect(page.locator('#pannello-voci a.mp-sub').first()).toBeHidden();
       await expect(page.locator('#mp-utente')).toBeHidden();
     }

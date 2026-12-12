@@ -10,12 +10,12 @@ interface Props {
 }
 const { title, active = '', description = 'Archivio e servizio di traduzione delle cinque lingue di Sardegna.' } = Astro.props;
 
-// Quattro voci per leggere e un menu per contribuire (mockup 01 e 02 della revisione della UI). «Parole» sta ancora su /archivio/.
+// Voci per leggere (Parole, Frasi e proverbi, Atlante, Cultura) e un menu per contribuire (mockup 01 e 02 della revisione della UI). «Parole» sta ancora su /archivio/.
 const navItems = [
   { key: 'parole', href: '/archivio/', label: 'Parole' },
   { key: 'frasi', href: '/frasi/', label: 'Frasi e proverbi' },
-  { key: 'cultura', href: '/cultura/', label: 'Cultura' },
   { key: 'atlante', href: '/atlante/', label: 'Atlante' },
+  { key: 'cultura', href: '/cultura/', label: 'Cultura' },
 ];
 // «Chi siamo» sta in fondo alla barra, dopo «Contribuisci».
 const chiSiamo = { key: 'chi-siamo', href: '/chi-siamo/', label: 'Chi siamo' };
@@ -24,12 +24,21 @@ const stileVoce = (attiva: boolean) => attiva
   : 'color:#6B655C; border-bottom:1.5px solid transparent; padding-bottom:4px;';
 // Icone fisse del sito (mai dati dell'utente): tracciati dentro un svg 24×24.
 const icona = (d: string, n: number) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const contribuisci = [
-  { href: '/parole/', label: 'Traduci le parole', desc: 'Una parola alla volta, nella tua lingua.', d: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>' },
-  { href: '/parole/aggiungi/', label: 'Aggiungi una parola', desc: "Una parola che su Limbas non c'è.", d: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V13"/><path d="M12 6.5v14"/><path d="M18 3v6M15 6h6"/>' },
-  { href: '/frasi/aggiungi/', label: 'Aggiungi un proverbio', desc: 'O un modo di dire del tuo paese, con la voce di chi lo dice.', d: '<path d="M21 14a2 2 0 0 1-2 2H8l-5 4.5V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8.5 11.5c1.2-.6 1.7-1.6 1.7-3.5H8v2h2M14 11.5c1.2-.6 1.7-1.6 1.7-3.5h-2.2v2h2"/>' },
-  { href: '/traduci/', label: 'Traduci Macondo', desc: "Le frasi di un'app, una alla volta, anche dal telefono.", logo: '/macondo-logo.svg' },
+const sezioneIcona = (chiave: string) => SEZIONI.find((c) => c.chiave === chiave)?.icona ?? '';
+// Le voci del menu «Contribuisci», in due gruppi (colonne della tendina del computer, etichette piccole nel pannello del telefono) e Macondo in fondo.
+const contribuisciGruppi = [
+  { nome: 'Parole e frasi', voci: [
+    { href: '/parole/', label: 'Traduci le parole', desc: 'Una parola alla volta, nella tua lingua.', d: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>' },
+    { href: '/parole/aggiungi/', label: 'Aggiungi una parola', desc: "Una parola che su Limbas non c'è.", d: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V13"/><path d="M12 6.5v14"/><path d="M18 3v6M15 6h6"/>' },
+    { href: '/frasi/aggiungi/', label: 'Aggiungi un proverbio', desc: 'O un modo di dire del tuo paese.', d: '<path d="M21 14a2 2 0 0 1-2 2H8l-5 4.5V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8.5 11.5c1.2-.6 1.7-1.6 1.7-3.5H8v2h2M14 11.5c1.2-.6 1.7-1.6 1.7-3.5h-2.2v2h2"/>' },
+  ] },
+  { nome: 'Cultura', voci: [
+    { href: '/cultura/aggiungi/poesia/', label: 'Aggiungi una poesia', desc: 'Tua o di una persona della tua famiglia.', d: sezioneIcona('poesie') },
+    { href: '/cultura/aggiungi/filastrocca/', label: 'Aggiungi una filastrocca o un canto', desc: 'Anche una ninna nanna di casa tua.', d: sezioneIcona('filastrocche') },
+    { href: '/cultura/aggiungi/indovinello/', label: 'Aggiungi un indovinello', desc: 'Uno che si faceva a casa tua.', d: sezioneIcona('indovinelli') },
+  ] },
 ];
+const macondo = { href: '/traduci/', label: 'Traduci Macondo', desc: "Le frasi di un'app, una alla volta.", logo: '/macondo-logo.svg' };
 // L'icona di una voce: il suo tracciato, oppure un logo (file fisso del sito, sfondo trasparente).
 const iconaVoce = (c: { d?: string; logo?: string }, n: number) =>
   c.logo ? `<img src="${c.logo}" alt="" width="${n}" height="${n}" />` : icona(c.d ?? '', n);
@@ -56,7 +65,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     .piede-dx a[aria-current="page"] { color:#1C1A17; }
     @media (max-width: 640px) { .wrap.piede { flex-direction:column; } .piede-lic { display:block; margin:2px 0 0; } }
     /* Sola lettura: niente «Contribuisci» né «Entra», e in cima una fascia che lo dice. */
-    html.lettura .contrib, html.lettura #user-slot, html.lettura #pannello-voci .mp-et, html.lettura #pannello-voci a.mp-sub, html.lettura #mp-utente { display:none !important; }
+    html.lettura .contrib, html.lettura #user-slot, html.lettura #pannello-voci .mp-et, html.lettura #pannello-voci .mp-sg, html.lettura #pannello-voci a.mp-sub, html.lettura #mp-utente { display:none !important; }
     .fascia-lettura { background:#EFE9DF; border-bottom:1px solid #DFD8CD; color:#3A362F; font-size:12.5px; line-height:1.4; text-align:center; padding:7px 20px; }
     /* Il posto della barra di scorrimento resta anche nelle pagine corte: la testata non si sposta di lato. */
     html { scrollbar-gutter: stable; }
@@ -120,6 +129,26 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     .menu-contrib small { display:block; font-size:12.5px; color:#6B655C; margin-top:2px; line-height:1.4; text-wrap:balance; }
     .menu-contrib hr { border:0; border-top:1px solid #E4DED4; margin:0; }
     .menu-contrib a.tutti { align-items:center; justify-content:space-between; min-height:46px; padding:0 18px; font-size:13.5px; font-weight:600; color:#A9522C; border-radius:0 0 7px 7px; }
+    /* Tendina a due colonne: «Parole e frasi» e «Cultura», sotto Macondo e il rinvio alla pagina */
+    .menu-contrib .mc-et { font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:#9A9184; padding:14px 18px 4px; }
+    .menu-contrib.mc-b { width:704px; }
+    .menu-contrib.mc-b .mc-col { display:grid; grid-template-columns:1fr 1fr; padding-bottom:8px; }
+    .menu-contrib.mc-b .mc-gr + .mc-gr { border-left:1px solid #E4DED4; }
+    .menu-contrib.mc-b .mc-gr [role=menuitem] { padding:10px 18px; border-radius:0; }
+    .menu-contrib.mc-b .mc-gr .mc-et + [role=menuitem] { padding-top:8px; }
+    .menu-contrib.mc-b .mc-fondo { display:flex; align-items:stretch; }
+    .menu-contrib.mc-b .mc-fondo [role=menuitem]:first-child { flex:1; border-radius:0 0 0 7px; padding:13px 18px; align-items:center; }
+    .menu-contrib.mc-b .mc-fondo [role=menuitem]:first-child small { margin-top:1px; }
+    .menu-contrib.mc-b .mc-fondo a.tutti { border-left:1px solid #E4DED4; border-radius:0 0 7px 0; gap:12px; justify-content:center; }
+    /* Con la finestra stretta (860–1000 px) le due colonne diventano una e la tendina non esce dallo schermo */
+    @media (max-width: 1000px) {
+      .menu-contrib.mc-b { width:360px; }
+      .menu-contrib.mc-b .mc-col { grid-template-columns:1fr; }
+      .menu-contrib.mc-b .mc-gr + .mc-gr { border-left:0; border-top:1px solid #E4DED4; margin-top:6px; }
+      .menu-contrib.mc-b .mc-fondo { flex-direction:column; }
+      .menu-contrib.mc-b .mc-fondo [role=menuitem]:first-child { border-radius:0; }
+      .menu-contrib.mc-b .mc-fondo a.tutti { border-left:0; border-top:1px solid #E4DED4; border-radius:0 0 7px 7px; min-height:46px; justify-content:space-between; }
+    }
     /* «Cultura»: il link resta un link, la freccia apre la tendina con le quattro sezioni */
     .cu-voce { position:relative; display:inline-flex; align-items:center; gap:4px; }
     .cu-giu { display:inline-flex; align-items:center; justify-content:center; background:none; border:0; padding:0 0 4px; margin:0; cursor:pointer; color:#9A9184; }
@@ -131,6 +160,9 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     /* Il pannello del telefono: le tre voci e, sotto l'etichetta «Contribuisci», le azioni */
     #menu-pannello .mp-et { font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#9A9184; padding:18px 0 6px; border-bottom:1px solid #E4DED4; }
     #menu-pannello a.mp-sub { display:flex; align-items:center; gap:14px; padding-left:14px; }
+    #menu-pannello .mp-sg { font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:#B0A797; padding:12px 0 4px 14px; border-bottom:1px solid #E4DED4; }
+    #menu-pannello .mp-sg-vuota { padding:0; height:10px; }
+    #menu-pannello a.mp-tutti { color:#A9522C; font-weight:600; font-size:14.5px; gap:8px; }
     #menu-pannello .mc-ic { display:inline-flex; color:#A9522C; flex:none; }
     /* Il bottone dell'utente e il suo menu (si apre al passaggio del mouse, al clic e da tastiera) */
     .utente-menu { position:relative; display:flex; align-items:center; }
@@ -212,9 +244,15 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
           <button id="contrib-btn" class={`nav-btn${active === 'contribuisci' ? ' attiva' : ''}`} type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="contrib-menu">Contribuisci
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
           </button>
-          <div id="contrib-menu" class="menu-contrib" role="menu" aria-label="Contribuisci" hidden>
-            {contribuisci.map((c) => <><a role="menuitem" tabindex="-1" href={c.href}><span class="mc-ic" set:html={iconaVoce(c, 21)}></span><span class="mc-tx"><b>{c.label}</b><small>{c.desc}</small></span></a><hr role="separator" /></>)}
-            <a role="menuitem" class="tutti" tabindex="-1" href="/contribuisci/">Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
+          <div id="contrib-menu" class="menu-contrib mc-b" role="menu" aria-label="Contribuisci" hidden>
+            <div class="mc-col">
+              {contribuisciGruppi.map((g) => <div class="mc-gr"><div class="mc-et" role="presentation">{g.nome}</div>{g.voci.map((c) => <a role="menuitem" tabindex="-1" href={c.href}><span class="mc-ic" set:html={iconaVoce(c, 21)}></span><span class="mc-tx"><b>{c.label}</b><small>{c.desc}</small></span></a>)}</div>)}
+            </div>
+            <hr role="separator" />
+            <div class="mc-fondo">
+              <a role="menuitem" tabindex="-1" href={macondo.href}><span class="mc-ic" set:html={iconaVoce(macondo, 21)}></span><span class="mc-tx"><b>{macondo.label}</b><small>{macondo.desc}</small></span></a>
+              <a role="menuitem" class="tutti" tabindex="-1" href="/contribuisci/">Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
+            </div>
           </div>
         </span>
         <a id="voce-chi-siamo" href={chiSiamo.href} style={stileVoce(active === 'chi-siamo')}>{chiSiamo.label}</a>
@@ -247,7 +285,10 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
         <div id="pannello-voci">
           {navItems.map((item) => <><a href={item.href}>{item.label}</a>{item.key === 'cultura' && SEZIONI.map((c) => <a class="mp-cu" href={c.href}>{c.nome}</a>)}</>)}
           <div class="mp-et">Contribuisci</div>
-          {contribuisci.map((c) => <a class="mp-sub" href={c.href}><span class="mc-ic" set:html={iconaVoce(c, 20)}></span>{c.label}</a>)}
+          {contribuisciGruppi.map((g) => <><div class="mp-sg">{g.nome}</div>{g.voci.map((c) => <a class="mp-sub" href={c.href}><span class="mc-ic" set:html={iconaVoce(c, 20)}></span>{c.label}</a>)}</>)}
+          <div class="mp-sg mp-sg-vuota" aria-hidden="true"></div>
+          <a class="mp-sub" href={macondo.href}><span class="mc-ic" set:html={iconaVoce(macondo, 20)}></span>{macondo.label}</a>
+          <a class="mp-sub mp-tutti" href="/contribuisci/">Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
           <a id="mp-chi-siamo" class="mp-ultima" href={chiSiamo.href}>{chiSiamo.label}</a>
         </div>
         <div id="mp-utente" class="mp-utente" hidden>
