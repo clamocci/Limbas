@@ -777,12 +777,17 @@ public class CulturaContributiTests : IDisposable
         var (curatore, _) = await SignIn("cura", curator: true);
         var old = await Submit(anna, Rhyme());
         var other = await Submit(anna, Rhyme(title: "[ESEMPIO] Altra Filastrocca Segreta"));
+        var same = await Submit(anna, Rhyme(title: "[ESEMPIO] Filastrocca Con Lo Stesso Paese"));
+        var lower = await Submit(anna, Rhyme(title: "[ESEMPIO] Filastrocca Con Il Paese In Minuscolo"));
         // Scritti prima della regola: lingua nuorese e paese sassarese.
-        await using (var db = _pg.NewDb()) await db.CultureItems.Where(i => i.Id == old || i.Id == other).ExecuteUpdateAsync(u => u.SetProperty(i => i.Place, "Sassari"));
+        await using (var db = _pg.NewDb()) await db.CultureItems.Where(i => i.Id == old || i.Id == other || i.Id == same || i.Id == lower).ExecuteUpdateAsync(u => u.SetProperty(i => i.Place, "Sassari"));
 
         await Mismatch(await curatore.PostAsJsonAsync($"/v1/review/culture/{other}/approve", new { place = "Sorso" }), "Sorso", "sdc", "nuorese");
         // Un paese uguale a quello salvato non è un cambio: la correzione del solo titolo passa.
         Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync($"/v1/review/culture/{old}/approve", new { title = "[ESEMPIO] Titolo corretto" })).StatusCode);
+        // Lo stesso paese rimandato (anche in un'altra grafia) non è un cambio, e la regola non lo ferma.
+        Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync($"/v1/review/culture/{same}/approve", new { title = "[ESEMPIO] Filastrocca Con Lo Stesso Paese Corretta", place = "Sassari" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync($"/v1/review/culture/{lower}/approve", new { place = " sassari " })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync($"/v1/review/culture/{other}/approve", new { place = "Nuoro" })).StatusCode);
         await using var check = _pg.NewDb();
         Assert.Equal("Nuoro", (await check.CultureItems.SingleAsync(i => i.Id == other)).Place);

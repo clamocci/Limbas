@@ -319,8 +319,14 @@ public class CorsiApiTests : IDisposable
     {
         await Load();
         var u = await LoadedCards();
-        var (me, _) = await SignIn("me");
+        var (me, meId) = await SignIn("me");
         await PostForms(me, u.Noun, new { sg = "su cane" }, comune: "Sorso");
+        // Già scritta nel database, la stessa scheda per Nuoro: la regola viene prima del doppione (422, non 409).
+        await using (var seed = _pg.NewDb())
+        {
+            seed.Proposals.Add(new Proposal { Id = Guid.NewGuid(), UnitId = u.Noun, LanguageCode = "sdc", Text = "su cane", AuthorId = meId, Origin = ProposalOrigin.User, Status = ProposalStatus.Pending, CreatedAt = DateTimeOffset.UtcNow, Place = "Nuoro", IsVariant = true });
+            await seed.SaveChangesAsync();
+        }
         var res = await me.PostAsJsonAsync($"/v1/course/cards/{u.Noun}/proposals", new { language = "sdc", forms = new { sg = "su cane" }, comune = "Nuoro" });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, res.StatusCode);
         var j = await J(res);
@@ -328,8 +334,8 @@ public class CorsiApiTests : IDisposable
         Assert.Equal("Nuoro", j.GetProperty("place").GetString());
         Assert.Equal("nuorese", j.GetProperty("expected").GetString());
         await using var db = _pg.NewDb();
-        Assert.Equal(1, await db.Proposals.CountAsync(p => p.UnitId == u.Noun));
-        // Il paese facoltativo e quello d'accordo (anche con una seconda lingua) passano.
+        Assert.Equal(2, await db.Proposals.CountAsync(p => p.UnitId == u.Noun));
+        // Il paese facoltativo e uno d'accordo con la lingua (Sassari, sassarese) passano.
         await PostForms(me, u.Noun, new { sg = "su cane bellu" });
         await PostForms(me, u.Noun, new { sg = "su cane mannu" }, comune: "Sassari");
     }

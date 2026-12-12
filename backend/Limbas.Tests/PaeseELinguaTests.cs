@@ -135,10 +135,21 @@ public class PaeseELinguaTests : IDisposable
     [Fact]
     public async Task La_regola_viene_prima_dei_doppioni_il_409_non_la_copre()
     {
-        var (c, _) = await SignIn("a");
+        var (c, aId) = await SignIn("a");
+        // Una proposta già scritta (in attesa, e una approvata) in disaccordo, nel database: la stessa forma rimandata è 422, non 409.
+        await using (var db = _pg.NewDb())
+        {
+            var now = DateTimeOffset.UtcNow;
+            db.Proposals.Add(new Proposal { Id = Guid.NewGuid(), UnitId = _archUnit, LanguageCode = "sdc", Text = "[ESEMPIO] stessa", AuthorId = aId, Origin = ProposalOrigin.User, Status = ProposalStatus.Pending, CreatedAt = now, Place = "Nuoro", IsVariant = true });
+            db.Proposals.Add(new Proposal { Id = Guid.NewGuid(), UnitId = _archUnit, LanguageCode = "sdc", Text = "[ESEMPIO] approvata", AuthorId = aId, Origin = ProposalOrigin.User, Status = ProposalStatus.Approved, CreatedAt = now, DecidedAt = now, Place = "Nuoro", IsVariant = true });
+            await db.SaveChangesAsync();
+        }
+        await Mismatch(await Propose(c, _archUnit, "sdc", "[ESEMPIO] stessa", "Nuoro"), "Nuoro", "nuorese", "sdc");
+        await Mismatch(await Propose(c, _archUnit, "sdc", "[ESEMPIO] approvata", "Nuoro"), "Nuoro", "nuorese", "sdc");
+        Assert.Equal(2, await Rows(_archUnit));
+        // D'accordo il 409 resta quello di sempre.
         Assert.Equal(HttpStatusCode.Created, (await Propose(c, _archUnit, "sdc", "[ESEMPIO] stessa", "Sorso")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Propose(c, _archUnit, "sdc", "[ESEMPIO] stessa", "Sorso")).StatusCode);
-        await Mismatch(await Propose(c, _archUnit, "src", "[ESEMPIO] stessa", "Sorso"), "Sorso", "sdc", "src");
     }
 
     [Fact]
@@ -249,6 +260,112 @@ public class PaeseELinguaTests : IDisposable
     }
 
     // ---- il curatore e le proposte già in disaccordo -----------------------------------------
+
+    [Fact]
+    public async Task Correggere_e_spostare_una_proposta_vecchia_in_disaccordo_passano()
+    {
+        var (_, aId) = await SignIn("a");
+        var (cur, _) = await SignIn("cur", ["sdc"]);
+        var other = Guid.NewGuid();
+        var toCorrect = Guid.NewGuid();
+        var toMove = Guid.NewGuid();
+        await using (var db = _pg.NewDb())
+        {
+            var now = DateTimeOffset.UtcNow;
+            db.Units.Add(new Unit { Id = other, ProjectId = _archId, Text = "parola", Context = "nome m" });
+            db.Proposals.Add(new Proposal { Id = toCorrect, UnitId = _archUnit, LanguageCode = "sdc", Text = "[ESEMPIO] vecchia uno", AuthorId = aId, Origin = ProposalOrigin.User, Status = ProposalStatus.Approved, CreatedAt = now, DecidedAt = now, Place = "Nuoro", IsVariant = true });
+            db.Proposals.Add(new Proposal { Id = toMove, UnitId = _archUnit, LanguageCode = "sdc", Text = "[ESEMPIO] vecchia due", AuthorId = aId, Origin = ProposalOrigin.User, Status = ProposalStatus.Pending, CreatedAt = now, Place = "Nuoro", IsVariant = true });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.OK, (await cur.PostAsJsonAsync($"/v1/proposals/{toCorrect}/correct", new { text = "[ESEMPIO] vecchia uno corretta" })).StatusCode);
+        var move = await cur.PostAsJsonAsync($"/v1/proposals/{toMove}/move", new { unitId = other });
+        Assert.True(move.IsSuccessStatusCode, await move.Content.ReadAsStringAsync());
+        await using var check = _pg.NewDb();
+        Assert.Equal(other, (await check.Proposals.SingleAsync(x => x.Id == toMove)).UnitId);
+        Assert.Equal("Nuoro", (await check.Proposals.SingleAsync(x => x.OriginalProposalId == toCorrect)).Place);
+    }
+
+    // ---- gli import non applicano la regola -----------------------------------------------------
+
+    [Fact]
+    public async Task Gli_import_non_hanno_un_paese_e_non_applicano_la_regola_nemmeno_accanto_a_proposte_in_disaccordo()
+    {
+        var (_, aId) = await SignIn("a");
+        var slug = "i" + Guid.NewGuid().ToString("N")[..10];
+        var projectId = Guid.NewGuid();
+        var key = "k" + Guid.NewGuid().ToString("N")[..8];
+        await using (var db = _pg.NewDb())
+        {
+            db.Projects.Add(new Project { Id = projectId, Slug = slug, Name = "Import", AllowsVariants = true, AllLanguages = true });
+            await db.SaveChangesAsync();
+            await new Limbas.Infrastructure.Macondo.SourceImporter(db, TimeProvider.System).ImportAsync(await db.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId),
+                new Limbas.Contracts.SourceUpload("r", [new("[ESEMPIO] ciao", "", "Saluti", null, 1, [new("app", key)])], []), force: true, CancellationToken.None);
+            var unit = await db.Units.Where(u => u.ProjectId == projectId).Select(u => u.Id).SingleAsync();
+            // Già una proposta in disaccordo sulla stessa parola.
+            db.Proposals.Add(new Proposal { Id = Guid.NewGuid(), UnitId = unit, LanguageCode = "sdc", Text = "[ESEMPIO] vecchia", AuthorId = aId, Origin = ProposalOrigin.User, Status = ProposalStatus.Pending, CreatedAt = DateTimeOffset.UtcNow, Place = "Nuoro", IsVariant = true });
+            await db.SaveChangesAsync();
+            var again = await new Limbas.Infrastructure.Macondo.SourceImporter(db, TimeProvider.System).ImportAsync(await db.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId),
+                new Limbas.Contracts.SourceUpload("r2", [new("[ESEMPIO] ciao", "", "Saluti", null, 1, [new("app", key)])], [new("app", key, "sdc", "[ESEMPIO] ciao importato")]), force: true, CancellationToken.None);
+            Assert.Equal(1, again.ExistingImported);
+        }
+        await using var check = _pg.NewDb();
+        var imported = await check.Proposals.SingleAsync(p => p.Text == "[ESEMPIO] ciao importato");
+        Assert.Null(imported.Place);
+        Assert.Equal("sdc", imported.LanguageCode);
+    }
+
+    [Fact]
+    public async Task Il_caricamento_delle_forme_scritte_non_ha_un_paese_e_non_applica_la_regola()
+    {
+        var text = "[ESEMPIO] lemma " + Guid.NewGuid().ToString("N")[..8];
+        Guid unit;
+        await using (var db = _pg.NewDb())
+        {
+            var archive = await db.Projects.Where(p => p.Slug == "archivio").Select(p => p.Id).SingleAsync();
+            unit = Guid.NewGuid();
+            db.Units.Add(new Unit { Id = unit, ProjectId = archive, Text = text, Context = "nome m" });
+            await db.SaveChangesAsync();
+        }
+        var path = Path.Combine(_audio, "forme.tsv");
+        await File.WriteAllLinesAsync(path, ["lemma\tcategoria\tforma\tpagina", $"{text}\tnome m\t[ESEMPIO] forma scritta\t12"]);
+        await using (var db = _pg.NewDb())
+        {
+            var loader = new Limbas.Infrastructure.Macondo.WordLoader(db, new Limbas.Infrastructure.Macondo.SourceImporter(db, TimeProvider.System));
+            var result = await loader.LoadFormsAsync(path, "sdc");
+            Assert.Equal(1, result.Added);
+        }
+        await using var check = _pg.NewDb();
+        var form = await check.Proposals.SingleAsync(p => p.UnitId == unit);
+        Assert.Null(form.Place);
+        Assert.Equal(ProposalStatus.Approved, form.Status);
+    }
+
+    // ---- le parole che hanno già un significato in italiano ----------------------------------------
+
+    [Fact]
+    public async Task Una_parola_con_il_suo_significato_in_italiano_in_disaccordo_e_422_e_non_scrive_niente()
+    {
+        var (c, _) = await SignIn("a");
+        var word = "esiste" + Guid.NewGuid().ToString("N")[..8];
+        await using (var db = _pg.NewDb())
+        {
+            db.Units.Add(new Unit { Id = Guid.NewGuid(), ProjectId = _archId, Text = word, Context = "nome m", Active = true });
+            await db.SaveChangesAsync();
+        }
+        async Task<HttpResponseMessage> Send(string comune)
+        {
+            var form = new MultipartFormDataContent
+            {
+                { new StringContent("sdc"), "language" }, { new StringContent("[ESEMPIO] " + comune.ToLowerInvariant()), "text" }, { new StringContent("false"), "none" },
+                { new StringContent(word), "italian" }, { new StringContent("nome"), "category" }, { new StringContent(comune), "comune" },
+            };
+            return await c.PostAsync("/v1/words", form);
+        }
+        await Mismatch(await Send("Nuoro"), "Nuoro", "nuorese", "sdc");
+        await using var db2 = _pg.NewDb();
+        Assert.Equal(0, await db2.Proposals.CountAsync(p => p.Text == "[ESEMPIO] nuoro"));
+        Assert.Equal(HttpStatusCode.Created, (await Send("Sorso")).StatusCode);
+    }
 
     [Fact]
     public async Task Una_proposta_gia_in_disaccordo_resta_gestibile_dal_curatore_e_le_seconde_lingue_non_avvisano()

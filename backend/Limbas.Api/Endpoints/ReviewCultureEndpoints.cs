@@ -195,6 +195,10 @@ public static class ReviewCultureEndpoints
     /// Applica le correzioni del curatore a un contributo in attesa (testi, argomenti, autore) con le stesse regole dell'inserimento,
     /// poi rilegge i diritti sull'autore che resta. Torna la risposta da dare se qualcosa non va.
     /// </summary>
+    /// <summary>Lo stesso paese, anche scritto in un altro modo («nuoro» e «Nuoro»): si confronta il nome dell'elenco, e per ciò che non è un comune il testo.</summary>
+    private static bool SamePlace(string? a, string? b) =>
+        string.Equals(Comuni.Find(a)?.Name ?? a, Comuni.Find(b)?.Name ?? b, StringComparison.Ordinal);
+
     private static async Task<IResult?> Correct(LimbasDb db, CultureItem item, ApproveCultureRequest req, DateTimeOffset now, int year, CancellationToken ct)
     {
         var poem = item.Kind == CultureKinds.Poem;
@@ -212,7 +216,7 @@ public static class ReviewCultureEndpoints
         var (form, errors) = CultureContributionForm.Check(merged, year);
         if (form is null) return CultureContributionEndpoints.Invalid(errors);
         // Solo se la correzione cambia il paese: un contributo vecchio in disaccordo si può correggere in altro.
-        if (req.Place is not null && !string.Equals(form.Place, item.Place, StringComparison.Ordinal)
+        if (req.Place is not null && !SamePlace(form.Place, item.Place)
             && PlaceLanguage.Mismatch(form.Place, item.LanguageCode) is { } mismatch) return mismatch;
 
         CultureAuthor? author = null;
