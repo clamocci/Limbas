@@ -5,6 +5,7 @@
 - Lo **sviluppo** (codice, test, migration, CI, script, e anche pagine e stili che realizzano un mockup approvato) lo fa sempre **Sonnet**.
 - I **mockup** (le proposte di aspetto di pagine o design, prima del codice) li fa sempre **Opus**.
 - Le **review** (del codice e di ogni altro lavoro) le fa sempre **Opus**.
+- A **fine di ogni lavoro sul codice** la review con Opus si fa **sempre**, senza che Claudio lo chieda: prima di dire che è finito e prima di rilasciare. Una review per lavoro, sul diff dei commit del lavoro; si correggono i difetti veri e si riporta l'esito.
 - Non scambiarli, in nessun piano o attività.
 
 ## Generale
