@@ -25,6 +25,7 @@ import '../../styles/corsi.css';
         <a id="s-segnalazioni">Segnalazioni <b id="n-segnalazioni" hidden></b></a>
         <a id="s-corso">Corso</a>
         <a id="s-cultura" href="/revisione/cultura/">Cultura</a>
+        <a id="s-numeri" href="/revisione/numeri/" hidden>I tuoi numeri</a>
       </nav>
     </div>
 
@@ -224,5 +225,7 @@ import '../../styles/corsi.css';
 
   <script>
     import '../../lib/revisione';
+    import { mostraVoceNumeri } from '../../lib/numeri-tuoi-link';
+    void mostraVoceNumeri(document.getElementById('s-numeri'));
   </script>
 </Base>

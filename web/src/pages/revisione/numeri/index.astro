@@ -1,0 +1,24 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// «I tuoi numeri» del curatore. Mockup approvato: docs/Da fare/2026-12-12-metriche/mockup/07c-vista-revisore.html.
+// Solo i propri numeri (GET /v1/review/me/numbers); se le statistiche per persona sono spente o non si è curatori non c'è niente da mostrare.
+import Base from '../../../layouts/Base.astro';
+import '../../../styles/traduci.css';
+import '../../../styles/revisione.css';
+import '../../../styles/numeri.css';
+---
+<Base title="I tuoi numeri" active="">
+  <div class="wrap numeri" id="pagina">
+    <p class="errore" id="errore" role="alert" style="margin-top:16px;" hidden></p>
+    <a class="nr-dietro" href="/revisione/" style="margin-top:18px">← Revisione</a>
+    <div class="ad-cima" style="padding-top:8px">
+      <div><div class="occhiello">La tua area</div><h1 class="titolo" style="margin-top:8px">I tuoi numeri</h1></div>
+    </div>
+    <div id="numeri"></div>
+  </div>
+
+  <script>
+    import { avviaTuoiNumeri } from '../../../lib/numeri-tuoi';
+    void avviaTuoiNumeri(document.getElementById('numeri')!);
+  </script>
+</Base>

@@ -5,6 +5,7 @@
 import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
 import '../../styles/revisione.css';
+import '../../styles/numeri.css';
 ---
 <Base title="Amministrazione" active="">
   <div class="wrap p-admin" id="pagina">
@@ -17,6 +18,7 @@ import '../../styles/revisione.css';
         <a href="/amministrazione/?scheda=voci" data-scheda="voci">Voci</a>
         <a href="/amministrazione/?scheda=permessi" data-scheda="permessi"><span><span class="intero">Libri e permessi</span><span class="breve">Permessi</span></span></a>
         <a href="/amministrazione/?scheda=registro" data-scheda="registro"><span>Registro<span class="intero"> dello staff</span></span></a>
+        <a href="/amministrazione/?scheda=numeri" data-scheda="numeri">Numeri</a>
       </nav>
     </div>
     <p class="errore" id="errore" role="alert" style="margin-top:16px;" hidden></p>
@@ -90,6 +92,8 @@ import '../../styles/revisione.css';
       </section>
     </div>
 
+    <div id="v-numeri" class="numeri" hidden></div>
+
     <div id="v-registro" hidden>
       <section class="sez" style="margin-top:24px" aria-label="Registro dello staff">
         <div class="filtri" id="filtri" role="group" aria-label="Mostra"></div>
@@ -114,7 +118,7 @@ import '../../styles/revisione.css';
     type Voce = { at: string; kind: string; actor: string; target: string | null; languageName: string | null; detail: string | null; reason: string | null };
 
     const params = new URLSearchParams(location.search);
-    const scheda = ['persone', 'registro', 'voci', 'permessi'].includes(params.get('scheda') ?? '') ? params.get('scheda')! : 'curatori';
+    const scheda = ['persone', 'registro', 'voci', 'permessi', 'numeri'].includes(params.get('scheda') ?? '') ? params.get('scheda')! : 'curatori';
     const fail = (m: string) => { $('errore').textContent = m; $('errore').hidden = !m; };
     /** La riga di cui si sta chiedendo conferma. */
     let conferma: string | null = null;
@@ -499,6 +503,7 @@ import '../../styles/revisione.css';
       else if (scheda === 'persone') await caricaPersone();
       else if (scheda === 'voci') await caricaVoci();
       else if (scheda === 'permessi') await caricaPermessi();
+      else if (scheda === 'numeri') { const { avviaNumeri } = await import('../../lib/numeri-pagina'); await avviaNumeri($('v-numeri'), fail); }
       else { disegnaFiltri(); await caricaRegistro(true); }
     })();
   </script>
