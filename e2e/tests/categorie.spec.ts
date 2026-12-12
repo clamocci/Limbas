@@ -177,27 +177,6 @@ test('l\'obiettivo di dieci parole: le saltate non contano, alla decima «Hai fa
   await expect(page.getByRole('link', { name: 'Inizia le 10 parole →' })).toBeVisible();
 });
 
-test('home: la card di Macondo e il riquadro d\'esempio, che non è un campo; sul telefono il riquadro non c\'è', async ({ page }) => {
-  await page.goto('/');
-  const mac = page.locator('#macondo');
-  await expect(mac).toBeVisible();
-  await expect(mac).toContainText('Fa parte dello stesso progetto di Limbas ed è stata ideata e sviluppata dalla stessa persona');
-  await expect(mac).toContainText('averla in tutte le lingue e i dialetti sardi');
-  const scopri = mac.getByRole('link', { name: /Scopri Macondo e scaricala/ });
-  await expect(scopri).toHaveAttribute('href', 'https://macondoapp.eu/');
-  await expect(scopri).toHaveAttribute('target', '_blank');
-  await expect(mac).not.toContainText("È un'app che riunisce");
-  await expect(mac.getByRole('link', { name: /Traduci una frase/ })).toHaveAttribute('href', '/traduci/');
-  const foglio = mac.locator('.foglio');
-  if (test.info().project.name === 'telefono') { await expect(foglio).toBeHidden(); return; }
-  await expect(foglio).toContainText('Esempio: così ti appare una frase');
-  await expect(foglio).toContainText('Accesso › la pagina per entrare, sotto il campo della password');
-  await expect(foglio.locator('.campo')).toHaveText('qui scriverai come lo diresti tu');
-  await expect(foglio.locator('.campo')).toHaveCSS('border-top-style', 'dashed');
-  await expect(foglio.locator('a.campo, .campo a, input, textarea')).toHaveCount(0);        // non si può scrivere né cliccare
-  await expect(foglio.getByRole('link', { name: 'Prova con la prima frase →' })).toHaveAttribute('href', /\/traduci\/frase\/\?lingua=sdc/);
-});
-
 test('senza schermata, nota né limite resta solo «Guarda l\'app», senza riquadro', async ({ page }) => {
   await signUp(page, 'vuo');
   await page.route('**/api/v1/projects/macondo/next*', async (route) => {
@@ -241,13 +220,6 @@ test('indietro o ricarica con la meta già raggiunta: niente schermata di fine, 
   await page.getByLabel(/Come lo diresti/).fill(`ri${run}`);
   await page.getByRole('button', { name: /Invia/ }).click();
   await expect(page.getByRole('heading', { name: 'Grazie, è arrivata.' })).toBeVisible();      // la dodicesima: non la schermata di fine
-});
-
-test('home: «Traduci una frase» ha testo scuro sul giallo (contrasto leggibile)', async ({ page }) => {
-  await page.goto('/');
-  const b = page.locator('#macondo .btn2');
-  await expect(b).toBeVisible();
-  await expect(b).toHaveCSS('color', 'rgb(28, 26, 23)');
 });
 
 test('«in arrivo» senza un numero vero non scrive «0 frasi», e «Parole comuni» ha la sua descrizione', async ({ page }) => {

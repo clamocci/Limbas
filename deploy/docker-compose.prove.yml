@@ -74,6 +74,7 @@ services:
       RateLimits__MailPerHour: "100000"     # il tetto globale sulla posta: gli E2E ne mandano molta
       RateLimits__MailPerRecipientPerHour: "1000"
       RateLimits__ContactPerHour: "1000"     # il modulo «Scrivici» ha 5 l'ora per IP; gli E2E ne mandano di più
+      RateLimits__PublicPerMinute: "100000"     # letture pubbliche: 120 al minuto per IP, e gli E2E leggono tutti dallo stesso (un 429 sulla pagina di una parola è un falso rosso)
       Admin__Email: "admin@limbas.localhost"
       Proxy__TrustedNetworks: "10.213.79.0/24"     # come in esercizio: solo il proxy dice l'IP vero
       # Il doppio locale di Macondo è sempre acceso qui: chiavi finte, mai in produzione.

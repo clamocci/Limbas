@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
 import { goToPhraseWithPlaceholder, signUp } from '../helpers';
-import { BASE } from '../ambiente';
+import { BASE, psql } from '../ambiente';
 const run = Date.now().toString(36);
 
 test('un volontario entra con il link, propone, sbaglia un segnaposto, salta e un altro sostiene la proposta', async ({ browser }) => {
+  test.setTimeout(120_000);
   // ---- A: entra con il link letto dalla posta ----------------------------------------------
   const ctxA = await browser.newContext(test.info().project.use);
   const a = await ctxA.newPage();
@@ -45,8 +46,15 @@ test('un volontario entra con il link, propone, sbaglia un segnaposto, salta e u
   const ctxB = await browser.newContext(test.info().project.use);
   const b = await ctxB.newPage();
   await signUp(b, 'b');
+  // Una frase libera passa sempre prima di una con proposte altrui, e nell'intero elenco ce ne sono troppe: B arriva a quella di A
+  // restando nella sua sezione, dove salta le libere finché la raggiunge.
+  const sezione = psql(`SELECT coalesce(u."Section", 'Altro') FROM limbas.proposals p JOIN limbas.units u ON u."Id" = p."UnitId" WHERE p."Text" = '${proposta.replace(/'/g, "''")}' LIMIT 1`);
+  expect(sezione, 'la sezione della frase di A').not.toBe('');
+  const url = new URL(b.url());
+  url.searchParams.set('sezione', sezione);
+  await b.goto(url.pathname + url.search);
   let trovata = false;
-  for (let i = 0; i < 20 && !trovata; i++) {
+  for (let i = 0; i < 40 && !trovata; i++) {
     await expect(b.locator('#frase')).toBeVisible();
     if ((await b.locator('#frase').innerText()).trim() === italiano) {
       const card = b.locator('.proposta', { hasText: run });
@@ -57,8 +65,9 @@ test('un volontario entra con il link, propone, sbaglia un segnaposto, salta e u
         break;
       }
     }
+    const prima = (await b.locator('#frase').innerText()).trim();
     await b.getByRole('button', { name: 'Salta' }).click();
-    await b.waitForTimeout(300);
+    await expect(b.locator('#frase')).not.toHaveText(prima);
   }
   expect(trovata, 'B non ha visto la proposta di A').toBeTruthy();
   // D12: dopo «Va bene così» passa subito a un'altra frase

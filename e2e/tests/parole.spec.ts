@@ -75,7 +75,8 @@ test('archivio: una parola alla volta, con il paese; forma uguale all\'italiano 
     await expect(riga).toBeVisible();
     await expect(riga).toContainText('Sassari');
     await expect(riga).toContainText('In attesa');
-    await expect(a.locator('.riga', { hasText: prima })).toHaveCount(1);
+    // la prima riga di ogni scheda è la parola italiana: «e» non è anche la riga di chi ha scritto «e2e…» o «era»
+    await expect.poll(async () => (await a.locator('.riga').allInnerTexts()).filter((t) => t.split('\n')[0].trim() === prima).length).toBe(1);
 
     // ---- B: stessa lingua, un'altra persona: riceve un'altra parola; quella con una proposta
     // in attesa non si dà a nessuno (se ne occupa chi decide) ----------------------------------

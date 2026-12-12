@@ -30,7 +30,7 @@ async function registra(page: Page, run: string, testo: string) {
 
 async function scegliPaese(page: Page) {
   const paese = page.getByRole('combobox', { name: /Paese/ });
-  await paese.fill('Sorso');
+  await paese.fill('Carloforte');
   await paese.press('Enter');
 }
 
@@ -68,14 +68,14 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     await page.waitForTimeout(1200);
     await page.getByRole('button', { name: 'Ferma' }).click();
     await scegliPaese(page);
-    // il paese propone il sassarese solo se la lingua non è stata scelta a mano
+    // Carloforte è un comune tabarchino: il paese comanda e la lingua scelta a mano è quella giusta
     await expect(page.getByRole('radio', { name: 'Tabarchino' })).toBeChecked();
     await page.getByLabel('Ho almeno 18 anni.').check();
     await senzaScorrimento(page);
     await page.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();
     const mia = page.locator('li.mia', { hasText: run });
-    await expect(mia.getByRole('button', { name: 'Ascolta la voce da Sorso' })).toBeVisible();
+    await expect(mia.getByRole('button', { name: 'Ascolta la voce da Carloforte' })).toBeVisible();
     const prima = (await mie(ctx)).find((p) => p.text === `[ESEMPIO] una ${run}`)!;
     expect(prima.voice?.status).toBe('pending');
     // in attesa non la sente nessun altro
@@ -104,7 +104,7 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     await scheda.click();
     await expect(scheda.locator('.dich')).toContainText('parla chi l\'ha mandata · ha almeno 18 anni');
     const ascolto = cur.waitForResponse((r) => r.url().includes('/api/v1/voices/') && r.status() < 300);
-    await scheda.getByRole('button', { name: 'Ascolta la voce da Sorso' }).click();
+    await scheda.getByRole('button', { name: 'Ascolta la voce da Carloforte' }).click();
     expect((await ascolto).headers()['content-type']).toContain('audio/mpeg');
     await scheda.getByRole('button', { name: 'Lenta' }).click();
     await expect(scheda.getByRole('button', { name: 'Lenta' })).toHaveAttribute('aria-pressed', 'true');
@@ -126,7 +126,7 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     const ospite = await (await browser.newContext(opt)).newPage();
     await ospite.goto('/parola/?p=questo');
     const riga = ospite.locator('#categorie li.fr', { hasText: `una ${run}` });
-    await expect(riga.getByRole('button', { name: 'Ascolta la voce da Sorso' })).toBeVisible();
+    await expect(riga.getByRole('button', { name: 'Ascolta la voce da Carloforte' })).toBeVisible();
     await expect(ospite.locator('#categorie li.fr', { hasText: `due ${run}` }).locator('.ascolta')).toHaveCount(0);
     // senza account «Segnala» chiede di entrare
     await ospite.getByRole('button', { name: 'Segnala un errore o una voce' }).click();
@@ -145,7 +145,7 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     await sg.goto('/parola/?p=questo');
     await sg.getByRole('button', { name: 'Segnala un errore o una voce' }).click();
     const cosa = sg.getByLabel('Che cosa');
-    const suaVoce = await cosa.locator('option', { hasText: new RegExp(`^Voce da Sorso · «\\[ESEMPIO\\] una ${run}»`) }).getAttribute('value');
+    const suaVoce = await cosa.locator('option', { hasText: new RegExp(`^Voce da Carloforte · «\\[ESEMPIO\\] una ${run}»`) }).getAttribute('value');
     await cosa.selectOption(suaVoce!);
     await sg.getByText('Voce di una persona che non vuole esserci', { exact: true }).click();
     await sg.getByLabel(/Due parole/).fill('[ESEMPIO] prova');
@@ -159,7 +159,7 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     await expect(cur.locator('#sg-righe')).toContainText('Voce di una persona che non vuole esserci');
     await expect(cur.locator('#sg-righe')).toContainText('«[ESEMPIO] prova» — una persona');
     await cur.getByRole('button', { name: 'Togli…' }).click();
-    await expect(cur.getByRole('radio', { name: 'La voce da Sorso' })).toBeChecked();
+    await expect(cur.getByRole('radio', { name: 'La voce da Carloforte' })).toBeChecked();
     const togli = cur.getByRole('button', { name: 'Togli la voce' });
     await expect(togli).toBeDisabled();
     await cur.getByLabel(/^Motivo/).fill('[ESEMPIO] lo ha chiesto chi parla');
@@ -172,10 +172,10 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     await cur.goto(`/revisione/?lingua=tabarchino&vista=elenco&stato=approved&q=${run}`);
     await expect(cur.getByRole('button', { name: /^Tolte/ })).toBeVisible();
     await cur.locator('a.el-riga', { hasText: `una ${run}` }).click();
-    await expect(cur.locator('#st-storia')).toContainText('Proposta la forma con la voce da Sorso');
-    await expect(cur.locator('#st-storia')).toContainText('Approvata la forma con la voce da Sorso');
+    await expect(cur.locator('#st-storia')).toContainText('Proposta la forma con la voce da Carloforte');
+    await expect(cur.locator('#st-storia')).toContainText('Approvata la forma con la voce da Carloforte');
     await expect(cur.locator('#st-storia')).toContainText('Segnalata: voce di una persona che non vuole esserci');
-    await expect(cur.locator('#st-storia')).toContainText('Tolta la voce da Sorso');
+    await expect(cur.locator('#st-storia')).toContainText('Tolta la voce da Carloforte');
     await cur.getByRole('button', { name: 'Togli…' }).click();
     await cur.getByLabel(/^Motivo/).fill('[ESEMPIO] fine della prova');
     await cur.getByRole('button', { name: 'Togli la forma' }).click();
@@ -185,9 +185,9 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     // ---- lo staff lo ritrova nel registro -----------------------------------------------------------
     await adm.goto('/amministrazione/?scheda=registro');
     await adm.getByRole('button', { name: 'Rimozioni' }).click();
-    await expect(adm.locator('#registro')).toContainText(`Ha tolto la voce da Sorso di «[ESEMPIO] una ${run}» (questo)`);
+    await expect(adm.locator('#registro')).toContainText(`Ha tolto la voce da Carloforte di «[ESEMPIO] una ${run}» (questo)`);
     await adm.getByRole('button', { name: 'Ascolti' }).click();
-    await expect(adm.locator('#registro')).toContainText(`Ha ascoltato per la prima volta una voce in attesa: «[ESEMPIO] una ${run}», Sorso`);
+    await expect(adm.locator('#registro')).toContainText(`Ha ascoltato per la prima volta una voce in attesa: «[ESEMPIO] una ${run}», Carloforte`);
     await adm.getByRole('button', { name: 'Segnalazioni' }).click();
     await adm.goto('/amministrazione/?scheda=voci');
     await adm.getByLabel('Cerca fra le voci').fill(run);
