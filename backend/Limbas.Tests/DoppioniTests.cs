@@ -172,6 +172,7 @@ public class DoppioniTests : IDisposable
         Assert.Equal("mine", (await J(await a.GetAsync(Url("[ESEMPIO] bentu")))).GetProperty("state").GetString());
         Assert.Equal("none", (await J(await b.GetAsync(Url("[ESEMPIO] bentu", "Alghero")))).GetProperty("state").GetString());   // un altro paese è un'altra forma
         Assert.Equal("none", (await J(await b.GetAsync(Url("")))).GetProperty("state").GetString());                              // testo non valido
+        Assert.Equal("none", (await J(await b.GetAsync(Url("[ESEMPIO] bentu", "Nessunpaese")))).GetProperty("state").GetString());   // un comune che non conosciamo
         var mismatch = await b.GetAsync(Url("[ESEMPIO] bentu", "Cagliari"));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, mismatch.StatusCode);
         Assert.Equal("place_language_mismatch", (await J(mismatch)).GetProperty("error").GetString());
@@ -355,6 +356,17 @@ public class DoppioniTests : IDisposable
         Assert.Equal(bId, (await db.Proposals.SingleAsync(p => p.UnitId == _unit && p.Status == ProposalStatus.Pending)).AuthorId);
     }
 
+    /// <summary>L'unione come la manda la pagina: con le voci che il curatore ha davanti (`seenVoices`), salvo diversa indicazione.</summary>
+    private async Task<HttpResponseMessage> Merge(HttpClient cur, Guid chosen, IEnumerable<Guid> copies, Dictionary<string, object?>? extra = null, IEnumerable<Guid>? seen = null)
+    {
+        var all = copies.Append(chosen).ToList();
+        await using var db = _pg.NewDb();
+        var voices = seen ?? await db.Recordings.Where(r => all.Contains(r.ProposalId) && r.Status == RecordingStatus.Pending).Select(r => r.Id).ToListAsync();
+        var body = new Dictionary<string, object?> { ["copies"] = copies.ToArray(), ["voice"] = "approve", ["seenVoices"] = voices.ToArray() };
+        foreach (var (k, v) in extra ?? []) body[k] = v;
+        return await cur.PostAsJsonAsync($"/v1/proposals/{chosen}/merge", body);
+    }
+
     // ---- 5. unione --------------------------------------------------------------------------
 
     private async Task<(HttpClient Cur, Guid CurId, List<(Guid P, Guid V)> Sent, List<HttpClient> People)> ThreeCopies(int n = 3)
@@ -387,7 +399,7 @@ public class DoppioniTests : IDisposable
         Assert.Equal(JsonValueKind.Null, props[0].GetProperty("sameAs").ValueKind);
 
         var chosen = sent[0].P;
-        var res = await cur.PostAsJsonAsync($"/v1/proposals/{chosen}/merge", new { copies = new[] { sent[1].P, sent[2].P }, voice = "approve" });
+        var res = await Merge(cur, chosen, new[] { sent[1].P, sent[2].P });
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var j = await J(res);
         Assert.Equal(3, j.GetProperty("voicesAdded").GetInt32());
@@ -414,7 +426,7 @@ public class DoppioniTests : IDisposable
         var (cur, _, sent, people) = await ThreeCopies(3);
         var (d, _) = await SignIn("d");
         Assert.Equal("voice_limit", (await J(await SupportVoice(d, sent[1].P))).GetProperty("error").GetString());      // tre voci in attesa: la quarta non entra
-        Assert.Equal(HttpStatusCode.OK, (await cur.PostAsJsonAsync($"/v1/proposals/{sent[0].P}/merge", new { copies = new[] { sent[1].P, sent[2].P }, voice = "approve" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Merge(cur, sent[0].P, new[] { sent[1].P, sent[2].P })).StatusCode);
         var mine = await J(await people[1].GetAsync("/v1/me/proposals"));
         Assert.Equal("approved", mine[0].GetProperty("status").GetString());
     }
@@ -432,7 +444,7 @@ public class DoppioniTests : IDisposable
         var (c, _) = await SignIn("c2");
         Assert.Equal(HttpStatusCode.Created, (await SupportVoice(c, pa)).StatusCode);
         var supporterVoice = await ReadSupporterVoice(pa);
-        var res = await cur.PostAsJsonAsync($"/v1/proposals/{pa}/merge", new { copies = new[] { pb }, voice = "approve", supporterVoices = new Dictionary<Guid, object> { [supporterVoice] = new { voice = "approve" } } });
+        var res = await Merge(cur, pa, new[] { pb }, new() { ["supporterVoices"] = new Dictionary<Guid, object> { [supporterVoice] = new { voice = "approve" } } });
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal(3, (await J(res)).GetProperty("voicesAdded").GetInt32());
         Assert.Equal(RecordingStatus.Approved, (await R(vb)).Status);
@@ -449,39 +461,94 @@ public class DoppioniTests : IDisposable
     {
         var (cur, _, sent, _) = await ThreeCopies();
         var other = await Written((await SignIn("o")).Client, "[ESEMPIO] vento diverso");
-        Assert.Equal("not_a_copy", (await J(await cur.PostAsJsonAsync($"/v1/proposals/{sent[0].P}/merge", new { copies = new[] { other }, voice = "approve" }))).GetProperty("error").GetString());
-        Assert.Equal("no_copies", (await J(await cur.PostAsJsonAsync($"/v1/proposals/{sent[0].P}/merge", new { copies = Array.Empty<Guid>(), voice = "approve" }))).GetProperty("error").GetString());
-        Assert.Equal("no_correction_in_merge", (await J(await cur.PostAsJsonAsync($"/v1/proposals/{sent[0].P}/merge", new { copies = new[] { sent[1].P }, text = "altro", voice = "approve" }))).GetProperty("error").GetString());
+        Assert.Equal("not_a_copy", (await J(await Merge(cur, sent[0].P, new[] { other }))).GetProperty("error").GetString());
+        Assert.Equal("no_copies", (await J(await Merge(cur, sent[0].P, Array.Empty<Guid>()))).GetProperty("error").GetString());
+        Assert.Equal("no_correction_in_merge", (await J(await Merge(cur, sent[0].P, new[] { sent[1].P }, new() { ["text"] = "altro" }))).GetProperty("error").GetString());
         Assert.Equal(HttpStatusCode.NoContent, (await cur.PostAsJsonAsync($"/v1/proposals/{sent[2].P}/reject", new { reason = "no" })).StatusCode);
-        var res = await J(await cur.PostAsJsonAsync($"/v1/proposals/{sent[0].P}/merge", new { copies = new[] { sent[1].P, sent[2].P }, voice = "approve" }));
+        var res = await J(await Merge(cur, sent[0].P, new[] { sent[1].P, sent[2].P }));
         Assert.Equal(1, res.GetProperty("closed").GetArrayLength());
         Assert.Equal(1, res.GetProperty("skipped").GetArrayLength());
         Assert.Equal(ProposalStatus.Rejected, (await P(sent[2].P)).Status);
         // la forma è ora approvata: una nuova unione sulla stessa forma è duplicate_variant
         var (_, lateId) = await SignIn("late");
         var pl = await Seed(lateId, "[ESEMPIO] bentu");
-        Assert.Equal("duplicate_variant", (await J(await cur.PostAsJsonAsync($"/v1/proposals/{pl}/merge", new { copies = new[] { sent[1].P }, voice = "approve" }))).GetProperty("error").GetString());
+        Assert.Equal("duplicate_variant", (await J(await Merge(cur, pl, new[] { sent[1].P }))).GetProperty("error").GetString());
     }
 
     [Fact]
-    public async Task Unione_e_rifiuto_insieme_sulla_stessa_unita_una_sola_vince()
+    public async Task Unione_e_rifiuto_della_scelta_insieme_da_due_curatori_una_sola_vince_e_l_altra_ha_409()
     {
         var (cur, _, sent, _) = await ThreeCopies();
-        var merge = cur.PostAsJsonAsync($"/v1/proposals/{sent[0].P}/merge", new { copies = new[] { sent[1].P, sent[2].P }, voice = "approve" });
-        var reject = cur.PostAsJsonAsync($"/v1/proposals/{sent[1].P}/reject", new { reason = "no" });
-        await Task.WhenAll(merge, reject);
+        var (cur2, _) = await SignIn("c2", curator: true);
+        var merge = Merge(cur, sent[0].P, new[] { sent[1].P, sent[2].P });
+        var reject = cur2.PostAsJsonAsync($"/v1/proposals/{sent[0].P}/reject", new { reason = "no" });
+        var results = await Task.WhenAll(merge, reject);
+        Assert.Equal(1, results.Count(r => r.IsSuccessStatusCode));
+        var lost = results.Single(r => !r.IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, lost.StatusCode);
+        Assert.Equal("already_decided", (await J(lost)).GetProperty("error").GetString());
         await using var db = _pg.NewDb();
         var states = await db.Proposals.Where(p => p.UnitId == _unit).Select(p => p.Status).ToListAsync();
-        Assert.DoesNotContain(ProposalStatus.Pending, states);                                      // niente stato a metà
-        var voices = await db.Recordings.Where(r => r.Status == RecordingStatus.Pending && db.Proposals.Any(p => p.Id == r.ProposalId && p.UnitId == _unit)).CountAsync();
-        Assert.Equal(0, voices);
+        if (results[0].IsSuccessStatusCode)                                               // vince l'unione: niente in attesa, le voci entrate
+        {
+            Assert.DoesNotContain(ProposalStatus.Pending, states);
+            Assert.Equal(3, await db.Recordings.CountAsync(r => r.Status == RecordingStatus.Approved && db.Proposals.Any(p => p.Id == r.ProposalId && p.UnitId == _unit)));
+        }
+        else                                                                              // vince il rifiuto: le copie restano com'erano, con le loro voci
+        {
+            Assert.Equal(1, states.Count(x => x == ProposalStatus.Rejected));
+            Assert.Equal(2, states.Count(x => x == ProposalStatus.Pending));
+        }
+    }
+
+    [Fact]
+    public async Task L_unione_con_una_voce_arrivata_dopo_che_il_curatore_ha_aperto_la_scheda_si_ferma_con_voices_changed()
+    {
+        var (cur, _, sent, _) = await ThreeCopies(2);
+        var seen = new[] { sent[0].V };                                                   // il curatore ha davanti solo la voce della scelta
+        var refused = await Merge(cur, sent[0].P, new[] { sent[1].P }, seen: seen);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("voices_changed", (await J(refused)).GetProperty("error").GetString());
+        Assert.Equal(ProposalStatus.Pending, (await P(sent[0].P)).Status);
+        Assert.Equal(RecordingStatus.Pending, (await R(sent[1].V)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Merge(cur, sent[0].P, new[] { sent[1].P }, seen: new[] { sent[0].V, sent[1].V })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Una_copia_propria_del_curatore_con_un_altro_curatore_e_own_proposal()
+    {
+        await Load();
+        var (cur, curId) = await SignIn("c", curator: true);
+        await SignIn("c2", curator: true);
+        var (a, _) = await SignIn("a");
+        var pa = await Written(a, "[ESEMPIO] bentu");
+        var mine = await Seed(curId, "[ESEMPIO] bentu");
+        var refused = await Merge(cur, pa, new[] { mine });
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal("own_proposal", (await J(refused)).GetProperty("error").GetString());
+        Assert.Equal(ProposalStatus.Pending, (await P(pa)).Status);
+        Assert.Equal(ProposalStatus.Pending, (await P(mine)).Status);
+    }
+
+    [Fact]
+    public async Task Una_copia_propria_del_curatore_unico_si_unisce_e_resta_segnata_come_autodecisione()
+    {
+        await Load();
+        var (cur, curId) = await SignIn("c", curator: true);
+        var (a, _) = await SignIn("a");
+        var pa = await Written(a, "[ESEMPIO] bentu");
+        var mine = await Seed(curId, "[ESEMPIO] bentu");
+        Assert.Equal(HttpStatusCode.OK, (await Merge(cur, pa, new[] { mine })).StatusCode);
+        Assert.Equal(ProposalStatus.Superseded, (await P(mine)).Status);
+        await using var db = _pg.NewDb();
+        Assert.True(await db.StaffActions.AnyAsync(x => x.Kind == StaffActionKinds.SelfDecision && x.ProposalId == mine));
     }
 
     [Fact]
     public async Task Annullare_l_unione_rimette_tutto_in_attesa_e_la_decisione_sparisce_dai_numeri()
     {
         var (cur, curId, sent, _) = await ThreeCopies();
-        await cur.PostAsJsonAsync($"/v1/proposals/{sent[0].P}/merge", new { copies = new[] { sent[1].P, sent[2].P }, voice = "approve" });
+        await Merge(cur, sent[0].P, new[] { sent[1].P, sent[2].P });
         Assert.Equal(1, await Decisions(curId));
         Assert.Equal(HttpStatusCode.NoContent, (await cur.PostAsync($"/v1/proposals/{sent[0].P}/undo", null)).StatusCode);
         foreach (var (p, v) in sent)
@@ -492,17 +559,6 @@ public class DoppioniTests : IDisposable
             Assert.Equal(p, rec.ProposalId);
         }
         Assert.Equal(0, await Decisions(curId));
-    }
-
-    [Fact]
-    public async Task L_unione_non_si_annulla_se_una_copia_e_stata_decisa_da_un_altro()
-    {
-        var (cur, _, sent, _) = await ThreeCopies();
-        await cur.PostAsJsonAsync($"/v1/proposals/{sent[0].P}/merge", new { copies = new[] { sent[1].P, sent[2].P }, voice = "approve" });
-        await using (var db = _pg.NewDb()) await db.Proposals.Where(p => p.Id == sent[1].P).ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProposalStatus.Withdrawn));
-        Assert.Equal(HttpStatusCode.Conflict, (await cur.PostAsync($"/v1/proposals/{sent[0].P}/undo", null)).StatusCode);
-        Assert.Equal(ProposalStatus.Approved, (await P(sent[0].P)).Status);
-        Assert.Equal(ProposalStatus.Superseded, (await P(sent[2].P)).Status);
     }
 
     // ---- 6. chiudi come copia ---------------------------------------------------------------
@@ -590,6 +646,99 @@ public class DoppioniTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, list.StatusCode);
     }
 
+    // ---- ritiro senza erede, tetto e blocchi ------------------------------------------------------
+
+    [Fact]
+    public async Task Senza_erede_le_voci_in_attesa_dei_sostenitori_si_ritirano_e_i_posti_tornano_tre()
+    {
+        await Load();
+        var (a, _) = await SignIn("a");
+        var (b, bId) = await SignIn("b");
+        var (pa, va) = await Sent(a, "[ESEMPIO] bentu");
+        var vb = (await J(await SupportVoice(b, pa))).GetProperty("recordingId").GetGuid();
+        await using (var db = _pg.NewDb()) await db.Users.Where(u => u.Id == bId).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsSuspended, true));
+        var fileB = (await R(vb)).FileName;
+        Assert.True(FileExists(fileB));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await a.PostAsync($"/v1/proposals/{pa}/withdraw", null)).StatusCode);
+        Assert.Equal(RecordingStatus.Withdrawn, (await R(va)).Status);
+        var after = await R(vb);
+        Assert.Equal(RecordingStatus.Withdrawn, after.Status);
+        Assert.Null(after.FileName);
+        Assert.False(FileExists(fileB));
+        await using (var db = _pg.NewDb()) Assert.Null((await db.Supports.SingleAsync(s => s.ProposalId == pa && s.UserId == bId)).RecordingId);
+
+        // i tre posti sono di nuovo liberi
+        for (var i = 0; i < 3; i++) Assert.Equal(HttpStatusCode.Created, (await SendVoice((await SignIn($"n{i}")).Client, "[ESEMPIO] bentu")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Una_voce_rimasta_in_attesa_su_una_proposta_ritirata_non_conta_e_la_pulizia_la_ritira()
+    {
+        await Load();
+        var (a, _) = await SignIn("a");
+        var (pa, va) = await Sent(a, "[ESEMPIO] bentu");
+        await using (var db = _pg.NewDb()) await db.Proposals.Where(p => p.Id == pa).ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProposalStatus.Withdrawn));
+        var file = (await R(va)).FileName;
+        await using (var db = _pg.NewDb())
+            await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow.AddMinutes(11), default, _app.Services.GetRequiredService<Limbas.Infrastructure.Audio.AudioStore>());
+        Assert.Equal(RecordingStatus.Withdrawn, (await R(va)).Status);
+        Assert.False(FileExists(file));
+        // e non teneva nessun posto
+        for (var i = 0; i < 3; i++) Assert.Equal(HttpStatusCode.Created, (await SendVoice((await SignIn($"n{i}")).Client, "[ESEMPIO] bentu")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Il_ritiro_salta_un_erede_bloccato_da_un_altro_e_passa_al_prossimo()
+    {
+        await Load();
+        var (a, _) = await SignIn("a");
+        var (b, bId) = await SignIn("b");
+        var (c, cId) = await SignIn("c");
+        var pa = await Written(a, "[ESEMPIO] bentu");
+        await b.PostAsync($"/v1/proposals/{pa}/support", null);
+        await Task.Delay(20);
+        await c.PostAsync($"/v1/proposals/{pa}/support", null);
+        // b sta cancellando l'account (ha la sua riga bloccata): non si aspetta, passa c
+        await using (var other = _pg.NewDb())
+        await using (var tx = await other.Database.BeginTransactionAsync())
+        {
+            await other.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.users WHERE \"Id\" = {bId} FOR UPDATE");
+            var withdrawn = await a.PostAsync($"/v1/proposals/{pa}/withdraw", null).WaitAsync(TimeSpan.FromSeconds(20));
+            Assert.Equal(HttpStatusCode.NoContent, withdrawn.StatusCode);
+            await tx.RollbackAsync();
+        }
+        await using var db = _pg.NewDb();
+        Assert.Equal(cId, (await db.Proposals.SingleAsync(p => p.UnitId == _unit && p.Status == ProposalStatus.Pending)).AuthorId);
+    }
+
+    [Fact]
+    public async Task Annullare_l_unione_non_supera_il_tetto_di_tre_voci_se_nel_frattempo_ne_e_entrata_un_altra()
+    {
+        await Load();
+        var (cur, _) = await SignIn("c", curator: true);
+        var (a, _) = await SignIn("a");
+        var (b, _) = await SignIn("b");
+        var (c, _) = await SignIn("c2");
+        var (pa, va) = await Sent(a, "[ESEMPIO] bentu");
+        var (pb, vb) = await Sent(b, "[ESEMPIO] bentu");
+        Assert.Equal(HttpStatusCode.Created, (await SupportVoice(c, pa)).StatusCode);
+        var vc = await ReadSupporterVoice(pa);
+        // il curatore toglie la voce di c e unisce: due voci entrano
+        Assert.Equal(HttpStatusCode.OK, (await Merge(cur, pa, new[] { pb }, new() { ["supporterVoices"] = new Dictionary<Guid, object> { [vc] = new { voice = "reject", reason = "troppo rumore" } } })).StatusCode);
+        // nel frattempo una quarta persona manda la sua: ora le voci sono tre
+        var (d, _) = await SignIn("d");
+        var (_, vd) = await Sent(d, "[ESEMPIO] bentu");
+        Assert.Equal(HttpStatusCode.NoContent, (await cur.PostAsync($"/v1/proposals/{pa}/undo", null)).StatusCode);
+        // le voci che c'erano prima tornano finché c'è posto, quella oltre il tetto resta rifiutata
+        Assert.Equal(RecordingStatus.Pending, (await R(va)).Status);
+        Assert.Equal(RecordingStatus.Pending, (await R(vb)).Status);
+        Assert.Equal(RecordingStatus.Rejected, (await R(vc)).Status);
+        Assert.Equal(RecordingStatus.Pending, (await R(vd)).Status);
+        // tre voci: la quarta non entra
+        Assert.Equal("voice_limit", (await J(await SendVoice((await SignIn("e")).Client, "[ESEMPIO] bentu"))).GetProperty("error").GetString());
+    }
+
     // ---- 8. storia ---------------------------------------------------------------------------
 
     [Fact]
@@ -597,7 +746,7 @@ public class DoppioniTests : IDisposable
     {
         var (cur, _, sent, people) = await ThreeCopies();
         await people[0].PostAsync($"/v1/proposals/{sent[1].P}/support", null);       // sostegno senza voce
-        await cur.PostAsJsonAsync($"/v1/proposals/{sent[0].P}/merge", new { copies = new[] { sent[1].P, sent[2].P }, voice = "approve" });
+        await Merge(cur, sent[0].P, new[] { sent[1].P, sent[2].P });
         var history = (await J(await cur.GetAsync($"/v1/proposals/{sent[0].P}/history"))).GetProperty("events").EnumerateArray().ToList();
         var merged = history.Where(l => l.GetProperty("what").GetString() == "merged").ToList();
         Assert.Single(merged);

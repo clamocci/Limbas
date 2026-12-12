@@ -23,6 +23,10 @@ public static class Cleanup
             var known = (await db.Users.AsNoTracking().Where(u => u.AvatarFile != null).Select(u => u.AvatarFile!).ToListAsync(ct)).ToHashSet();
             foreach (var key in avatars.Orphans(known, now - RejectedVoiceGrace)) avatars.Delete(key);
         }
+        // Una voce rimasta in attesa su una proposta ritirata o rifiutata (un passaggio saltato per un blocco) non conta più né tiene un posto: si ritira.
+        await db.Recordings.Where(r => r.Status == RecordingStatus.Pending
+                && db.Proposals.Any(p => p.Id == r.ProposalId && (p.Status == ProposalStatus.Withdrawn || p.Status == ProposalStatus.Rejected)))
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, RecordingStatus.Withdrawn).SetProperty(r => r.DecidedAt, now), ct);
         if (audio is not null)
         {
             // Tutto ciò che non è più in attesa né approvato non tiene file (le righe restano).

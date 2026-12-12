@@ -191,14 +191,14 @@ public static class ReviewCultureEndpoints
         });
     }
 
-    /// <summary>
-    /// Applica le correzioni del curatore a un contributo in attesa (testi, argomenti, autore) con le stesse regole dell'inserimento,
-    /// poi rilegge i diritti sull'autore che resta. Torna la risposta da dare se qualcosa non va.
-    /// </summary>
     /// <summary>Lo stesso paese, anche scritto in un altro modo («nuoro» e «Nuoro»): si confronta il nome dell'elenco, e per ciò che non è un comune il testo.</summary>
     private static bool SamePlace(string? a, string? b) =>
         string.Equals(Comuni.Find(a)?.Name ?? a, Comuni.Find(b)?.Name ?? b, StringComparison.Ordinal);
 
+    /// <summary>
+    /// Applica le correzioni del curatore a un contributo in attesa (testi, argomenti, autore) con le stesse regole dell'inserimento,
+    /// poi rilegge i diritti sull'autore che resta. Torna la risposta da dare se qualcosa non va.
+    /// </summary>
     private static async Task<IResult?> Correct(LimbasDb db, CultureItem item, ApproveCultureRequest req, DateTimeOffset now, int year, CancellationToken ct)
     {
         var poem = item.Kind == CultureKinds.Poem;

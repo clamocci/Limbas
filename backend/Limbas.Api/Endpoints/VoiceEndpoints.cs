@@ -450,13 +450,14 @@ public static class VoiceEndpoints
         }
     }
 
-    /// <summary>Quante voci, approvate o in attesa, ha già quella grafia in quel paese per quel significato.</summary>
+    /// <summary>Quante voci, approvate o in attesa, ha già quella grafia in quel paese per quel significato; contano solo quelle legate a una proposta in attesa o approvata.</summary>
     internal static Task<int> VoicesOf(LimbasDb db, Guid unitId, string language, string text, string place, CancellationToken ct)
     {
         var lower = text.ToLower();
         var where = place.ToLower();
         return db.Recordings.CountAsync(r => (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved) && r.Place.ToLower() == where
-            && db.Proposals.Any(p => p.Id == r.ProposalId && p.UnitId == unitId && p.LanguageCode == language && p.Text.ToLower() == lower), ct);
+            && db.Proposals.Any(p => p.Id == r.ProposalId && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved)
+                && p.UnitId == unitId && p.LanguageCode == language && p.Text.ToLower() == lower), ct);
     }
 
     private static async Task<(User?, IResult?, Proposal?)> Staff(Guid? proposalId, HttpContext ctx, AuthService auth, LimbasDb db, bool adminToo, CancellationToken ct)

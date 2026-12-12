@@ -115,17 +115,29 @@ public static class TranslateEndpoints
                 : q.OrderBy(u => db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == language && p.Status == ProposalStatus.Pending) ? 1 : 0))
                 .ThenByDescending(u => u.Core).ThenByDescending(u => u.Priority).ThenBy(u => u.Text);
             // Una parola data a una persona è sua per cinque minuti: un'altra persona nella stessa lingua ne riceve un'altra (se ce ne sono).
-            var unitId = reservations.Claim(await Ordered(notSkipped).Select(u => u.Id).Take(50).ToListAsync(ct), project.Id, language, user.Id);
+            // Le parole prenotate da altri si escludono nella query; solo se non resta altro se ne dà una prenotata (doppia), senza toglierla a chi la tiene.
+            var others = reservations.HeldByOthers(language, user.Id);
+            var unitId = reservations.Claim(await Ordered(notSkipped.Where(u => !others.Contains(u.Id))).Select(u => u.Id).Take(50).ToListAsync(ct), project.Id, language, user.Id);
+            if (unitId is null && others.Count > 0 && await Ordered(notSkipped).Select(u => (Guid?)u.Id).FirstOrDefaultAsync(ct) is { } doubled)
+            {
+                unitId = doubled;
+                reservations.Share(project.Id, language, user.Id);
+            }
             var skippedOnly = false;
             if (unitId is null)       // finite le altre, si ripropongono le saltate
             {
                 // dalla saltata meno di recente, così saltandola di nuovo passa in fondo
-                var again = await (from u in candidates
+                IQueryable<Guid> Again(bool freeOnly) => from u in candidates
                                    join s in db.Skips on u.Id equals s.UnitId
-                                   where s.LanguageCode == language && s.UserId == user.Id
+                                   where s.LanguageCode == language && s.UserId == user.Id && (!freeOnly || !others.Contains(u.Id))
                                    orderby s.SkippedAt, u.Core descending, u.Priority descending
-                                   select u.Id).Take(50).ToListAsync(ct);
-                unitId = reservations.Claim(again, project.Id, language, user.Id);
+                                   select u.Id;
+                unitId = reservations.Claim(await Again(true).Take(50).ToListAsync(ct), project.Id, language, user.Id);
+                if (unitId is null && others.Count > 0 && await Again(false).Select(u => (Guid?)u).FirstOrDefaultAsync(ct) is { } sharedSkipped)
+                {
+                    unitId = sharedSkipped;
+                    reservations.Share(project.Id, language, user.Id);
+                }
                 skippedOnly = unitId is not null;
             }
             var unit = unitId is null ? null : await db.Units.AsNoTracking().SingleAsync(u => u.Id == unitId, ct);
@@ -263,13 +275,25 @@ public static class TranslateEndpoints
             var (user, error) = await CompleteUser(ctx, auth);
             if (error is not null) return error;
             var now = clock.GetUtcNow();
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
             // Ritirata la proposta si ritira anche la sua voce (e il file si cancella subito); chi la sostiene la eredita.
-            var files = await ProposalHandover.WithdrawAsync(db, id, user!.Id, now, ct);
-            if (files is null) return Results.Json(new { error = "not_withdrawable" }, statusCode: 409);
-            await tx.CommitAsync(ct);
-            foreach (var file in files) store.Delete(file);
-            return Results.NoContent();
+            // Un sostegno toccato nello stesso istante da un altro (conflitto di scrittura) non è un errore: si riprova una volta.
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    await using var tx = await db.Database.BeginTransactionAsync(ct);
+                    var files = await ProposalHandover.WithdrawAsync(db, id, user!.Id, now, ct);
+                    if (files is null) return Results.Json(new { error = "not_withdrawable" }, statusCode: 409);
+                    await tx.CommitAsync(ct);
+                    foreach (var file in files) store.Delete(file);
+                    return Results.NoContent();
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    db.ChangeTracker.Clear();
+                    if (attempt == 1) return Results.Json(new { error = "try_again" }, statusCode: 409);
+                }
+            }
         });
 
         // Dopo l'approvazione si toglie il proprio nome, non la frase.
@@ -299,6 +323,7 @@ public static class TranslateEndpoints
             var check = CourseView.CheckText(project.Slug, kind, true, unit.Text, text ?? "");
             if (!check.Ok) return none;
             var place = string.IsNullOrWhiteSpace(comune) ? null : Comuni.Find(comune)?.Name;
+            if (!string.IsNullOrWhiteSpace(comune) && place is null) return none;            // un comune che non conosciamo non è una forma
             // La stessa regola di ogni scrittura: paese e lingua combaciano, prima di ogni altra cosa.
             if (PlaceLanguage.Mismatch(place, lang) is { } mismatch) return mismatch;
 

@@ -64,7 +64,7 @@ public static class PhraseEndpoints
             if (row is null) return Results.NotFound(new { error = "not_found" });
             ctx.Response.Headers.CacheControl = "no-store";
             // La sua voce in attesa la riascolta solo lui (l'indirizzo dell'audio controlla di nuovo chi chiede).
-            var heard = await db.Recordings.AsNoTracking().Where(r => r.ProposalId == id && r.Status == RecordingStatus.Pending)
+            var heard = await db.Recordings.AsNoTracking().Where(r => r.ProposalId == id && r.Status == RecordingStatus.Pending && r.AuthorId == row.p.AuthorId)
                 .Select(r => new PublicEndpoints.Voice(r.Id, r.Place)).ToListAsync(ct);
             var form = new PublicEndpoints.Form(row.p.Text, row.p.LanguageCode, row.Name, row.p.Place, row.p.Id, heard);
             return Results.Ok(new

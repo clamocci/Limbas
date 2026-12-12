@@ -327,6 +327,23 @@ public class PhraseApiTests : IDisposable
     }
 
     [Fact]
+    public async Task L_autore_di_un_modo_di_dire_in_attesa_riascolta_solo_la_propria_voce()
+    {
+        var (author, authorId) = await SignIn("autore");
+        var (_, otherId) = await SignIn("altro");
+        var id = await Sent(author, "[ESEMPIO] detto con voci", audio: Sound());
+        await using (var db = _pg.NewDb())
+        {
+            db.Recordings.Add(new Recording { Id = Guid.NewGuid(), ProposalId = id, SubmittedProposalId = id, AuthorId = otherId, Status = RecordingStatus.Pending, Place = "Sassari",
+                ConsentVersion = "x", ConsentAt = DateTimeOffset.UtcNow, DurationMs = 1000, FileName = "altro.opus", CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        var page = await Get(author, $"/v1/phrases/saying/{id}");
+        Assert.Equal(1, page.GetProperty("saying").GetProperty("forms")[0].GetProperty("voices").GetArrayLength());
+        _ = authorId;
+    }
+
+    [Fact]
     public async Task Approvato_compare_nell_elenco_e_nella_ricerca_la_voce_solo_se_la_pubblicazione_e_accesa()
     {
         var (author, _) = await SignIn("autore");

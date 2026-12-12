@@ -13,8 +13,9 @@ public static partial class ReviewEndpoints
     private const string OverLimit = "«{0}»{1} ha già tre voci: questa non entra.";
 
     /// <summary>`Copies` = le proposte che il curatore ha visto come copie della scelta; le voci della scelta si decidono come in approva.</summary>
+    /// `SeenVoices` = le voci (della scelta e delle copie) che il curatore ha ascoltato: una voce in attesa che non c'è, arrivata dopo, ferma l'unione (409 `voices_changed`).
     public record MergeRequest(List<Guid>? Copies, string? Voice = null, string? VoiceReason = null, Dictionary<Guid, VoiceChoice>? SupporterVoices = null,
-        string? Text = null, Dictionary<string, string?>? Forms = null);
+        string? Text = null, Dictionary<string, string?>? Forms = null, List<Guid>? SeenVoices = null);
 
     public static void MapReviewCopies(this IEndpointRouteBuilder app)
     {
@@ -46,6 +47,9 @@ public static partial class ReviewEndpoints
             // Le copie già decise nel frattempo si saltano: non si fallisce.
             var copies = await db.Proposals.Where(p => wanted.Contains(p.Id) && p.Status == ProposalStatus.Pending).ToListAsync(ct);
             var skipped = wanted.Where(w => copies.All(c => c.Id != w)).ToList();
+            // Una copia propria segue la regola delle decisioni singole: con un altro curatore la decide lui, altrimenti resta segnata.
+            if (copies.Any(c => c.AuthorId == user!.Id) && await db.AnotherCuratorAsync(user!.Id, fresh.LanguageCode, ct))
+                return Results.Json(new { error = "own_proposal" }, statusCode: 403);
             if (!CourseView.CheckText(slug, null, true, unitText, fresh.Text).Ok) return Results.Json(new { error = "invalid_text" }, statusCode: 422);
 
             if (slug == PhraseProjects.Sayings)
@@ -56,6 +60,11 @@ public static partial class ReviewEndpoints
 
             // Le voci della scelta si decidono una per una; quelle delle copie entrano tutte, finché c'è posto (D1).
             var chosenVoices = await db.Recordings.Where(r => r.ProposalId == id && r.Status == RecordingStatus.Pending).OrderBy(r => r.CreatedAt).ToListAsync(ct);
+            var copyIds = copies.Select(c => c.Id).ToList();
+            var copyVoices = await db.Recordings.Where(r => copyIds.Contains(r.ProposalId) && r.Status == RecordingStatus.Pending).OrderBy(r => r.CreatedAt).ToListAsync(ct);
+            // Nessuna voce entra senza essere stata ascoltata: una arrivata dopo che il curatore ha aperto la scheda ferma l'unione, e la pagina si ricarica.
+            var seen = (req.SeenVoices ?? []).ToHashSet();
+            if (chosenVoices.Concat(copyVoices).Any(v => !seen.Contains(v.Id))) return Results.Json(new { error = "voices_changed" }, statusCode: 409);
             var own = chosenVoices.Where(r => r.AuthorId == fresh.AuthorId).ToList();
             var supporterVoices = chosenVoices.Except(own).ToList();
             var decisions = new List<(Recording Voice, bool Keep, string? Reason)>();
@@ -76,8 +85,6 @@ public static partial class ReviewEndpoints
                 if (!keep && why!.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
                 decisions.Add((v, keep, why));
             }
-            var copyIds = copies.Select(c => c.Id).ToList();
-            var copyVoices = await db.Recordings.Where(r => copyIds.Contains(r.ProposalId) && r.Status == RecordingStatus.Pending).OrderBy(r => r.CreatedAt).ToListAsync(ct);
             decisions.AddRange(copyVoices.Select(v => (v, true, (string?)null)));
 
             var approvedVoices = fresh.Place is null ? 0 : await ApprovedVoices(db, fresh.UnitId, fresh.LanguageCode, fresh.Text, fresh.Place, ct);
@@ -108,6 +115,8 @@ public static partial class ReviewEndpoints
             }
             // Un'unione conta una decisione sola: la scelta; se è la propria (unico curatore) resta segnato.
             if (fresh.AuthorId == user.Id) db.Record(now, user.Id, StaffActionKinds.SelfDecision, language: fresh.LanguageCode, proposal: fresh.Id, detail: fresh.Text);
+            foreach (var mine in copies.Where(c => c.AuthorId == user.Id))
+                db.Record(now, user.Id, StaffActionKinds.SelfDecision, language: mine.LanguageCode, proposal: mine.Id, detail: mine.Text);
             await db.SaveChangesAsync(ct);
             await CourseChoices.PruneAsync(db, ct);
 

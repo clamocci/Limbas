@@ -113,10 +113,26 @@ public class OrdineDelleParoleTests : IDisposable
         Assert.Equal("due", await Text(b, _vSlug));
         _clock.Offset = TimeSpan.FromMinutes(4);
         var (c, _) = await SignIn("c");
-        Assert.Equal("uno", await Text(c, _vSlug));            // «uno» e «due» sono ancora prenotate: meglio una doppia, la prima
-        _clock.Offset = TimeSpan.FromMinutes(11);
+        Assert.Equal("uno", await Text(c, _vSlug));            // «uno» e «due» sono ancora prenotate: meglio una doppia, la prima, che non toglie niente a nessuno
+        _clock.Offset = TimeSpan.FromMinutes(6);
         var (d, _) = await SignIn("d");
-        Assert.Equal("uno", await Text(d, _vSlug));            // scadute tutte
+        Assert.Equal("uno", await Text(d, _vSlug));            // scadute le prenotazioni di a e b (c non ne ha: ha avuto una doppia): «uno» è libera
+        Assert.Equal("due", await Text((await SignIn("e")).Client, _vSlug));      // e d la tiene
+    }
+
+    [Fact]
+    public async Task Una_doppia_non_toglie_la_prenotazione_a_chi_la_tiene()
+    {
+        await Unit(_variants, "uno", 9); await Unit(_variants, "due", 5);
+        var (a, _) = await SignIn("a");
+        var (b, _) = await SignIn("b");
+        var (c, _) = await SignIn("c");
+        Assert.Equal("uno", await Text(a, _vSlug));
+        Assert.Equal("due", await Text(b, _vSlug));            // un'altra, nessun furto
+        Assert.Equal("uno", await Text(c, _vSlug));            // tutte prenotate: c riceve una doppia
+        Assert.Equal("uno", await Text(a, _vSlug));            // a ritrova la sua
+        Assert.Equal("due", await Text(b, _vSlug));            // e b la sua
+        Assert.Equal("uno", await Text(c, _vSlug));            // c, che non tiene niente, riceve ancora una doppia
     }
 
     [Fact]

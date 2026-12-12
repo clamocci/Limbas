@@ -423,9 +423,33 @@ public static partial class ReviewEndpoints
             var origins = merged.Append(id).Append(p.OriginalProposalId ?? Guid.Empty).ToList();
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT 1 FROM limbas.recordings WHERE \"SubmittedProposalId\" = ANY({origins.ToArray()}) FOR UPDATE", ct);
-            foreach (var v in await db.Recordings.Where(r => origins.Contains(r.SubmittedProposalId)
-                         && r.DecidedById == user.Id && r.DecidedAt == decidedAt && r.FileName != null).ToListAsync(ct))
+            var restorable = await db.Recordings.Where(r => origins.Contains(r.SubmittedProposalId)
+                && r.DecidedById == user.Id && r.DecidedAt == decidedAt && r.FileName != null).OrderBy(r => r.CreatedAt).ToListAsync(ct);
+            // Il tetto di tre voci per forma e paese vale anche qui: nel frattempo ne può essere entrata un'altra. Le voci oltre il tetto restano rifiutate (quelle approvate si rifiutano).
+            var room = new Dictionary<string, int>();
+            foreach (var v in restorable)
             {
+                if (p.IsVariant && v.Place is { } place)
+                {
+                    var key = place.ToLower();
+                    if (!room.TryGetValue(key, out var free))
+                    {
+                        var others = await VoiceEndpoints.VoicesOf(db, p.UnitId, p.LanguageCode, p.Text, place, ct)
+                            - restorable.Count(x => x.Status == RecordingStatus.Approved && x.Place != null && x.Place.ToLower() == key);
+                        free = VoiceEndpoints.MaxPerFormAndPlace - others;
+                    }
+                    if (free <= 0)
+                    {
+                        room[key] = 0;
+                        if (v.Status == RecordingStatus.Approved)
+                        {
+                            v.Status = RecordingStatus.Rejected;
+                            v.Reason = string.Format(OverLimit, p.Text, " per " + place);
+                        }
+                        continue;
+                    }
+                    room[key] = free - 1;
+                }
                 v.ProposalId = v.SubmittedProposalId;
                 v.Status = RecordingStatus.Pending;
                 v.Reason = null;
@@ -433,10 +457,9 @@ public static partial class ReviewEndpoints
                 v.DecidedAt = null;
             }
             await db.SaveChangesAsync(ct);
-            foreach (var copy in await db.Proposals.Where(x => merged.Contains(x.Id)).ToListAsync(ct))
+            // Una copia chiusa dall'unione non la tocca nessun altro finché è «superata» (le decisioni si prendono solo su proposte in attesa).
+            foreach (var copy in await db.Proposals.Where(x => merged.Contains(x.Id) && x.Status == ProposalStatus.Superseded).ToListAsync(ct))
             {
-                // Una copia decisa nel frattempo da un altro: l'unione non si annulla a metà (la transazione non conferma nulla).
-                if (copy.Status != ProposalStatus.Superseded) return Results.Json(new { error = "not_undoable" }, statusCode: 409);
                 copy.Status = ProposalStatus.Pending;
                 copy.CuratorId = null;
                 copy.DecidedAt = null;

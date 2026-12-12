@@ -178,7 +178,11 @@ public static class AuthEndpoints
             var now = clock.GetUtcNow();
             var pending = await db.Proposals.Where(p => p.AuthorId == user.Id && p.Status == ProposalStatus.Pending).OrderBy(p => p.CreatedAt).Select(p => p.Id).ToListAsync(ct);
             var withdrawnFiles = new List<string?>();
-            foreach (var proposalId in pending) withdrawnFiles.AddRange(await Limbas.Api.Endpoints.ProposalHandover.WithdrawAsync(db, proposalId, user.Id, now, ct) ?? []);
+            try
+            {
+                foreach (var proposalId in pending) withdrawnFiles.AddRange(await Limbas.Api.Endpoints.ProposalHandover.WithdrawAsync(db, proposalId, user.Id, now, ct) ?? []);
+            }
+            catch (DbUpdateConcurrencyException) { return Results.Json(new { error = "try_again" }, statusCode: 409); }      // la transazione si annulla: niente a metà
             // Le segnalazioni restano, senza le parole scritte da chi se ne va.
             await db.Reports.Where(r => r.ReporterId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Note, (string?)null), ct);
             await db.CultureReports.Where(r => r.ReporterId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Note, (string?)null), ct);
