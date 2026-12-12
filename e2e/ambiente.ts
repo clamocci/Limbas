@@ -9,7 +9,8 @@ export const BASE = `http://${HOST}`;
 export const MAIL = `http://mail.${HOST}`;
 export const DB_CONTAINER = 'limbas-prove-db';
 export const DB_NAME = 'limbas_prove';
-export const DB_USER = 'limbas_api_user';
+/** Il ruolo di amministrazione del database delle prove (superutente): l'API entra con `limbas_app`, i test devono poter preparare i dati e leggere tutto. */
+export const DB_USER = 'limbas_admin';
 export const ADMIN = 'admin@limbas.localhost';
 /** Il sito dell'ambiente delle prove sta dietro l'accesso riservato, come sulla VM di Macondo: serve un cookie del gate (global-setup). */
 export const GATE_CONTAINER = 'limbas-prove-gate';
