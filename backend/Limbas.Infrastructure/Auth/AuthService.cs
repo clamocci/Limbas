@@ -63,6 +63,9 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
             return RegisterResult.Sent;
         }
 
+        // La riga dell'utente si blocca prima di scrivere: una conferma in corso (che prende lo stesso blocco) o ha già finito e la si vede, o aspetta.
+        // Così una registrazione non scrive mai password e username sopra un account appena confermato.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (user is null)
         {
             user = new User { Id = Guid.NewGuid(), Email = normalizedEmail, CreatedAt = now };
@@ -71,6 +74,9 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         else
         {
             if (user.IsSuspended) return RegisterResult.Sent;
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.users WHERE \"Id\" = {user.Id} FOR UPDATE", ct);
+            await db.Entry(user).ReloadAsync(ct);
+            if (user.EmailConfirmedAt is not null) return RegisterResult.Sent;     // confermato nel frattempo: non si tocca niente
             user.CreatedAt = now;          // la registrazione ricomincia: le 24 ore di attesa si contano da qui
             await db.LoginTokens.Where(t => t.UserId == user.Id && t.Purpose == TokenPurposes.ConfirmEmail && t.UsedAt == null).ExecuteDeleteAsync(ct);
         }
@@ -79,9 +85,10 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         user.PasswordChangedAt = now;
         user.ConsentVersion = consentVersion;
         user.ConsentAt = now;
-        try { await db.SaveChangesAsync(ct); }
+        try { await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); }
         catch (DbUpdateException)      // due richieste insieme: vince la prima (stesso indirizzo o stesso username)
         {
+            await tx.RollbackAsync(ct);
             db.ChangeTracker.Clear();
             return await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail, ct) ? RegisterResult.Sent : RegisterResult.UsernameTaken;
         }
@@ -148,9 +155,16 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         var ok = PasswordHasher.Verify(pw.Length <= CredentialRules.PasswordMax ? pw : "", peek?.PasswordHash ?? PasswordHasher.Decoy) && peek?.PasswordHash is not null;
         if (peek is null || peek.IsSuspended) return ConfirmResult.Invalid;
         if (!ok) return ConfirmResult.WrongPassword;
+        // Blocco della riga, poi si controlla che la password verificata sia ancora quella (una registrazione ricominciata nel frattempo la cambia)
+        // e si consuma il link e si conferma nella stessa transazione.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.users WHERE \"Id\" = {peek.Id} FOR UPDATE", ct);
+        var current = await db.Users.AsNoTracking().Where(u => u.Id == peek.Id).Select(u => u.PasswordHash).SingleAsync(ct);
+        if (current != peek.PasswordHash) return ConfirmResult.WrongPassword;
         var userId = await ConsumeAsync(token!, TokenPurposes.ConfirmEmail, ct);
         if (userId is null) return ConfirmResult.Invalid;
         await db.Users.Where(u => u.Id == userId && u.EmailConfirmedAt == null).ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailConfirmedAt, now), ct);
+        await tx.CommitAsync(ct);
         return ConfirmResult.Confirmed;
     }
 

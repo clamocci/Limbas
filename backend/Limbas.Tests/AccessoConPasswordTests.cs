@@ -316,6 +316,30 @@ public class AccessoConPasswordTests : IDisposable
     }
 
     [Fact]
+    public async Task Una_registrazione_insieme_alla_conferma_non_scrive_sopra_l_account_confermato()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            var email = Email("race");
+            var proprio = "race" + Guid.NewGuid().ToString("N")[..8];
+            await Register(NewClient(), email, proprio);
+            var token = Accesso.TokenDi(_mail, email);
+            var conferma = NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token, password = Accesso.Password });
+            var attacco = Register(NewClient(), email, "att" + Guid.NewGuid().ToString("N")[..8], "la-password-dell-attaccante-1");
+            await Task.WhenAll(conferma, attacco);
+            await using var db = _pg.NewDb();
+            var u = await db.Users.SingleAsync(x => x.NormalizedEmail == email);
+            if (u.EmailConfirmedAt is not null)
+            {
+                // confermato: lo username e la password sono quelli di chi ha confermato, mai quelli dell'attaccante
+                Assert.Equal(proprio, u.Username);
+                Assert.Equal(HttpStatusCode.OK, (await Login(NewClient(), proprio)).StatusCode);
+                Assert.Equal(HttpStatusCode.Unauthorized, (await Login(NewClient(), proprio, "la-password-dell-attaccante-1")).StatusCode);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Login_CSRF_il_link_dell_attaccante_non_fa_entrare_la_vittima_con_l_account_dell_attaccante()
     {
         var email = Email("csrf");
