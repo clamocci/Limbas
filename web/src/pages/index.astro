@@ -153,7 +153,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       <h2 class="wk" id="pt">Partecipa</h2>
       <div class="fai">
         <a href="/frasi/aggiungi/"><b>Aggiungi un proverbio</b><span>O un modo di dire del tuo paese, con la voce di chi lo dice.</span></a>
-        <a href="/entra/"><b>Entra</b><span>Con username e password; ti registri una volta sola, confermando l'email.</span></a>
+        <a href="/entra/" data-solo-anonimo><b>Entra</b><span>Con username e password; ti registri una volta sola, confermando l'email.</span></a>
       </div>
     </section>
   </div>
@@ -240,6 +240,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .voci b { font-family: var(--serif); font-weight: 600; font-size: 21px; } .voci em { font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--c); }
     .voci span { margin-left: auto; font-size: 14.5px; color: var(--grigio); text-align: right; }
     .fai { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); } .fai a { display: block; padding: 2px 28px 4px; border-left: 1px solid var(--linea); } .fai a:first-child { border-left: 0; padding-left: 0; } .fai a:last-child { padding-right: 0; }
+    .fai a[hidden] { display: none; }
     .fai b { display: block; font-size: 17px; font-weight: 600; color: var(--terra); } .fai span { display: block; font-size: 15px; line-height: 1.5; color: var(--grigio); margin-top: 3px; }
     /* --- classifica --- */
     .clas { margin: 72px 0; }

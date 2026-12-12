@@ -45,11 +45,13 @@ const iconaVoce = (c: { d?: string; logo?: string }, n: number) =>
   c.logo ? `<img src="${c.logo}" alt="" width="${n}" height="${n}" />` : icona(c.d ?? '', n);
 const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
 // Pannello del telefono: ogni gruppo con voci interne è una fisarmonica, chiusa finché la pagina corrente non sta dentro (percorso e `active`).
-const percorso = Astro.url.pathname;
-const corrente = (href: string) => (percorso === href ? 'page' : undefined);
-const cuAperto = active === 'cultura';
-const contribAperto = active === 'contribuisci' || contribuisciGruppi.some((g) => g.voci.some((c) => c.href === percorso)) || macondo.href === percorso;
-const progettoAperto = progettoAttivo;
+const conBarra = (p: string) => (p.endsWith('/') ? p : p + '/');
+const percorso = conBarra(Astro.url.pathname);
+const corrente = (href: string) => (percorso === conBarra(href) ? 'page' : undefined);
+// Un solo gruppo parte aperto, quello della pagina: le pagine per contribuire (anche /cultura/aggiungi/…, che ha active="cultura") aprono «Contribuisci», mai «Cultura».
+const contribAperto = active === 'contribuisci' || percorso.startsWith('/cultura/aggiungi/') || contribuisciGruppi.some((g) => g.voci.some((c) => conBarra(c.href) === percorso)) || conBarra(macondo.href) === percorso;
+const cuAperto = !contribAperto && active === 'cultura';
+const progettoAperto = !contribAperto && !cuAperto && progettoAttivo;
 const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>';
 ---
 <!doctype html>
@@ -172,6 +174,7 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
     /* Il pannello del telefono: «Cultura», «Contribuisci» e «Il progetto» sono fisarmoniche, chiuse finché non si toccano (uno alla volta) */
     #menu-pannello .mp-gb { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:48px; font:inherit; font-size:15px; color:#1C1A17; background:none; border:0; border-bottom:1px solid #E4DED4; padding:0; cursor:pointer; text-align:left; }
     #menu-pannello .mp-gb:focus-visible { outline:2px solid #A9522C; outline-offset:-2px; }
+    #menu-pannello a:focus-visible, #menu-pannello .mp-esci:focus-visible { outline:2px solid #A9522C; outline-offset:-2px; }
     #menu-pannello .mp-gb svg { color:#9A9184; transition:transform .2s; }
     #menu-pannello .mp-gr.aperto > .mp-gb svg { transform:rotate(180deg); }
     #menu-pannello .mp-gr.aperto > .mp-gb { color:#A9522C; }
@@ -204,10 +207,11 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
     .utente-tondo.con-img { background:#DFD8CD; overflow:hidden; padding:0; }
     .utente-tondo img { width:100%; height:100%; object-fit:cover; display:block; border-radius:50%; }
     /* Telefono: la persona in fondo al pannello */
-    #menu-pannello .mp-utente { margin-top:-1px; border-top:1px solid #1C1A17; }
-    #menu-pannello .mp-chi { display:flex; align-items:center; gap:12px; min-height:64px; border-bottom:1px solid #E4DED4; }
-    #menu-pannello .mp-chi b { display:block; font-weight:600; font-size:15px; }
-    #menu-pannello .mp-chi small { display:block; font-size:12.5px; color:#9A9184; }
+    #menu-pannello .mp-ut { margin-top:-1px; border-top:1px solid #1C1A17; }
+    #menu-pannello .mp-chi { display:flex; align-items:center; gap:12px; min-width:0; }
+    #menu-pannello .mp-chi b { font-weight:600; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #menu-pannello .mp-email { display:block; font-size:12.5px; color:#9A9184; padding:10px 0 6px 14px; overflow-wrap:anywhere; }
+    #menu-pannello .mp-esci { padding-left:14px; }
     #menu-pannello .mp-chi .utente-tondo { width:32px; height:32px; font-size:14px; }
     #menu-pannello .mp-esci { display:flex; align-items:center; width:100%; min-height:48px; font:inherit; font-size:15px; color:#3A362F; background:none; border:none; padding:0; cursor:pointer; text-align:left; }
     /* Sotto i 1200 px il nome lascia il posto al solo tondo: le voci restano su una riga. */
@@ -312,14 +316,14 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
       <div class="wrap" style="padding-top:4px; padding-bottom:8px;">
         <div id="pannello-voci">
           {navItems.filter((i) => i.key !== 'cultura').map((item) => <a href={item.href} aria-current={item.key === active ? 'page' : undefined}>{item.label}</a>)}
-          <div class={`mp-gr${cuAperto ? ' aperto' : ''}`} data-gr="cultura">
+          <div class={`mp-gr${cuAperto ? ' aperto' : ''}`} data-gr="cultura" data-apri={cuAperto ? '1' : '0'}>
             <button type="button" class="mp-gb" id="mp-b-cultura" aria-expanded={cuAperto ? 'true' : 'false'} aria-controls="mp-p-cultura"><span>Cultura</span><span set:html={chevron}></span></button>
             <div class="mp-gp" id="mp-p-cultura"><div>
               <a class="mp-ct" href="/cultura/" aria-current={corrente('/cultura/')}>Tutta la Cultura</a>
               {SEZIONI.map((c) => <a class="mp-cu" href={c.href} aria-current={percorso.startsWith(c.href) ? 'page' : undefined}>{c.nome}</a>)}
             </div></div>
           </div>
-          <div class={`mp-gr mp-gc${contribAperto ? ' aperto' : ''}`} data-gr="contribuisci">
+          <div class={`mp-gr mp-gc${contribAperto ? ' aperto' : ''}`} data-gr="contribuisci" data-apri={contribAperto ? '1' : '0'}>
             <button type="button" class="mp-gb" id="mp-b-contribuisci" aria-expanded={contribAperto ? 'true' : 'false'} aria-controls="mp-p-contribuisci"><span>Contribuisci</span><span set:html={chevron}></span></button>
             <div class="mp-gp" id="mp-p-contribuisci"><div>
               {contribuisciGruppi.map((g) => <><div class="mp-sg">{g.nome}</div>{g.voci.map((c) => <a class="mp-sub" href={c.href} aria-current={corrente(c.href)}><span class="mc-ic" set:html={iconaVoce(c, 20)}></span>{c.label}</a>)}</>)}
@@ -328,19 +332,22 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
               <a class="mp-sub mp-tutti" href="/contribuisci/" aria-current={corrente('/contribuisci/')}>Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
             </div></div>
           </div>
-          <div id="mp-progetto" class={`mp-gr${progettoAperto ? ' aperto' : ''}`} data-gr="progetto">
+          <div id="mp-progetto" class={`mp-gr${progettoAperto ? ' aperto' : ''}`} data-gr="progetto" data-apri={progettoAperto ? '1' : '0'}>
             <button type="button" class="mp-gb" id="mp-b-progetto" aria-expanded={progettoAperto ? 'true' : 'false'} aria-controls="mp-p-progetto"><span>Il progetto</span><span set:html={chevron}></span></button>
             <div class="mp-gp" id="mp-p-progetto"><div>
               {progettoVoci.map((c) => <a class="mp-sub" href={c.href} aria-current={active === (c.href === '/chi-siamo/' ? 'chi-siamo' : 'contatti') ? 'page' : undefined}><span class="mc-ic" set:html={icona(c.d, 20)}></span>{c.label}</a>)}
             </div></div>
           </div>
         </div>
-        <div id="mp-utente" class="mp-utente" hidden>
-          <div class="mp-chi"><span id="mp-tondo" class="utente-tondo"></span><span><b id="mp-nome"></b><small id="mp-email"></small></span></div>
-          <a href="/traduci/contributi/">I miei contributi</a>
-          <a href="/profilo/">Il mio profilo</a>
-          <a id="mp-admin" href="/amministrazione/" hidden>Amministrazione</a>
-          <button type="button" class="mp-esci">Esci</button>
+        <div id="mp-utente" class="mp-gr mp-ut" data-gr="utente" hidden>
+          <button type="button" class="mp-gb" id="mp-b-utente" aria-expanded="false" aria-controls="mp-p-utente"><span class="mp-chi"><span id="mp-tondo" class="utente-tondo"></span><b id="mp-nome"></b></span><span set:html={chevron}></span></button>
+          <div class="mp-gp" id="mp-p-utente"><div>
+            <small id="mp-email" class="mp-email"></small>
+            <a class="mp-sub" href="/traduci/contributi/">I miei contributi</a>
+            <a class="mp-sub" href="/profilo/">Il mio profilo</a>
+            <a class="mp-sub" id="mp-admin" href="/amministrazione/" hidden>Amministrazione</a>
+            <button type="button" class="mp-esci">Esci</button>
+          </div></div>
         </div>
       </div>
     </div>
@@ -364,6 +371,7 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
       // t = { iniziale, nome, email?, admin, avatar, revisione } oppure null (nessuno è entrato)
       window.limbasUtente = function (t) {
         q('user-entra').hidden = !!t;
+        document.querySelectorAll('[data-solo-anonimo]').forEach((e) => { e.hidden = !!t; });
         q('user-btn').hidden = !t;
         q('mp-utente').hidden = !t;
         if (!t) { q('user-menu').hidden = true; document.querySelectorAll('a[data-extra]').forEach((a) => a.remove()); return; }
@@ -373,6 +381,15 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
         if (t.email !== undefined) for (const id of ['mu-email', 'mp-email']) q(id).textContent = t.email;
         q('user-btn').setAttribute('aria-label', t.nome + ', il tuo spazio');
         q('mu-admin').hidden = q('mp-admin').hidden = !t.admin;
+        // Il gruppo dell'utente nel pannello del telefono parte aperto solo sulle sue pagine, con la voce corrente segnata.
+        const dove = location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
+        const mio = ['/profilo/', '/amministrazione/', '/traduci/contributi/'].includes(dove);
+        const gu = q('mp-utente');
+        if (mio) document.querySelectorAll('#menu-pannello .mp-gr').forEach((g) => { g.dataset.apri = '0'; g.classList.remove('aperto'); g.querySelector('.mp-gb').setAttribute('aria-expanded', 'false'); });
+        gu.dataset.apri = mio ? '1' : '0';
+        gu.classList.toggle('aperto', mio);
+        q('mp-b-utente').setAttribute('aria-expanded', String(mio));
+        for (const a of gu.querySelectorAll('a')) { if (a.getAttribute('href') === dove) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
         const href = t.revisione ? '/revisione/?lingua=' + encodeURIComponent(t.revisione) : null;
         for (const a of document.querySelectorAll('a[data-extra]')) if (a.dataset.extra !== href) a.remove();
         if (href) {

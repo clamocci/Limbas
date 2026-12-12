@@ -99,6 +99,8 @@ test('menu utente da telefono: il tondo apre il pannello con la persona e le sue
   await expect(pannello).toBeVisible();
   const utente = page.locator('#mp-utente');
   await expect(utente).toContainText(nickname);
+  await expect(utente.getByRole('link').first()).toBeHidden();
+  await page.locator('#mp-b-utente').tap();
   await expect(utente.getByRole('link')).toHaveText(['I miei contributi', 'Il mio profilo']);
   await expect(utente.getByRole('button', { name: 'Esci' })).toBeVisible();
   await utente.getByRole('link', { name: 'Il mio profilo' }).tap();
@@ -115,6 +117,7 @@ test('amministratore: «Amministrazione» sta nel menu e nel profilo, non nella 
     await expect(page.locator('#user-menu').getByRole('menuitem', { name: 'Amministrazione' })).toBeVisible();
   } else {
     await page.locator('#user-btn').tap();
+    await page.locator('#mp-b-utente').tap();
     await expect(page.locator('#mp-utente').getByRole('link', { name: 'Amministrazione' })).toBeVisible();
   }
   // la testata si ricorda dell'amministratore: alla pagina dopo c'è già, prima che il server risponda

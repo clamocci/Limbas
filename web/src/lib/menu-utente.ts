@@ -18,7 +18,7 @@ export function initUserMenu(pannello: HTMLElement | null): void {
       if (!pannello) return false;
       pannello.hidden = false;
       document.getElementById('menu-tel')?.setAttribute('aria-expanded', 'true');
-      document.getElementById('mp-utente')?.scrollIntoView({ block: 'nearest' });
+      document.getElementById('mp-b-utente')?.scrollIntoView({ block: 'nearest' });
       return true;
     },
   });
@@ -72,11 +72,10 @@ export function initProgetto(): void {
   creaTendina({ box, btn, menu });
 }
 
-/** Il pannello del telefono: «Cultura», «Contribuisci» e «Il progetto» sono fisarmoniche, una aperta alla volta. Alla riapertura del pannello si torna allo stato di partenza (aperto solo il gruppo che contiene la pagina). */
+/** Il pannello del telefono: «Cultura», «Contribuisci», «Il progetto» e il blocco dell'utente sono fisarmoniche, una aperta alla volta. Alla riapertura del pannello si torna allo stato di partenza (aperto solo il gruppo che contiene la pagina, `data-apri`). */
 export function initPannelloGruppi(pannello: HTMLElement | null): void {
   if (!pannello) return;
   const gruppi = [...pannello.querySelectorAll<HTMLElement>('.mp-gr')];
-  const partenza = new Map(gruppi.map((g) => [g, g.classList.contains('aperto')]));
   const imposta = (g: HTMLElement, aperto: boolean) => {
     g.classList.toggle('aperto', aperto);
     g.querySelector('.mp-gb')?.setAttribute('aria-expanded', String(aperto));
@@ -95,6 +94,6 @@ export function initPannelloGruppi(pannello: HTMLElement | null): void {
     });
   }
   new MutationObserver(() => {
-    if (!pannello.hidden) for (const [g, aperto] of partenza) imposta(g, aperto);
+    if (!pannello.hidden) for (const g of gruppi) imposta(g, g.dataset.apri === '1');
   }).observe(pannello, { attributes: true, attributeFilter: ['hidden'] });
 }

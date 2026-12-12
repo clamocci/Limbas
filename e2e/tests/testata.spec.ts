@@ -150,3 +150,102 @@ test('telefono: su una pagina di Cultura il gruppo parte aperto e la voce corren
   await expect(voce).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#pannello-voci a.mp-cu[aria-current=page]')).toHaveCount(1);
 });
+
+test('telefono: il blocco dell\'utente è chiuso, si apre al tocco, chiude e si fa chiudere dagli altri gruppi', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await installaCulturaFinta(page);
+  await signUp(page, 'tg', { nickname: 'Tg ' + Date.now().toString(36).slice(-4) });
+  await page.goto('/archivio/');
+  await page.locator('#menu-tel').click();
+  const riga = page.locator('#mp-b-utente');
+  await expect(riga).toBeVisible();
+  await expect(riga).toHaveAttribute('aria-expanded', 'false');
+  expect((await riga.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('#mp-p-utente a').first()).toBeHidden();
+  await expect(page.locator('#mp-email')).toBeHidden();
+  await expect(page.locator('#mp-utente .mp-esci')).toBeHidden();
+  // si apre: voci ed email, «Cultura» resta chiuso
+  await riga.click();
+  await expect(riga).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#mp-p-utente a:visible')).toHaveText(['I miei contributi', 'Il mio profilo']);
+  await expect(page.locator('#mp-p-utente a').first()).toBeVisible();
+  await expect(page.locator('#mp-utente .mp-esci')).toBeVisible();
+  await expect(page.locator('#mp-b-cultura')).toHaveAttribute('aria-expanded', 'false');
+  // «Cultura» chiude il blocco dell'utente
+  await page.locator('#mp-b-cultura').click();
+  await expect(riga).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#mp-p-utente a').first()).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test('telefono: su /profilo/ il blocco dell\'utente parte aperto con la voce corrente segnata', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await signUp(page, 'tp', { nickname: 'Tp ' + Date.now().toString(36).slice(-4) });
+  await page.goto('/profilo/');
+  await page.locator('#menu-tel').click();
+  await expect(page.locator('#mp-b-utente')).toHaveAttribute('aria-expanded', 'true');
+  const voce = page.locator('#mp-p-utente a', { hasText: 'Il mio profilo' });
+  await expect(voce).toBeVisible();
+  await expect(voce).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#mp-p-utente a[aria-current=page]')).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+const aperti = (page: Page) => page.locator('#pannello-voci .mp-gr.aperto, #mp-utente.aperto').count();
+
+test('telefono: chiudere e riaprire il pannello riporta allo stato di partenza', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await installaCulturaFinta(page);
+  await page.goto('/archivio/');
+  await page.locator('#menu-tel').click();
+  await page.locator('#mp-b-progetto').click();
+  await expect(page.locator('#mp-b-progetto')).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#menu-tel').click();
+  await page.locator('#menu-tel').click();
+  await expect(page.locator('#mp-b-progetto')).toHaveAttribute('aria-expanded', 'false');
+  expect(await aperti(page)).toBe(0);
+});
+
+test('telefono: a gruppi chiusi Tab non raggiunge le voci interne', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await installaCulturaFinta(page);
+  await signUp(page, 'tb', { nickname: 'Tb ' + Date.now().toString(36).slice(-4) });
+  await page.goto('/archivio/');
+  await page.locator('#menu-tel').click();
+  await page.locator('#menu-tel').focus();
+  const visti = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    const d = await page.evaluate(() => { const e = document.activeElement as HTMLElement; return e && e.closest('.mp-gp') ? (e.textContent ?? '').trim() : ''; });
+    if (d) visti.add(d);
+  }
+  expect([...visti]).toEqual([]);
+});
+
+test('telefono: le pagine per contribuire aprono Contribuisci con la voce segnata, e un solo gruppo è aperto', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await installaCulturaFinta(page);
+  await signUp(page, 'tc', { nickname: 'Tc ' + Date.now().toString(36).slice(-4) });
+  for (const url of ['/parole/aggiungi/', '/traduci/', '/contribuisci/']) {
+    await page.goto(url);
+    await page.locator('#menu-tel').click();
+    await expect(page.locator('#mp-b-contribuisci')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#mp-p-contribuisci a[aria-current=page]')).toHaveCount(url === '/contribuisci/' ? 1 : 1);
+    expect(await aperti(page)).toBe(1);
+  }
+  for (const url of ['/cultura/aggiungi/poesia/', '/cultura/aggiungi/', '/cultura/poesie/', '/chi-siamo/', '/profilo/']) {
+    await page.goto(url);
+    await page.locator('#menu-tel').click();
+    expect(await aperti(page), url).toBe(1);
+    if (url.startsWith('/cultura/aggiungi/')) await expect(page.locator('#mp-b-cultura')).toHaveAttribute('aria-expanded', 'false');
+  }
+});
+
+test('telefono: con movimento ridotto il pannello si apre senza transizione', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/archivio/');
+  await page.locator('#menu-tel').click();
+  expect(await page.locator('#mp-p-progetto').evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0s');
+  expect(await page.locator('#mp-b-progetto svg').evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0s');
+});

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
+import { signUp } from '../helpers';
 
 // La home legge /api/v1/home e /api/v1/search nel browser. Gli stati pieno e vuoto si simulano
 // con page.route (dati sintetici); la ricerca usa il server vero, su una parola dell'archivio.
@@ -55,6 +56,14 @@ test('home: si carica dal server, con mappa, ricerca e Partecipa', async ({ page
   for (const href of ['/frasi/aggiungi/', '/entra/']) await expect(partecipa.locator(`a[href="${href}"]`)).toBeVisible();
   // niente fascia «Dimostrazione» sulla home
   await expect(page.getByText(/Dimostrazione \(F0\)/)).toHaveCount(0);
+});
+
+test('home: chi è entrato non vede «Entra» in Partecipa', async ({ page }) => {
+  await signUp(page, 'hom', { nickname: 'Hom ' + Date.now().toString(36).slice(-4) });
+  await page.goto('/');
+  const partecipa = page.locator('section', { has: page.getByRole('heading', { name: 'Partecipa' }) });
+  await expect(partecipa.locator('a[href="/frasi/aggiungi/"]')).toBeVisible();
+  await expect(partecipa.locator('a[href="/entra/"]')).toBeHidden();
 });
 
 test('home: la parola in vetrina e le ultime voci aprono la pagina della parola', async ({ page }) => {
