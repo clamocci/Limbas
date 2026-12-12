@@ -307,7 +307,7 @@ export async function montaModulo(pagina: PaginaModulo) {
     }
     if (typeof v['__autore'] === 'string') idAutore = v['__autore'];
     if (scelto('lingua')) linguaDaPaese = false;
-    aggiornaDiritti(); mostraNota(); soloBio();
+    aggiornaDiritti(); mostraNota(); soloBio(); nomeBottone();
   }
   let salva = 0;
   const bozza = () => { if (modifica) return; clearTimeout(salva); salva = window.setTimeout(() => { try { localStorage.setItem(chiaveBozza, JSON.stringify(leggiValori())); } catch { /* spazio finito: pazienza */ } }, 300); };

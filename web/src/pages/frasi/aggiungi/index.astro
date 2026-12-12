@@ -278,6 +278,7 @@ const COPIARE = [
       if (!me?.profileComplete) accedi();
       else {
         if (come) await daUnAltro();
+        nomeBottone();
         $('modulo').hidden = false;
         void campoPaese.carica();
         // «Registrala tu»: si arriva col registratore già pronto (il browser chiede il microfono).

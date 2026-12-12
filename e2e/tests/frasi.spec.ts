@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { signIn, uniqueEmail, invitaCuratore } from '../helpers';
+import { signIn, signUp, uniqueEmail, invitaCuratore } from '../helpers';
 import { ADMIN, BASE } from '../ambiente';
 
 
@@ -24,6 +24,14 @@ async function compila(page: Page, testo: string, significato: string, indirizzo
   await page.getByLabel('Come si dice', { exact: true }).fill(testo);
   await page.getByLabel('Cosa vuol dire').fill(significato);
 }
+
+test('il bottone di «Aggiungi una frase» dice il tipo scelto: proverbio o modo di dire', async ({ page }) => {
+  await signUp(page, 'frb', { nickname: 'Frb ' + Date.now().toString(36).slice(-4) });
+  await page.goto('/frasi/aggiungi/');
+  await expect(page.getByRole('button', { name: 'Aggiungi il proverbio' })).toBeVisible();
+  await page.locator('#modulo label.chip', { hasText: 'Modo di dire' }).click();
+  await expect(page.getByRole('button', { name: 'Aggiungi il modo di dire' })).toBeVisible();
+});
 
 async function manda(page: Page) {
   await page.getByRole('button', { name: /^Aggiungi il (proverbio|modo di dire)$/ }).click();

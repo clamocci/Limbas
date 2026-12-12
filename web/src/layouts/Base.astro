@@ -388,12 +388,11 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
         const mio = ['/profilo/', '/amministrazione/', '/traduci/contributi/'].includes(dove);
         const gu = q('mp-utente');
         // Lo stato di partenza si imposta solo a pannello chiuso: un gruppo che la persona ha aperto non si richiude.
-        if (q('menu-pannello').hidden) {
-          if (mio) document.querySelectorAll('#menu-pannello .mp-gr').forEach((g) => { g.dataset.apri = '0'; g.classList.remove('aperto'); g.querySelector('.mp-gb').setAttribute('aria-expanded', 'false'); });
-          gu.dataset.apri = mio ? '1' : '0';
-          gu.classList.toggle('aperto', mio);
-          q('mp-b-utente').setAttribute('aria-expanded', String(mio));
-        }
+        // Il dato `data-apri` si scrive sempre (è ciò che il pannello legge alla prossima apertura); la grafica solo a pannello chiuso.
+        const chiuso = q('menu-pannello').hidden;
+        if (mio) document.querySelectorAll('#menu-pannello .mp-gr').forEach((g) => { g.dataset.apri = '0'; if (chiuso) { g.classList.remove('aperto'); g.querySelector('.mp-gb').setAttribute('aria-expanded', 'false'); } });
+        gu.dataset.apri = mio ? '1' : '0';
+        if (chiuso) { gu.classList.toggle('aperto', mio); q('mp-b-utente').setAttribute('aria-expanded', String(mio)); }
         for (const a of gu.querySelectorAll('a')) { if (a.getAttribute('href') === dove) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
         const href = t.revisione ? '/revisione/?lingua=' + encodeURIComponent(t.revisione) : null;
         for (const a of document.querySelectorAll('a[data-extra]')) if (a.dataset.extra !== href) a.remove();

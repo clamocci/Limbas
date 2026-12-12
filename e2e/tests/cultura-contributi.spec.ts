@@ -205,6 +205,16 @@ test('409 author_exists: il modulo sceglie l\'autore che c\'è già e lo dice ac
   await expect(page.locator('#gia input:checked')).toHaveCount(1);
 });
 
+test('filastrocca: il bottone segue il tipo scelto anche dopo un ricaricamento con la bozza', async ({ page }) => {
+  await page.goto('/cultura/aggiungi/filastrocca/');
+  await scegli(page, 'Canto');
+  await expect(page.getByRole('button', { name: 'Aggiungi il canto' })).toBeVisible();
+  await page.getByLabel('Il testo', { exact: true }).fill('Bozza di prova del canto');
+  await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith('limbas.cultura.bozza.')));
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Aggiungi il canto' })).toBeVisible();
+});
+
 test('filastrocca: traduzione e argomenti obbligatori, «stampato» chiede dove, poi parte', async ({ page }) => {
   await page.goto('/cultura/aggiungi/filastrocca/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aggiungi una filastrocca, un canto o una ninna nanna');

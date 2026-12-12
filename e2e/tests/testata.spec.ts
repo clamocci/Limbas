@@ -296,7 +296,21 @@ test('telefono: la testata che si riempie dopo la risposta del server non richiu
   await signUp(page, 'tri', { nickname: 'Tri ' + Date.now().toString(36).slice(-4) });
   await page.goto('/archivio/');
   await page.locator('#menu-tel').click();
-  await page.locator('#mp-b-progetto').click();
+  await page.locator('#mp-b-utente').click();
+  await expect(page.locator('#mp-b-utente')).toHaveAttribute('aria-expanded', 'true');
   await page.evaluate(() => (window as any).limbasUtente({ iniziale: 'T', nome: 'Tri', admin: false, avatar: null, revisione: null }));
-  await expect(page.locator('#mp-b-progetto')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#mp-b-utente')).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('telefono: aperto dal tondo e riaperto dal ☰, il pannello torna allo stato di partenza della pagina', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await signUp(page, 'tom', { nickname: 'Tom ' + Date.now().toString(36).slice(-4) });
+  await page.goto('/contribuisci/');
+  await page.locator('#user-btn').tap();
+  await expect(page.locator('#mp-b-utente')).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#menu-tel').click();
+  await expect(page.locator('#menu-pannello')).toBeHidden();
+  await page.locator('#menu-tel').click();
+  await expect(page.locator('#mp-b-contribuisci')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#mp-b-utente')).toHaveAttribute('aria-expanded', 'false');
 });
