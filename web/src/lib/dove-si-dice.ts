@@ -8,7 +8,7 @@ import { api } from './traduci';
 import { COLORE_LINGUA, NOME_LINGUA, RIFERIMENTO_LINGUA } from './lingue';
 import { SARDEGNA_PATH } from './sardegna-path';
 import { projectSardegna } from './sardegna-projection';
-import { infoFonte, rigaFonteUna, fonteBreve, NUMERI, type Credito } from './fonte';
+import { infoFonte, rigaFonteUnaOPermesso, fonteBreve, NUMERI, type Credito } from './fonte';
 import { sigla } from './sigla';
 import { indirizzoDetto, TIPO } from './frasi';
 
@@ -134,7 +134,7 @@ function disegnaDetti(sez: HTMLElement, trovati: Trovato[], parola: string) {
   if (!trovati.length) return;
   const scelti = trovati.slice(0, MAX_DETTI);
   sez.querySelector<HTMLElement>('[data-detti-elenco]')!.replaceChildren(...scelti.map(rigaDetto));
-  const una = rigaFonteUna(scelti.map((d) => ({ credit: d.credit, place: d.place })), {
+  const una = rigaFonteUnaOPermesso(scelti.map((d) => ({ credit: d.credit, place: d.place })), {
     intro: scelti.length === 1 ? 'Fonte: ' : `Fonte dei ${NUMERI[scelti.length] || scelti.length}: `, aiuto: 'La i di ogni riga dice la pagina.',
   });
   const box = sez.querySelector<HTMLElement>('[data-detti-fonte]')!;

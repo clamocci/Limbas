@@ -115,7 +115,7 @@ test('home piena: vetrina, classifica a schede e ultime voci dai dati del server
   await expect(page.locator('#d-testo')).toHaveAttribute('href', '/frasi/modo/?id=e2e-detto');
   await expect(page.locator('#d-italiano')).toHaveText('e2e-significato');
   await expect(page.locator('#d-forme')).toContainText('Sassarese');
-  await expect(page.locator('#d-fonte')).toHaveText('Fonte: standard ortografico del sassarese, pagina 72 · con il permesso dell’Istituto Bellieni, non CC BY-SA');
+  await expect(page.locator('#d-fonte')).toHaveText('Fonte: Bellieni, p. 72 · con il permesso dell’Istituto Bellieni, non CC BY-SA');
   await expect(page.getByText('Lo sapevi che')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await expect(page.getByRole('cell', { name: 'E2E Primo' })).toBeVisible();

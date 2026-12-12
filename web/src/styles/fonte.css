@@ -26,7 +26,7 @@
 .fonte-nota { display: block; margin: 6px 0 0; }
 .fonte-nota a, details.note a { color: #A9522C; }
 details.note { margin-top: 8px; }
-details.note summary { font-size: 14px; color: #A9522C; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+details.note summary { font-size: 14px; color: #A9522C; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 details.note p { font-size: 15px; line-height: 1.6; margin: 6px 0 0; color: #3A362F; }
 .cluster-az { display: inline-flex; align-items: center; gap: 14px; }
 .fr-dove .fonte-breve { margin-top: 0; }

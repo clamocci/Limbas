@@ -9,7 +9,7 @@ import { occhielloParola, testoUnisci, righeSignificato, correzioniParola, panne
 import { LINGUE, COLORE_LINGUA } from './lingue';
 import { descriviCategoria, pezziEsempio } from './categorie';
 import { tastoVoce, lettore, durata, ferma } from './ascolta';
-import { libera, nomiFonti, rigaFonte, type Credito } from './fonte';
+import { libera, nomiFonti, rigaFonte, PERMESSO, type Credito } from './fonte';
 import { creaCampi, haCampi, righeForme, approvaTutte, approvaTutteMin, INF, type Campi, type FormaScritta, type SchedaCorso } from './corso-campi';
 import { vistaCorso } from './revisione-corso';
 import { $, mk, bottone, nomeLingua, linguaTag, delParlato, giorni, daQuando, giorniDa, dataCorta, dataLunga, entra, delNome } from './staff';
@@ -838,7 +838,7 @@ async function caricaStoria() {
   if (cc && qui[0]?.forms?.length) $('st-gia').replaceChildren(mk('li', '', righeForme(qui[0].forms, null)));
   if (!qui.length) $('st-gia').append(mk('li', '', u.allowsVariants ? 'Non è nell\'archivio.' : 'Non è nel catalogo.'));
   if (libera(storia.credit)) $('st-fonte').replaceChildren(rigaFonte(storia.credit, true));
-  else $('st-fonte').textContent = storia.source ? `Fonte: ${storia.source}.` : 'Importata da una fonte scritta, senza autore.';
+  else $('st-fonte').textContent = storia.source ? `Fonte: ${storia.source}${(storia.credit as Credito | null)?.license === 'riservata' ? ` · ${PERMESSO}` : ''}.` : 'Importata da una fonte scritta, senza autore.';
   $('st-fonte').hidden = !libera(storia.credit) && !storia.source && !storia.fromSource;
   $('st-p-togli').hidden = true;
   azioniStoria(true);

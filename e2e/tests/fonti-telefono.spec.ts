@@ -67,3 +67,82 @@ test('Cultura: le note sul testo stanno in un «Note sul testo» chiuso, la cita
   const colore = await page.locator('dd.cita').evaluate((e) => getComputedStyle(e).color);
   expect(colore).toBe('rgb(107, 101, 92)');
 });
+
+// ---- la regola legale, in ogni pagina -----------------------------------------------------------------------------------------
+// Dove compare una forma del volume a licenza riservata la frase del permesso sta almeno una volta nel testo visibile (non nel foglietto «i»
+// chiuso): in ogni caso, anche con licenze miste, forme scritte da persone, fonti diverse, elenchi misti.
+const CC = { license: 'CC BY-SA 4.0', sources: [{ name: 'Wikizionario italiano, voce «e2e-cc»', url: 'https://it.wiktionary.org/wiki/e2e-cc' }], reviewed: false };
+const BELL = FONTE(72);
+
+async function permessoNelTestoVisibile(page: Page) {
+  const brevi = await page.locator('.fonte-breve').allInnerTexts();
+  expect(brevi.some((t) => t.trim().startsWith('Bellieni')), 'la pagina deve mostrare una forma breve «Bellieni…»').toBe(true);
+  const testo = await page.evaluate(() => document.body.innerText);   // il foglietto «i» chiuso è hidden: non conta
+  expect(testo).toContain('non CC BY-SA');
+}
+
+const forma = (text: string, credit: unknown, extra: object = {}) => ({ text, language: 'sdc', languageName: 'Sassarese', place: null, id: `f-${text}`, voices: [], credit, ...extra });
+const detto = (n: number, credit: unknown) => ({ id: `${n}`, unitId: `u${n}`, kind: 'idiom', text: `[ESEMPIO] modo ${n}`, language: 'sdc', languageName: 'Sassarese', meaning: '[ESEMPIO] significato', literal: null, usage: null,
+  approvedAt: '2026-01-01T00:00:00Z', forms: [forma(`[ESEMPIO] modo ${n}`, credit)], sources: [] });
+const frase = { id: 'fr1', italian: '[ESEMPIO] frase di tutti i giorni', situation: 'Salutare', forms: [forma('[ESEMPIO] frase sassarese', CC)] };
+const voce = (forme: unknown[]) => ({ results: [{ unitId: 'u1', italian: 'e2e-generale', category: 'nome m', example: null, forms: forme }] });
+
+const SCENARI: { nome: string; vai: (page: Page) => Promise<void> }[] = [
+  { nome: 'elenco Frasi, scheda «Tutti», con frasi di tutti i giorni', vai: async (page) => {
+    await page.route('**/api/v1/phrases', (r) => r.fulfill({ json: { sayings: [detto(1, BELL), detto(2, BELL)], daily: [frase] } }));
+    await page.goto('/frasi/');
+    await expect(page.locator('.el .fonte-breve').first()).toBeVisible();
+  } },
+  { nome: 'elenco Frasi misto (volume, Wikizionario, nessun credito)', vai: async (page) => {
+    await page.route('**/api/v1/phrases', (r) => r.fulfill({ json: { sayings: [detto(1, BELL), detto(2, CC), detto(3, null)], daily: [] } }));
+    await page.goto('/frasi/?tipo=modi');
+    await expect(page.locator('.el .fonte-breve').first()).toBeVisible();
+  } },
+  { nome: 'elenco Frasi filtrato dalla ricerca', vai: async (page) => {
+    await page.route('**/api/v1/phrases', (r) => r.fulfill({ json: { sayings: [detto(1, BELL), detto(2, CC)], daily: [frase] } }));
+    await page.goto('/frasi/?q=modo');
+    await expect(page.locator('.el .fonte-breve').first()).toBeVisible();
+  } },
+  { nome: 'scheda parola con forme del volume e di un\'altra licenza', vai: async (page) => {
+    await page.route('**/api/v1/word?**', (r) => r.fulfill({ json: voce([forma('[ESEMPIO] uno', BELL, { place: 'Sassari' }), forma('[ESEMPIO] due', CC, { place: 'Sorso' })]) }));
+    await page.goto('/parola/?p=e2e-generale');
+    await expect(page.locator('li.fr')).toHaveCount(2);
+  } },
+  { nome: 'scheda parola con una forma proposta da una persona', vai: async (page) => {
+    await page.route('**/api/v1/word?**', (r) => r.fulfill({ json: voce([forma('[ESEMPIO] uno', BELL, { place: 'Sassari' }), forma('[ESEMPIO] due', null, { place: 'Sorso', author: '[ESEMPIO] Maria' })]) }));
+    await page.goto('/parola/?p=e2e-generale');
+    await expect(page.locator('li.fr')).toHaveCount(2);
+  } },
+  { nome: 'scheda parola, «Nelle frasi» misto', vai: async (page) => {
+    await page.route('**/api/v1/word?**', (r) => r.fulfill({ json: voce([forma('[ESEMPIO] uno', CC, { place: 'Sassari' })]) }));
+    await page.route('**/api/v1/search?q=*', (r) => r.fulfill({ json: { results: [], total: 0, sayings: [
+      { id: '1', kind: 'idiom', text: '[ESEMPIO] modo 1', meaning: '[ESEMPIO] significato', language: 'sdc', languageName: 'Sassarese', place: null, credit: BELL },
+      { id: '2', kind: 'idiom', text: '[ESEMPIO] modo 2', meaning: '[ESEMPIO] significato', language: 'sdc', languageName: 'Sassarese', place: null, credit: CC },
+    ] } }));
+    await page.goto('/parola/?p=e2e-generale');
+    await expect(page.locator('[data-detti-elenco] li')).toHaveCount(2);
+  } },
+  { nome: 'scheda del modo di dire con «altrove» del volume e principale che non lo è', vai: async (page) => {
+    const principale = detto(1, null);
+    const altrove = { ...detto(2, BELL), forms: [forma('[ESEMPIO] modo altrove', BELL)] };
+    await page.route('**/api/v1/phrases/saying/1', (r) => r.fulfill({ json: { status: 'approved', saying: principale, elsewhere: [altrove] } }));
+    await page.goto('/frasi/modo/?id=1');
+    await expect(page.locator('#forme .fonte-breve')).toHaveCount(1);
+  } },
+  { nome: 'home, risultati di ricerca', vai: async (page) => {
+    await page.route('**/api/v1/search?*', (r) => r.fulfill({ json: { results: [], total: 0, sayings: [
+      { id: '1', kind: 'idiom', text: '[ESEMPIO] modo 1', meaning: '[ESEMPIO] significato', language: 'sdc', languageName: 'Sassarese', place: null, credit: BELL },
+    ] } }));
+    await page.goto('/');
+    await page.getByRole('searchbox', { name: 'Cerca una parola in italiano' }).fill('modo');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#detti .fonte-breve').first()).toBeVisible();
+  } },
+];
+
+for (const { nome, vai } of SCENARI) {
+  test(`permesso del volume nel testo visibile: ${nome}`, async ({ page }) => {
+    await vai(page);
+    await permessoNelTestoVisibile(page);
+  });
+}

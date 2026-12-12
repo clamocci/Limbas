@@ -189,6 +189,6 @@ test('un modo di dire da un volume riservato lo dice in elenco e nella sua pagin
   await senzaScorrimento(page);
   await page.goto('/frasi/modo/?id=1');
   await expect(page.getByText('Letto in «[ESEMPIO] libro», pagina 72.')).toBeVisible();
-  await expect(page.locator('.fonte-nota')).toHaveText('© Istituto Bellieni, con il suo permesso: non CC BY-SA.');
+  await expect(page.locator('.fonte-nota')).toHaveText('con il permesso dell’Istituto Bellieni, non CC BY-SA');
   await senzaScorrimento(page);
 });

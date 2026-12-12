@@ -148,7 +148,7 @@ const { tipo } = Astro.props;
     import { bersagliDi, segnalazioni } from '../lib/segnala';
     import { descriviCategoria, pezziEsempio } from '../lib/categorie';
     import { campoComune, PAESE_DALL_ELENCO, type Comune } from '../lib/comuni';
-    import { libera, rigaFonte, fonteBreve, LICENZA, infoFonte, nonRivista, rigaFonteUna, type Credito } from '../lib/fonte';
+    import { libera, rigaFonte, fonteBreve, LICENZA, infoFonte, nonRivista, rigaFonteUnaOPermesso, permessoSePresente, type Credito } from '../lib/fonte';
     import { registralaTu } from '../lib/registrala';
     import { sigla } from '../lib/sigla';
     import { apriCondividi } from '../lib/condividi-parola';
@@ -297,10 +297,9 @@ const { tipo } = Astro.props;
       return anche ? 'Aggiunta anche su Limbas' : 'Aggiunta su Limbas';
     }
 
-    /** Sulla riga restano la fonte a licenza riservata in forma breve («Bellieni, p. 11»: il permesso è detto una volta sotto l'elenco e nella «i») e chi l'ha scritta; la CC BY-SA sta nella «i». */
+    /** Sulla riga restano la fonte a licenza riservata in forma breve («Bellieni, p. 11»: il permesso è detto una volta sotto l'elenco e nella «i»; «· non rivista» solo se quella fonte lo è) e chi l'ha scritta; la CC BY-SA sta nella «i». */
     function fontiBrevi(r: Riga) {
-      const persone = scrittaDa(r);
-      return [...crediti(r).filter((c) => !ccBySa(c)).map(fonteBreve), ...(persone ? [persone] : [])];
+      return crediti(r).filter((c) => !ccBySa(c)).map((c) => el('span', 'fr-fonte fonte-breve', c.reviewed ? fonteBreve(c) : `${fonteBreve(c)} · non rivista`));
     }
 
     /** Le fonti per intero, nella forma aperta: con i collegamenti per ciò che è CC BY-SA. */
@@ -337,12 +336,13 @@ const { tipo } = Astro.props;
       // Dove la fonte non dice il paese non lo si ripete riga per riga: lo dice la riga della fonte sotto l'elenco e la «i».
       if (paesi.length) dove.append(el('span', 'fr-paesi', paesi.join(' · ')));
       else if (!crediti(r).length) dove.append(el('span', 'fr-paesi vuoto', 'Paese non indicato'));
-      const brevi = si ? [] : fontiBrevi(r);
-      const nonRiv = crediti(r).length && crediti(r).some((c) => !c.reviewed) ? nonRivista(crediti(r).find((c) => !c.reviewed)) : null;
-      // «Bellieni, p. 11 · non rivista»: una riga sola, non una per ognuna.
-      const dellaFonte = brevi.length - (scrittaDa(r) ? 1 : 0);
-      brevi.forEach((f, i) => dove.append(el('span', i < dellaFonte ? 'fr-fonte fonte-breve' : 'fr-fonte', nonRiv && i === 0 && !scrittaDa(r) ? `${f} · non rivista` : f)));
-      if (nonRiv && !(brevi.length && !scrittaDa(r))) dove.append(nonRiv);
+      // «Bellieni, p. 11 · non rivista»: una riga sola per fonte; la pastiglia «Non ancora rivista» solo per ciò che non ha una riga breve (CC BY-SA, o riga aperta).
+      const persone = si ? null : scrittaDa(r);
+      if (!si) dove.append(...fontiBrevi(r));
+      if (persone) dove.append(el('span', 'fr-fonte', persone));
+      const senzaBreve = crediti(r).find((c) => !c.reviewed && (si || ccBySa(c)));
+      const nonRiv = senzaBreve ? nonRivista(senzaBreve) : null;
+      if (nonRiv) dove.append(nonRiv);
       // A destra: «Ascolta» col paese se c'è una voce, «Registrala tu» se non c'è; poi la «i» della fonte.
       const az = el('span', 'cluster-az');
       if (r.voci.length) {
@@ -350,8 +350,8 @@ const { tipo } = Astro.props;
         for (const v of r.voci) s.append(tastoVoce(v.id, v.place));
         az.append(s);
       } else az.append(registralaTu(() => apri('anche', { unitId, forma: prima }, true), prima.text));
-      const credito = crediti(r)[0];
-      if (credito) az.append(infoFonte(credito, { senzaPaese: !r.paesi.length, etichetta: `Da dove viene «${prima.text}»` }));
+      const credito = crediti(r);
+      if (credito.length) az.append(infoFonte(credito, { senzaPaese: !r.paesi.length, etichetta: `Da dove viene «${prima.text}»` }));
       const tasto = el('button', 'fr-apri');
       tasto.type = 'button';
       tasto.setAttribute('aria-expanded', String(si));
@@ -426,7 +426,9 @@ const { tipo } = Astro.props;
       }
       sez.append(gruppi);
       const importate = righe.length > 0 && righe.every((r) => r.forme.every((f) => f.credit));
-      const una = importate ? rigaFonteUna(righe.map((r) => ({ credit: crediti(r)[0], place: r.paesi[0] }))) : null;
+      // Con forme di licenze diverse o scritte da persone la riga unica non c'è, ma il permesso dei crediti riservati sì: una volta nella sezione.
+      const tuttiCrediti = righe.flatMap((r) => crediti(r));
+      const una = importate ? rigaFonteUnaOPermesso(righe.map((r) => ({ credit: crediti(r)[0], place: r.paesi[0] })), { tutti: tuttiCrediti }) : permessoSePresente(tuttiCrediti);
       if (una) sez.append(una);
 
       const resto = LINGUE.filter((l) => !presenti.has(l.code));

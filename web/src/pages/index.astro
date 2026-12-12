@@ -71,6 +71,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       <div id="trovati-detti" hidden>
         <p class="esiti-testa detti-testa">Nei modi di dire e proverbi</p>
         <ul class="trovate" id="detti"></ul>
+        <div id="detti-fonte"></div>
       </div>
     </div>
     <nav class="lettere" aria-label="Sfoglia per lettera">
@@ -198,12 +199,12 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .esiti-testa { font-size: 14px; color: var(--grigio); margin: 0 0 4px; }
     .esiti-testa a { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
     .trovate { list-style: none; margin: 0; padding: 0; }
-    .nota-fonti { font-size: 13px; line-height: 1.55; color: var(--grigio); margin: 14px 0 10px; }
+    .nota-fonti { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); margin: 14px 0 10px; }
     .nota-fonti a { text-decoration: underline; text-underline-offset: 2px; }
     .detti-testa { margin-top: 18px; }
     .trovate .detto b { font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-weight: 400; font-size: 17px; color: var(--c); }
     .trovate .sig { font-family: var(--serif); font-style: italic; font-size: 16px; color: var(--testo); margin-top: 3px; }
-    .trovate .fonte-r { font-size: 13px; color: var(--grigio); margin-top: 3px; }
+    .trovate .fonte-r { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); margin-top: 3px; }
     .trovate > li { padding: 14px 0; border-bottom: 1px solid var(--linea); }
     .trovate .ti { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
     .trovate .ti b { font-family: var(--serif); font-weight: 600; font-size: 22px; color: var(--inchiostro); }
@@ -246,7 +247,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .clas:has(> #classifica-sez[hidden]):has(> #ascolta-sez[hidden]) { grid-template-columns: minmax(0,1fr); }
     .clas:has(> #classifica-sez[hidden]):has(> #ascolta-sez[hidden]) .voci:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; }
     .apre .attr-mappa { order: 3; }
-    .attr-mappa { margin: 8px 0 0; text-align: center; font-size: 12px; color: var(--grigio-chiaro, #9A9184); }
+    .attr-mappa { margin: 8px 0 0; text-align: center; font-size: 12px; color: var(--fonte-col); }
     .azioni-v { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; }
     .vai.senza-bordo { background: none; border: 0; padding: 0; font-family: inherit; color: var(--terra, #A9522C); cursor: pointer; }
     .ascolta-el { list-style: none; margin: 0; padding: 0; }
@@ -318,7 +319,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     import { paginaParola, aggiungiParola } from '../lib/indirizzi';
     import { tastoVoce } from '../lib/ascolta';
     import { apriCondividi } from '../lib/condividi-parola';
-    import { libera, notaFonti, rigaFonte, testoRiservato, type Credito } from '../lib/fonte';
+    import { libera, notaFonti, rigaFonte, fonteBreve, permessoSePresente, PERMESSO, type Credito } from '../lib/fonte';
     import { indirizzoPezzo, occhiello, type Panoramica } from '../lib/cultura';
 
     type Form = { text: string; language: string; languageName: string; place: string | null; credit?: Credito | null };
@@ -389,8 +390,11 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         return el('li', { c: colore(d.language) },
           el('div', { class: 'ti detto' }, nome, el('i', { text: `${d.kind === 'idiom' ? 'modo di dire' : 'proverbio'} · ${dove(d)}` })),
           el('div', { class: 'sig', text: `«${d.meaning}»` }),
-          ...(d.credit?.license === 'riservata' ? [el('div', { class: 'fonte-r', text: testoRiservato(d.credit) })] : []));
+          ...(d.credit?.license === 'riservata' ? [el('div', { class: 'fonte-r fonte-breve', text: fonteBreve(d.credit) })] : []));
       }));
+      // Il permesso del volume, detto una volta per l'elenco (sulle righe resta «Bellieni, p. 72»).
+      const permesso = permessoSePresente(trovati.map((d) => d.credit));
+      $('detti-fonte').replaceChildren(...(permesso ? [permesso] : []));
       $('trovati-detti').hidden = !trovati.length;
     }
 
@@ -560,7 +564,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         $('d-forme').append(el('tr', { c: colore(d.language) },
           el('td', { class: 'a' }, el('span', { class: 'pal' })),
           el('td', { text: dove(d) })));
-        if (d.credit?.license === 'riservata') $('d-fonte').textContent = testoRiservato(d.credit);
+        if (d.credit?.license === 'riservata') $('d-fonte').textContent = `Fonte: ${fonteBreve(d.credit)} · ${PERMESSO}`;
         else if (libera(d.credit)) $('d-fonte').append(rigaFonte(d.credit));
         $('d-fonte').hidden = !$('d-fonte').textContent;
         $('detto-sez').hidden = false;

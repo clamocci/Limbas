@@ -245,8 +245,7 @@
 .voce .dd-tipo { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #9A9184; }
 .voce .dd-testo b { font-family: var(--mono); font-weight: 400; font-size: 17px; color: #1B7055; overflow-wrap: anywhere; }
 .voce .dd-testo i { font-family: var(--serif); font-size: 16px; color: #3A362F; }
-
-.voce .attr-dove { font-size: 12px; color: #9A9184; }
+.voce .attr-dove { font-size: 12px; color: var(--fonte-col, #6B655C); }
 .voce .dd-dx { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .voce .dd-tutte { display: inline-block; margin-top: 14px; font-weight: 600; }
 .voce form.spento .riga, .voce form.spento .nota { opacity: .62; }

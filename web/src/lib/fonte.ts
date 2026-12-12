@@ -110,6 +110,29 @@ export function rigaFonteUna(forme: { credit?: Credito | null; place?: string | 
   return p;
 }
 
+/**
+ * Il ripiego di `rigaFonteUna`, e la regola che non ha eccezioni: dove compare una forma a licenza riservata (il volume del sassarese) la frase
+ * del permesso sta almeno una volta nel testo visibile, mai solo nella «i» chiusa. Con licenze miste, forme senza credito o fonti diverse
+ * dice: «Alcune forme: standard ortografico del sassarese, con il permesso dell’Istituto Bellieni, non CC BY-SA.»
+ * Null se tra i crediti non ce n'è uno riservato.
+ */
+export function permessoSePresente(crediti: (Credito | null | undefined)[]) {
+  const riservati = crediti.filter((c): c is Credito => c?.license === 'riservata');
+  if (!riservati.length) return null;
+  const nomi = [...new Set(riservati.flatMap((c) => c.sources.map((s) => senzaPagina(s.name))))];
+  const p = elemento('p', 'fonte-una');
+  p.append(`${riservati.length === crediti.length ? 'Fonte' : 'Alcune forme'}: ${nomi.join('; ') || 'standard ortografico del sassarese'}, ${PERMESSO}.`);
+  return p;
+}
+
+/** `rigaFonteUna`, o il permesso se la riga unica non c'è (o non lo dice) e tra i crediti `tutti` (le forme, se non si dice altro) ce n'è uno riservato. */
+export function rigaFonteUnaOPermesso(forme: { credit?: Credito | null; place?: string | null }[], opts: { intro?: string; aiuto?: string; tutti?: (Credito | null | undefined)[] } = {}) {
+  const tutti = opts.tutti ?? forme.map((f) => f.credit);
+  const una = rigaFonteUna(forme, opts);
+  if (una && !(tutti.some((c) => c?.license === 'riservata') && !una.textContent?.includes(PERMESSO))) return una;
+  return permessoSePresente(tutti);
+}
+
 let apertaInfo: { box: HTMLElement; btn: HTMLButtonElement; pop: HTMLElement } | null = null;
 function chiudiInfo(rimetti = false) {
   const a = apertaInfo;
@@ -127,7 +150,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && apertaIn
  * La «i» di una riga: un tasto che apre un foglietto con la fonte esatta (pagina del libro, campo e collegamento di Wikizionario).
  * `senzaPaese`: la fonte non dice il paese. Si chiude con Esc, con un clic fuori o con un secondo clic.
  */
-export function infoFonte(c: Credito, opts: { senzaPaese?: boolean; etichetta?: string } = {}) {
+export function infoFonte(da: Credito | Credito[], opts: { senzaPaese?: boolean; etichetta?: string } = {}) {
   const box = elemento('span', 'fonte-i');
   const btn = elemento('button', 'fonte-i-b', 'i');
   btn.type = 'button';
@@ -137,14 +160,18 @@ export function infoFonte(c: Credito, opts: { senzaPaese?: boolean; etichetta?: 
   pop.hidden = true;
   pop.setAttribute('role', 'group');
   pop.setAttribute('aria-label', 'Fonte');
-  const licenza = c.license === LICENZA ? `Licenza ${LICENZA}.` : c.license === 'riservata' ? `Con il permesso dell’Istituto Bellieni, non CC BY-SA.` : `Licenza ${c.license}.`;
-  pop.append(elemento('p', '', `${c.sources.map((s) => s.name).join('; ')}. ${licenza}${opts.senzaPaese ? ' Il paese non è indicato.' : ''}`));
-  pop.append(elemento('p', '', c.reviewed ? 'Corretta da un curatore.' : 'Non ancora rivista da un curatore.'));
-  for (const s of c.sources) {
-    if (!s.url) continue;
-    const a = collegamento('Apri la pagina originale ↗', s.url);
-    a.target = '_blank';
-    pop.append(a);
+  // Tutti i crediti della riga (una forma può averne più d'uno): se uno è riservato il foglietto dice il permesso.
+  const crediti = (Array.isArray(da) ? da : [da]).filter((c, i, v) => v.findIndex((x) => JSON.stringify(x) === JSON.stringify(c)) === i);
+  for (const c of crediti) {
+    const licenza = c.license === LICENZA ? `Licenza ${LICENZA}.` : c.license === 'riservata' ? `Con il permesso dell’Istituto Bellieni, non CC BY-SA.` : `Licenza ${c.license}.`;
+    pop.append(elemento('p', '', `${c.sources.map((s) => s.name).join('; ')}. ${licenza}${opts.senzaPaese ? ' Il paese non è indicato.' : ''}`));
+    pop.append(elemento('p', '', c.reviewed ? 'Corretta da un curatore.' : 'Non ancora rivista da un curatore.'));
+    for (const s of c.sources) {
+      if (!s.url) continue;
+      const a = collegamento('Apri la pagina originale ↗', s.url);
+      a.target = '_blank';
+      pop.append(a);
+    }
   }
   btn.addEventListener('click', (e) => {
     e.stopPropagation();

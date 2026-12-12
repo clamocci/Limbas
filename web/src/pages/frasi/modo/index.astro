@@ -42,7 +42,7 @@ import '../../../styles/frasi.css';
     import { $, mk, bottone, linguaTag, entra } from '../../../lib/staff';
     import { TIPO, colore, ascolti, indirizzoDetto, type Detto, type Fonte } from '../../../lib/frasi';
     import { bersagliDi, segnalazioni } from '../../../lib/segnala';
-    import { riservato, fonteBreve } from '../../../lib/fonte';
+    import { riservato, fonteBreve, PERMESSO, permessoSePresente } from '../../../lib/fonte';
 
     type Risposta = { status: 'approved' | 'pending' | 'rejected'; reason?: string | null; saying: Detto; elsewhere: Detto[] };
 
@@ -80,7 +80,7 @@ import '../../../styles/frasi.css';
       const origine = riga('Da dove viene', fonti[0], 'cita');
       for (const f of fonti.slice(1)) origine.querySelector('dd')!.append(mk('small', '', `Anche: ${f[0].toLowerCase()}${f.slice(1)}`));
       const r = riservato(d.forms);
-      if (r) origine.querySelector('dd')!.append(mk('small', 'fonte-nota', '© Istituto Bellieni, con il suo permesso: non CC BY-SA.'));
+      if (r) origine.querySelector('dd')!.append(mk('small', 'fonte-nota', PERMESSO));
       righe.push(origine);
       $('dati').replaceChildren(...righe);
 
@@ -94,6 +94,10 @@ import '../../../styles/frasi.css';
         if (r) li.append(mk('small', 'fonte-breve', fonteBreve(r)));
         return li;
       }));
+      // Il principale non è del volume ma una forma «altrove» sì: il permesso sta comunque nella pagina, sotto l'elenco.
+      $('altrove').querySelector('.fonte-una')?.remove();
+      const permesso = r ? null : permessoSePresente(dati.elsewhere.flatMap((x) => x.forms.map((f) => f.credit)));
+      if (permesso) $('altrove').append(permesso);
       $('invito').hidden = mia;
       $<HTMLAnchorElement>('come').href = '/frasi/aggiungi/?come=' + encodeURIComponent(d.id);
       $('segnala-box').hidden = mia;

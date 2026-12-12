@@ -48,7 +48,7 @@ import '../../styles/frasi.css';
     import { api, getMe } from '../../lib/traduci';
     import { $, mk, bottone, linguaTag, nomeLingua } from '../../lib/staff';
     import { LINGUE } from '../../lib/lingue';
-    import { riservato, fonteBreve, infoFonte, rigaFonteUna, type Credito } from '../../lib/fonte';
+    import { riservato, fonteBreve, infoFonte, rigaFonteUnaOPermesso, permessoSePresente, type Credito } from '../../lib/fonte';
     import { registralaTu } from '../../lib/registrala';
     import { sigla } from '../../lib/sigla';
     import { tastoVoce } from '../../lib/ascolta';
@@ -131,6 +131,7 @@ import '../../styles/frasi.css';
       return v ? tastoVoce(v.id, v.place) : registralaTu(registra, nome);
     }
     const creditoDi = (forme: Forma[]): Credito | null => forme.map((f) => f.credit).find((c): c is Credito => !!c) ?? null;
+    const creditiDi = (forme: Forma[]): Credito[] => forme.flatMap((f) => (f.credit ? [f.credit] : []));
     /** «● Sassarese SAS»: il nome e la sigla, perché il colore da solo non basta. */
     const linguaConSigla = (code: string) => { const t = linguaTag(code); t.append(' ', sigla(code)); return t; };
 
@@ -142,8 +143,8 @@ import '../../styles/frasi.css';
       const r = riservato(d.forms);
       if (r) a.append(mk('span', 'fonte-breve', fonteBreve(r)));
       const az = mk('span', 'cluster-az', doveSiAscolta(d.forms, `/frasi/aggiungi/?come=${encodeURIComponent(d.id)}&registra=1`, d.text));
-      const credito = creditoDi(d.forms);
-      if (credito) az.append(infoFonte(credito, { senzaPaese: !d.forms.some((f) => f.place), etichetta: `Da dove viene «${d.text}»` }));
+      const credito = creditiDi(d.forms);
+      if (credito.length) az.append(infoFonte(credito, { senzaPaese: !d.forms.some((f) => f.place), etichetta: `Da dove viene «${d.text}»` }));
       const dx = mk('span', 'dx', linguaConSigla(d.language), az);
       // «anche a Sennori»: gli altri paesi dello stesso modo di dire, in qualunque forma.
       const mio = voci(d.forms)[0]?.place ?? paesi(d.forms)[0];
@@ -258,7 +259,10 @@ import '../../styles/frasi.css';
         : `${n} · i più recenti prima`;
 
       // La fonte detta una volta sopra l'elenco, se è la stessa per tutte le righe; su ogni riga restano la «i» e, per la licenza riservata, la fonte.
-      const una = d.length && !f.length ? rigaFonteUna(d.map((x) => ({ credit: creditoDi(x.forms), place: x.forms[0]?.place })), { intro: 'Fonte di tutto l\'elenco: ', aiuto: 'La i di ogni riga dice la pagina.' }) : null;
+      // Se l'elenco ha anche frasi di tutti i giorni (scheda «Tutti») la fonte non è una sola: resta il permesso, detto una volta, se c'è una forma riservata.
+      const crediti = d.flatMap((x) => creditiDi(x.forms));
+      const una = !d.length ? null : f.length ? permessoSePresente(crediti)
+        : rigaFonteUnaOPermesso(d.map((x) => ({ credit: creditoDi(x.forms), place: x.forms[0]?.place })), { intro: 'Fonte di tutto l\'elenco: ', aiuto: 'La i di ogni riga dice la pagina.', tutti: crediti });
       $('fonte-una').replaceChildren(...(una ? [una] : []));
       const box = $('elenco');
       box.textContent = '';
