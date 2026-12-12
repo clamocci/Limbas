@@ -278,3 +278,16 @@
 .voce .ap-sig { margin: 12px 0 0; }
 .voce .ap-vuol { font-size: 18px; line-height: 1.55; color: #3A362F; margin: 10px 0 26px; max-width: 640px; }
 .voce .ap-sarda .fr-cat { margin-bottom: 0; }
+
+/* «Questa forma c'è già» (doppioni e voci, A1-A2): sotto «Come si dice», l'avviso e le due scelte, con il radio del modulo (.sig) */
+.voce .forma-gia { margin-top: 16px; padding-top: 14px; border-top: 1px solid #E4DED4; }
+.voce .forma-gia .forma-gia-t { margin: 0; font-size: 16px; font-weight: 600; color: #1C1A17; }
+.voce .forma-gia .ap-nota { margin: 6px 0 14px; font-size: 14.5px; line-height: 1.55; color: #3A362F; }
+.voce .forma-gia-sig small { font-size: 13px; color: #6B655C; line-height: 1.45; }
+.voce .forma-gia-sig label > span { font-size: 15px; color: #1C1A17; }
+.voce .forma-gia-sig label.spenta { cursor: default; }
+.voce .forma-gia-sig label.spenta > span { color: #9A9184; }
+.voce .forma-gia-sig label.spenta input { background: #EFE9DE; border-color: #CFC7B9; cursor: default; }
+.voce .grazie p b { font-weight: 600; }
+/* Con la voce da aggiungere a una forma che c'è, la voce non è più facoltativa. */
+.voce .modulo.voce-serve #voce-facoltativa { display: none; }

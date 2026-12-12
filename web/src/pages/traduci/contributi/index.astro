@@ -15,6 +15,11 @@ import '../../../styles/traduci.css';
       <div id="righe"></div>
       <p class="piccolo" style="margin:16px 0 0;">Quello che è approvato resta, fra le frasi di Macondo o nell'archivio. Puoi togliere il tuo nome, ma non il testo né la voce.</p>
     </div>
+    <section id="sostegni" aria-labelledby="t-sostegni" hidden>
+      <h2 class="titolo-sez" id="t-sostegni" style="font-size:28px;margin:36px 0 4px;">Sostenute da te</h2>
+      <div class="testa" aria-hidden="true"><div>Italiano</div><div>La proposta che hai sostenuto</div><div>Com'è andata</div><div></div></div>
+      <div id="righe-sostegni"></div>
+    </section>
     <p class="piccolo" id="mandata" role="status" style="margin-top:20px;max-width:640px;font-size:16px;" hidden><b>Grazie, è arrivata.</b> Resta «in revisione» finché un curatore non l'ha letta: solo dopo compare in Cultura.</p>
     <section id="cultura" aria-labelledby="t-cultura" hidden>
       <h2 class="titolo-sez" id="t-cultura" style="font-size:28px;margin:36px 0 4px;">Cultura</h2>
@@ -43,9 +48,12 @@ import '../../../styles/traduci.css';
     type C = { id: string; kind: string; title: string; language: { code: string; name: string }; place: string | null; status: string; reason: string | null;
       submittedAt: string; author: { name: string; place: string; born: number } | null };
     let cultura: C[] = [];
+    type S = { proposalId: string; unitId: string; unitText: string; project: string; language: string; text: string; place: string | null; status: string; createdAt: string;
+      voice: { id: string; status: string; seconds: number; reason: string | null } | null };
+    let sostegni: S[] = [];
     let letto = false;      // finché non si sa cosa ha proposto, né l'elenco né «Non hai ancora proposto niente»
 
-    const group = (s: string) => (s === 'approved_corrected' ? 'approved' : s === 'superseded' ? 'rejected' : s);
+    const group = (s: string) => (s === 'approved_corrected' ? 'approved' : s === 'superseded' || s === 'duplicate' ? 'rejected' : s);
     const date = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
     const fail = (m: string) => { $('errore').textContent = m; $('errore').hidden = !m; };
 
@@ -75,7 +83,7 @@ import '../../../styles/traduci.css';
       }
     }
 
-    function stateCell(p: P) {
+    function stateCell(p: { status: string; createdAt: string }) {
       const c = mk('div', 'cella-stato');
       const map: Record<string, [string, string, string]> = {
         pending: ['stato-attesa', 'In attesa', `inviata ${date(p.createdAt)}`],
@@ -83,6 +91,7 @@ import '../../../styles/traduci.css';
         approved_corrected: ['stato-approvata', 'Approvata', `con una correzione · ${date(p.createdAt)}`],
         rejected: ['stato-rifiutata', 'Non accettata', date(p.createdAt)],
         superseded: ['stato-ritirata', 'Un\'altra proposta è stata scelta', date(p.createdAt)],
+        duplicate: ['stato-ritirata', 'C\'era già', date(p.createdAt)],
         withdrawn: ['stato-ritirata', 'Ritirata da te', date(p.createdAt)],
         removed: ['stato-rifiutata', 'Tolta', date(p.createdAt)],
       };
@@ -143,7 +152,7 @@ import '../../../styles/traduci.css';
       const box = $('righe');
       box.textContent = '';
       const list = items.filter((p) => filtro === 'tutte' || group(p.status) === filtro);
-      $('vuoto').hidden = items.length > 0 || cultura.length > 0 || !letto;
+      $('vuoto').hidden = items.length > 0 || cultura.length > 0 || sostegni.length > 0 || !letto;
       $('elenco').hidden = items.length === 0;
       for (const p of list) {
         const row = mk('div', 'riga');
@@ -163,7 +172,7 @@ import '../../../styles/traduci.css';
         if (p.place) t.append(mk('small', undefined, ` · ${p.place}`));
         mia.append(t);
         if (p.voice) mia.append(rigaVoce(p.voice, p.place ?? ''));
-        if ((p.status === 'rejected' || p.status === 'removed') && p.rejectionReason) mia.append(motivo(p.status === 'removed' ? 'Tolta perché: ' : 'Il curatore dice: ', p.rejectionReason));
+        if ((p.status === 'rejected' || p.status === 'removed' || p.status === 'duplicate') && p.rejectionReason) mia.append(motivo(p.status === 'removed' ? 'Tolta perché: ' : 'Il curatore dice: ', p.rejectionReason));
         else if (p.voice?.reason && (p.voice.status === 'rejected' || p.voice.status === 'removed'))
           mia.append(motivo(p.voice.status === 'removed' ? 'La voce è stata tolta: ' : 'Sulla voce il curatore dice: ', p.voice.reason));
         if (p.correctedText) {
@@ -174,6 +183,40 @@ import '../../../styles/traduci.css';
           mia.append(k);
         }
         row.append(it, mia, stateCell(p), actionCell(p));
+        box.append(row);
+      }
+    }
+
+    /** «Sostenute da te»: le proposte di altri che hai appoggiato, con la tua voce se l'hai mandata. */
+    function renderSostegni() {
+      $('sostegni').hidden = sostegni.length === 0;
+      $('vuoto').hidden = items.length > 0 || cultura.length > 0 || sostegni.length > 0 || !letto;
+      const box = $('righe-sostegni');
+      box.textContent = '';
+      for (const s of sostegni) {
+        const row = mk('div', 'riga');
+        const it = mk('div', 'it');
+        renderRich(it, s.unitText);
+        const mia = mk('div');
+        mia.append(mk('span', 'lbl-tel', 'La proposta che hai sostenuto'));
+        const t = mk('div', 'mia');
+        renderRich(t, s.text);
+        if (s.place) t.append(mk('small', undefined, ` · ${s.place}`));
+        mia.append(t);
+        if (s.voice) mia.append(rigaVoce(s.voice, s.place ?? ''));
+        if (s.voice?.reason && (s.voice.status === 'rejected' || s.voice.status === 'removed')) mia.append(motivo('Sulla voce il curatore dice: ', s.voice.reason));
+        const az = mk('div', 'cella-azione');
+        if (s.status === 'pending') {
+          const b = mk('button', 'azione', 'Ritira il sostegno');
+          b.type = 'button';
+          b.addEventListener('click', async () => {
+            const r = await api(`/v1/proposals/${s.proposalId}/support`, { method: 'DELETE' });
+            if (r.ok) { sostegni = sostegni.filter((x) => x.proposalId !== s.proposalId); renderSostegni(); }
+            else fail('Non sono riuscito a ritirare il sostegno: forse la proposta è già stata decisa.');
+          });
+          az.append(b);
+        }
+        row.append(it, mia, stateCell(s), az);
         box.append(row);
       }
     }
@@ -228,12 +271,15 @@ import '../../../styles/traduci.css';
       if (!me || !me.profileComplete) { location.href = '/entra/?next=' + encodeURIComponent('/traduci/contributi/'); return; }
       const r = await api<P[]>('/v1/me/proposals');
       const rc = await api<{ items: C[] }>(ROTTE.mie);
+      const rs = await api<S[]>('/v1/me/supports');
+      if (rs.ok) sostegni = rs.data ?? [];
       if (rc.ok) cultura = rc.data?.items ?? [];
       if (r.ok && rc.ok) { items = r.data; letto = true; } else if (r.ok) { items = r.data; letto = true; fail('Non riesco a leggere i tuoi contributi di Cultura. Riprova fra poco.'); }
       else fail('Non riesco a leggere i tuoi contributi. Riprova fra poco.');
       renderFiltri();
       renderRighe();
       renderCultura();
+      renderSostegni();
     })();
   </script>
 </Base>

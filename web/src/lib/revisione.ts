@@ -12,6 +12,7 @@ import { tastoVoce, lettore, durata, ferma } from './ascolta';
 import { libera, nomiFonti, rigaFonte, PERMESSO, type Credito } from './fonte';
 import { creaCampi, haCampi, righeForme, approvaTutte, approvaTutteMin, INF, type Campi, type FormaScritta, type SchedaCorso } from './corso-campi';
 import { vistaCorso } from './revisione-corso';
+import { gestoDi, rigaUguale, spiegaUnione, spiegaChiudi, avvisoForma, testoUnisci as testoUnisciCopie, vociDelGruppo, fraseUnione, type VoceSostegno } from './revisione-copie';
 import { $, mk, bottone, nomeLingua, linguaTag, delParlato, giorni, daQuando, giorniDa, dataCorta, dataLunga, entra, delNome } from './staff';
 
 type Unit = { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean; example: string | null; meanings: Significato[]; added?: boolean; local?: boolean };
@@ -22,6 +23,7 @@ type Prop = {
   supports: number; supporters: string[]; muchLonger: boolean; check: string[];
   warnings: string[]; near: string[]; placeLanguage: string | null; placeUnknown: boolean;
   saying: DettoInCoda | null; forms?: FormaScritta[]; means?: string | null;
+  supporterVoices?: VoceSostegno[]; copyOf?: number | null; copies?: number[]; sameAs?: { id: string; text: string; place: string | null; voices: number } | null;
 };
 type Form = { text: string; place: string | null; fromSource: boolean; id: string; voices: Voce[]; source: string | null; credit: Credito | null; forms?: FormaScritta[] };
 type Queue = { unit: Unit | null; proposals: Prop[]; approved: Form[]; pending: number; before: number; finished: boolean; card?: SchedaCorso | null };
@@ -33,7 +35,7 @@ type Item = {
 type Elenco = { counts: Record<string, number>; total: number; places: string[]; authors: { id: string; name: string }[]; items: Item[] };
 type Evento = {
   at: string; what: string; who: string; curator: boolean; text: string; place: string | null; reason: string | null; self: boolean; from: string | null;
-  voice: 'sent' | 'approved' | 'rejected' | null; voiceReason: string | null; report: string | null;
+  voice: 'sent' | 'approved' | 'rejected' | null; voiceReason: string | null; report: string | null; people?: string[] | null;
 };
 type Storia = {
   language: string; text: string; unit: Unit; approved: Form[]; approvedId: string | null; fromSource: boolean; source: string | null; credit: Credito | null;
@@ -228,6 +230,7 @@ function setMode(m: typeof modo) {
   });
   $('decisioni').hidden = m !== 'decidi' || p.blocked;
   $('salta-box').hidden = m !== 'decidi';
+  $('spiega-gesto').hidden = m !== 'decidi' || p.blocked || !$('spiega-gesto').textContent;
   if (m === 'correggi') {
     $('t-correggi').textContent = p.own ? 'Correggi e approva la tua proposta' : `Correggi e approva la proposta di ${chi()}`;
     $('nota-correggi').textContent = (p.own || p.fromApp ? '' : `Nei ringraziamenti compariranno sia ${p.author} sia tu.`)
@@ -389,15 +392,8 @@ function avvisi() {
   const u = q!.unit!;
   const p = prop();
   const avviso = (...kids: (Node | string)[]) => box.append(mk('div', 'avviso', ...kids));
-  const uguale = q!.approved.find((a) => a.text.toLowerCase() === p.text.toLowerCase());
-  if (p.voice && uguale) {
-    avviso(`Stessa grafia già ${u.allowsVariants ? 'nell\'archivio' : 'nel catalogo'}: approvando, la voce da `, mk('b', '', p.voice.place), ` si aggiunge alla riga di «${uguale.text}».`);
-  } else if (u.allowsVariants && uguale) {
-    const doppia = q!.approved.some((a) => a.text.toLowerCase() === p.text.toLowerCase() && (a.place ?? '') === (p.place ?? ''));
-    if (doppia) avviso(p.place ? `Questa forma è già nell'archivio per ${p.place}: è un doppione.` : 'Questa forma è già nell\'archivio, senza paese: è un doppione.');
-    else if (p.place) avviso('Stessa grafia già nell\'archivio: approvando, ', mk('b', '', p.place), ` si aggiunge alla riga di «${uguale.text}».`);
-    else avviso(`Stessa grafia già nell'archivio: «${uguale.text}».`);
-  }
+  const forma = avvisoForma(p);
+  if (forma) avviso(...forma.map((x) => (x.forte ? mk('b', '', x.testo) : x.testo)));
   if (appenaSpostata === p.id) avviso('Spostata su questo significato: controlla la frase d\'esempio e decidi.');
   if (p.near.length) avviso('Quasi uguale a ', p.near.map((n) => `«${n}»`).join(', '), ': cambia solo per accenti, apostrofi, trattini o spazi. Controlla se è un doppione.');
   if (p.placeLanguage && p.place)
@@ -412,6 +408,58 @@ function avvisi() {
       avviso(`Si approva solo dopo che l'amministratore ha registrato il permesso scritto per «${p.saying.bookTitle}».`);
     stesso = loStesso(box, p.saying, p.text, p.place, !!p.voice);
   }
+}
+
+// ---- copie, forme già approvate e voci di chi sostiene (mockup doppioni-e-voci B1-B3) ----------------------------
+
+/** La scelta del curatore su ogni voce di sostegno: si tiene, o non si tiene con un motivo pronto. */
+const sostegni = new Map<string, { voice: 'approve' | 'reject'; reason: string }>();
+const decisioniSostegno = (p: Prop) => Object.fromEntries((p.supporterVoices ?? []).map((v) => [v.id, sostegni.get(v.id) ?? { voice: 'approve' as const, reason: '' }]));
+const perServer = (p: Prop) => Object.fromEntries(Object.entries(decisioniSostegno(p)).map(([id, c]) => [id, c.voice === 'approve' ? { voice: 'approve' } : { voice: 'reject', reason: c.reason }]));
+const conSostegni = (p: Prop) => ((p.supporterVoices?.length ?? 0) ? { supporterVoices: perServer(p) } : {});
+
+/** Sotto la voce di una proposta: quella di chi la sostiene, con «Tienila» e «Non tenerla». */
+function voceDiSostegno(v: VoceSostegno) {
+  const motivo = mk('select', 'motivo-sostegno');
+  motivo.setAttribute('aria-label', `Perché non tieni la voce di ${v.by}`);
+  for (const [nome] of MOTIVI_VOCE) motivo.add(new Option(nome, nome));
+  const tieni = bottone('link-btn', 'Tienila', () => scegli('approve'));
+  const non = bottone('link-btn', 'Non tenerla', () => scegli('reject'));
+  const scegli = (voice: 'approve' | 'reject') => {
+    sostegni.set(v.id, { voice, reason: voice === 'reject' ? MOTIVI_VOCE.find(([n]) => n === motivo.value)![1] : '' });
+    tieni.setAttribute('aria-pressed', String(voice === 'approve'));
+    non.setAttribute('aria-pressed', String(voice === 'reject'));
+    motivo.hidden = voice === 'approve';
+  };
+  motivo.addEventListener('change', () => scegli('reject'));
+  motivo.hidden = true;
+  const riga = mk('div', 'voce-sostegno', mk('div', 'voce-sostegno-t', `Voce di ${v.by}, che la sostiene`), lettore(v.id, v.seconds, v.place), mk('div', 'voce-sostegno-az', tieni, non, motivo));
+  riga.dataset.voce = v.id;
+  scegli(sostegni.get(v.id)?.voice ?? 'approve');
+  return riga;
+}
+
+/** Il pulsante pieno, i gesti brevi e la spiegazione sotto, secondo il gesto della scheda scelta. */
+function vestiGesto() {
+  const p = prop();
+  const g = gestoDi(q!.proposals, sel);
+  const unisci = g?.tipo === 'unisci', aggiungi = g?.tipo === 'aggiungi', chiudi = g?.tipo === 'chiudi';
+  const dec = $('decisioni');
+  dec.classList.toggle('dec-unisci', unisci);
+  dec.classList.toggle('dec-3', aggiungi);
+  dec.classList.toggle('dec-2', chiudi);
+  $('b-approva').hidden = chiudi;
+  $('b-correggi').hidden = aggiungi || chiudi;
+  $('b-copia').hidden = !(aggiungi || chiudi);
+  $('b-copia').classList.toggle('btn-pieno', chiudi);
+  $('b-copia').classList.toggle('btn-vuoto', !chiudi);
+  $('dt-approva').hidden = chiudi;
+  $('dd-approva').hidden = chiudi;
+  if (g?.tipo === 'unisci') { $('t-approva').textContent = testoUnisciCopie(g.voci); $('dd-approva').textContent = 'approva e unisci le copie'; }
+  if (aggiungi) { $('t-approva').textContent = `Aggiungi la voce a ${p.sameAs!.text}`; $('dd-approva').textContent = 'aggiungi la voce alla forma che c\'è'; }
+  if (unisci || aggiungi || chiudi) $('b-senza-voce').hidden = true;
+  const spiega = unisci ? spiegaUnione(q!.proposals, sel) : aggiungi || chiudi ? spiegaChiudi(p as never) : [];
+  $('spiega-gesto').replaceChildren(...spiega.map((x) => (x.forte ? mk('b', '', x.testo) : document.createTextNode(x.testo))));
 }
 
 function pick(i: number, fuoco = true) {
@@ -456,12 +504,14 @@ function pick(i: number, fuoco = true) {
     $('gia').hidden = !ci;
   }
   if (!p.saying && q.unit!.added) righeSignificato($('detto-righe'), p.means);
+  vestiGesto();
   avvisi();
   setMode('decidi');
 }
 
 function render() {
   fail('');
+  sostegni.clear();
   const finished = !q || q.finished || !q.unit;
   $('v-prossima').hidden = finished;
   $('finita').hidden = !finished;
@@ -533,11 +583,22 @@ function render() {
       if (p.suspended) c.append(' · ', mk('span', 'bollino', 'sospeso'));
     }
     b.append(t, c);
+    const uguale = rigaUguale(q!.proposals, i);
+    if (uguale) {
+      const riga = mk('div', 'uguale', mk('span', 'uguale-segno', uguale.testo));
+      if (uguale.gesto) {
+        const az = bottone('link-btn uguale-az', uguale.gesto === 'aggiungi' ? `Aggiungi la voce a ${p.sameAs!.text}` : 'Chiudi come copia', () => { pick(i, false); void (uguale.gesto === 'aggiungi' ? approva() : chiudiCopia()); });
+        riga.append(az);
+        riga.classList.add('con-azioni');
+      }
+      b.append(riga);
+    }
     if (p.voice) {
       b.append(lettore(p.voice.id, p.voice.seconds, p.voice.place));
       b.append(mk('div', 'dich', 'Dichiarato da chi l\'ha mandata: ',
         mk('b', '', p.voice.otherSpeaker ? 'parla un\'altra persona, d\'accordo' : 'parla chi l\'ha mandata'), ' · ', mk('b', '', 'ha almeno 18 anni')));
     }
+    for (const v of p.supporterVoices ?? []) b.append(voceDiSostegno(v));
     box.append(b);
   });
   pick(Math.max(0, q!.proposals.findIndex((p) => p.id === focus)), false);
@@ -574,21 +635,29 @@ function fatto(msg: string, id: string) {
 
 let me: Me;
 
-async function decidi(path: string, body: unknown, msg: string) {
+async function decidi(path: string, body: unknown, msg: string | ((dati: any) => string)) {
   if (busy || !q?.unit || !prop() || prop().blocked) return;
   busy = true;
   try {
     const id = prop().id;
     ferma();
     const paeseVoce = prop().voice?.place;
+    const unitaPrima = q.unit.id;
     const r = await api(`/v1/proposals/${id}/${path}`, { method: 'POST', body });
     if (r.ok) {
       lasciaFocus();
-      fatto(msg, path === 'approve' && r.data?.approvedId ? r.data.approvedId : id);
+      const testo = typeof msg === 'string' ? msg : msg(r.data);
+      fatto(testo.replace(/^✓ /, ''), (path === 'approve' || path === 'merge') && r.data?.approvedId ? r.data.approvedId : id);
       await Promise.all([carica(), testa(me)]);
+      // Un'unione o una copia chiusa lasciano le altre proposte della stessa parola: lo si dice.
+      if ((path === 'merge' || path === 'close-as-copy') && !$('fatto').hidden)
+        $('fatto-testo').textContent += q?.unit?.id === unitaPrima ? ` Ecco le altre di «${q.unit.text}».` : ' Ecco la prossima.';
       $('fatto').scrollIntoView({ block: 'start' });        // da telefono «Annulla» deve restare in vista
     } else if (r.data?.error === 'voice_limit') fail(`Questa forma ha già tre voci da ${paeseVoce}: approva la forma e rifiuta la voce.`);
-    else if (r.data?.error === 'duplicate_variant') fail('Questa forma è già nell\'archivio per lo stesso paese: puoi rifiutare il doppione.');
+    else if (r.data?.error === 'voices_changed') { await carica(); fail('Nel frattempo è arrivata una voce nuova: ho ricaricato la scheda. Ascoltala e riprova.'); }
+    else if (r.data?.error === 'not_a_copy') { await carica(); fail('Le proposte sono cambiate: ho ricaricato la scheda. Controlla le copie e riprova.'); }
+    else if (r.data?.error === 'voice_decision_required') fail('Manca la scelta su una voce: «Tienila» o «Non tenerla».');
+    else if (r.data?.error === 'duplicate_variant') fail('Questa forma è già nell\'archivio per lo stesso paese: aggiungi la voce o chiudila come copia.');
     else if (r.data?.error === 'own_proposal') fail('È una tua proposta: la decide un altro curatore.');
     else if (r.data?.error === 'permission_missing') fail('Manca la registrazione del permesso scritto per questo libro: la fa l\'amministratore.');
     else if (r.status === 409) { lasciaFocus(); await carica(); fail('Qualcun altro ha già deciso su questa frase. Ecco la prossima.'); }
@@ -606,21 +675,36 @@ const parolaCorretta = () => !q?.unit?.added ? {} : correzioniParola(q.unit.loca
 const nome = () => (prop()?.saying ? prop().text : q?.unit?.text ?? '');
 const approva = () => {
   if (!q?.unit || !prop()) return;
-  const voce = !!prop().voice;
-  return decidi('approve', { ...(voce ? { voice: 'approve' } : {}), ...stesso() }, `Approvata la proposta di ${chi()} per «${nome()}»${voce ? ', con la voce' : ''}. Ecco la prossima.`);
+  const p = prop();
+  const g = gestoDi(q.proposals, sel);
+  if (g?.tipo === 'chiudi') return;
+  if (g?.tipo === 'unisci') {
+    // Le voci che il curatore ha davanti (della scelta e delle copie): una arrivata dopo ferma l'unione.
+    const viste = vociDelGruppo(q.proposals, sel).map((v) => v.id);
+    return decidi('merge', { copies: g.copie.map((j) => q!.proposals[j].id), ...(p.voice ? { voice: 'approve' } : {}), ...conSostegni(p), seenVoices: viste },
+      (d) => `✓ ${fraseUnione(d)}`);
+  }
+  const voce = !!p.voice;
+  if (g?.tipo === 'aggiungi') return decidi('approve', { ...(voce ? { voice: 'approve' } : {}), ...conSostegni(p) }, `Aggiunta la voce di ${chi()} a «${p.sameAs!.text}»${p.sameAs!.place ? ` per ${p.sameAs!.place}` : ''}. Ecco la prossima.`);
+  return decidi('approve', { ...(voce ? { voice: 'approve' } : {}), ...conSostegni(p), ...stesso() }, `Approvata la proposta di ${chi()} per «${nome()}»${voce ? ', con la voce' : ''}. Ecco la prossima.`);
+};
+/** «Chiudi come copia»: la forma c'era già, nessun motivo da scrivere (lo scrive il server). */
+const chiudiCopia = () => {
+  if (!q?.unit || !prop()?.sameAs) return;
+  return decidi('close-as-copy', undefined, (d) => `Chiusa come copia: ${d.reason}`);
 };
 const conferma = () => {
   if (modo === 'correggi' && campiCorr && !$<HTMLButtonElement>('ok-corr').disabled)
-    return decidi('approve', { forms: campiCorr.leggi() }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
+    return decidi('approve', { forms: campiCorr.leggi(), ...conSostegni(prop()) }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
   if (modo === 'correggi' && !$<HTMLButtonElement>('ok-corr').disabled) {
     const dice = $<HTMLInputElement>('voce-dice').checked;
     // «voice» serve se la grafia alla fine è rimasta la stessa, «voiceSays» se è cambiata.
     const resta = dice || (!!prop().saying && correzione() === prop().text);
     const voce = prop().voice ? { voiceSays: dice, voice: resta ? 'approve' : 'reject', voiceReason: resta ? null : 'Dice un\'altra parola.' } : {};
-    return decidi('approve', { text: correzione(), ...voce, ...(prop().saying ? italianiCorretti() : {}), ...parolaCorretta(), ...stesso() }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
+    return decidi('approve', { text: correzione(), ...conSostegni(prop()), ...voce, ...(prop().saying ? italianiCorretti() : {}), ...parolaCorretta(), ...stesso() }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
   }
   if (modo === 'voce' && !$<HTMLButtonElement>('ok-voce').disabled)
-    return decidi('approve', { voice: 'reject', voiceReason: $<HTMLTextAreaElement>('motivo-voce').value.trim(), ...stesso() }, `Approvata ${laForma()} di ${chi()} per «${nome()}», senza voce. Ecco la prossima.`);
+    return decidi('approve', { voice: 'reject', voiceReason: $<HTMLTextAreaElement>('motivo-voce').value.trim(), ...conSostegni(prop()), ...stesso() }, `Approvata ${laForma()} di ${chi()} per «${nome()}», senza voce. Ecco la prossima.`);
   if (modo === 'rifiuta' && !$<HTMLButtonElement>('ok-rif').disabled && !$('scegli-motivo').hidden)
     return decidi('reject', { reason: $<HTMLTextAreaElement>('motivo').value.trim() }, `Non accettata la proposta di ${chi()} per «${nome()}». Ecco la prossima.`);
 };
@@ -629,6 +713,7 @@ const salta = async () => { if (q?.unit) { skipped.push(q.unit.id); lasciaFocus(
 function ascoltaProssima() {
   $('b-approva').addEventListener('click', approva);
   $('b-correggi').addEventListener('click', () => setMode('correggi'));
+  $('b-copia').addEventListener('click', () => void chiudiCopia());
   $('b-rifiuta').addEventListener('click', () => setMode('rifiuta'));
   $('b-salta').addEventListener('click', salta);
   $('b-senza-voce').addEventListener('click', () => setMode('voce'));
@@ -665,9 +750,10 @@ function ascoltaProssima() {
       e.preventDefault();
       return $('scelte').children[sel].querySelector<HTMLButtonElement>('.lettore .play')?.click();
     }
-    if (k === 'v' && prop().voice && !prop().blocked) { e.preventDefault(); return setMode('voce'); }
+    if (k === 'v' && prop().voice && !prop().blocked && !gestoDi(q.proposals, sel)) { e.preventDefault(); return setMode('voce'); }
     if (/^[1-9]$/.test(k)) { e.preventDefault(); pick(Number(k) - 1); }
     else if (k === 'a') { e.preventDefault(); void approva(); }
+    else if (k === 'u' && !prop().blocked) { e.preventDefault(); void chiudiCopia(); }
     else if (k === 'c' && !prop().blocked) { e.preventDefault(); setMode('correggi'); }
     else if (k === 'r' && !prop().blocked) { e.preventDefault(); setMode('rifiuta'); }
     else if (k === 's') { e.preventDefault(); void salta(); }
@@ -814,6 +900,10 @@ function fraseEvento(e: Evento): (Node | string)[] {
     case 'reported': return [parola('s-att', 'Segnalata'), `: ${(MOTIVI_SEGNALAZIONE[e.report ?? ''] ?? 'Altro').toLowerCase()}`];
     case 'reports_closed': return ['Segnalazione chiusa, lasciata com\'è'];
     case 'joined': return ['Spostata su un altro proverbio dal curatore che ha approvato'];
+    case 'merged': return [parola('s-ok', 'Approvata e unita'), ` ${forma}, con le proposte di ${(e.people ?? []).join(', ') || 'altre persone'}${e.voice === 'approved' ? ', con la voce' : ''}`];
+    case 'copy_closed': return [parola('s-no', 'Chiusa come copia'), ` ${forma}`];
+    case 'supported': return [parola('s-att', 'Sostenuta'), e.voice === 'sent' ? ` ${forma}, con la voce` : ` ${forma}`];
+    case 'handed_over': return [`Passata a chi la sosteneva: ${forma}`];
     case 'withdrawn': return [`Ritirata ${forma}`];
     case 'undone': return [`Decisione annullata su ${forma}`];
     case 'correction_undone': return [`Correzione annullata: ${forma}`];

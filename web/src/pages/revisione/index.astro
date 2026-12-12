@@ -50,11 +50,12 @@ import '../../styles/corsi.css';
           <dl>
             <dt id="dt-numeri"><kbd>1</kbd> … <kbd>9</kbd></dt><dd id="dd-numeri">scegli la proposta</dd>
             <dt data-voce><kbd>Spazio</kbd></dt><dd data-voce>ascolta la voce</dd>
-            <dt><kbd>A</kbd></dt><dd id="dd-approva">approva</dd>
+            <dt id="dt-approva"><kbd>A</kbd></dt><dd id="dd-approva">approva</dd>
             <dt data-voce><kbd>V</kbd></dt><dd data-voce id="dd-senza-voce">approva la forma, rifiuta la voce</dd>
             <dt><kbd>C</kbd></dt><dd id="dd-correggi">correggi la grafia e approva</dd>
             <dt><kbd>R</kbd></dt><dd>rifiuta, con un motivo</dd>
             <dt><kbd>S</kbd></dt><dd>salta, decidi dopo</dd>
+            <dt><kbd>U</kbd></dt><dd>chiudi come copia</dd>
           </dl>
         </div>
       </section>
@@ -67,8 +68,10 @@ import '../../styles/corsi.css';
         <div class="decisioni" id="decisioni">
           <button class="btn btn-pieno" type="button" id="b-approva"><span id="t-approva">Approva</span> <span class="tasto">A</span></button>
           <button class="btn btn-vuoto" type="button" id="b-correggi">Correggi <span class="tasto">C</span></button>
+          <button class="btn btn-vuoto" type="button" id="b-copia" hidden>Chiudi come copia <span class="tasto">U</span></button>
           <button class="btn btn-vuoto btn-rifiuta" type="button" id="b-rifiuta">Rifiuta <span class="tasto">R</span></button>
         </div>
+        <p class="spiega-gesto" id="spiega-gesto" hidden></p>
         <div class="secondaria" id="salta-box">
           <button class="link-btn" type="button" id="b-senza-voce" hidden>Approva la forma, rifiuta la voce <kbd class="solo-tastiera">V</kbd></button>
           <button class="link-btn grigio" type="button" id="b-salta" style="margin-left:auto">Salta, decido dopo <kbd class="solo-tastiera">S</kbd></button>

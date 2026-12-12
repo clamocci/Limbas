@@ -111,6 +111,7 @@ const { tipo } = Astro.props;
           <input class="forma" id="forma" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="nota-forma err-forma" placeholder="scrivi come lo dici tu" />
           <p class="errore" id="err-forma" role="alert" hidden></p>
           <p class="nota" id="nota-forma">Scrivi come lo dici tu: non serve l'ortografia ufficiale.</p>
+          <div class="forma-gia" id="forma-gia" aria-live="polite" hidden></div>
         </div>
       </div>
 
@@ -130,9 +131,9 @@ const { tipo } = Astro.props;
     <div class="grazie" id="grazie" tabindex="-1" role="status" hidden>
       <span class="ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></span>
       <div>
-        <div class="grazie-t">Grazie, la tua proposta è arrivata.</div>
-        <p>La trovi qui sopra, segnata «in attesa». Per gli altri comparirà dopo che un curatore l'avrà controllata. Finché aspetta puoi ritirarla.</p>
-        <p class="nota-cur">Ogni lingua ha i suoi curatori: se per una lingua non ce ne sono ancora, la proposta aspetta più a lungo.</p>
+        <div class="grazie-t" id="grazie-t">Grazie, la tua proposta è arrivata.</div>
+        <p id="grazie-p">La trovi qui sopra, segnata «in attesa». Per gli altri comparirà dopo che un curatore l'avrà controllata. Finché aspetta puoi ritirarla.</p>
+        <p class="nota-cur" id="grazie-nota">Ogni lingua ha i suoi curatori: se per una lingua non ce ne sono ancora, la proposta aspetta più a lungo.</p>
         <button type="button" class="agg" data-apri>+ Aggiungine un'altra</button>
       </div>
     </div>
@@ -151,6 +152,7 @@ const { tipo } = Astro.props;
     import { libera, rigaFonte, fonteBreve, LICENZA, infoFonte, nonRivista, rigaFonteUnaOPermesso, permessoSePresente, type Credito } from '../lib/fonte';
     import { registralaTu } from '../lib/registrala';
     import { sigla } from '../lib/sigla';
+    import { controllaForma, riquadro, testoInvio, voceObbligatoria, GIA_PROPOSTA_IDENTICA, type Esito, type Scelta } from '../lib/forma-uguale';
     import { apriCondividi } from '../lib/condividi-parola';
     import { paginaParola } from '../lib/indirizzi';
     import { sezioniSotto } from '../lib/dove-si-dice';
@@ -532,6 +534,7 @@ const { tipo } = Astro.props;
     const riposo: Sotto = frase ? 'invito' : 'piede';       // le frasi tengono l'invito, le parole la riga in fondo
     function mostra(cosa: Sotto) {
       if (cosa !== 'modulo') voce.azzera();      // il microfono non resta acceso a modulo chiuso
+      if (cosa !== 'grazie') grazieComeSempre();
       segnalazione.chiudi();
       for (const id of ['invito', 'piede', 'accedi', 'modulo', 'grazie']) $(id).hidden = id !== cosa;
       // Con una forma aperta «Segnala un errore» sta lì dentro.
@@ -641,6 +644,7 @@ const { tipo } = Astro.props;
       voce.azzera();
       pulisciErrori();
       campoPaese.chiudi();
+      gia.azzera();
       $('paese-lingua').replaceChildren();      // il reset del modulo non lo svuota
       vesti();
       notaLingua(null);
@@ -707,17 +711,112 @@ const { tipo } = Astro.props;
       errore('err-lingua', t ?? '');
       return t;
     }
-    for (const r of radioLingua) r.addEventListener('change', () => { notaLingua(campoPaese.scritto()?.language ? campoPaese.scritto() : null); controllaLingua(); });
+    for (const r of radioLingua) r.addEventListener('change', () => { notaLingua(campoPaese.scritto()?.language ? campoPaese.scritto() : null); controllaLingua(); gia.cambiato(); });
+    $('significati').addEventListener('change', () => gia.cambiato());
 
     const campoPaese = campoComune({
       input: paese,
       lista,
-      cambiato: () => { errore('err-paese', ''); $('cerca-paese').classList.remove('err'); proponiLingua(); paeseDiAnche(); },
+      cambiato: () => { errore('err-paese', ''); $('cerca-paese').classList.remove('err'); proponiLingua(); paeseDiAnche(); gia.cambiato(); },
       guasto: (t) => errore('err-paese', t),
       lingua: () => (modo === 'anche' && partenza ? partenza.forma.language : undefined),
       rifiutato: (c) => { errore('err-paese', disaccordo(c, partenza?.forma.language, ALTRO_MODO) ?? ''); $('cerca-paese').classList.add('err'); },
     });
-    forma.addEventListener('input', () => errore('err-forma', ''));
+    forma.addEventListener('input', () => { errore('err-forma', ''); gia.cambiato(); });
+
+    // ---- «Questa forma c'è già» (mockup doppioni-e-voci A1, A1b, A2) -------------------------------------
+    let esito: Esito | null = null;
+    let scelta: Scelta | null = null;
+    let chiaveEsito = '';
+    const MANDA_DI_SEMPRE = $('manda').textContent ?? '';
+    let notaVoceDiSempre: string | null = null;
+
+    function datiGia() {
+      if (modo !== 'nuovo' || $('modulo').hidden || bloccato) return null;
+      const unitId = voci.length > 1 ? document.querySelector<HTMLInputElement>('input[name=significato]:checked')?.value : voci[0]?.unitId;
+      const lingua = linguaScelta();
+      const c = campoPaese.scritto();
+      if (!unitId || !lingua) return null;
+      if (paese.value.trim() && !c) return null;                       // un paese scritto a metà non è un paese
+      if (c && disaccordo(c, lingua)) return null;                     // il paese e la lingua non vanno d'accordo: lo dice già il campo
+      return { unitId, lingua, testo: forma.value.trim(), comune: c?.name ?? '' };
+    }
+    const gia = controllaForma({
+      leggi: datiGia,
+      chiedi: async (c) => {
+        const q = new URLSearchParams({ language: c.lingua, text: c.testo });
+        if (c.comune) q.set('comune', c.comune);
+        const r = await api<Esito>(`/v1/units/${c.unitId}/same-form?${q}`);
+        return r.ok && r.data ? r.data : { state: 'none' };
+      },
+      risultato: (e) => { esito = e; chiaveEsito = JSON.stringify(datiGia()); disegnaGia(); },
+    });
+
+    function disegnaGia() {
+      const box = $('forma-gia');
+      const r = esito ? riquadro(esito) : null;
+      box.replaceChildren();
+      box.hidden = !r;
+      if (!r) { scelta = null; vestiInvio(); return; }
+      if (r.titolo) box.append(el('p', 'forma-gia-t', r.titolo));
+      const nota = el('p', r.soloMessaggio ? 'errore' : 'ap-nota');
+      for (const p of r.nota) nota.append(p.forte ? el('b', '', p.t) : p.t);
+      box.append(nota);
+      if (!r.opzioni.length) { scelta = null; vestiInvio(); return; }
+      if (!r.opzioni.some((o) => o.valore === scelta && !o.spenta)) scelta = r.predefinita;
+      const gruppo = el('div', 'sig forma-gia-sig');
+      gruppo.setAttribute('role', 'radiogroup');
+      gruppo.setAttribute('aria-label', 'Cosa vuoi fare');
+      for (const o of r.opzioni) {
+        const input = el('input');
+        input.type = 'radio';
+        input.name = 'gia-come';
+        input.value = o.valore;
+        input.checked = o.valore === scelta;
+        input.disabled = o.spenta;
+        input.addEventListener('change', () => { scelta = o.valore; vestiInvio(); });
+        const t = el('span', '', o.titolo);
+        t.append(el('small', '', o.piccolo));
+        const l = el('label', o.spenta ? 'spenta' : '');
+        l.append(input, t);
+        gruppo.append(l);
+      }
+      box.append(gruppo);
+      vestiInvio();
+    }
+
+    /** Il bottone e la voce seguono la scelta: con la voce da aggiungere non è più facoltativa. */
+    function vestiInvio() {
+      $('manda').textContent = testoInvio(esito, scelta, MANDA_DI_SEMPRE);
+      const serve = voceObbligatoria(esito, scelta);
+      $('modulo').classList.toggle('voce-serve', serve);
+      const nota = $('v-vuota').querySelector<HTMLElement>('.nota')!;
+      notaVoceDiSempre ??= nota.textContent;
+      nota.textContent = serve ? 'Serve la voce: la parola scritta c\'è già.' : notaVoceDiSempre;
+    }
+
+    /** Il «grazie» dopo una voce o un sostegno; `grazieComeSempre` lo riporta com'era. */
+    const GRAZIE_DI_SEMPRE = { t: $('grazie-t').textContent ?? '', p: $('grazie-p').textContent ?? '', nota: $('grazie-nota').textContent ?? '' };
+    function grazieComeSempre() {
+      $('grazie-t').textContent = GRAZIE_DI_SEMPRE.t;
+      $('grazie-p').textContent = GRAZIE_DI_SEMPRE.p;
+      $('grazie-nota').textContent = GRAZIE_DI_SEMPRE.nota;
+    }
+    function grazieDi(cosa: 'voce' | 'sostegno', forma: { text: string; place: string | null }, conVoce: boolean, quanti = 0) {
+      const per = forma.place ? ` per ${forma.place}` : '';
+      const miei = el('a', '', 'I miei contributi');
+      miei.setAttribute('href', '/traduci/contributi/');
+      const coda = ['La trovi in ', miei, ', segnata «in attesa»: finché aspetta puoi ritirarla.'];
+      if (cosa === 'voce') {
+        $('grazie-t').textContent = 'Grazie, la tua voce è arrivata.';
+        $('grazie-p').replaceChildren('Va con ', el('b', '', forma.text), `${per} appena un curatore l'ha ascoltata. `, ...coda);
+        $('grazie-nota').textContent = 'Ogni lingua ha i suoi curatori: se per una lingua non ce ne sono ancora, la voce aspetta più a lungo.';
+      } else {
+        $('grazie-t').textContent = `Grazie, hai sostenuto ${forma.text}${per}.`;
+        const insieme = quanti === 2 ? 'Adesso siete in due a dirla così' : 'Adesso siete di più a dirla così';
+        $('grazie-p').replaceChildren(`${insieme}, e il curatore lo vede. ${conVoce ? 'La tua voce va con la forma se il curatore approva l\'una e l\'altra. ' : ''}`, ...coda);
+      }
+    }
 
     // ---- voce -----------------------------------------------------------------------------------
     const PAESE_CON_VOCE = 'Scegli il paese: con la voce serve sapere da dove viene.';
@@ -757,6 +856,13 @@ const { tipo } = Astro.props;
       const sua = voce.voce();
       const segnaPaese = (t: string) => { errore('err-paese', t); $('cerca-paese').classList.add('err'); manca = true; primoErrore ??= paese; };
       if (comune === false || ((sua || anche) && !comune)) segnaPaese(sua ? PAESE_CON_VOCE : comune === false ? PAESE_DALL_ELENCO : 'Scegli il paese.');
+      // La forma è cambiata da quando si è guardato l'avviso: si guarda di nuovo prima di mandare.
+      if (!anche && modo === 'nuovo' && chiaveEsito !== JSON.stringify(datiGia())) {
+        const fresco = await gia.adesso();
+        if (fresco && fresco.state !== 'none') { esito = fresco; chiaveEsito = JSON.stringify(datiGia()); disegnaGia(); errore('err-invio', 'Guarda l\'avviso sotto «Come si dice», poi manda.'); return; }
+      }
+      if (esito?.state === 'mine' && !anche) { errore('err-invio', 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.'); return; }
+      if (voceObbligatoria(esito, scelta) && !sua) { errore('err-voce', 'Serve la voce: la parola scritta c\'è già.'); manca = true; }
       if (voce.stato() === 'registra') { errore('err-voce', 'Ferma la registrazione prima di mandare.'); manca = true; }
       if (sua && !voce.consenso()) manca = true;
       const sulLingua = () => radioLingua.find((x) => x.checked) ?? radioLingua[0];
@@ -768,7 +874,18 @@ const { tipo } = Astro.props;
       if (manca || !unitId) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); primoErrore?.focus(); return; }
 
       let r;
-      if (sua) {
+      const sostiene = !anche && esito?.state === 'pending' && (scelta === 'sostegno' || scelta === 'voce') ? esito : null;
+      const vocale = (dati: FormData) => {
+        dati.set('speaker', sua!.chi);
+        dati.set('adult', 'true');
+        if (sua!.chi === 'other') dati.set('agreed', 'true');
+        dati.set('consentVersion', VERSIONE_CONSENSO);
+        dati.set('audio', sua!.blob, 'voce');
+      };
+      if (sostiene) {
+        if (sua) { const dati = new FormData(); vocale(dati); r = await api(`/v1/proposals/${sostiene.proposalId}/support/voice`, { body: dati }); }
+        else r = await api(`/v1/proposals/${sostiene.proposalId}/support`, { method: 'POST' });
+      } else if (sua) {
         const dati = new FormData();
         dati.set('language', lingua!);
         dati.set('text', testo);
@@ -785,6 +902,8 @@ const { tipo } = Astro.props;
         modo = 'nuovo';
         aperta = null;
         mostra('grazie');
+        if (sostiene) grazieDi('sostegno', { text: sostiene.text, place: sostiene.place }, !!sua, (r.data as { supports?: number } | null)?.supports ?? 0);
+        else if (sua && r.data?.addsTo) grazieDi('voce', r.data.addsTo, true);
         elenco();
         $('grazie').focus({ preventScroll: true });
         $('grazie').scrollIntoView({ block: 'nearest' });
@@ -794,6 +913,11 @@ const { tipo } = Astro.props;
       if (r.data?.error === 'invalid_audio') errore('err-voce', AUDIO_NON_VA[r.data.reason] ?? AUDIO_NON_VA.unreadable);
       else if (r.data?.error === 'voice_limit') errore('err-voce', `Per questa ${frase ? 'frase' : 'parola'} ci sono già tre voci da questo paese: puoi mandare solo il testo scritto.`);
       else if (r.data?.error === 'consent_changed') errore('err-invio', 'Il testo del consenso è cambiato: ricarica la pagina.');
+      else if (r.data?.error === 'already_supported') errore('err-invio', 'Hai già sostenuto questa proposta, con la tua voce.');
+      else if (r.data?.error === 'place_required') errore('err-invio', 'Questa proposta non ha un paese: la voce non si può aggiungere. Sostienila senza voce.');
+      else if (sostiene && (r.data?.error === 'not_pending' || r.data?.error === 'not_available')) { errore('err-invio', 'Nel frattempo la proposta è stata decisa: ricontrolla.'); gia.cambiato(); }
+      else if (r.data?.error === 'own_proposal') errore('err-invio', 'Questa proposta è tua: la trovi in «I miei contributi».');
+      else if (r.data?.error === 'already_proposed' && !anche) errore('err-invio', GIA_PROPOSTA_IDENTICA);
       else if (r.status === 409) errore('err-invio', anche ? 'Questo paese c\'è già per questa forma, o è in attesa di un curatore.' : 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.');
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
       else if (r.data?.error === 'busy') errore('err-invio', 'Stiamo ricevendo molte voci insieme: riprova fra un minuto.');

@@ -236,3 +236,32 @@ div.scelta[role='radio'] .scelta-testo, div.scelta[role='radio'] .scelta-chi { w
 .p-rev #b-sposta { display: block; margin: 14px 0 10px; text-align: left; }
 .p-rev #esempio + .righe-it { margin-top: 16px; }
 .schede a[hidden] { display: none; }
+
+/* Copie e forme già approvate (doppioni e voci, B1-B3): su ogni scheda di che cosa è copia, e i gesti brevi */
+.p-rev .uguale { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--linea-chiara); font-size: 13.5px; color: var(--ocra); }
+.p-rev .uguale-segno { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
+.p-rev .uguale-segno::before { content: '='; font-family: var(--mono, 'IBM Plex Mono', monospace); font-weight: 600; }
+.p-rev .uguale-az { font-family: inherit; font-size: 14px; min-height: 40px; text-decoration: none; margin-left: auto; }
+.p-rev .scelta[aria-checked='true'] .uguale-az { display: none; }
+.p-rev .spiega-gesto { font-size: 13.5px; line-height: 1.55; color: var(--grigio); margin: 12px 0 0; }
+.p-rev .spiega-gesto b { font-weight: 600; color: var(--testo); }
+/* «Approva e unisci le copie (3 voci)» è più lungo di «Approva»: non esce dal bottone. */
+.p-rev #b-approva, .p-rev .decisioni.dec-unisci .btn, .p-rev .decisioni.dec-3 .btn, .p-rev .decisioni.dec-2 .btn { white-space: normal; }
+.p-rev .decisioni.dec-unisci { grid-template-columns: 2.5fr 1fr 1fr; }
+.p-rev .decisioni.dec-unisci #b-approva { white-space: nowrap; }
+.p-rev .decisioni.dec-3 { grid-template-columns: 1.7fr 1.2fr 0.8fr; }
+.p-rev .decisioni.dec-3 .btn-pieno { white-space: nowrap; }
+.p-rev .decisioni.dec-2 { grid-template-columns: 1.7fr 0.8fr; }
+@media (max-width: 520px) {
+  .p-rev .decisioni.dec-unisci, .p-rev .decisioni.dec-3, .p-rev .decisioni.dec-2 { grid-template-columns: 1fr 1fr; }
+  .p-rev .decisioni.dec-unisci #b-approva, .p-rev .decisioni.dec-3 .btn-pieno { white-space: normal; }
+  .p-rev .uguale-az { margin-left: 0; }
+}
+/* La voce di chi sostiene una proposta, con «Tienila» e «Non tenerla» */
+.p-rev .voce-sostegno { width: 100%; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linea-chiara); }
+.p-rev .voce-sostegno-t { font-size: 13.5px; color: var(--grigio); }
+.p-rev .voce-sostegno .lettore { margin-top: 6px; padding-top: 0; border-top: 0; }
+.p-rev .voce-sostegno-az { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 4px; }
+.p-rev .voce-sostegno-az .link-btn { min-height: 40px; font-size: 14px; text-decoration: none; font-family: inherit; }
+.p-rev .voce-sostegno-az .link-btn[aria-pressed='true'] { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.p-rev .motivo-sostegno { font: inherit; font-size: 14px; min-height: 40px; max-width: 100%; }
