@@ -219,7 +219,7 @@ public static partial class ReviewEndpoints
             {
                 var unitRow = await db.Units.SingleAsync(u => u.Id == fresh.UnitId, ct);
                 if (unitRow is { Active: true, AddedByPeople: true } && req.Italian is not null) return Results.Json(new { error = "already_active" }, statusCode: 409);
-                var (m, wordRefused) = await WordEdits(db, unitRow, slug, req.Italian, req.Meaning, ct);
+                var (m, wordRefused) = await WordEdits(db, unitRow, slug, req.Italian, req.Meaning, user!, fresh.LanguageCode, ct);
                 if (wordRefused is not null) return wordRefused;
                 wordMeaning = m;
             }

@@ -480,6 +480,32 @@ public class AggiungiParolaTests : IDisposable
     }
 
     [Fact]
+    public async Task La_parola_italiana_gia_tradotta_in_un_altra_lingua_la_cambia_solo_l_amministratore()
+    {
+        var (a, _) = await SignIn("a");
+        var (cur, _) = await SignIn("c", curator: true);
+        var (admin, adminId) = await SignIn("ad", curator: true);
+        await using (var db0 = _pg.NewDb()) await db0.Users.Where(u => u.Id == adminId).ExecuteUpdateAsync(x => x.SetProperty(u => u.IsAdmin, true));
+        var wrong = _run + "sbagliata2";
+        var id = await Created(await Add(a, Italian("[ESEMPIO] " + wrong + "x", wrong, meaning: "Prima.")));
+        var unit = await UnitOf(id);
+        await using (var db = _pg.NewDb())
+        {
+            var other = await db.Languages.Where(l => l.Code != "sdc").Select(l => l.Code).FirstAsync();
+            db.Proposals.Add(new Proposal { Id = Guid.NewGuid(), UnitId = unit.Id, LanguageCode = other, Text = "[ESEMPIO] altra", Status = ProposalStatus.Pending, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        var right = _run + "giusta2";
+        var res = await Approve(cur, id, new { italian = right });
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+        Assert.Equal("italian_is_admin_only", (await J(res)).GetProperty("error").GetString());
+        Assert.Equal(wrong, (await UnitOf(id)).Text);
+        // senza cambiare la parola italiana il curatore approva come sempre; l'amministratore la cambia
+        Assert.Equal(HttpStatusCode.OK, (await Approve(admin, id, new { italian = right })).StatusCode);
+        Assert.Equal(right, (await UnitOf(id)).Text);
+    }
+
+    [Fact]
     public async Task Il_curatore_unisce_una_parola_nuova_a_una_che_c_e_gia_e_la_parola_nuova_si_spegne()
     {
         var (a, _) = await SignIn("a");

@@ -364,7 +364,7 @@ public static partial class ReviewEndpoints
             if (slug != PhraseProjects.Sayings && slug != CourseProject.Slug)
             {
                 var unitRow = await db.Units.SingleAsync(u => u.Id == proposal.UnitId, ct);
-                var (m, wordRefused) = await WordEdits(db, unitRow, slug, req.Italian, req.Meaning, ct);
+                var (m, wordRefused) = await WordEdits(db, unitRow, slug, req.Italian, req.Meaning, user!, proposal.LanguageCode, ct);
                 if (wordRefused is not null) return wordRefused;
                 wordMeaning = m;
             }

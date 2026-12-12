@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Limbas sulla VM di Macondo (deploy/docker-compose.coolify.yml). Il TLS lo fa Traefik di Coolify: qui solo HTTP dentro la rete,
+# nessuna porta pubblicata e nessun certificato. Le regole del sito dietro l'accesso stanno in riservato.caddy.
+#
+# CADDY_TRUSTED_PROXIES: la rete da cui arriva Traefik (le sottoreti, separate da spazio). Solo da lì X-Forwarded-For è creduto.
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static {$CADDY_TRUSTED_PROXIES}
+		# Con una catena di indirizzi vale l'ultimo che non è fidato (quello che il proxy ha visto davvero), non il primo, scritto da chi chiama.
+		trusted_proxies_strict
+	}
+}
+
+import /etc/caddy/riservato.caddy
+
+:80 {
+	import sito
+}

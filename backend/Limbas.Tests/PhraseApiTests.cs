@@ -413,12 +413,14 @@ public class PhraseApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Le_frasi_di_tutti_i_giorni_le_scrivono_i_curatori_e_le_traducono_tutti()
+    public async Task Le_frasi_di_tutti_i_giorni_le_scrive_l_amministratore_e_le_traducono_tutti()
     {
         var (person, _) = await SignIn("persona");
-        var (curator, _) = await SignIn("curatore", ["sdc"]);
+        var (curator, _) = await SignIn("curatore", ["sdc"], admin: true);
+        var (soloCuratore, _) = await SignIn("solocur", ["sdc"]);
         var phrase = new { italian = "[ESEMPIO] Quanto costa?", situation = "Al mercato" };
         Assert.Equal(HttpStatusCode.Forbidden, (await person.PostAsJsonAsync("/v1/phrases/daily", phrase)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await soloCuratore.PostAsJsonAsync("/v1/phrases/daily", phrase)).StatusCode);
         var added = await curator.PostAsJsonAsync("/v1/phrases/daily", phrase);
         Assert.Equal(HttpStatusCode.Created, added.StatusCode);
         var unit = (await J(added)).GetProperty("id").GetGuid();
@@ -435,6 +437,7 @@ public class PhraseApiTests : IDisposable
         Assert.Equal("Al mercato", word.GetProperty("results")[0].GetProperty("category").GetString());
         Assert.Equal(long_, word.GetProperty("results")[0].GetProperty("forms")[0].GetProperty("text").GetString());
 
+        Assert.Equal(HttpStatusCode.Forbidden, (await soloCuratore.PostAsync($"/v1/phrases/daily/{unit}/remove", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await curator.PostAsync($"/v1/phrases/daily/{unit}/remove", null)).StatusCode);
         Assert.Equal(0, (await Get(NewClient(), "/v1/phrases")).GetProperty("daily").GetArrayLength());
         // Rimessa: torna con le traduzioni che aveva.

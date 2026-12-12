@@ -116,10 +116,10 @@ public static class PhraseEndpoints
             return Results.Json(new { id = saved.Id, warnings = draft!.Warnings }, statusCode: 201);
         }).LimitBody(BodyLimits.Voice);
 
-        // L'elenco e le situazioni delle frasi di tutti i giorni sono dei curatori (di qualunque lingua) e dell'amministratore.
+        // L'elenco e le situazioni delle frasi di tutti i giorni valgono per tutte le lingue: le scrive solo l'amministratore (un curatore ne spegnerebbe per tutti).
         app.MapPost("/v1/phrases/daily", async (PhraseRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, CancellationToken ct) =>
         {
-            var (user, error) = await Staff(ctx, auth, db, ct);
+            var (user, error) = await AdminEndpoints.Admin(ctx, auth);
             if (error is not null) return error;
             var italian = TextRules.Normalize(req.Italian?.Trim() ?? "");
             var situation = TextRules.Normalize(req.Situation?.Trim() ?? "");
@@ -139,7 +139,7 @@ public static class PhraseEndpoints
 
         app.MapPost("/v1/phrases/daily/{id:guid}/remove", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, CancellationToken ct) =>
         {
-            var (user, error) = await Staff(ctx, auth, db, ct);
+            var (user, error) = await AdminEndpoints.Admin(ctx, auth);
             if (error is not null) return error;
             var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id && u.ProjectId == PhraseProjects.DailyId && u.Active, ct);
             if (unit is null) return Results.NotFound(new { error = "not_found" });

@@ -116,13 +116,19 @@ import '../../styles/traduci.css';
             <span class="piccolo">Almeno 10 caratteri. Le altre sessioni aperte si chiudono.</span>
           </form>
         </div>
+        <div class="pr-riga" id="r-dati">
+          <div class="pr-cosa">
+            <button class="pr-az" id="scarica-dati" type="button">Scarica i tuoi dati</button>
+            <span class="piccolo">Un file con ciò che Limbas conserva di te: profilo, proposte, voci e contributi.</span>
+          </div>
+        </div>
         <div class="pr-riga" id="r-cancella">
           <div class="pr-cosa">
             <button class="pr-az rosso" id="cancella" type="button">Cancella il mio account</button>
-            <span class="piccolo">Le frasi e le voci approvate restano, senza il tuo nome. Le proposte in attesa vengono ritirate, l'immagine sparisce.</span>
+            <span class="piccolo">I testi approvati restano, senza il tuo nome. Le registrazioni vocali si cancellano, e così le proposte in attesa e l'immagine.</span>
           </div>
           <div class="pr-conf" id="cancella-conf" role="group" hidden>
-            <span>Vuoi cancellare il tuo account? Anche l'immagine sparisce. Non si può annullare.</span>
+            <span>Vuoi cancellare il tuo account? Le tue registrazioni vocali e l'immagine vengono cancellate; i testi già approvati restano, senza il tuo nome. Non si può annullare.</span>
             <button type="button" class="rosso si" id="cancella-si">Cancella l'account</button><button type="button" class="no" id="cancella-no">No</button>
           </div>
         </div>
@@ -334,6 +340,24 @@ import '../../styles/traduci.css';
       const r = await api('/v1/me', { method: 'DELETE' });
       if (r.ok) { try { localStorage.removeItem('limbas.testata'); } catch { /* niente memoria */ } location.href = '/'; }
       else fail('Non sono riuscito a cancellare l\'account. Riprova.');
+    });
+
+    $('scarica-dati').addEventListener('click', async () => {
+      const bottone = $('scarica-dati') as HTMLButtonElement;
+      bottone.disabled = true;
+      try {
+        const res = await fetch('/api/v1/me/export', { credentials: 'same-origin' });
+        if (!res.ok) { fail('Non sono riuscito a preparare i tuoi dati. Riprova.'); return; }
+        const url = URL.createObjectURL(new Blob([await res.blob()], { type: 'application/json' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `limbas-i-miei-dati-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch { fail('Non sono riuscito a preparare i tuoi dati. Riprova.'); }
+      finally { bottone.disabled = false; }
     });
 
     // ---- immagine: scelta, ritaglio, caricamento, «Togli» -----------------------------------------
