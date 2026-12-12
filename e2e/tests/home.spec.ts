@@ -51,10 +51,10 @@ test('home: si carica dal server, con mappa, ricerca e Partecipa', async ({ page
   await expect(page.getByRole('searchbox', { name: 'Cerca una parola in italiano' })).toBeVisible();
   // vetrina o invito: una delle due, mai tutte e due
   await expect(page.locator('#vetrina:visible, #vetrina-vuota:visible')).toHaveCount(1);
-  await expect(page.locator('#macondo')).toBeVisible();
-  await expect(page.locator('#macondo').getByRole('link', { name: /Traduci una frase/ })).toHaveAttribute('href', '/traduci/');
+  // la home non parla di Macondo
+  await expect(page.locator('main')).not.toContainText('Macondo');
   const partecipa = page.locator('section', { has: page.getByRole('heading', { name: 'Partecipa' }) });
-  for (const href of ['/traduci/', '/entra/']) await expect(partecipa.locator(`a[href="${href}"]`)).toBeVisible();
+  for (const href of ['/frasi/aggiungi/', '/entra/']) await expect(partecipa.locator(`a[href="${href}"]`)).toBeVisible();
   // niente fascia «Dimostrazione» sulla home
   await expect(page.getByText(/Dimostrazione \(F0\)/)).toHaveCount(0);
 });
@@ -105,8 +105,6 @@ test('home vuota: inviti brevi al posto delle sezioni', async ({ page }) => {
   await expect(page.locator('#clt')).toBeHidden();
   await expect(page.getByRole('tablist')).toBeHidden();
   await expect(page.getByText('Le parole approvate compariranno qui.')).toBeVisible();
-  await expect(page.locator('#mac-pronte')).toHaveText('0 frasi pronte');
-  await expect(page.locator('#mac-tot')).toHaveText('su 38');
 });
 
 test('home piena: vetrina, classifica a schede e ultime voci dai dati del server', async ({ page }) => {
@@ -132,9 +130,6 @@ test('home piena: vetrina, classifica a schede e ultime voci dai dati del server
   await expect(page.getByRole('cell', { name: 'E2E Primo' })).toBeHidden();
   await expect(page.locator('#voci li')).toHaveCount(1);
   await expect(page.locator('#voci')).toContainText('e2e-forma-ultima');
-  await expect(page.locator('#mac-pronte')).toHaveText('128 frasi pronte');
-  // l'anteprima del foglio è aria-hidden: l'avanzamento si legge da un testo fuori
-  await expect(page.locator('#mac-stato')).toHaveText('Avanzamento in sassarese: 128 frasi pronte su 500.');
   await expect(page.locator('#home-errore')).toBeHidden();
 });
 
@@ -143,7 +138,7 @@ test('home senza server: una riga sola, nessuno stato vuoto', async ({ page }) =
   await page.route('**/api/v1/search?*', (r) => r.fulfill({ status: 500, json: { error: 'e2e' } }));
   await page.goto('/');
   await expect(page.getByText("Non riesco a caricare l'archivio, riprova fra poco.")).toBeVisible();
-  for (const id of ['#vetrina', '#vetrina-vuota', '#macondo', '#classifica-sez', '#voci-vuote', '#clas'])
+  for (const id of ['#vetrina', '#vetrina-vuota', '#classifica-sez', '#voci-vuote', '#clas'])
     await expect(page.locator(id)).toBeHidden();
   await expect(page.getByText(/Nessuna parola è ancora tradotta/)).toBeHidden();
 

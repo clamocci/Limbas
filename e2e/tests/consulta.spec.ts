@@ -592,7 +592,7 @@ test('menu: cinque voci (con «Chi siamo») e «Contribuisci» con quattro azion
   expect(voci.map((v) => v.trim())).toEqual(['Parole', 'Frasi e proverbi', 'Cultura', 'Atlante', 'Chi siamo']);
   await expect(page.locator('.nav-voci > a', { hasText: 'Cerca' })).toHaveCount(0);
   // «Dati aperti» non è nella barra
-  const nomi = ['Traduci le parole', 'Aggiungi una parola', 'Traduci Macondo', 'Aggiungi un proverbio', 'Tutti i modi di contribuire'];
+  const nomi = ['Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Traduci Macondo', 'Tutti i modi di contribuire'];
   const tutte = await page.locator('#contrib-menu [role=menuitem] b, #contrib-menu a.tutti').allTextContents();
   expect(tutte.map((v) => v.trim())).toEqual(nomi);
   await expect(page.locator('.nav-voci').getByText('Dati aperti')).toHaveCount(0);
@@ -603,7 +603,7 @@ test('menu: cinque voci (con «Chi siamo») e «Contribuisci» con quattro azion
   // telefono: il pannello ha le cinque voci e, sotto «Contribuisci», le azioni senza descrizioni
   await page.getByRole('button', { name: 'Menu' }).click();
   const pannello = page.locator('#pannello-voci');
-  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Atlante', 'Traduci le parole', 'Aggiungi una parola', 'Traduci Macondo', 'Aggiungi un proverbio', 'Chi siamo']);
+  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Atlante', 'Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Traduci Macondo', 'Chi siamo']);
   await expect(pannello.locator('.mp-et')).toHaveText('Contribuisci');
 });
 
@@ -633,6 +633,8 @@ test('menu Contribuisci: mouse, clic, tastiera ed Esc', async ({ page }, info) =
   await expect(menu.getByRole('menuitem', { name: /Traduci le parole/ })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: /Aggiungi una parola/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: /Aggiungi un proverbio/ })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: /Traduci Macondo/ })).toBeFocused();
   await page.keyboard.press('End');

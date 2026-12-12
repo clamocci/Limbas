@@ -1,7 +1,7 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Home dell'archivio. Mockup approvato: docs/Da fare/2026-12-07-nuova-home/mockup/ (costruisci.py per mappa e misure).
-// I dati (vetrina, ultime voci, classifica, Macondo, ricerca) arrivano dal server nel browser:
+// I dati (vetrina, ultime voci, classifica, ricerca) arrivano dal server nel browser:
 // GET /api/v1/home e GET /api/v1/search. Nessuna parola sarda scritta qui a mano.
 import Base from '../layouts/Base.astro';
 import { SARDEGNA_PATH } from '../lib/sardegna-path.ts';
@@ -152,32 +152,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       <h2 class="wk" id="pt">Partecipa</h2>
       <div class="fai">
         <a href="/frasi/aggiungi/"><b>Aggiungi un proverbio</b><span>O un modo di dire del tuo paese, con la voce di chi lo dice.</span></a>
-        <a href="/traduci/"><b>Traduci Macondo</b><span>Una frase alla volta, anche dal telefono.</span></a>
         <a href="/entra/"><b>Entra</b><span>Con username e password; ti registri una volta sola, confermando l'email.</span></a>
-      </div>
-    </section>
-
-    <section class="mac" id="macondo" aria-labelledby="mac-t" hidden>
-      <div>
-        <div class="firma"><img src="/macondo-logo-fascia.svg" alt="" /><span>Macondo</span></div>
-        <h2 id="mac-t">Aiutaci a far parlare Macondo in <span id="mac-lingua"></span></h2>
-        <p class="mac-cosa">Macondo è l'app per le cose di tutti i giorni: chat, spesa, promemoria, ricette e molto altro, in un posto solo. Fa parte dello stesso progetto di Limbas ed è stata ideata e sviluppata dalla stessa persona. <b>Uno degli obiettivi: averla in tutte le lingue e i dialetti sardi.</b></p>
-        <p class="vis" id="mac-stato"></p>
-        <div class="az">
-          <a class="btn2" href="/traduci/">Traduci una frase <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
-          <a href="https://macondoapp.eu/" target="_blank" rel="noopener noreferrer">Scopri Macondo e scaricala ↗</a>
-        </div>
-      </div>
-      <div class="foglio">
-        <div class="esempio-f">Esempio: così ti appare una frase</div>
-        <div class="et">In italiano</div>
-        <div class="it">Hai dimenticato la password?</div>
-        <div class="dove-f"><b>Accesso</b> › la pagina per entrare, sotto il campo della password</div>
-        <div class="etl">In <span id="mac-lingua2"></span></div>
-        <div class="campo" aria-hidden="true">qui scriverai come lo diresti tu</div>
-        <div class="av" aria-hidden="true"><span id="mac-barra"></span></div>
-        <div class="n" aria-hidden="true"><span id="mac-pronte"></span><span id="mac-tot"></span></div>
-        <a class="prova" id="mac-prova" href="/traduci/frase/?lingua=sdc">Prova con la prima frase →</a>
       </div>
     </section>
   </div>
@@ -257,32 +232,13 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .lemma.frase { font-size: clamp(26px, 3vw, 34px); line-height: 1.2; overflow-wrap: anywhere; }
     .lemma.frase + .cat { margin-top: 10px; line-height: 1.45; overflow-wrap: anywhere; }
     .vai { font-size: 16px; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
-    /* --- Macondo --- */
-    .mac { margin: 72px 0 0; background: #0f3f3d; color: #fff; display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 56px; padding: 56px; align-items: center; }
-    .mac .firma { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; } .mac .firma img { width: 64px; height: 64px; } .mac .firma span { font-family: var(--serif); font-weight: 600; font-size: 30px; }
-    .mac h2 { font-family: var(--serif); font-weight: 600; font-size: clamp(30px, 3.3vw, 40px); line-height: 1.13; margin: 0 0 16px; text-wrap: balance; }
-    .corpo .mac p { color: #D5E4E1; font-size: 17px; max-width: 52ch; }
-    .mac .btn2 { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 26px; background: #F2B650; color: #1C1A17; font-weight: 600; font-size: 17px; } .mac .btn2:hover { background: #F8C66E; color: #1C1A17; }
-    .mac .az { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; margin-top: 28px; } .mac .az > a:not(.btn2) { color: #fff; text-decoration: underline; text-underline-offset: 4px; font-size: 16px; min-height: 44px; display: inline-flex; align-items: center; }
-    main .mac :focus-visible { outline-color: #F2B650; }
-    .corpo .mac p.mac-cosa { font-size: 16px; line-height: 1.6; max-width: 54ch; } .corpo .mac .mac-cosa b { color: #F2B650; font-weight: 600; }
-    .foglio { display: block; background: var(--carta-chiara); color: var(--inchiostro); padding: 30px 30px 26px; }
-    .foglio .esempio-f { font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--terra); margin-bottom: 12px; }
-    .foglio .et { font-size: 14px; color: var(--grigio); } .foglio .it { font-family: var(--serif); font-weight: 600; font-size: 27px; line-height: 1.22; margin: 6px 0 16px; }
-    .foglio .dove-f { font-size: 13px; color: var(--grigio); margin: 0 0 18px; } .foglio .dove-f b { font-weight: 600; color: var(--testo); }
-    .foglio .etl { font-size: 14px; color: #585d22; font-weight: 600; margin-bottom: 8px; }
-    /* un riquadro tratteggiato, non un campo: non si scrive qui */
-    .foglio .campo { display: flex; align-items: center; height: 46px; padding: 0 14px; border: 1.5px dashed #BDB3A3; border-radius: 4px; font-size: 15px; color: #8A8173; }
-    .foglio .prova { display: inline-block; margin-top: 18px; font-weight: 600; color: var(--terra); font-size: 16px; min-height: 44px; line-height: 44px; }
-    .foglio .av { height: 5px; background: #E4DED4; margin: 28px 0 10px; } .foglio .av span { display: block; height: 100%; width: 0; background: var(--sassarese); }
-    .foglio .n { font-size: 14px; color: var(--grigio); display: flex; justify-content: space-between; gap: 12px; }
     /* --- elenchi --- */
     /* ascolta.css (caricato per i tasti «Ascolta») dà a .voci un flex per le voci di una riga: qui è un elenco */
     ul.voci { display: block; list-style: none; margin: 0; padding: 0; }
     .voci li { border-bottom: 1px solid var(--linea); } .voci a { width: 100%; box-sizing: border-box; display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; min-height: 54px; padding: 13px 0; color: var(--inchiostro); } .voci a:hover { color: var(--inchiostro); } .voci a:hover b, .lemma a:hover, .trovate .ti a:hover b { text-decoration: underline; text-underline-offset: 4px; } .lemma a, .lemma a:hover { color: var(--inchiostro); }
     .voci b { font-family: var(--serif); font-weight: 600; font-size: 21px; } .voci em { font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--c); }
     .voci span { margin-left: auto; font-size: 14.5px; color: var(--grigio); text-align: right; }
-    .fai { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); } .fai a { display: block; padding: 2px 28px 4px; border-left: 1px solid var(--linea); } .fai a:first-child { border-left: 0; padding-left: 0; } .fai a:last-child { padding-right: 0; }
+    .fai { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); } .fai a { display: block; padding: 2px 28px 4px; border-left: 1px solid var(--linea); } .fai a:first-child { border-left: 0; padding-left: 0; } .fai a:last-child { padding-right: 0; }
     .fai b { display: block; font-size: 17px; font-weight: 600; color: var(--terra); } .fai span { display: block; font-size: 15px; line-height: 1.5; color: var(--grigio); margin-top: 3px; }
     /* --- classifica --- */
     .clas { margin: 72px 0; }
@@ -332,7 +288,6 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       .cerca input { font-size: 19px; padding: 0 14px; height: 56px; }
       .corpo { padding-top: 52px; padding-bottom: 56px; } .due, .vetrine { grid-template-columns: minmax(0,1fr); gap: 48px; }
       .fai { grid-template-columns: minmax(0,1fr); } .fai a, .fai a:first-child, .fai a:last-child { padding: 0 0 18px; margin-bottom: 18px; border-left: 0; border-bottom: 1px solid var(--linea); } .fai a:last-child { border: 0; margin: 0; padding: 0; }
-      .mac { grid-template-columns: minmax(0,1fr); gap: 36px; padding: 36px 20px; margin: 52px -20px 0; } .foglio { display: none; }
       .clas { margin: 52px 0; }
       /* telefono: i nomi accanto ai punti della mappa e niente griglia sotto */
       .scena > .lng { display: none !important; }
@@ -340,7 +295,6 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       .nome-tel { display: inline; font-family: var(--serif); font-weight: 600; font-size: 21px; fill: var(--inchiostro); paint-order: stroke; stroke: var(--carta); stroke-width: 5px; }
       .clas:has(> #classifica-sez[hidden]):has(> #ascolta-sez[hidden]) .voci:not([hidden]) { display: block; }
     }
-    @media (min-width: 641px) and (max-width: 900px) { .mac { margin-left: 0; margin-right: 0; padding: 36px; } }
     @media (max-width: 640px) {
       .cl .p { width: 44px; } .cl .n { width: 72px; } .cl td { height: 56px; }
       .cl .l { display: none; } .cl .s small { display: block; font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif; font-weight: 400; font-size: 14px; color: var(--testo); margin-top: 2px; }
@@ -378,7 +332,6 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       phrase?: Vetrina | null;
       latest: Latest[];
       leaderboard: { month: Leader[]; all: Leader[] };
-      macondo: { language: string; languageName: string; approved: number; total: number } | null;
       heard?: { id: string; italian: string; text: string; language: string; languageName: string; place: string }[];
     };
 
@@ -568,7 +521,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     // ---- dati della home -----------------------------------------------------------------------
     // Senza risposta (rete, 429, errore del server) non si dice «nessuna parola»: una riga sola, e le sezioni dei dati restano nascoste.
     function errore() {
-      for (const id of ['vetrina-sez', 'detto-sez', 'clas', 'ascolta-sez', 'voci-sez', 'macondo']) $(id).hidden = true;
+      for (const id of ['vetrina-sez', 'detto-sez', 'clas', 'ascolta-sez', 'voci-sez']) $(id).hidden = true;
       $('home-errore').hidden = false;
     }
 
@@ -611,20 +564,6 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         else if (libera(d.credit)) $('d-fonte').append(rigaFonte(d.credit));
         $('d-fonte').hidden = !$('d-fonte').textContent;
         $('detto-sez').hidden = false;
-      }
-
-      // Macondo: numeri veri, o niente fascia
-      const m = h.macondo;
-      if (m && m.total > 0) {
-        const lingua = m.languageName.toLowerCase();
-        $('mac-lingua').textContent = lingua;
-        $('mac-lingua2').textContent = lingua;
-        ($('mac-prova') as HTMLAnchorElement).href = `/traduci/frase/?lingua=${encodeURIComponent(m.language)}`;
-        $('mac-barra').style.width = `${Math.min(100, (m.approved / m.total) * 100)}%`;
-        $('mac-pronte').textContent = m.approved === 1 ? '1 frase pronta' : `${m.approved.toLocaleString('it-IT')} frasi pronte`;
-        $('mac-tot').textContent = `su ${m.total.toLocaleString('it-IT')}`;
-        $('mac-stato').textContent = `Avanzamento in ${lingua}: ${$('mac-pronte').textContent} ${$('mac-tot').textContent}.`;
-        $('macondo').hidden = false;
       }
 
       // classifica
