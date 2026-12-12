@@ -71,7 +71,7 @@ import '../../../styles/curatore.css';
 <script>
   import { api } from '../../../lib/traduci';
   import { campoComune } from '../../../lib/comuni';
-  import { CAMPI_CANDIDATURA, RIEPILOGO_ERRORI, TESTI_ERRORE, campiSbagliati, esitoErrore, notaLingueSenzaCuratori, soloLingueNote, type CampoCandidatura } from '../../../lib/curatori';
+  import { CAMPI_CANDIDATURA, RIEPILOGO_ERRORI, campiSbagliati, testoErrore, esitoErrore, notaLingueSenzaCuratori, soloLingueNote, type CampoCandidatura } from '../../../lib/curatori';
 
   const form = document.getElementById('cs-form') as HTMLFormElement;
   const invia = document.getElementById('cs-invia') as HTMLButtonElement;
@@ -84,7 +84,7 @@ import '../../../styles/curatore.css';
 
   function segna(n: CampoCandidatura, errore: boolean) {
     const err = el('err-' + n);
-    err.textContent = errore ? TESTI_ERRORE[n] : '';
+    err.textContent = errore ? testoErrore(n, dati()) : '';
     err.hidden = !errore;
     if (n === 'lingue') return;
     primoCampo(n).setAttribute('aria-invalid', errore ? 'true' : 'false');
@@ -116,15 +116,25 @@ import '../../../styles/curatore.css';
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    // Prima di qualunque await: un secondo clic o un secondo Invio non parte mentre il primo è in corso.
+    if (invia.disabled) return;
+    invia.disabled = true;
     esito.textContent = '';
     const sbagliati: CampoCandidatura[] = campiSbagliati(dati());
     const comune = await paese.leggi();
     if (comune === false) sbagliati.push('paese');
+    // Se l'elenco dei comuni non si è potuto leggere resta il messaggio di guasto, non «Scegli il paese…»: si può riprovare o lasciare il campo vuoto.
+    const elencoGuasto = comune === false && !paese.elencoLetto();
+    if (elencoGuasto) sbagliati.splice(sbagliati.indexOf('paese'), 1);
     const ordine = CAMPI_CANDIDATURA.filter((n) => sbagliati.includes(n));
-    for (const n of CAMPI_CANDIDATURA) segna(n, ordine.includes(n));
-    if (ordine.length) { esito.textContent = RIEPILOGO_ERRORI; primoCampo(ordine[0]).focus(); return; }
+    for (const n of CAMPI_CANDIDATURA) if (n !== 'paese' || !elencoGuasto) segna(n, ordine.includes(n));
+    if (ordine.length || elencoGuasto) {
+      invia.disabled = false;
+      esito.textContent = ordine.length ? RIEPILOGO_ERRORI : (el('err-paese').textContent ?? '');      // il guasto lo ha già scritto il campo dei comuni
+      primoCampo(ordine[0] ?? 'paese').focus();
+      return;
+    }
 
-    invia.disabled = true;
     invia.textContent = 'Invio in corso…';
     const d = dati();
     const r = await api('/v1/curator-applications', {

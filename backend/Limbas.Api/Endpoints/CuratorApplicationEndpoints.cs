@@ -5,7 +5,6 @@ using Limbas.Domain;
 using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace Limbas.Api.Endpoints;
 
@@ -16,7 +15,7 @@ namespace Limbas.Api.Endpoints;
 /// </summary>
 public static class CuratorApplicationEndpoints
 {
-    /// <summary>Limite per IP, come Contatti: ogni richiesta manda una email vera. Sopra c'è il tetto globale sulla posta (<see cref="MailBudget"/>).</summary>
+    /// <summary>Limite per IP, come Contatti: ogni richiesta manda una email vera. Sopra c'è il tetto sulla posta dei moduli (<see cref="MailBudget.TryForms"/>), separato da quello dell'accesso.</summary>
     public const string Policy = "curator-application";
     /// <summary>Il corpo più grande possibile: 2000 + 3000 caratteri (fino a 4 byte l'uno) più gli altri campi.</summary>
     public const long MaxBodyBytes = 40 * 1024;
@@ -27,7 +26,6 @@ public static class CuratorApplicationEndpoints
     public const int WhyMax = 2000;
     public const int ExperienceMin = 20;
     public const int ExperienceMax = 3000;
-    private const string NeedingKey = "languages-needing-curators";
 
     /// <param name="Lingue">I codici delle lingue (le sette dell'archivio).</param>
     /// <param name="Paese">Facoltativo: un comune dell'elenco. Non deve combaciare con le lingue scelte.</param>
@@ -53,8 +51,8 @@ public static class CuratorApplicationEndpoints
             var esperienza = Clean(req.Esperienza);
             var errors = new List<string>();
             // Nome e cognome finiscono nell'oggetto della email: niente a capo né caratteri di controllo (iniezione di intestazioni).
-            if (!ValidName(nome)) errors.Add("nome_invalid");
-            if (!ValidName(cognome)) errors.Add("cognome_invalid");
+            if (!MailText.ValidName(nome, NameMax)) errors.Add("nome_invalid");
+            if (!MailText.ValidName(cognome, NameMax)) errors.Add("cognome_invalid");
             if (email is null || email.Length > EmailMax || email.Any(char.IsWhiteSpace) || email.Any(char.IsControl)) errors.Add("email_invalid");
             var codes = (req.Lingue ?? []).Select(l => (l ?? "").Trim()).Distinct().ToList();
             var known = await db.Languages.AsNoTracking().ToDictionaryAsync(l => l.Code, l => l.Name, ct);
@@ -67,7 +65,7 @@ public static class CuratorApplicationEndpoints
             if (errors.Count > 0) return Results.Json(new { error = "invalid_application", errors }, statusCode: 400);
 
             if (!MimeKit.MailboxAddress.TryParse(email!, out _)) return Results.Json(new { error = "invalid_application", errors = new[] { "email_invalid" } }, statusCode: 400);
-            if (!budget.TryGlobal()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            if (!budget.TryForms()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
 
             // Per chi legge: la persona ha già un account? ed è già curatore?
             var userId = await db.Users.AsNoTracking().Where(u => u.NormalizedEmail == email).Select(u => (Guid?)u.Id).FirstOrDefaultAsync(ct);
@@ -92,7 +90,7 @@ public static class CuratorApplicationEndpoints
                 .Append("Perché vuole diventare curatore:\n").Append(perche).Append("\n\n")
                 .Append("Esperienza con la lingua:\n").Append(esperienza).Append('\n')
                 .ToString();
-            var sent = await mail.SendWithReplyToAsync(to, $"[Limbas] Candidatura curatore — {nome} {cognome}", body, email!, ct);
+            var sent = await mail.SendWithReplyToAsync(to, $"[Limbas] Candidatura curatore — {MailText.Subject(nome)} {MailText.Subject(cognome)}", body, email!, ct);
             if (!sent)
             {
                 log.LogError("Candidatura da curatore non inviata");
@@ -103,20 +101,17 @@ public static class CuratorApplicationEndpoints
         }).RequireRateLimiting(Policy).LimitBody(MaxBodyBytes);
 
         // Pubblico come le altre letture anonime: solo i codici delle lingue senza nessun curatore attivo (non sospeso).
-        app.MapGet("/v1/public/languages-needing-curators", async (HttpContext ctx, LimbasDb db, IMemoryCache cache, IConfiguration config, CancellationToken ct) =>
+        app.MapGet("/v1/public/languages-needing-curators", async (HttpContext ctx, LimbasDb db, CancellationToken ct) =>
         {
-            var codes = await PublicEndpoints.Cached(cache, config, NeedingKey, async () =>
-            {
-                var covered = await db.Curators.AsNoTracking().Where(c => !db.Users.Any(u => u.Id == c.UserId && u.IsSuspended))
-                    .Select(c => c.LanguageCode).Distinct().ToListAsync(ct);
-                return (IReadOnlyList<string>)await db.Languages.AsNoTracking().Where(l => !covered.Contains(l.Code)).OrderBy(l => l.Code).Select(l => l.Code).ToListAsync(ct);
-            });
+            // Una sola cache, quella di 60 secondi del browser e dei proxy (`Cache-Control`): nessuna in memoria, così un curatore
+            // invitato, sospeso o tolto si vede alla prima lettura dopo la scadenza e non dopo due scadenze sovrapposte.
+            var covered = await db.Curators.AsNoTracking().Where(c => !db.Users.Any(u => u.Id == c.UserId && u.IsSuspended))
+                .Select(c => c.LanguageCode).Distinct().ToListAsync(ct);
+            var codes = await db.Languages.AsNoTracking().Where(l => !covered.Contains(l.Code)).OrderBy(l => l.Code).Select(l => l.Code).ToListAsync(ct);
             PublicEndpoints.Cache(ctx);
             return Results.Ok(new { languages = codes });
         }).RequireRateLimiting(PublicEndpoints.Policy);
     }
 
     private static string Clean(string? s) => (s ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Trim();
-
-    private static bool ValidName(string s) => s.Length is >= 1 and <= NameMax && !s.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029');
 }

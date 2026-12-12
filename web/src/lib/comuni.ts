@@ -159,6 +159,8 @@ export function campoComune(opts: {
   return {
     chiudi,
     carica,
+    /** L'elenco dei comuni è stato letto? Falso se la lettura è fallita: un nome non riconosciuto allora non è un errore di chi scrive. */
+    elencoLetto: () => comuni !== null,
     /** Il comune scritto per intero, se c'è nell'elenco. */
     scritto,
     /** Il comune scritto è uno dove la lingua fissa non si parla? */

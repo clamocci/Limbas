@@ -91,7 +91,7 @@ test('Contribuisci: se nessuna lingua manca di curatori la riga sparisce (curato
   } finally {
     psql(`DELETE FROM limbas.curators WHERE "UserId" = '${id}'`);
     psql(`DELETE FROM limbas.users WHERE "Id" = '${id}'`);
-    // la risposta del server è in cache per un secondo: i test dopo questo devono rileggere lo stato vero
+    // il server non tiene l'elenco in memoria: i test dopo questo leggono lo stato vero
     await expect.poll(async () => [...(await (await request.get('/api/v1/public/languages-needing-curators')).json()).languages].sort(), { timeout: 15_000 }).toEqual(mancanti);
   }
 });
@@ -160,6 +160,17 @@ test('server: ogni campo sbagliato è segnalato per campo e nessuna email parte'
   const j = await r.json();
   expect(j.error).toBe('invalid_application');
   expect(j.errors).toEqual(['nome_invalid', 'cognome_invalid', 'email_invalid', 'lingue_invalid', 'paese_invalid', 'perche_invalid', 'esperienza_invalid']);
+
+  // con un indirizzo valido e solo i campi sbagliati: nessuna email parte, nemmeno verso la posta di prova
+  const nome = 'Rifiuto' + Date.now().toString(36);
+  const email = `${nome.toLowerCase()}@esempio.it`;
+  const r2 = await request.post('/api/v1/curator-applications', { headers: { Origin: BASE }, data: { nome, cognome: 'Pinna', email, lingue: ['klingon'], paese: '', perche: 'no', esperienza: 'no' } });
+  expect(r2.status()).toBe(400);
+  await new Promise((ok) => setTimeout(ok, 1500));
+  for (const q of [email, 'subject:' + nome]) {
+    const m = (await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(q)}`)).json()) as { messages?: unknown[]; messages_count?: number };
+    expect(m.messages ?? []).toHaveLength(0);
+  }
 });
 
 test('modulo: il campo trappola è fuori schermo, nascosto e fuori dal giro della tastiera', async ({ page }) => {
@@ -181,20 +192,58 @@ test('modulo: se l\'invio fallisce il testo resta e il pulsante torna attivo', a
   await expect(page.locator('#cur-grazie')).toBeHidden();
 });
 
+test('modulo: un nome con un carattere di controllo dice il motivo vero, non «al massimo 80 caratteri»', async ({ page }) => {
+  await page.goto('/contribuisci/curatore/');
+  await page.getByRole('textbox', { name: 'Nome', exact: true }).fill('Maria\tPinna');
+  await page.getByRole('button', { name: 'Manda la candidatura' }).click();
+  await expect(page.locator('#err-nome')).toContainText('non possono esserci a capo o altri caratteri di controllo');
+  await expect(page.locator('#err-nome')).not.toContainText('80');
+});
+
+test('modulo: se l\'elenco dei comuni non si legge durante l\'invio resta il guasto e si può riprovare', async ({ page }) => {
+  await page.goto('/contribuisci/curatore/');
+  await page.route('**/api/v1/comuni', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
+  await compila(page, 'Maria', 'maria@esempio.it', { lingue: ['Gallurese'] });
+  await page.getByRole('combobox').fill('Tempio Pausania');
+  let invii = 0;
+  await page.route('**/api/v1/curator-applications', (r) => { invii++; return r.continue(); });
+  await page.getByRole('button', { name: 'Manda la candidatura' }).click();
+  await expect(page.locator('#err-paese')).toContainText('Non riesco a leggere l\'elenco dei comuni');
+  await expect(page.locator('#err-paese')).not.toContainText("Scegli il paese dall'elenco");
+  await expect(page.getByRole('button', { name: 'Manda la candidatura' })).toBeEnabled();
+  expect(invii).toBe(0);
+  // si lascia il campo vuoto e si invia: il paese è facoltativo
+  await page.getByRole('combobox').fill('');
+  await page.getByRole('button', { name: 'Manda la candidatura' }).click();
+  await expect(page.getByRole('heading', { name: /Grazie, Maria/ })).toBeVisible();
+  expect(invii).toBe(1);
+});
+
 test('modulo: invio riuscito, ringraziamento con «Cosa succede adesso» e email con tutti i campi e il Reply-To di chi si candida', async ({ page }) => {
   const nome = 'Prova' + Date.now().toString(36);
   const email = `${nome.toLowerCase()}@esempio.it`;
   await page.goto('/contribuisci/curatore/');
   await compila(page, nome, email, { lingue: ['Gallurese', 'Tabarchino'], paese: 'Tempio Pausania' });
   const invio = page.getByRole('button', { name: 'Manda la candidatura' });
+  // la risposta si fa aspettare: si vede «Invio in corso…» e un secondo clic o un secondo Invio non manda una seconda richiesta
+  let post = 0;
+  await page.route('**/api/v1/curator-applications', async (r) => {
+    post++;
+    await new Promise((ok) => setTimeout(ok, 1500));
+    await r.continue();
+  });
   await invio.click();
-  await expect(invio).toBeDisabled().catch(() => {});
+  const inCorso = page.getByRole('button', { name: 'Invio in corso…' });
+  await expect(inCorso).toBeDisabled();
+  await inCorso.dispatchEvent('click');
+  await page.getByRole('textbox', { name: 'Nome', exact: true }).press('Enter');
   await expect(page.getByRole('heading', { name: `Grazie, ${nome}: la candidatura è arrivata` })).toBeVisible();
   await expect(page.locator('#cs-form')).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Cosa succede adesso' })).toBeVisible();
   await expect(page.locator('.cur-dopo li')).toHaveCount(3);
   await expect(page.locator('#cur-grazie-email')).toHaveText(email);
   await senzaScorrimentoOrizzontale(page);
+  expect(post).toBe(1);
 
   const m = await cercaMail(nome);
   expect(m.Subject).toBe(`[Limbas] Candidatura curatore — ${nome} Pinna`);

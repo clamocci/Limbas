@@ -196,6 +196,28 @@ public class CandidaturaCuratoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Nell_oggetto_non_arrivano_caratteri_di_formato_e_un_nome_fatto_solo_di_quelli_non_vale()
+    {
+        Assert.Equal(HttpStatusCode.NoContent, (await Invia(Valida(d => { d["nome"] = "Gio\u202Evanna\u200B"; d["cognome"] = "\u2066Piga"; }))).StatusCode);
+        var m = Assert.Single(_mail.Sent);
+        Assert.Equal("[Limbas] Candidatura curatore — Giovanna Piga", m.Subject);
+        Assert.DoesNotContain(m.Subject, c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Invia(Valida(d => d["cognome"] = "\u200B"))).StatusCode);
+        Assert.Single(_mail.Sent);
+    }
+
+    [Fact]
+    public async Task Il_tetto_dei_moduli_e_proprio_e_non_dipende_da_quello_dell_accesso()
+    {
+        using var f = _factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?> { ["RateLimits:FormMailPerHour"] = "1", ["RateLimits:MailPerHour"] = "1000" })));
+        var c = f.CreateClient();
+        c.DefaultRequestHeaders.Add("Origin", Origin);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/v1/curator-applications", Valida())).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await c.PostAsJsonAsync("/v1/curator-applications", Valida())).StatusCode);
+        Assert.Single(_mail.Sent);
+    }
+
+    [Fact]
     public async Task Il_limite_per_IP_rifiuta_con_429()
     {
         using var stretta = _factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?> { ["RateLimits:CuratorApplicationPerHour"] = "2" })));
@@ -214,15 +236,30 @@ public class CandidaturaCuratoreTests : IDisposable
     [Fact]
     public async Task Le_lingue_senza_curatori_escono_solo_come_codici_e_un_curatore_attivo_le_toglie()
     {
-        using (var db = _pg.NewDb()) await db.Curators.ExecuteDeleteAsync();
-        Assert.Equal(Tutte, await SenzaCuratori());
+        // Il database è condiviso con gli altri test: si guardano solo le differenze causate dai propri curatori, mai si cancellano quelli altrui.
+        var prima = await SenzaCuratori();
+        var lingua = prima.FirstOrDefault() ?? "sdn";
+        Guid? proprio = null;
+        try
+        {
+            proprio = NuovoUtente("attivo." + Guid.NewGuid().ToString("N")[..6] + "@esempio.it", lingua);
+            Assert.DoesNotContain(lingua, await SenzaCuratori());
+            Assert.All(await SenzaCuratori(), c => Assert.Contains(c, Tutte));
 
-        var attivo = NuovoUtente("attivo." + Guid.NewGuid().ToString("N")[..6] + "@esempio.it", "nuorese");
-        Assert.Equal(Tutte.Where(l => l != "nuorese"), await SenzaCuratori());
-
-        // Un curatore sospeso non copre la lingua.
-        using (var db = _pg.NewDb()) await db.Users.Where(u => u.Id == attivo).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsSuspended, true));
-        Assert.Equal(Tutte, await SenzaCuratori());
+            // Un curatore sospeso non copre la lingua (se un altro la copre già, resta coperta: conta solo che il proprio non la copra).
+            using (var db = _pg.NewDb()) await db.Users.Where(u => u.Id == proprio).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsSuspended, true));
+            Assert.Equal(prima.Contains(lingua), (await SenzaCuratori()).Contains(lingua));
+        }
+        finally
+        {
+            if (proprio is { } id)
+            {
+                using var db = _pg.NewDb();
+                await db.Curators.Where(c => c.UserId == id).ExecuteDeleteAsync();
+                await db.Users.Where(u => u.Id == id).ExecuteDeleteAsync();
+            }
+        }
+        Assert.Equal(prima, await SenzaCuratori());
     }
 
     [Fact]

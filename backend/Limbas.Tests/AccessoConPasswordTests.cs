@@ -442,6 +442,32 @@ public class AccessoConPasswordTests : IDisposable
         Assert.Equal(HttpStatusCode.TooManyRequests, (await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = Email("g") })).StatusCode);
     }
 
+    private static object Scrivici() => new { nome = "Maria", cognome = "Pinna", email = "maria.pinna@esempio.it", motivo = "altro", messaggio = "Un messaggio di prova.", sito = "" };
+
+    [Fact]
+    public async Task Esaurire_il_tetto_dei_moduli_non_toglie_posta_a_registrazione_e_password_dimenticata()
+    {
+        using var f = Factory(new() { ["RateLimits:AuthPerHour"] = "1000", ["RateLimits:FormMailPerHour"] = "1", ["RateLimits:MailPerHour"] = "5", ["RateLimits:ContactPerHour"] = "1000" });
+        using var f2 = f.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IContactMailSender>(new ContactMailCatcher())));
+        var c = NewClient(f2);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/v1/contact", Scrivici())).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await c.PostAsJsonAsync("/v1/contact", Scrivici())).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await Register(c, Email("m"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = Email("m") })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Esaurire_il_tetto_dell_accesso_non_blocca_i_moduli()
+    {
+        using var f = Factory(new() { ["RateLimits:AuthPerHour"] = "1000", ["RateLimits:MailPerHour"] = "1", ["RateLimits:FormMailPerHour"] = "5", ["RateLimits:ContactPerHour"] = "1000" });
+        using var f2 = f.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IContactMailSender>(new ContactMailCatcher())));
+        var c = NewClient(f2);
+        Assert.Equal(HttpStatusCode.Accepted, (await Register(c, Email("m"))).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Register(c, Email("m"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/v1/contact", Scrivici())).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/v1/contact", Scrivici())).StatusCode);
+    }
+
     [Fact]
     public async Task Il_cookie_di_sessione_e_httponly_samesite_lax_e_dopo_l_uscita_non_vale()
     {

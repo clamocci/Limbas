@@ -37,7 +37,7 @@ public static class AuthEndpoints
             if (!req.Over14) errors.Add("age_required");
             if (errors.Count > 0) return Results.Json(new { error = "invalid_registration", errors }, statusCode: 422);
             // Tetto globale sulla posta (quello per destinatario, con risposta neutra, sta in AuthService).
-            if (!budget.TryGlobal()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            if (!budget.TryAccess()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             var res = await auth.RegisterAsync(email, username!, req.Password!, TermsVersion, ct, req.Next);
             return res == AuthService.RegisterResult.UsernameTaken
                 ? Results.Json(new { error = "username_taken" }, statusCode: 409)
@@ -67,7 +67,7 @@ public static class AuthEndpoints
         {
             var email = AuthService.NormalizeEmail(req.Email);
             if (email is null) return Results.Json(new { error = "invalid_email" }, statusCode: 400);
-            if (!budget.TryGlobal()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            if (!budget.TryAccess()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             await auth.ForgotPasswordAsync(email, ct);
             return Results.Accepted(value: new { status = "sent" });
         }).RequireRateLimiting("auth-link");

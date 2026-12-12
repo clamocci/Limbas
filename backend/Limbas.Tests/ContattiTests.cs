@@ -81,7 +81,7 @@ public class ContattiTests : IDisposable
     [Fact]
     public async Task Il_tetto_globale_sulla_posta_rifiuta_con_429_anche_da_un_altro_IP()
     {
-        using var limitata = _factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?> { ["RateLimits:MailPerHour"] = "1" })));
+        using var limitata = _factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?> { ["RateLimits:FormMailPerHour"] = "1" })));
         var c = limitata.CreateClient();
         c.DefaultRequestHeaders.Add("Origin", Origin);
         Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/v1/contact", Valido())).StatusCode);
@@ -95,6 +95,17 @@ public class ContattiTests : IDisposable
         var r = await Invia(Valido(d => d["email"] = "a..b@esempio.it"));
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         Assert.Empty(_mail.Sent);
+    }
+
+    [Fact]
+    public async Task Nell_oggetto_non_arrivano_caratteri_di_formato_e_un_nome_fatto_solo_di_quelli_non_vale()
+    {
+        Assert.Equal(HttpStatusCode.NoContent, (await Invia(Valido(d => { d["nome"] = "Ma\u202Eria\u200B"; d["cognome"] = "\u2066Pinna"; }))).StatusCode);
+        var m = Assert.Single(_mail.Sent);
+        Assert.Equal("[Limbas] Voglio collaborare (scuole, associazioni, enti) — Maria Pinna", m.Subject);
+        Assert.DoesNotContain(m.Subject, c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Invia(Valido(d => d["nome"] = "\u200B\u202E"))).StatusCode);
+        Assert.Single(_mail.Sent);
     }
 
     [Fact]

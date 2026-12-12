@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { campiSbagliati, conArticolo, elencoConArticoli, notaLingueSenzaCuratori, soloLingueNote, esitoErrore } from '../src/lib/curatori.ts';
+import { campiSbagliati, conArticolo, elencoConArticoli, notaLingueSenzaCuratori, soloLingueNote, esitoErrore, testoErrore, NOME_CON_CONTROLLO, COGNOME_CON_CONTROLLO, TESTI_ERRORE } from '../src/lib/curatori.ts';
 
 const buona = { nome: 'Giovanna', cognome: 'Piga', email: 'g@esempio.it', lingue: ['sdn'], perche: 'a'.repeat(20), esperienza: 'b'.repeat(20) };
 
@@ -43,4 +43,23 @@ test('gli esiti di errore', () => {
   assert.match(esitoErrore(429), /troppe richieste/);
   assert.match(esitoErrore(413), /troppo lungo/);
   assert.match(esitoErrore(503), /Non siamo riusciti/);
+});
+
+test('nome e cognome con caratteri di controllo sono rifiutati come dal server, con il motivo giusto', () => {
+  for (const x of ['Maria\tPinna', 'Maria\u0007', 'Ma\u2028ria', 'Ma\u2029ria', 'Ma\u0085ria']) {
+    assert.deepEqual(campiSbagliati({ ...buona, nome: x }), ['nome'], x);
+    assert.equal(testoErrore('nome', { ...buona, nome: x }), NOME_CON_CONTROLLO);
+    assert.deepEqual(campiSbagliati({ ...buona, cognome: x }), ['cognome'], x);
+    assert.equal(testoErrore('cognome', { ...buona, cognome: x }), COGNOME_CON_CONTROLLO);
+  }
+  // non dice «al massimo 80 caratteri» e nemmeno «scrivi il tuo nome»
+  assert.ok(!NOME_CON_CONTROLLO.includes('80'));
+  // un nome sbagliato per lunghezza o vuoto mantiene il testo di sempre
+  assert.equal(testoErrore('nome', { ...buona, nome: '' }), TESTI_ERRORE.nome);
+  assert.equal(testoErrore('nome', { ...buona, nome: 'n'.repeat(81) }), TESTI_ERRORE.nome);
+});
+
+test('un nome fatto solo di caratteri di formato invisibili non vale; uno con un carattere di formato in mezzo sì (il server lo ripulisce dall\'oggetto)', () => {
+  assert.deepEqual(campiSbagliati({ ...buona, nome: '\u200B\u202E' }), ['nome']);
+  assert.deepEqual(campiSbagliati({ ...buona, nome: 'Ma\u200Bria' }), []);
 });

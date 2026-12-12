@@ -14,7 +14,7 @@ public static class ContactEndpoints
     /// <summary>
     /// Limite per IP, stretto: ogni richiesta manda una email vera. Conta ogni richiesta che arriva, anche quelle
     /// poi rifiutate (400) o fallite (503): con il default a 15 l'ora un errore di battitura non blocca nessuno.
-    /// Sopra c'è il tetto globale sulla posta (<see cref="MailBudget"/>).
+    /// Sopra c'è il tetto sulla posta dei moduli (<see cref="MailBudget.TryForms"/>), separato da quello dell'accesso.
     /// </summary>
     public const string Policy = "contact";
     public const string DefaultRecipient = "contatti@limbas.app";
@@ -56,15 +56,15 @@ public static class ContactEndpoints
             var messaggio = (req.Messaggio ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Trim();
             var errors = new List<string>();
             // Nome e cognome finiscono nell'oggetto della email: niente a capo né caratteri di controllo (iniezione di intestazioni).
-            if (!ValidName(nome)) errors.Add("nome_invalid");
-            if (!ValidName(cognome)) errors.Add("cognome_invalid");
+            if (!MailText.ValidName(nome, NameMax)) errors.Add("nome_invalid");
+            if (!MailText.ValidName(cognome, NameMax)) errors.Add("cognome_invalid");
             if (email is null || email.Length > EmailMax || email.Any(char.IsWhiteSpace) || email.Any(char.IsControl)) errors.Add("email_invalid");
             if (req.Motivo is null || !Reasons.ContainsKey(req.Motivo)) errors.Add("motivo_invalid");
             if (messaggio.Length is < MessageMin or > MessageMax) errors.Add("messaggio_invalid");
             if (errors.Count > 0) return Results.Json(new { error = "invalid_contact", errors }, statusCode: 400);
 
             if (!MimeKit.MailboxAddress.TryParse(email!, out _)) return Results.Json(new { error = "invalid_contact", errors = new[] { "email_invalid" } }, statusCode: 400);
-            if (!budget.TryGlobal()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            if (!budget.TryForms()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             var reason = Reasons[req.Motivo!];
             var to = config["Contact:Recipient"] is { Length: > 0 } configured ? configured : DefaultRecipient;
             var body = new StringBuilder()
@@ -74,7 +74,7 @@ public static class ContactEndpoints
                 .Append("Motivo: ").Append(reason).Append("\n\n")
                 .Append(messaggio).Append('\n')
                 .ToString();
-            var sent = await mail.SendWithReplyToAsync(to, $"[Limbas] {reason} — {nome} {cognome}", body, email!, ct);
+            var sent = await mail.SendWithReplyToAsync(to, $"[Limbas] {reason} — {MailText.Subject(nome)} {MailText.Subject(cognome)}", body, email!, ct);
             if (!sent)
             {
                 log.LogError("Messaggio di contatto non inviato: motivo {Motivo}", req.Motivo);
@@ -84,6 +84,4 @@ public static class ContactEndpoints
             return Results.NoContent();
         }).RequireRateLimiting(Policy).LimitBody(MaxBodyBytes);
     }
-
-    private static bool ValidName(string s) => s.Length is >= 1 and <= NameMax && !s.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029');
 }

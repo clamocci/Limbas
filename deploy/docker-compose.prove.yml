@@ -72,6 +72,7 @@ services:
       RateLimits__AuthPerHour: "1000"     # i test fanno molti accessi dallo stesso IP
       RateLimits__LoginPerHour: "1000"
       RateLimits__MailPerHour: "100000"     # il tetto globale sulla posta: gli E2E ne mandano molta
+      RateLimits__FormMailPerHour: "100000"     # il tetto sulla posta dei moduli (Contatti, candidature), separato da quello dell'accesso
       RateLimits__MailPerRecipientPerHour: "1000"
       RateLimits__CuratorApplicationPerHour: "1000"     # «Diventa curatore»: 10 l'ora per IP; gli E2E ne mandano di più
       Public__CacheSeconds: "1"     # la cache delle letture pubbliche (60 s) non deve far aspettare gli E2E che cambiano i dati e li rileggono
