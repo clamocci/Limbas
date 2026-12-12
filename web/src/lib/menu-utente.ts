@@ -71,3 +71,30 @@ export function initProgetto(): void {
   if (!box || !btn || !menu) return;
   creaTendina({ box, btn, menu });
 }
+
+/** Il pannello del telefono: «Cultura», «Contribuisci» e «Il progetto» sono fisarmoniche, una aperta alla volta. Alla riapertura del pannello si torna allo stato di partenza (aperto solo il gruppo che contiene la pagina). */
+export function initPannelloGruppi(pannello: HTMLElement | null): void {
+  if (!pannello) return;
+  const gruppi = [...pannello.querySelectorAll<HTMLElement>('.mp-gr')];
+  const partenza = new Map(gruppi.map((g) => [g, g.classList.contains('aperto')]));
+  const imposta = (g: HTMLElement, aperto: boolean) => {
+    g.classList.toggle('aperto', aperto);
+    g.querySelector('.mp-gb')?.setAttribute('aria-expanded', String(aperto));
+  };
+  for (const g of gruppi) {
+    const bottone = g.querySelector<HTMLButtonElement>('.mp-gb');
+    bottone?.addEventListener('click', () => {
+      const apri = !g.classList.contains('aperto');
+      for (const altro of gruppi) imposta(altro, altro === g && apri);
+    });
+    g.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !g.classList.contains('aperto')) return;
+      e.stopPropagation();
+      imposta(g, false);
+      bottone?.focus();
+    });
+  }
+  new MutationObserver(() => {
+    if (!pannello.hidden) for (const [g, aperto] of partenza) imposta(g, aperto);
+  }).observe(pannello, { attributes: true, attributeFilter: ['hidden'] });
+}

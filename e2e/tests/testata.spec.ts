@@ -2,6 +2,7 @@
 // La testata non «vibra» cambiando scheda: le voci stanno ferme, alla stessa altezza, già prima che il server dica chi si è.
 import { expect, test, type Page } from '@playwright/test';
 import { signUp } from '../helpers';
+import { installaCulturaFinta } from '../helpers/cultura-finto';
 
 const posizioni = (page: Page) => page.$$eval('.nav-voci > a, .nav-voci #contrib-btn, .nav-voci #progetto-btn, #user-slot .utente:not([hidden])', (a) => a.map((e) => {
   const r = e.getBoundingClientRect();
@@ -68,7 +69,8 @@ test('«Il progetto»: la tendina ha «Chi siamo» e «Contattaci», la voce è 
     } else {
       await page.locator('#menu-tel').click();
       const pannello = page.locator('#pannello-voci');
-      await expect(pannello.locator('.mp-et').last()).toHaveText('Il progetto');
+      await expect(pannello.locator('.mp-gb').last()).toHaveText('Il progetto');
+      await expect(page.locator('#mp-b-progetto')).toHaveAttribute('aria-expanded', 'true');
       await expect(pannello.getByRole('link', { name: nome })).toHaveAttribute('aria-current', 'page');
       await expect(pannello.getByRole('link', { name: 'Chi siamo' })).toHaveAttribute('href', '/chi-siamo/');
       await expect(pannello.getByRole('link', { name: 'Contattaci' })).toHaveAttribute('href', '/contatti/');
@@ -89,11 +91,62 @@ test('«Revisione» dei curatori resta prima di «Il progetto», senza doppioni 
       expect(ordine.filter((x) => x === 'Revisione')).toHaveLength(1);
     } else {
       await page.locator('#menu-tel').click();
-      const voci = await page.locator('#pannello-voci > *').evaluateAll((e) => e.map((x) => x.textContent!.trim()));
+      const voci = await page.locator('#pannello-voci > *').evaluateAll((e) => e.map((x) => (x.querySelector('.mp-gb') ?? x).textContent!.trim()));
       const r = voci.indexOf('Revisione');
       expect(voci.filter((x) => x === 'Revisione')).toHaveLength(1);
       expect(r).toBeGreaterThan(voci.indexOf('Contribuisci'));
       expect(r).toBeLessThan(voci.indexOf('Il progetto'));
     }
   }
+});
+
+test('telefono: nel pannello i gruppi sono chiusi, si aprono al tocco uno alla volta e la pagina corrente apre il suo', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await installaCulturaFinta(page);
+  await page.goto('/archivio/');
+  await page.locator('#menu-tel').click();
+  const gruppi = { cultura: '#mp-b-cultura', contribuisci: '#mp-b-contribuisci', progetto: '#mp-b-progetto' } as const;
+  for (const b of Object.values(gruppi)) {
+    await expect(page.locator(b)).toBeVisible();
+    await expect(page.locator(b)).toHaveAttribute('aria-expanded', 'false');
+    expect((await page.locator(b).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  // all'apertura le voci interne non si vedono, quelle semplici sì
+  await expect(page.locator('#pannello-voci > a', { hasText: 'Atlante' })).toBeVisible();
+  for (const p of ['#mp-p-cultura a', '#mp-p-contribuisci a', '#mp-p-progetto a']) await expect(page.locator(p).first()).toBeHidden();
+  // «Cultura» si apre, «Contribuisci» resta chiuso
+  await page.locator(gruppi.cultura).click();
+  await expect(page.locator(gruppi.cultura)).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#pannello-voci a.mp-cu')).toHaveText(['Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità']);
+  await expect(page.locator('#pannello-voci a.mp-cu').first()).toBeVisible();
+  await expect(page.locator('#mp-p-contribuisci a').first()).toBeHidden();
+  // «Contribuisci» chiude «Cultura»
+  await page.locator(gruppi.contribuisci).click();
+  await expect(page.locator(gruppi.contribuisci)).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator(gruppi.cultura)).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#mp-p-contribuisci a').first()).toBeVisible();
+  await expect(page.locator('#mp-p-cultura a').first()).toBeHidden();
+  // tastiera: Esc chiude il gruppo aperto
+  await page.locator('#mp-p-contribuisci a').first().focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator(gruppi.contribuisci)).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator(gruppi.contribuisci)).toBeFocused();
+  // Invio apre
+  await page.locator(gruppi.progetto).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#mp-p-progetto a').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test('telefono: su una pagina di Cultura il gruppo parte aperto e la voce corrente è segnata', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await installaCulturaFinta(page);
+  await page.goto('/cultura/poesie/');
+  await page.locator('#menu-tel').click();
+  await expect(page.locator('#mp-b-cultura')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#mp-b-contribuisci')).toHaveAttribute('aria-expanded', 'false');
+  const voce = page.locator('#pannello-voci a.mp-cu', { hasText: 'Poesie' });
+  await expect(voce).toBeVisible();
+  await expect(voce).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#pannello-voci a.mp-cu[aria-current=page]')).toHaveCount(1);
 });

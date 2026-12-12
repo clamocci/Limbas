@@ -612,8 +612,8 @@ test('menu: voci nell\'ordine Parole, Frasi, Atlante, Cultura, Contribuisci, Il 
   // telefono: il pannello ha le voci nello stesso ordine e, sotto «Contribuisci», le azioni in due gruppi senza descrizioni
   await page.getByRole('button', { name: 'Menu' }).click();
   const pannello = page.locator('#pannello-voci');
-  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Atlante', 'Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Aggiungi una poesia', 'Aggiungi una filastrocca o un canto', 'Aggiungi un indovinello', 'Traduci Macondo', 'Tutti i modi di contribuire', 'Chi siamo', 'Contattaci']);
-  await expect(pannello.locator('.mp-et')).toHaveText(['Contribuisci', 'Il progetto']);
+  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Atlante', 'Tutta la Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Aggiungi una poesia', 'Aggiungi una filastrocca o un canto', 'Aggiungi un indovinello', 'Traduci Macondo', 'Tutti i modi di contribuire', 'Chi siamo', 'Contattaci']);
+  await expect(pannello.locator('.mp-gb')).toHaveText(['Cultura', 'Contribuisci', 'Il progetto']);
   await expect(pannello.locator('.mp-sg:not(.mp-sg-vuota)')).toHaveText(['Parole e frasi', 'Cultura']);
 });
 

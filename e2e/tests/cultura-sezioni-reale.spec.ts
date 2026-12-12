@@ -22,6 +22,7 @@ test('menu e sezioni: le quattro voci, le linguette coi conteggi del server, la 
   const nomi = ['Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità'];
   if (info.project.name === 'telefono') {
     await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(page.locator('#mp-b-cultura')).toHaveAttribute('aria-expanded', 'true');   // sulle pagine di Cultura il gruppo parte aperto
     await expect(page.locator('#pannello-voci a.mp-cu')).toHaveText(nomi);
     await page.locator('#pannello-voci a.mp-cu', { hasText: 'Poesie' }).click();
   } else {

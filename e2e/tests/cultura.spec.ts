@@ -184,6 +184,7 @@ test('menu: la voce «Cultura» c\'è nella barra e nel telefono, e «Contribuis
     return;
   }
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.locator('#pannello-voci').getByRole('link', { name: 'Cultura' }).click();
+  await expect(page.locator('#mp-b-cultura')).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#pannello-voci').getByRole('link', { name: 'Tutta la Cultura' }).click();
   await expect(page).toHaveURL(/\/cultura\/$/);
 });

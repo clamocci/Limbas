@@ -44,6 +44,13 @@ const macondo = { href: '/traduci/', label: 'Traduci Macondo', desc: "Le frasi d
 const iconaVoce = (c: { d?: string; logo?: string }, n: number) =>
   c.logo ? `<img src="${c.logo}" alt="" width="${n}" height="${n}" />` : icona(c.d ?? '', n);
 const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
+// Pannello del telefono: ogni gruppo con voci interne è una fisarmonica, chiusa finché la pagina corrente non sta dentro (percorso e `active`).
+const percorso = Astro.url.pathname;
+const corrente = (href: string) => (percorso === href ? 'page' : undefined);
+const cuAperto = active === 'cultura';
+const contribAperto = active === 'contribuisci' || contribuisciGruppi.some((g) => g.voci.some((c) => c.href === percorso)) || macondo.href === percorso;
+const progettoAperto = progettoAttivo;
+const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>';
 ---
 <!doctype html>
 <html lang="it">
@@ -66,7 +73,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     .piede-dx a[aria-current="page"] { color:#1C1A17; }
     @media (max-width: 640px) { .wrap.piede { flex-direction:column; } .piede-lic { display:block; margin:2px 0 0; } }
     /* Sola lettura: niente «Contribuisci» né «Entra», e in cima una fascia che lo dice. */
-    html.lettura .contrib:not(#progetto-box), html.lettura #user-slot, html.lettura #pannello-voci .mp-et:not(.mp-pr), html.lettura #pannello-voci .mp-sg, html.lettura #pannello-voci a.mp-sub:not(.mp-pr), html.lettura #mp-utente { display:none !important; }
+    html.lettura .contrib:not(#progetto-box), html.lettura #user-slot, html.lettura #pannello-voci .mp-gc, html.lettura #mp-utente { display:none !important; }
     .fascia-lettura { background:#EFE9DF; border-bottom:1px solid #DFD8CD; color:#3A362F; font-size:12.5px; line-height:1.4; text-align:center; padding:7px 20px; }
     /* Il posto della barra di scorrimento resta anche nelle pagine corte: la testata non si sposta di lato. */
     html { scrollbar-gutter: stable; }
@@ -161,9 +168,17 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     .menu-progetto [role=menuitem][aria-current="page"] b { color:#A9522C; }
     .menu-contrib.menu-cu { left:-18px; right:auto; width:330px; }
     .menu-cu [role=menuitem] { padding:13px 18px; }
-    #menu-pannello a.mp-cu { min-height:44px; padding-left:18px; font-size:14.5px; color:#3A362F; border-left:2px solid #E4DED4; margin-left:2px; }
-    /* Il pannello del telefono: le tre voci e, sotto l'etichetta «Contribuisci», le azioni */
-    #menu-pannello .mp-et { font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#9A9184; padding:18px 0 6px; border-bottom:1px solid #E4DED4; }
+    #menu-pannello a.mp-cu, #menu-pannello a.mp-ct { min-height:44px; padding-left:18px; font-size:14.5px; color:#3A362F; border-left:2px solid #E4DED4; margin-left:2px; }
+    /* Il pannello del telefono: «Cultura», «Contribuisci» e «Il progetto» sono fisarmoniche, chiuse finché non si toccano (uno alla volta) */
+    #menu-pannello .mp-gb { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:48px; font:inherit; font-size:15px; color:#1C1A17; background:none; border:0; border-bottom:1px solid #E4DED4; padding:0; cursor:pointer; text-align:left; }
+    #menu-pannello .mp-gb:focus-visible { outline:2px solid #A9522C; outline-offset:-2px; }
+    #menu-pannello .mp-gb svg { color:#9A9184; transition:transform .2s; }
+    #menu-pannello .mp-gr.aperto > .mp-gb svg { transform:rotate(180deg); }
+    #menu-pannello .mp-gr.aperto > .mp-gb { color:#A9522C; }
+    #menu-pannello .mp-gp { display:grid; grid-template-rows:0fr; visibility:hidden; transition:grid-template-rows .2s ease, visibility 0s .2s; }
+    #menu-pannello .mp-gr.aperto > .mp-gp { grid-template-rows:1fr; visibility:visible; transition:grid-template-rows .2s ease, visibility 0s; }
+    #menu-pannello .mp-gp > div { overflow:hidden; min-height:0; }
+    @media (prefers-reduced-motion: reduce) { #menu-pannello .mp-gp, #menu-pannello .mp-gr.aperto > .mp-gp, #menu-pannello .mp-gb svg { transition:none; } }
     #menu-pannello a.mp-sub { display:flex; align-items:center; gap:14px; padding-left:14px; }
     #menu-pannello .mp-sg { font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:#B0A797; padding:12px 0 4px 14px; border-bottom:1px solid #E4DED4; }
     #menu-pannello .mp-sg-vuota { padding:0; height:10px; }
@@ -296,14 +311,29 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     <div id="menu-pannello" hidden>
       <div class="wrap" style="padding-top:4px; padding-bottom:8px;">
         <div id="pannello-voci">
-          {navItems.map((item) => <><a href={item.href}>{item.label}</a>{item.key === 'cultura' && SEZIONI.map((c) => <a class="mp-cu" href={c.href}>{c.nome}</a>)}</>)}
-          <div class="mp-et">Contribuisci</div>
-          {contribuisciGruppi.map((g) => <><div class="mp-sg">{g.nome}</div>{g.voci.map((c) => <a class="mp-sub" href={c.href}><span class="mc-ic" set:html={iconaVoce(c, 20)}></span>{c.label}</a>)}</>)}
-          <div class="mp-sg mp-sg-vuota" aria-hidden="true"></div>
-          <a class="mp-sub" href={macondo.href}><span class="mc-ic" set:html={iconaVoce(macondo, 20)}></span>{macondo.label}</a>
-          <a class="mp-sub mp-tutti" href="/contribuisci/">Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
-          <div id="mp-progetto" class="mp-et mp-pr">Il progetto</div>
-          {progettoVoci.map((c) => <a class="mp-sub mp-pr" href={c.href} aria-current={active === (c.href === '/chi-siamo/' ? 'chi-siamo' : 'contatti') ? 'page' : undefined}><span class="mc-ic" set:html={icona(c.d, 20)}></span>{c.label}</a>)}
+          {navItems.filter((i) => i.key !== 'cultura').map((item) => <a href={item.href} aria-current={item.key === active ? 'page' : undefined}>{item.label}</a>)}
+          <div class={`mp-gr${cuAperto ? ' aperto' : ''}`} data-gr="cultura">
+            <button type="button" class="mp-gb" id="mp-b-cultura" aria-expanded={cuAperto ? 'true' : 'false'} aria-controls="mp-p-cultura"><span>Cultura</span><span set:html={chevron}></span></button>
+            <div class="mp-gp" id="mp-p-cultura"><div>
+              <a class="mp-ct" href="/cultura/" aria-current={corrente('/cultura/')}>Tutta la Cultura</a>
+              {SEZIONI.map((c) => <a class="mp-cu" href={c.href} aria-current={percorso.startsWith(c.href) ? 'page' : undefined}>{c.nome}</a>)}
+            </div></div>
+          </div>
+          <div class={`mp-gr mp-gc${contribAperto ? ' aperto' : ''}`} data-gr="contribuisci">
+            <button type="button" class="mp-gb" id="mp-b-contribuisci" aria-expanded={contribAperto ? 'true' : 'false'} aria-controls="mp-p-contribuisci"><span>Contribuisci</span><span set:html={chevron}></span></button>
+            <div class="mp-gp" id="mp-p-contribuisci"><div>
+              {contribuisciGruppi.map((g) => <><div class="mp-sg">{g.nome}</div>{g.voci.map((c) => <a class="mp-sub" href={c.href} aria-current={corrente(c.href)}><span class="mc-ic" set:html={iconaVoce(c, 20)}></span>{c.label}</a>)}</>)}
+              <div class="mp-sg mp-sg-vuota" aria-hidden="true"></div>
+              <a class="mp-sub" href={macondo.href} aria-current={corrente(macondo.href)}><span class="mc-ic" set:html={iconaVoce(macondo, 20)}></span>{macondo.label}</a>
+              <a class="mp-sub mp-tutti" href="/contribuisci/" aria-current={corrente('/contribuisci/')}>Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
+            </div></div>
+          </div>
+          <div id="mp-progetto" class={`mp-gr${progettoAperto ? ' aperto' : ''}`} data-gr="progetto">
+            <button type="button" class="mp-gb" id="mp-b-progetto" aria-expanded={progettoAperto ? 'true' : 'false'} aria-controls="mp-p-progetto"><span>Il progetto</span><span set:html={chevron}></span></button>
+            <div class="mp-gp" id="mp-p-progetto"><div>
+              {progettoVoci.map((c) => <a class="mp-sub" href={c.href} aria-current={active === (c.href === '/chi-siamo/' ? 'chi-siamo' : 'contatti') ? 'page' : undefined}><span class="mc-ic" set:html={icona(c.d, 20)}></span>{c.label}</a>)}
+            </div></div>
+          </div>
         </div>
         <div id="mp-utente" class="mp-utente" hidden>
           <div class="mp-chi"><span id="mp-tondo" class="utente-tondo"></span><span><b id="mp-nome"></b><small id="mp-email"></small></span></div>

@@ -445,15 +445,16 @@ test.describe('accesso in sola lettura', () => {
     if (telefono) {
       await page.locator('#menu-tel').click();
       await expect(page.locator('#menu-pannello')).toBeVisible();
-      await expect(page.locator('#pannello-voci a:not(.mp-sub)', { hasText: 'Parole' })).toBeVisible();
-      await expect(page.locator('#pannello-voci .mp-et:not(.mp-pr)')).toBeHidden();
-      await expect(page.locator('#pannello-voci a.mp-sub:not(.mp-pr)')).toHaveCount(8);
-      await expect(page.locator('#pannello-voci .mp-et.mp-pr')).toBeVisible();
-      await expect(page.locator('#pannello-voci a.mp-sub.mp-pr')).toHaveCount(2);
-      await expect(page.locator('#pannello-voci a.mp-sub.mp-pr').first()).toBeVisible();
-      await expect(page.locator('#pannello-voci a.mp-sub.mp-pr').last()).toBeVisible();
-      await expect(page.locator('#pannello-voci .mp-sg:not(.mp-sg-vuota)').first()).toBeHidden();
-      await expect(page.locator('#pannello-voci a.mp-sub:not(.mp-pr)').first()).toBeHidden();
+      await expect(page.locator('#pannello-voci > a', { hasText: 'Parole' })).toBeVisible();
+      // in sola lettura «Cultura» e «Il progetto» ci sono, «Contribuisci» no
+      await expect(page.locator('#mp-b-cultura')).toBeVisible();
+      await expect(page.locator('#mp-b-progetto')).toBeVisible();
+      await expect(page.locator('#mp-b-contribuisci')).toBeHidden();
+      await expect(page.locator('#mp-p-contribuisci a').first()).toBeHidden();
+      await page.locator('#mp-b-progetto').click();
+      await expect(page.locator('#mp-p-progetto a')).toHaveCount(2);
+      await expect(page.locator('#mp-p-progetto a').first()).toBeVisible();
+      await expect(page.locator('#mp-p-progetto a').last()).toBeVisible();
       await expect(page.locator('#mp-utente')).toBeHidden();
     }
     // passa a pieno: alla richiesta dopo il cookie di cortesia sparisce e la fascia non c'è più (la sessione resta)
