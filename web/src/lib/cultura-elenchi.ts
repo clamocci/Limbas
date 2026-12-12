@@ -2,6 +2,7 @@
 // «Cultura»: le righe degli elenchi, le linguette con i conteggi e il comando di un elenco con ricerca e filtri (poesie, autori, filastrocche).
 // Solo createElement e textContent: niente HTML dai dati. I filtri vivono nell'indirizzo; i valori dei menu e i conteggi li decide il server (faccette).
 import { api } from './traduci';
+import { impostaHref } from './indirizzo-sicuro';
 import { $, mk } from './staff';
 import { NOME_BREVE } from './lingue';
 import { chipLingua, colore, indirizzoPezzo } from './cultura';
@@ -73,7 +74,7 @@ export function rigaAutore(a: AutoreElenco) {
 export function rigaCuriosita(titolo: string, anteprima: string | null | undefined, href: string) {
   const a = mk('a', '', mk('b', '', titolo));
   if (anteprima) a.append(mk('span', '', anteprima));
-  a.href = href;
+  impostaHref(a, href);
   return mk('li', '', a);
 }
 

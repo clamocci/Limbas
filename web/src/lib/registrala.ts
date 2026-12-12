@@ -2,6 +2,7 @@
 // «Registrala tu»: dove manca la voce, il bottone con il microfono (contorno terra) che porta al modulo con il registratore già pronto.
 // Un indirizzo (un collegamento) o una funzione (un tasto): chi non è entrato passa da «Entra» e torna lì, lo decide la pagina di arrivo.
 import '../styles/fonte.css';
+import { impostaHref } from './indirizzo-sicuro';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -18,7 +19,7 @@ function microfono() {
 
 export function registralaTu(dove: string | (() => void), nome = ''): HTMLElement {
   const testo = 'Registrala tu';
-  const el = typeof dove === 'string' ? Object.assign(document.createElement('a'), { href: dove }) : document.createElement('button');
+  const el = typeof dove === 'string' ? (() => { const x = document.createElement('a'); impostaHref(x, dove); return x; })() : document.createElement('button');
   el.className = 'registrala';
   if (el instanceof HTMLButtonElement) el.type = 'button';
   el.append(microfono(), testo);

@@ -3,6 +3,7 @@
 // Solo createElement e textContent: niente HTML dai dati. «In evidenza» lo decide il server (GET /v1/culture): qui non si ricalcola niente.
 import { mk, linguaTag } from './staff';
 import { sigla } from './sigla';
+import { impostaHref, indirizzoSicuro } from './indirizzo-sicuro';
 import { COLORE_LINGUA } from './lingue';
 import '../styles/fonte.css';
 import type { AutoreRiga, TemaC } from './cultura-sezioni';
@@ -53,7 +54,7 @@ export function conCitazioni(testo: string, tag: 'i' | 'em' = 'i'): (Node | stri
 /** Un collegamento che esce dal sito: un'altra scheda, senza dare al sito di destinazione il controllo di questa. */
 export function collegamentoEsterno(testo: string, href: string) {
   const a = mk('a', '', testo);
-  a.href = href;
+  impostaHref(a, href);
   a.target = '_blank';
   a.rel = 'noopener';
   return a;
@@ -68,7 +69,7 @@ export const cita = (f: Fonte, punto = true) => `${f.author}, «${f.work}», ${f
 export function licenzaELink(f: Fonte) {
   const small = mk('small', '', maiuscola(f.license));
   // una poesia di una persona non ha la pagina di un libro: il collegamento c'è solo se la fonte ne ha una
-  if (/^https?:\/\//i.test(f.pageImage ?? '')) small.append(' · ', collegamentoEsterno('Vedi la pagina originale ↗', f.pageImage));
+  if (/^https?:\/\//i.test(f.pageImage ?? '') && indirizzoSicuro(f.pageImage) !== null) small.append(' · ', collegamentoEsterno('Vedi la pagina originale ↗', f.pageImage));
   return small;
 }
 

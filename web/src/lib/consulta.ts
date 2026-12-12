@@ -5,6 +5,7 @@ import { api } from './traduci';
 import { bottone, mk } from './staff';
 import { COLORE_LINGUA, LINGUE, NOME_LINGUA } from './lingue';
 import { sigla } from './sigla';
+import { impostaHref } from './indirizzo-sicuro';
 import { notaFonti, type Credito } from './fonte';
 export { paginaParola, aggiungiParola } from './indirizzi';
 
@@ -91,7 +92,7 @@ export function formaSigla(code: string, testo: string, grande = false) {
 
 export function a(cls: string, href: string, ...figli: (Node | string)[]) {
   const x = mk('a', cls, ...figli);
-  x.href = href;
+  impostaHref(x, href);
   return x;
 }
 

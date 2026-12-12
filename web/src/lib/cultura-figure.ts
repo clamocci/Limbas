@@ -4,6 +4,7 @@
 // Mockup: docs/Da fare/2026-12-10-cultura/mockup-sezioni/07-curiosita.html. Solo createElement e textContent.
 import { mk } from './staff';
 import { collegamentoEsterno, colore } from './cultura';
+import { indirizzoSicuro } from './indirizzo-sicuro';
 import { FONTE_TACE, citaBreve, conSpaziInsecabili, indirizzoEsternoValido } from './cultura-sezioni';
 import { nomeLingua } from './staff';
 import { aggiungiParola } from './indirizzi';
@@ -38,7 +39,7 @@ export function schedaFigura(f: Figura, autore: string, anno: number, indice: nu
   const dl = mk('dl', '', dato('Com\'era', f.looks), dato('Chi minacciava', f.threatens), dato('Quando, dove', f.whenWhere));
   if (f.quote?.text) {
     const piede = mk('small', '', citaBreve(autore, anno, f.quote.page));
-    if (indirizzoEsternoValido(f.quote.imageUrl)) piede.append(' · ', collegamentoEsterno('Vedi la pagina ↗', f.quote.imageUrl));
+    if (indirizzoEsternoValido(f.quote.imageUrl) && indirizzoSicuro(f.quote.imageUrl) !== null) piede.append(' · ', collegamentoEsterno('Vedi la pagina ↗', f.quote.imageUrl));
     dl.append(riga('Nella fonte', mk('blockquote', '', conSpaziInsecabili(f.quote.text)), piede));
   }
   const parole = f.words ?? [];

@@ -2,6 +2,7 @@
 // L'attribuzione delle forme importate (CC BY-SA 4.0): fonte con il collegamento alla voce, licenza, stato della revisione.
 // Solo createElement e textContent.
 import '../styles/fonte.css';
+import { impostaHref } from './indirizzo-sicuro';
 
 export type Credito = { license: string; sources: { name: string; url: string | null }[]; reviewed: boolean };
 
@@ -16,7 +17,7 @@ export const nomiFonti = (c: Credito) => [...new Set(c.sources.map((s) => corto(
 function collegamento(testo: string, href: string) {
   const a = document.createElement('a');
   a.textContent = testo;
-  a.href = href;
+  impostaHref(a, href);
   a.rel = 'noopener';
   return a;
 }
