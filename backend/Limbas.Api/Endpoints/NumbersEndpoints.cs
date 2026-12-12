@@ -23,36 +23,47 @@ public static class NumbersEndpoints
             return NoStore(ctx, await MetricsReport.BuildAsync(db, period, clock, ct));
         });
 
-        app.MapGet("/v1/admin/reviewers", async (string? from, string? to, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/v1/admin/reviewers", async (string? from, string? to, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IConfiguration config, CancellationToken ct) =>
         {
             var (_, error) = await AdminEndpoints.Admin(ctx, auth);
             if (error is not null) return error;
-            var (period, bad) = NumbersPeriod.Parse(from, to, clock);
+            if (!ReviewerStatsEnabled(config)) return NotEnabled();
+            var (period, bad) = NumbersPeriod.Parse(from, to, clock, perPerson: true);
             if (period is null) return Results.Json(new { error = bad }, statusCode: 400);
             return NoStore(ctx, await ReviewerReport.BuildListAsync(db, period, clock, ct));
         });
 
-        app.MapGet("/v1/admin/reviewers/{userId:guid}", async (Guid userId, string? from, string? to, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/v1/admin/reviewers/{userId:guid}", async (Guid userId, string? from, string? to, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IConfiguration config, CancellationToken ct) =>
         {
             var (_, error) = await AdminEndpoints.Admin(ctx, auth);
             if (error is not null) return error;
-            var (period, bad) = NumbersPeriod.Parse(from, to, clock);
+            if (!ReviewerStatsEnabled(config)) return NotEnabled();
+            var (period, bad) = NumbersPeriod.Parse(from, to, clock, perPerson: true);
             if (period is null) return Results.Json(new { error = bad }, statusCode: 400);
             var detail = await ReviewerReport.BuildDetailAsync(db, userId, period, clock, ct);
             return detail is null ? Results.NotFound(new { error = "not_found" }) : NoStore(ctx, detail);
         });
 
         // I propri numeri: solo chi è curatore, e solo i suoi. Chi amministra non è per questo curatore: i suoi li vede se decide.
-        app.MapGet("/v1/review/me/numbers", async (string? from, string? to, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/v1/review/me/numbers", async (string? from, string? to, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IConfiguration config, CancellationToken ct) =>
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
+            if (!ReviewerStatsEnabled(config)) return NotEnabled();
             if (!await db.Curators.AnyAsync(c => c.UserId == user.Id, ct)) return Results.Json(new { error = "not_a_curator" }, statusCode: 403);
-            var (period, bad) = NumbersPeriod.Parse(from, to, clock);
+            var (period, bad) = NumbersPeriod.Parse(from, to, clock, perPerson: true);
             if (period is null) return Results.Json(new { error = bad }, statusCode: 400);
             return NoStore(ctx, await ReviewerReport.BuildMeAsync(db, user.Id, period, clock, ct));
         });
     }
+
+    /// <summary>
+    /// L'interruttore dei numeri per persona (`Numbers:ReviewerStatsEnabled`, spento di default): si accende solo dopo aver avvisato i curatori (README «Numeri» §9.5-9.6).
+    /// `/admin/metrics` non mostra nomi e resta sempre acceso.
+    /// </summary>
+    internal static bool ReviewerStatsEnabled(IConfiguration config) => config.GetValue("Numbers:ReviewerStatsEnabled", false);
+
+    private static IResult NotEnabled() => Results.Json(new { error = "not_enabled" }, statusCode: 404);
 
     /// <summary>Numeri di persone e conteggi dello staff: mai in una cache condivisa.</summary>
     private static IResult NoStore<T>(HttpContext ctx, T body)

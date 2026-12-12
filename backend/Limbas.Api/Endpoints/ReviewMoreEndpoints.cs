@@ -46,7 +46,7 @@ public static partial class ReviewEndpoints
                 .GroupBy(p => p.LanguageCode).Select(g => new { g.Key, Count = g.Count(), Oldest = g.Min(p => p.CreatedAt) }).ToListAsync(ct);
             // Le decisioni delle ultime 24 ore con la regola unica dei «Numeri»: le annullate e gli spostamenti non contano.
             var now = clock.GetUtcNow();
-            var decided = (await Limbas.Api.Numbers.StaffDecisions.LoadAsync(db, now.AddHours(-24), now.AddMinutes(1), user.Id, ct)).Decisions.Count;
+            var decided = await Limbas.Api.Numbers.StaffDecisions.CountLast24HoursAsync(db, user.Id, now, ct);
             var reported = (await (from x in db.Reports.AsNoTracking() join p in db.Proposals on x.ProposalId equals p.Id
                                    where x.ClosedAt == null && mine.Contains(p.LanguageCode)
                                    select new { p.LanguageCode, x.ProposalId, x.RecordingId }).Distinct().ToListAsync(ct))

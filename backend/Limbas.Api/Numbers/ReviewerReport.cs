@@ -17,10 +17,9 @@ public static class ReviewerReport
     public const int LateDays = 7;
     public const int Weeks = 12;
     public const int ChangedItems = 20;
+    public const int MinCuratorsForStaffTotal = 3;
     public const string LeftLabel = "una persona che ha lasciato lo staff";
     public const string NoNameLabel = "una persona senza nome";
-    /// <summary>Le decisioni si leggono al massimo fino a 25 mesi fa: i numeri per persona non vanno più indietro di 24 (§9.5).</summary>
-    private const int LookBackMonths = 25;
 
     // ---- forma delle risposte --------------------------------------------------------------
 
@@ -55,7 +54,8 @@ public static class ReviewerReport
         DateTimeOffset? LastActivityAt, List<MonthRow> ByMonth, List<Breakdown> ByLanguage, List<Breakdown> ByType, OtherWork Other, Care Care, ChangedAfter ChangedAfter,
         List<WeekRow> Weeks);
 
-    public sealed record MyLanguage(string Code, string Name, long Pending, DateTimeOffset? OldestPendingAt, long Curators, long DecisionsByStaff);
+    /// <summary>`DecisionsByStaff` solo con almeno <see cref="MinCuratorsForStaffTotal"/> curatori: con due, sottraendo le proprie si ricaverebbero le decisioni dell'altro.</summary>
+    public sealed record MyLanguage(string Code, string Name, long Pending, DateTimeOffset? OldestPendingAt, long Curators, long? DecisionsByStaff);
     public sealed record MyChange(string Language, string LanguageName, string Type, string? UnitText, string Text, DateTimeOffset ApprovedAt, string Change, DateTimeOffset ChangedAt);
     public sealed record MyChangedAfter(long Count, long Approvals, List<MyChange> Items, long More);
     public sealed record MeResult(PeriodDto Period, DateTimeOffset GeneratedAt, DecisionTotals Decisions, long ActiveDays, DateTimeOffset? LastDecisionAt,
@@ -63,11 +63,12 @@ public static class ReviewerReport
 
     // ---- aiuti comuni ------------------------------------------------------------------------
 
-    private static DateTimeOffset Since(NumbersPeriod p, TimeProvider clock)
-    {
-        var floor = clock.GetUtcNow().AddMonths(-LookBackMonths);
-        return p.PreviousStart < floor ? p.PreviousStart : floor;
-    }
+    /// <summary>
+    /// Tutto il lavoro letto una volta sola, da quando esiste Limbas fino a adesso: il periodo scelto filtra i totali, ma le settimane (sempre le ultime 12),
+    /// l'ultima decisione e l'ultima attività, e «Da guardare» non dipendono dal periodo, anche se è nel passato.
+    /// </summary>
+    private static Task<ReviewerData> LoadAsync(LimbasDb db, Guid? actor, TimeProvider clock, CancellationToken ct) =>
+        ReviewerData.LoadAsync(db, Rome.StartOf(NumbersPeriod.Epoch), clock.GetUtcNow().AddDays(1), actor, ct);
 
     private static DecisionTotals Totals(IReadOnlyCollection<StaffDecision> all, NumbersPeriod p)
     {
@@ -114,7 +115,7 @@ public static class ReviewerReport
     public static async Task<ListResult> BuildListAsync(LimbasDb db, NumbersPeriod period, TimeProvider clock, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var data = await ReviewerData.LoadAsync(db, Since(period, clock), period.End, null, ct);
+        var data = await LoadAsync(db, null, clock, ct);
         var all = data.Decisions.Decisions;
         var languages = await db.Languages.AsNoTracking().ToDictionaryAsync(l => l.Code, l => l.Name, ct);
         var curators = await (from c in db.Curators.AsNoTracking() join u in db.Users.AsNoTracking() on c.UserId equals u.Id
@@ -163,7 +164,8 @@ public static class ReviewerReport
             var oldest = p.Min(x => x.CreatedAt);
             if (covering.Count == 0)
             {
-                if (!curators.Any(c => c.LanguageCode == code)) uncovered.Add(new Uncovered(code, name, p.Count, oldest));
+                // Senza nessun curatore che possa decidere: nessuno, o solo persone sospese o che hanno lasciato.
+                if (!curators.Any(c => c.LanguageCode == code && !c.IsSuspended && !AdminEndpoints.IsAnonymous(c.Email))) uncovered.Add(new Uncovered(code, name, p.Count, oldest));
                 continue;
             }
             var active = covering.Where(r => activeIds.Contains(r.Person.UserId)).ToList();
@@ -176,12 +178,13 @@ public static class ReviewerReport
         }
         inactive = inactive.OrderBy(i => i.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList();
 
-        var covered = languages.Keys.Where(c => curators.Any(x => x.LanguageCode == c && !x.IsSuspended)).ToHashSet();
+        // La coda: le lingue che hanno almeno un curatore, anche se oggi sospeso (quelle senza nessuno stanno solo in `languagesWithoutCurator`).
+        var covered = languages.Keys.Where(c => curators.Any(x => x.LanguageCode == c)).ToHashSet();
         var queue = pending.Where(x => covered.Contains(x.Language)).ToList();
         var totals = Totals(all, period);
         var cur = all.Where(d => period.Contains(d.At)).ToList();
         var prev = all.Where(d => period.ContainsPrevious(d.At)).ToList();
-        var summary = new StaffSummary(new Counted(cur.Count, prev.Count), rows.Count(r => r.Decisions.Total > 0), current.Count,
+        var summary = new StaffSummary(new Counted(cur.Count, prev.Count), current.Count(r => r.Decisions.Total > 0), current.Count,
             new Measure(totals.MedianAgeSeconds, totals.PreviousMedianAgeSeconds), new Measure(totals.P90AgeSeconds, Stats.MedianAndP90(prev.Where(d => d.AgeSeconds != null).Select(d => d.AgeSeconds!.Value)).P90),
             queue.Count, queue.Count == 0 ? null : queue.Min(x => x.CreatedAt));
         return new ListResult(PeriodDto.Of(period), now, summary, new Attention(inactive, overloaded), uncovered, rows, WeekRows(all.Select(d => d.At), clock));
@@ -195,7 +198,7 @@ public static class ReviewerReport
         if (account is null) return null;
         var languages = await db.Languages.AsNoTracking().ToDictionaryAsync(l => l.Code, l => l.Name, ct);
         var curated = await db.Curators.AsNoTracking().Where(c => c.UserId == userId).Select(c => new { c.LanguageCode, c.CreatedAt }).ToListAsync(ct);
-        var data = await ReviewerData.LoadAsync(db, Since(period, clock), period.End, userId, ct);
+        var data = await LoadAsync(db, userId, clock, ct);
         var all = data.Decisions.Decisions;
         // Chi non è mai stato revisore non ha una pagina.
         if (curated.Count == 0 && all.Count == 0 && data.Actions.Count == 0 && data.Reports.Count == 0) return null;
@@ -219,17 +222,20 @@ public static class ReviewerReport
         var voices = data.Voices.Where(v => period.Contains(v.At)).ToList();
         var other = new OtherWork(
             new ReportsClosed(closedReports.Count, closedReports.Count(r => r.Outcome == "kept"), closedReports.Count(r => r.Outcome == "removed")),
-            data.Actions.Count(a => a.Kind == StaffActionKinds.FormCorrected && period.Contains(a.At)),
+            data.Actions.Count(a => a.Kind == StaffActionKinds.FormCorrected && period.Contains(a.At)),   // senza quelle annullate (ReviewerData)
             new VoicesDecided(voices.Count, voices.Count(v => v.Kept), voices.Count(v => !v.Kept)),
             data.Actions.Count(a => a.Kind == StaffActionKinds.CourseFormChosen && period.Contains(a.At)),
             data.Decisions.Annulled.Count(d => period.Contains(d.At)));
 
         var ready = await ReadyReasonsAsync(db, languages, ct);
         var rejected = inPeriod.Where(d => d.Outcome == DecisionOutcomes.Rejected && d.Type != DecisionTypes.Culture).ToList();
-        var readyCount = rejected.Count(d => ready.Contains((d.Reason ?? "").Trim()));
-        var care = new Care(readyCount, rejected.Count - readyCount, data.SelfDecisions.Count(s => period.Contains(s.At)));
+        var readyCount = rejected.Count(d => ready.TryGetValue(d.Language, out var texts) && texts.Contains((d.Reason ?? "").Trim()));
+        // Un gesto annullato con «Annulla» non è fatto: né le decisioni prese su una proposta propria né le correzioni.
+        var selfDecided = data.SelfDecisions.Count(x => period.Contains(x.At) && !data.Decisions.Annulled.Any(a => a.ActorId == x.ActorId && a.At == x.At));
+        var care = new Care(readyCount, rejected.Count - readyCount, selfDecided);
 
-        var approvals = inPeriod.Where(d => d.IsApproval && d.ProposalId != null).ToList();
+        // Il denominatore: solo le approvazioni di una forma, che qualcuno può cambiare dopo (non le voci aggiunte a una forma che c'era già).
+        var approvals = inPeriod.Where(d => d.IsApproval && d.ProposalId != null && !d.VoiceAdded).ToList();
         var changed = await ChangesAsync(db, userId, approvals, languages, true, ct);
         var totals = Totals(all, period);
         var changedAfter = new ChangedAfter(changed.Count, approvals.Count, approvals.Count == 0 ? null : Math.Round(changed.Count * 100.0 / approvals.Count, 1),
@@ -240,11 +246,11 @@ public static class ReviewerReport
             months, byLanguage, byType, other, care, changedAfter, WeekRows(all.Select(d => d.At), clock));
     }
 
-    /// <summary>I testi dei motivi pronti: quelli scritti dai curatori di ogni lingua e quelli di partenza.</summary>
-    private static async Task<HashSet<string>> ReadyReasonsAsync(LimbasDb db, Dictionary<string, string> languages, CancellationToken ct)
+    /// <summary>I testi dei motivi pronti, lingua per lingua: quelli scritti dai curatori di quella lingua e quelli di partenza (che citano la lingua).</summary>
+    private static async Task<Dictionary<string, HashSet<string>>> ReadyReasonsAsync(LimbasDb db, Dictionary<string, string> languages, CancellationToken ct)
     {
-        var own = await db.RejectionReasons.AsNoTracking().Select(r => r.Text).ToListAsync(ct);
-        return own.Select(t => t.Trim()).Concat(languages.Values.SelectMany(n => ReviewEndpoints.DefaultReasons(n).Select(r => r.Text))).ToHashSet();
+        var own = (await db.RejectionReasons.AsNoTracking().Select(r => new { r.LanguageCode, r.Text }).ToListAsync(ct)).ToLookup(r => r.LanguageCode, r => r.Text.Trim());
+        return languages.ToDictionary(l => l.Key, l => own[l.Key].Concat(ReviewEndpoints.DefaultReasons(l.Value).Select(r => r.Text)).ToHashSet());
     }
 
     // ---- «cambiate dopo» ------------------------------------------------------------------
@@ -317,24 +323,25 @@ public static class ReviewerReport
     {
         var languages = await db.Languages.AsNoTracking().ToDictionaryAsync(l => l.Code, l => l.Name, ct);
         var mineCodes = await db.Curators.AsNoTracking().Where(c => c.UserId == me).Select(c => c.LanguageCode).ToListAsync(ct);
-        var since = Since(period, clock);
-        var data = await ReviewerData.LoadAsync(db, since, period.End, me, ct);
+        var data = await LoadAsync(db, me, clock, ct);
         var all = data.Decisions.Decisions;
         var inPeriod = all.Where(d => period.Contains(d.At)).ToList();
 
         // I totali delle sue lingue: solo numeri, nessun nome.
         var staffDecisions = (await StaffDecisions.LoadAsync(db, period.Start, period.End, null, ct)).Decisions;
+        // Il totale dello staff solo con almeno tre curatori: con due, togliendo i propri numeri si leggerebbero quelli dell'altro.
         var pending = (await PendingAsync(db, ct)).Where(p => mineCodes.Contains(p.Language)).ToList();
         var curatorCounts = await (from c in db.Curators.AsNoTracking() join u in db.Users.AsNoTracking() on c.UserId equals u.Id
                                    where mineCodes.Contains(c.LanguageCode) && !u.IsSuspended group c by c.LanguageCode into g select new { Code = g.Key, N = g.Count() }).ToListAsync(ct);
         var langs = mineCodes.Select(c =>
         {
             var p = pending.Where(x => x.Language == c).ToList();
-            return new MyLanguage(c, languages.GetValueOrDefault(c, c), p.Count, p.Count == 0 ? null : p.Min(x => x.CreatedAt),
-                curatorCounts.FirstOrDefault(x => x.Code == c)?.N ?? 0, staffDecisions.Count(d => d.Language == c));
+            var curators = curatorCounts.FirstOrDefault(x => x.Code == c)?.N ?? 0;
+            return new MyLanguage(c, languages.GetValueOrDefault(c, c), p.Count, p.Count == 0 ? null : p.Min(x => x.CreatedAt), curators,
+                curators >= MinCuratorsForStaffTotal ? staffDecisions.Count(d => d.Language == c) : null);
         }).OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
-        var approvals = inPeriod.Where(d => d.IsApproval && d.ProposalId != null).ToList();
+        var approvals = inPeriod.Where(d => d.IsApproval && d.ProposalId != null && !d.VoiceAdded).ToList();
         var changed = await ChangesAsync(db, me, approvals, languages, false, ct);
         var changedAfter = new MyChangedAfter(changed.Count, approvals.Count,
             changed.Take(ChangedItems).Select(c => new MyChange(c.Item.Language, c.Item.LanguageName, c.Item.Type, c.Item.UnitText, c.Item.Text, c.Item.ApprovedAt, c.Item.Change, c.Item.ChangedAt)).ToList(),

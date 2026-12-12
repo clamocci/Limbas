@@ -50,6 +50,8 @@ services:
       Audio__StoragePath: /var/limbas/audio
       Avatars__StoragePath: /var/limbas/avatars     # le immagini di profilo: volume proprio, mai una cartella pubblica
       Voices__Publish: "${VOICES_PUBLISH:-false}"
+      # I numeri per persona dei revisori restano spenti finché i curatori non sono stati avvisati (README «Numeri» §9.5-9.6).
+      Numbers__ReviewerStatsEnabled: "${NUMBERS_REVIEWER_STATS_ENABLED:-false}"
       # Forme di un volume di proprietà riservata: `true` solo con il permesso scritto (PRODUZIONE.md).
       Publication__AllowReservedForms: "${ALLOW_RESERVED_FORMS:-false}"
       # Solo la rete del compose può dire l'IP vero dei visitatori (la rete è fissata qui sotto).

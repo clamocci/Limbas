@@ -5,7 +5,8 @@ namespace Limbas.Api.Numbers;
 
 /// <summary>
 /// Il periodo di una richiesta dei «Numeri»: giorni di calendario a Roma, estremi compresi, e il periodo di pari durata subito prima
-/// (per il confronto). Senza `from` e `to` sono gli ultimi 30 giorni, oggi compreso; al massimo 24 mesi.
+/// (per il confronto). Senza `from` e `to` sono gli ultimi 30 giorni, oggi compreso; al massimo 24 mesi di durata e mai prima del 2020-01-01.
+/// Per le rotte per persona e «I tuoi numeri» l'inizio non può essere più indietro di 24 mesi da oggi.
 /// </summary>
 public sealed record NumbersPeriod(DateOnly From, DateOnly To, DateOnly PreviousFrom, DateOnly PreviousTo)
 {
@@ -13,6 +14,9 @@ public sealed record NumbersPeriod(DateOnly From, DateOnly To, DateOnly Previous
     public const int MaxMonths = 24;
     public const string Invalid = "invalid_period";
     public const string TooLong = "period_too_long";
+    public const string OutOfRange = "period_out_of_range";
+    /// <summary>Prima di questo giorno Limbas non esisteva: date più vecchie sono un errore, mai un 500.</summary>
+    public static readonly DateOnly Epoch = new(2020, 1, 1);
 
     /// <summary>Da quando (compreso) a quando (escluso) si leggono i dati, in istanti.</summary>
     public DateTimeOffset Start => Rome.StartOf(From);
@@ -23,8 +27,11 @@ public sealed record NumbersPeriod(DateOnly From, DateOnly To, DateOnly Previous
     public bool Contains(DateTimeOffset at) => at >= Start && at < End;
     public bool ContainsPrevious(DateTimeOffset at) => at >= PreviousStart && at < Start;
 
-    /// <summary>Torna il periodo, o il codice dell'errore (400). Un `to` nel futuro vale oggi.</summary>
-    public static (NumbersPeriod? Period, string? Error) Parse(string? from, string? to, TimeProvider clock)
+    /// <summary>
+    /// Torna il periodo, o il codice dell'errore (400). Un `to` nel futuro vale oggi. Con <paramref name="perPerson"/> (numeri di una persona)
+    /// l'inizio non può essere prima di oggi meno 24 mesi (`period_out_of_range`).
+    /// </summary>
+    public static (NumbersPeriod? Period, string? Error) Parse(string? from, string? to, TimeProvider clock, bool perPerson = false)
     {
         var today = Rome.Today(clock);
         DateOnly? f = null, t = null;
@@ -40,8 +47,10 @@ public sealed record NumbersPeriod(DateOnly From, DateOnly To, DateOnly Previous
         }
         var end = t ?? today;
         if (end > today) end = today;
+        if (end < Epoch) return (null, Invalid);
         var start = f ?? end.AddDays(1 - DefaultDays);
-        if (start > end) return (null, Invalid);
+        if (start > end || start < Epoch) return (null, Invalid);
+        if (perPerson && start < today.AddMonths(-MaxMonths)) return (null, OutOfRange);
         if (end >= start.AddMonths(MaxMonths)) return (null, TooLong);
         var days = end.DayNumber - start.DayNumber + 1;
         return (new NumbersPeriod(start, end, start.AddDays(-days), start.AddDays(-1)), null);
@@ -53,10 +62,20 @@ public static class Rome
 {
     private static readonly TimeZoneInfo Zone = Find();
 
+    /// <summary>Vero se il fuso di Roma manca nel sistema e i giorni si contano in UTC (giorni sbagliati di una o due ore).</summary>
+    public static bool FellBackToUtc { get; private set; }
+
     private static TimeZoneInfo Find()
     {
         try { return TimeZoneInfo.FindSystemTimeZoneById("Europe/Rome"); }
-        catch (TimeZoneNotFoundException) { return TimeZoneInfo.Utc; }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException) { FellBackToUtc = true; return TimeZoneInfo.Utc; }
+    }
+
+    /// <summary>All'avvio: se `Europe/Rome` manca lo dice, perché i giorni dei «Numeri» sarebbero quelli di UTC.</summary>
+    public static void WarnIfFallback(ILogger logger)
+    {
+        _ = Zone;
+        if (FellBackToUtc) logger.LogWarning("Il fuso Europe/Rome non c'è nel sistema: i giorni e le settimane dei Numeri si contano in UTC (installare tzdata)");
     }
 
     public static DateOnly DayOf(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, Zone).DateTime);

@@ -50,6 +50,8 @@ services:
       Avatars__StoragePath: /var/limbas/avatars
       # Le voci si raccolgono e si rivedono, ma non si fanno sentire; le forme riservate non si caricano mai.
       Voices__Publish: "${VOICES_PUBLISH:-false}"
+      # I numeri per persona dei revisori restano spenti finché i curatori non sono stati avvisati (README «Numeri» §9.5-9.6).
+      Numbers__ReviewerStatsEnabled: "${NUMBERS_REVIEWER_STATS_ENABLED:-false}"
       Publication__AllowReservedForms: "${ALLOW_RESERVED_FORMS:-false}"
       # Solo il proxy (Caddy, sulla rete interna del compose) può dire l'IP vero dei visitatori.
       Proxy__TrustedNetworks: "${LIMBAS_SUBNET:-10.213.80.0/24}"

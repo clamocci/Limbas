@@ -79,6 +79,7 @@ services:
       ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-limbas_dev};Username=${POSTGRES_USER:-limbas_api_user};Password=${POSTGRES_PASSWORD:-limbas_api_dev_password}"
       Audio__StoragePath: /var/limbas/audio
       Avatars__StoragePath: /var/limbas/avatars     # le immagini di profilo: volume proprio, mai una cartella pubblica
+      Numbers__ReviewerStatsEnabled: "true"      # i numeri per persona dei revisori: accesi solo in locale
       Voices__Publish: "true"      # solo in locale: in produzione la pubblicazione delle voci è spenta finché la licenza non è confermata
       Smtp__Host: mail
       Smtp__Port: 1025

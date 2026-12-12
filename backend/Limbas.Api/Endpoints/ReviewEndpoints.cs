@@ -67,10 +67,8 @@ public static partial class ReviewEndpoints
             var next = chosen is null ? null : await db.Units.AsNoTracking().SingleAsync(u => u.Id == chosen, ct);
             var before = order.TakeWhile(g => g.Key != chosen).Sum(g => g.Count);
 
-            var since = clock.GetUtcNow().AddHours(-24);
-            var decided = await db.ProposalEvents.CountAsync(e => e.ActorId == user!.Id
-                && (e.ToStatus == ProposalStatus.Approved || e.ToStatus == ProposalStatus.Rejected) && e.At > since
-                && (e.Reason == null || !e.Reason.StartsWith(MovedPrefix)), ct);
+            // Lo stesso numero di `/review/summary`: la regola unica dei «Numeri» (annullate e spostamenti esclusi).
+            var decided = await Limbas.Api.Numbers.StaffDecisions.CountLast24HoursAsync(db, user!.Id, clock.GetUtcNow(), ct);
             if (next is null) return Results.Ok(new { unit = (object?)null, approved = Array.Empty<object>(), proposals = Array.Empty<object>(), remaining, decidedToday = decided, finished = true, pending = all.Count });
 
             var props = await db.Proposals.AsNoTracking()

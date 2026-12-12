@@ -257,6 +257,7 @@ app.MapVoices();
 app.MapInvitations();
 app.MapAdmin();
 app.MapNumbers();
+Limbas.Api.Numbers.Rome.WarnIfFallback(app.Logger);
 app.MapPublic();
 app.MapContact();
 app.MapArchive();

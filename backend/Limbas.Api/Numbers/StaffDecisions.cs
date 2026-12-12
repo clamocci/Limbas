@@ -8,8 +8,9 @@ namespace Limbas.Api.Numbers;
 /// <summary>
 /// Una decisione di revisione: chi, quando, su che lingua, di che tipo, con che esito e quanto aspettava la proposta.
 /// `Age` è l'età della proposta quando è stata decisa (per una corretta, quella dell'originale): non la velocità di chi decide.
+/// `VoiceAdded` = una voce aggiunta a una forma che c'era già: conta come approvazione ma non è una forma che qualcuno possa cambiare dopo.
 /// </summary>
-public sealed record StaffDecision(Guid ActorId, DateTimeOffset At, string Language, string Type, string Outcome, Guid? ProposalId, string? ItemId, double? AgeSeconds, string? Reason)
+public sealed record StaffDecision(Guid ActorId, DateTimeOffset At, string Language, string Type, string Outcome, Guid? ProposalId, string? ItemId, double? AgeSeconds, string? Reason, bool VoiceAdded = false)
 {
     public DateOnly Day => Rome.DayOf(At);
     public bool IsApproval => Outcome is DecisionOutcomes.Approved or DecisionOutcomes.Corrected;
@@ -44,10 +45,19 @@ public static class DecisionTypes
 /// <item>le righe senza persona (caricamenti) non sono di nessuno.</item>
 /// </list>
 /// Le voci si decidono insieme alla forma e non contano a parte.
+/// <para>
+/// Le decisioni di Cultura si leggono dal registro dello staff (`culture_approved`/`culture_rejected`, scritto da ogni percorso che decide), non dallo stato
+/// attuale dell'elemento: «Rimuovere» riscrive `DecidedBy`/`DecidedAt` e cambierebbe la storia. Dall'elemento si prende solo l'invio (per l'età), se la riga
+/// combacia ancora con la decisione; un elemento deciso senza riga nel registro (dati di prima del registro) si legge dal suo stato, come ripiego.
+/// </para>
 /// </summary>
 public static class StaffDecisions
 {
     public sealed record Loaded(List<StaffDecision> Decisions, List<StaffDecision> Annulled);
+
+    /// <summary>Le decisioni di una persona nelle ultime 24 ore (`decidedToday`): lo stesso numero ovunque, annullamenti e spostamenti esclusi.</summary>
+    public static async Task<int> CountLast24HoursAsync(LimbasDb db, Guid actor, DateTimeOffset now, CancellationToken ct) =>
+        (await LoadAsync(db, now.AddHours(-24), now.AddMinutes(1), actor, ct)).Decisions.Count;
 
     /// <summary>Le decisioni con `At` in [<paramref name="since"/>, <paramref name="until"/>); di una sola persona se <paramref name="actor"/> c'è.</summary>
     public static async Task<Loaded> LoadAsync(LimbasDb db, DateTimeOffset since, DateTimeOffset until, Guid? actor, CancellationToken ct)
@@ -89,7 +99,7 @@ public static class StaffDecisions
                 : r.ProjectId == CourseProject.Id ? DecisionTypes.Course : DecisionTypes.Words;
             var reason = outcome == DecisionOutcomes.Rejected ? r.Reason : null;
             candidates.Add((r.Id, r.ProposalId, new StaffDecision(r.ActorId, r.At, r.LanguageCode, type, outcome, r.ProposalId, null,
-                Math.Max(0, (r.At - created).TotalSeconds), reason), r.ToStatus));
+                Math.Max(0, (r.At - created).TotalSeconds), reason, r.ToStatus == ProposalStatus.Superseded), r.ToStatus));
         }
 
         // «Annulla»: una riga `annullata` della stessa persona sulla stessa proposta, dopo, che parte dallo stato deciso. Una riga annulla una decisione sola.
@@ -108,13 +118,27 @@ public static class StaffDecisions
             else { used.Add(cancel.Id); annulled.Add(c.Decision); }
         }
 
-        // Cultura: approvato o rifiutato da chi ha deciso; il tempo parte dall'invio (assente per ciò che viene dai file).
+        // Cultura: la decisione è la riga del registro (chi, quando, esito, motivo); l'invio, per il tempo, si prende dall'elemento se è ancora quello.
+        var cultureActions = await db.StaffActions.AsNoTracking()
+            .Where(a => (a.Kind == StaffActionKinds.CultureApproved || a.Kind == StaffActionKinds.CultureRejected) && a.LanguageCode != null
+                        && (actor == null || a.ActorId == actor) && a.At >= since && a.At < until)
+            .Select(a => new { a.ActorId, a.At, Language = a.LanguageCode!, a.Kind, a.Reason }).ToListAsync(ct);
         var items = await db.CultureItems.AsNoTracking()
             .Where(i => i.DecidedBy != null && (actor == null || i.DecidedBy == actor) && i.DecidedAt >= since && i.DecidedAt < until
                         && (i.Status == CultureStatus.Approved || i.Status == CultureStatus.Rejected))
             .Select(i => new { i.Id, DecidedBy = i.DecidedBy!.Value, DecidedAt = i.DecidedAt!.Value, i.LanguageCode, i.Status, i.SubmittedAt, i.DecisionNote }).ToListAsync(ct);
-        decisions.AddRange(items.Select(i => new StaffDecision(i.DecidedBy, i.DecidedAt, i.LanguageCode, DecisionTypes.Culture,
-            i.Status == CultureStatus.Approved ? DecisionOutcomes.Approved : DecisionOutcomes.Rejected, null, i.Id,
+        var itemAt = items.GroupBy(i => (i.DecidedBy, i.DecidedAt)).ToDictionary(g => g.Key, g => g.First());
+        var logged = new HashSet<(Guid, DateTimeOffset)>();
+        foreach (var a in cultureActions)
+        {
+            logged.Add((a.ActorId, a.At));
+            var item = itemAt.GetValueOrDefault((a.ActorId, a.At));
+            var rejected = a.Kind == StaffActionKinds.CultureRejected;
+            decisions.Add(new StaffDecision(a.ActorId, a.At, a.Language, DecisionTypes.Culture, rejected ? DecisionOutcomes.Rejected : DecisionOutcomes.Approved, null,
+                item?.Id, item?.SubmittedAt is { } s ? Math.Max(0, (a.At - s).TotalSeconds) : null, rejected ? a.Reason : null));
+        }
+        decisions.AddRange(items.Where(i => !logged.Contains((i.DecidedBy, i.DecidedAt))).Select(i => new StaffDecision(i.DecidedBy, i.DecidedAt, i.LanguageCode,
+            DecisionTypes.Culture, i.Status == CultureStatus.Approved ? DecisionOutcomes.Approved : DecisionOutcomes.Rejected, null, i.Id,
             i.SubmittedAt is { } s ? Math.Max(0, (i.DecidedAt - s).TotalSeconds) : null, i.Status == CultureStatus.Rejected ? i.DecisionNote : null)));
         return new Loaded(decisions, annulled);
     }
