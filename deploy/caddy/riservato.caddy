@@ -10,8 +10,8 @@
 		X-Frame-Options "DENY"
 		# Il microfono serve solo al sito stesso, per registrare una voce.
 		Permissions-Policy "microphone=(self), camera=(), geolocation=()"
-		# `blob:` serve a riascoltare la registrazione prima di mandarla; `unsafe-inline` per gli script che Astro mette in pagina.
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+		# `blob:` serve a riascoltare la registrazione prima di mandarla; gli script sono tutti file esterni, quindi niente `unsafe-inline` (gli stili in linea restano).
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		# Il sito è riservato: nessun motore di ricerca lo indicizza (vale anche per le risposte dell'API e del gate).
 		X-Robots-Tag "noindex, nofollow"
 		-Server
