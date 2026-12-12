@@ -1,40 +1,20 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Solo cose vere: fonti, licenze e ciò che oggi si può o non si può scaricare. Un indirizzo nuovo si aggiunge qui
-// quando esiste nell'API. Le attribuzioni sono quelle di data/seed/ATTRIBUZIONE.md e data/archivio/ATTRIBUZIONE.md.
+// Solo cose vere: fonti, licenze e ciò che non si può scaricare. Niente indirizzi dell'API: sono quelli che il sito usa per sé.
+// Le attribuzioni sono quelle di data/seed/ATTRIBUZIONE.md e data/archivio/ATTRIBUZIONE.md.
 import Base from '../layouts/Base.astro';
-
-const indirizzi = [
-  { via: '/api/v1/archive', href: '/api/v1/archive', desc: 'Le parole che hanno almeno una forma approvata, con lingua e paese; per le forme importate anche fonte, indirizzo della pagina originale, licenza e se è stata rivista.' },
-  { via: '/api/v1/phrases', href: '/api/v1/phrases', desc: 'Modi di dire, proverbi e frasi di tutti i giorni, con le loro fonti. Quelli presi da un volume usato con il permesso dell’Istituto Bellieni portano la licenza «riservata»: non sono CC BY-SA: si citano sempre con la fonte.' },
-  { via: '/api/v1/languages', href: '/api/v1/languages', desc: 'Le lingue, con il codice ISO 639-3 dove esiste.' },
-  { via: '/api/v1/comuni', href: '/api/v1/comuni', desc: 'I comuni della Sardegna con provincia, lingua e coordinate.' },
-  { via: '/api/v1/catalogs/macondo/{lingua}/latest', href: '/api/v1/catalogs/macondo/sdc/latest', desc: 'Le frasi di Macondo approvate in una lingua (il collegamento apre il sassarese, sdc).' },
-];
 ---
 <Base title="Dati aperti" active="">
   <div class="wrap dati">
     <h1>Cosa si può prendere, e da dove viene.</h1>
     <p class="intro">
-      Oggi non c'è un file da scaricare con tutto l'archivio, e non c'è un'API pubblica con garanzie di stabilità.
+      Oggi non c'è un file da scaricare con tutto l'archivio.
       L'archivio si consulta dal sito: <a href="/archivio/">Archivio</a>, <a href="/atlante/">Atlante</a> e{' '}
       <a href="/frasi/">Frasi e proverbi</a>.
     </p>
 
     <div class="colonne">
       <div class="prima">
-        <h2>Leggere i dati in JSON</h2>
-        <p>
-          Sono gli indirizzi che il sito usa per sé. Rispondono senza chiave e senza registrazione, hanno un limite di
-          richieste e possono cambiare senza preavviso. Una pagina di un altro sito non può leggerli direttamente dal browser.
-        </p>
-        {indirizzi.map((i) => (
-          <div class="riga">
-            <a class="via" href={i.href}>{i.via}</a>
-            <div>{i.desc}</div>
-          </div>
-        ))}
-
         <h2>Cosa non si può scaricare</h2>
         <ul>
           <li>Le registrazioni tutte insieme. Una voce si ascolta nella pagina della sua parola, e solo quando la pubblicazione delle voci è accesa.</li>
@@ -114,15 +94,13 @@ const indirizzi = [
   .dati { padding-top: 56px; padding-bottom: 36px; }
   h1 { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: clamp(30px, 4.5vw, 50px); margin: 0 0 12px; max-width: 20ch; text-wrap: balance; }
   h2 { font-family: 'Bodoni Moda', Didot, Georgia, serif; font-weight: 600; font-size: 24px; margin: 0 0 14px; }
-  p, li, .riga { font-size: 14px; line-height: 1.6; color: #6B655C; }
+  p, li { font-size: 14px; line-height: 1.6; color: #6B655C; }
   b { color: #1C1A17; font-weight: 600; }
   .intro { font-size: 15px; max-width: 640px; margin: 0 0 48px; }
   .colonne { display: flex; flex-wrap: wrap; gap: 48px 56px; align-items: flex-start; }
   .prima { flex: 1 1 360px; min-width: 0; }
   .seconda { flex: 0 1 420px; min-width: 0; }
   p { margin: 0 0 16px; }
-  .riga { padding: 14px 0; border-top: 1px solid #E4DED4; }
-  .via { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 13px; overflow-wrap: anywhere; }
   .prima h2:not(:first-child) { margin-top: 36px; }
   .seconda h2:not(:first-child) { margin-top: 32px; }
   ul { margin: 0; padding-left: 18px; }

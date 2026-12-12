@@ -10,7 +10,9 @@ test('dati aperti: fonti e licenze vere, nessun file dimostrativo', async ({ pag
   for (const testo of ['CC BY-SA 4.0', 'AGPL-3.0-or-later', 'Camillo Bellieni', 'Località puntuali', 'openpolis/geojson-italy'])
     await expect(main).toContainText(testo);
   await expect(main.locator('a[href*="demo"]')).toHaveCount(0);
-  await expect(main.locator('a[href="/api/v1/archive"]')).toBeVisible();
+  // niente indirizzi dell'API in pagina: sono quelli che il sito usa per sé
+  await expect(main.locator('a[href^="/api/"]')).toHaveCount(0);
+  await expect(main).not.toContainText('Leggere i dati in JSON');
   for (const f of ['OFL-Archivo', 'OFL-BodoniModa', 'OFL-IBMPlexMono'])
     expect((await page.request.get(`/fonts/${f}.txt`)).ok()).toBeTruthy();
 });
