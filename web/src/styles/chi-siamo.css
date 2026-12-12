@@ -37,38 +37,13 @@
 .cs-azioni .btn { background: #F0B54D; color: #1C1A17; text-decoration: none; }
 .cs-azioni .cs-link { color: #F0B54D; }
 
-.cs-contatti { scroll-margin-top: 90px; max-width: 680px; margin: 0 0 12px; padding-top: 36px; border-top: 1px solid var(--linea); }
-.cs-contatti-intro { color: var(--grigio) !important; margin: 0 0 22px !important; }
-.cs-form { display: grid; gap: 16px; }
-.cs-riga2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.cs-campo { display: grid; gap: 6px; }
-.cs-campo label { font-size: 13px; font-weight: 600; color: var(--inchiostro); }
-.cs-campo input, .cs-campo select, .cs-campo textarea { font: inherit; font-size: 15.5px; color: var(--inchiostro); background: var(--carta-chiara); border: 1px solid var(--linea); border-radius: 8px; padding: 12px 14px; min-height: 48px; width: 100%; }
-.cs-campo textarea { resize: vertical; line-height: 1.55; }
-.cs-campo select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b655c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 38px; }
-.cs-campo input:focus, .cs-campo select:focus, .cs-campo textarea:focus { outline: 2px solid var(--terra); outline-offset: 1px; border-color: var(--terra); }
-.cs-form-fine { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 4px; }
-.cs-form-fine .piccolo { margin: 0; }
-.cs-form-fine .piccolo a { color: var(--terra); }
 
 
 @media (max-width: 760px) {
   .cs-pilastri { grid-template-columns: 1fr; gap: 16px; }
   .cs-pilastro { padding: 22px 20px 20px; }
   .cs-macondo { flex-direction: column; gap: 14px; padding: 24px 20px; }
-  .cs-riga2 { grid-template-columns: 1fr; }
   .cs-sogno p { font-size: 17.5px; }
   .cs-lede { font-size: 16.5px !important; }
 }
-
-/* Modulo: errori, esito, campo trappola */
-.cs-err { font-size: 13px; color: #9a2f1c; margin: 0; }
-.cs-campo input[aria-invalid="true"], .cs-campo select[aria-invalid="true"], .cs-campo textarea[aria-invalid="true"] { border-color: #9a2f1c; }
-.cs-esito { margin: 0; font-size: 14.5px; color: #9a2f1c; }
-.cs-esito:empty { display: none; }
-.cs-grazie { border: 1px solid var(--linea); border-left: 3px solid var(--verde); border-radius: 8px; background: var(--carta-chiara); padding: 20px 22px; }
-.cs-grazie:focus { outline: none; }
-.cs-grazie h3 { font-family: var(--serif); font-size: 21px; font-weight: 600; color: var(--inchiostro); margin: 0 0 6px; }
-.cs-grazie p { margin: 0; }
-/* Il campo trappola sta fuori schermo (non display:none: i programmi lo riempiono comunque, le persone non lo vedono né lo raggiungono). */
-.cs-trappola { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+.cs-invito { max-width: 680px; margin: 8px 0 12px; padding-top: 28px; border-top: 1px solid var(--linea); font-size: 17px; color: var(--inchiostro); }

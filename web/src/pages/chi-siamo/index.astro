@@ -1,6 +1,6 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// «Chi siamo»: il progetto, i due pilastri, Limbas e Macondo, e il modulo «Scrivici» (POST /api/v1/contact: una email al gestore, niente database).
+// «Chi siamo»: il progetto, i due pilastri, Limbas e Macondo; il modulo «Scrivici» sta in /contatti/.
 import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
 import '../../styles/chi-siamo.css';
@@ -69,118 +69,12 @@ import '../../styles/chi-siamo.css';
   </div>
 </section>
 
-<section class="cs-contatti" id="scrivici" aria-labelledby="cs-contatti-t">
-  <span class="etichetta">Contattaci</span>
-  <h2 id="cs-contatti-t">Scrivici</h2>
-  <p class="cs-contatti-intro">Una domanda, un'idea, un errore da segnalare? Compila il modulo: ti rispondiamo per email.</p>
-  <div id="cs-grazie" class="cs-grazie" role="status" tabindex="-1" hidden>
-    <h3>Grazie, ti rispondiamo per email</h3>
-    <p>Il messaggio è arrivato. Ti scriviamo all'indirizzo che hai indicato.</p>
-  </div>
-  <form id="cs-form" class="cs-form" action="#" method="post" novalidate>
-    <div class="cs-trappola" aria-hidden="true"><input type="text" name="sito" tabindex="-1" autocomplete="off" /></div>
-    <div class="cs-riga2">
-      <div class="cs-campo"><label for="f-nome">Nome</label><input type="text" id="f-nome" name="nome" autocomplete="given-name" maxlength="80" required aria-describedby="err-nome" /><span class="cs-err" id="err-nome" hidden></span></div>
-      <div class="cs-campo"><label for="f-cognome">Cognome</label><input type="text" id="f-cognome" name="cognome" autocomplete="family-name" maxlength="80" required aria-describedby="err-cognome" /><span class="cs-err" id="err-cognome" hidden></span></div>
-    </div>
-    <div class="cs-campo"><label for="f-email">Email</label><input type="email" id="f-email" name="email" autocomplete="email" maxlength="254" required aria-describedby="err-email" /><span class="cs-err" id="err-email" hidden></span></div>
-    <div class="cs-campo"><label for="f-motivo">Motivo della richiesta</label>
-      <select id="f-motivo" name="motivo" autocomplete="off" required aria-describedby="err-motivo">
-        <option value="" selected disabled>Scegli un motivo</option>
-        <option value="informazioni">Informazioni su Limbas</option>
-        <option value="collaborare">Voglio collaborare</option>
-        <option value="errore">Segnalare un errore</option>
-        <option value="dati-licenze">Dati e licenze</option>
-        <option value="stampa">Stampa e comunicazione</option>
-        <option value="altro">Altro</option>
-      </select>
-      <span class="cs-err" id="err-motivo" hidden></span>
-    </div>
-    <div class="cs-campo"><label for="f-messaggio">Messaggio</label><textarea id="f-messaggio" name="messaggio" rows="6" maxlength="3000" autocomplete="off" required aria-describedby="err-messaggio"></textarea><span class="cs-err" id="err-messaggio" hidden></span></div>
-    <div class="cs-form-fine">
-      <button class="btn btn-pieno" type="submit" id="cs-invia">Invia il messaggio</button>
-      <p class="piccolo">Useremo il tuo nome e la tua email solo per risponderti. <a href="/privacy/">Privacy</a></p>
-    </div>
-    <p class="cs-esito" id="cs-esito" role="status" aria-live="polite"></p>
-  </form>
-</section>
+<p class="cs-invito" id="scrivici">Hai una domanda o un'idea? <a class="cs-link" href="/contatti/">Scrivici →</a></p>
 
 </div>
 </Base>
 
 <script>
-  import { api } from '../../lib/traduci';
-
-  const form = document.getElementById('cs-form') as HTMLFormElement;
-  const invia = document.getElementById('cs-invia') as HTMLButtonElement;
-  const esito = document.getElementById('cs-esito') as HTMLElement;
-  const grazie = document.getElementById('cs-grazie') as HTMLElement;
-  const CAMPI = ['nome', 'cognome', 'email', 'motivo', 'messaggio'] as const;
-  type Campo = (typeof CAMPI)[number];
-  const campo = (n: Campo) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-
-  const TESTI: Record<Campo, string> = {
-    nome: 'Scrivi il tuo nome (al massimo 80 caratteri).',
-    cognome: 'Scrivi il tuo cognome (al massimo 80 caratteri).',
-    email: 'Scrivi un indirizzo email valido.',
-    motivo: 'Scegli un motivo.',
-    messaggio: 'Scrivi un messaggio da 10 a 3000 caratteri.',
-  };
-
-  function segna(n: Campo, errore: boolean) {
-    const err = document.getElementById('err-' + n) as HTMLElement;
-    err.textContent = errore ? TESTI[n] : '';
-    err.hidden = !errore;
-    campo(n).setAttribute('aria-invalid', errore ? 'true' : 'false');
-  }
-
-  function valido(n: Campo): boolean {
-    const v = campo(n).value.trim();
-    switch (n) {
-      case 'nome':
-      case 'cognome': return v.length >= 1 && v.length <= 80;
-      case 'email': return v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
-      case 'motivo': return v !== '';
-      case 'messaggio': return v.length >= 10 && v.length <= 3000;
-    }
-  }
-
-  for (const n of CAMPI) campo(n).addEventListener('input', () => { if (campo(n).getAttribute('aria-invalid') === 'true' && valido(n)) segna(n, false); });
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    esito.textContent = '';
-    const sbagliati = CAMPI.filter((n) => !valido(n));
-    for (const n of CAMPI) segna(n, sbagliati.includes(n));
-    if (sbagliati.length) { campo(sbagliati[0]).focus(); return; }
-
-    invia.disabled = true;
-    invia.textContent = 'Invio in corso…';
-    const r = await api('/v1/contact', {
-      body: {
-        nome: campo('nome').value.trim(), cognome: campo('cognome').value.trim(), email: campo('email').value.trim(),
-        motivo: campo('motivo').value, messaggio: campo('messaggio').value.trim(),
-        sito: (form.elements.namedItem('sito') as HTMLInputElement).value,
-      },
-    });
-    if (r.ok) {
-      form.hidden = true;
-      grazie.hidden = false;
-      grazie.focus();
-      return;
-    }
-    invia.disabled = false;
-    invia.textContent = 'Invia il messaggio';
-    if (r.status === 400 && Array.isArray(r.data?.errors)) {
-      const dal_server = CAMPI.filter((n) => r.data.errors.includes(n + '_invalid'));
-      for (const n of dal_server) segna(n, true);
-      if (dal_server.length) { campo(dal_server[0]).focus(); return; }
-    }
-    // Il testo scritto resta nel modulo: nessun campo viene toccato.
-    esito.textContent =
-      r.status === 429 ? 'Hai mandato troppi messaggi in poco tempo. Riprova fra un po\'.'
-      : r.status === 403 && r.data?.error === 'read_only' ? 'In questa versione di sola lettura non si possono mandare messaggi.'
-      : r.status === 413 ? 'Il messaggio è troppo lungo.'
-      : 'Non siamo riusciti a inviare il messaggio. Riprova fra poco: quello che hai scritto è ancora qui.';
-  });
+  // Il vecchio indirizzo /chi-siamo/#scrivici porta al modulo, che ora sta in /contatti/.
+  if (location.hash === '#scrivici') location.replace('/contatti/');
 </script>
