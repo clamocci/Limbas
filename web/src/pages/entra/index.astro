@@ -12,6 +12,7 @@ import '../../styles/traduci.css';
       <h1 class="titolo" id="acc-titolo">Entra in Limbas</h1>
       <p class="intro" id="intro-acc">Con il tuo username (o la tua email) e la password.</p>
       <p class="errore" id="err-social" role="alert" hidden></p>
+      <p class="intro" id="ok-confermata" role="status" hidden>Email confermata, ora entra.</p>
 
       <div class="schede-acc" role="tablist" aria-label="Entra o registrati">
         <button type="button" role="tab" id="tab-entra" aria-controls="p-entra" aria-selected="true" data-testid="scheda-entra">Entra</button>
@@ -363,6 +364,7 @@ import '../../styles/traduci.css';
     };
     // Un vecchio link dell'accesso senza password (da un'email di prima): non apre più niente, lo si dice.
     if (params.get('token')) err('err-social', 'Quel link per entrare non vale più: ora si entra con username e password (o ti registri, se non l\'hai ancora fatto).');
+    if (params.get('confermata') === '1') $('ok-confermata').hidden = false;
     const socialErr = params.get('errore');
     if (socialErr) err('err-social', SOCIAL_ERR[socialErr] ?? SOCIAL_ERR.non_riuscito);
 

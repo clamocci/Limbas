@@ -9,9 +9,11 @@ import '../../../styles/traduci.css';
     <div class="passo" id="s-link" hidden>
       <div class="occhiello">Registrati</div>
       <h1 class="titolo">Eccoti!</h1>
-      <p class="intro">Tocca il bottone per confermare l'indirizzo ed entrare su Limbas. Lo fai una volta sola: dopo entri con username e password.</p>
+      <p class="intro">Per confermare l'indirizzo scrivi la password che hai scelto registrandoti. Lo fai una volta sola: poi entri con username e password.</p>
+      <label class="piccolo" for="conferma-pw">La password che hai scelto</label>
+      <input class="campo" id="conferma-pw" type="password" autocomplete="current-password" maxlength="128" />
       <p class="errore" id="err-conferma" role="alert" hidden></p>
-      <button class="btn btn-pieno btn-largo" id="conferma-btn" type="button">Conferma ed entra →</button>
+      <button class="btn btn-pieno btn-largo" id="conferma-btn" type="button">Conferma →</button>
     </div>
 
     <div class="passo" id="s-scaduto" hidden>
@@ -38,7 +40,15 @@ import '../../../styles/traduci.css';
       const err = $('err-conferma');
       err.hidden = true;
       const token = params.get('token') ?? '';
-      const r = await api('/v1/auth/confirm', { body: { token } });
+      const password = (document.getElementById('conferma-pw') as HTMLInputElement).value;
+      if (!password) { err.textContent = 'Inserisci la password che hai scelto registrandoti.'; err.hidden = false; return; }
+      const r = await api('/v1/auth/confirm', { body: { token, password } });
+      if (r.status === 403 && r.data?.error === 'wrong_password') {
+        err.textContent = 'Inserisci la password che hai scelto registrandoti.';
+        err.hidden = false;
+        (document.getElementById('conferma-pw') as HTMLInputElement).select();
+        return;
+      }
       if (r.status === 429 || r.status === 0) {
         err.textContent = r.status === 429 ? 'Troppi tentativi: riprova fra un po\'.' : 'Non riesco a raggiungere Limbas. Riprova.';
         err.hidden = false;
@@ -47,8 +57,8 @@ import '../../../styles/traduci.css';
       // Il link non resta nell'indirizzo, ne' nella cronologia.
       history.replaceState(null, '', '/entra/conferma/' + suffisso);
       if (!r.ok) { $('s-link').hidden = true; $('s-scaduto').hidden = false; return; }
-      // Il soprannome si sceglie nella pagina «Entra», che vede la sessione appena aperta.
-      location.href = r.data.profileComplete ? next : '/entra/' + suffisso;
+      // La conferma non apre la sessione: si entra da «Entra», con username e password.
+      location.href = '/entra/' + (rawNext ? suffisso + '&' : '?') + 'confermata=1';
     });
 
     (async () => {

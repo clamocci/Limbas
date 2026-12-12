@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { compilaRegistrazione, linkFromMail, senzaLezioni, signIn, signUp, uniqueEmail, invitaCuratore } from '../helpers';
+import { compilaRegistrazione, confermaEmail, entraConPassword, linkFromMail, senzaLezioni, signIn, signUp, uniqueEmail, invitaCuratore } from '../helpers';
 import { ADMIN, BASE } from '../ambiente';
 
 
@@ -170,14 +170,16 @@ test('chi entra da /parole/ con il link dell\'email torna alla parola, non alla 
   await expect(page).toHaveURL(/\/entra\/\?next=/);
   await page.getByRole('tab', { name: 'Registrati' }).click();
   const since = Date.now() - 2000;
-  await compilaRegistrazione(page, { email, username: 'pn' + Date.now().toString(36) });
+  const username = 'pn' + Date.now().toString(36);
+  await compilaRegistrazione(page, { email, username });
   await page.getByRole('button', { name: /^Registrati/ }).click();
   await expect(page.getByRole('heading', { name: 'Controlla la posta' })).toBeVisible();
 
   const link = await linkFromMail(email, since);
   expect(link).toContain('&next=' + encodeURIComponent('/parole/parola/?lingua=sdc'));
   await page.goto(link);
-  await page.getByRole('button', { name: /^Conferma/ }).click();
+  await confermaEmail(page);
+  await entraConPassword(page, username);
   await expect(page.getByRole('heading', { name: 'Come vuoi farti chiamare?' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Soprannome' }).fill(`E2E pn ${Date.now().toString(36).slice(-4)}`);
   await page.getByRole('button', { name: /Comincia/ }).click();

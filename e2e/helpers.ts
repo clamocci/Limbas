@@ -38,6 +38,20 @@ export async function compilaRegistrazione(page: Page, dati: { email: string; us
   if (dati.eta !== false) await modulo.getByLabel(/Ho almeno 14 anni/).check();
 }
 
+/** Nella pagina del link di conferma: la password scelta alla registrazione, «Conferma», poi «Email confermata, ora entra». La conferma non apre la sessione. */
+export async function confermaEmail(page: Page, password = PASSWORD_PROVA) {
+  await page.getByLabel('La password che hai scelto').fill(password);
+  await page.getByRole('button', { name: /^Conferma/ }).click();
+  await expect(page.locator('#ok-confermata')).toContainText('Email confermata, ora entra');
+}
+
+/** Dalla scheda «Entra» con username (o email) e password. */
+export async function entraConPassword(page: Page, utente: string, password = PASSWORD_PROVA) {
+  await page.locator('#p-entra').getByLabel('Username o email').fill(utente);
+  await page.locator('#p-entra').getByLabel('Password', { exact: true }).fill(password);
+  await page.locator('#p-entra').getByRole('button', { name: /^Entra/ }).click();
+}
+
 /** Dalla pagina /entra/ già aperta: scheda «Registrati» → link di conferma letto dalla posta → «Conferma» → soprannome → «Comincia». */
 export async function registraDaEntra(page: Page, email: string, opts: { nickname?: string; showName?: boolean; username?: string } = {}) {
   const username = opts.username ?? 'e2e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -49,7 +63,8 @@ export async function registraDaEntra(page: Page, email: string, opts: { nicknam
 
   await page.goto(await linkFromMail(email, since));
   await expect(page.getByRole('heading', { name: 'Eccoti!' })).toBeVisible();
-  await page.getByRole('button', { name: /^Conferma/ }).click();
+  await confermaEmail(page);
+  await entraConPassword(page, username);
 
   await expect(page.getByRole('heading', { name: 'Come vuoi farti chiamare?' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Soprannome' }).fill(opts.nickname ?? `E2E ${username.slice(3, 9)} ${Date.now().toString(36).slice(-4)}`);

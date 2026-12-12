@@ -107,6 +107,7 @@ test('si può ritirare una proposta in attesa e cancellare l\'account', async ({
 
 test('un link usato o inventato non fa entrare, e un vecchio link dell\'accesso senza password lo dice', async ({ page }) => {
   await page.goto('/entra/conferma/?token=lnk_inventato');
+  await page.getByLabel('La password che hai scelto').fill('x');
   await page.getByRole('button', { name: /^Conferma/ }).click();
   await expect(page.getByRole('heading', { name: 'Questo link non vale più' })).toBeVisible();
   expect((await page.request.get('/api/v1/me')).status()).toBe(401);

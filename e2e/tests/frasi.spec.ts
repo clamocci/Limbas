@@ -150,15 +150,18 @@ test('frasi e proverbi: si aggiunge, il curatore decide, si legge e si ascolta',
     await adm.getByRole('button', { name: 'Togli', exact: true }).click();
     await expect(adm.locator('#permessi')).not.toContainText(libro);
 
-    // ---- le frasi di tutti i giorni: l'elenco è dei curatori -------------------------------------------
+    // ---- le frasi di tutti i giorni: l'elenco è solo di chi amministra; il curatore non vede i pulsanti ------
     await cur.goto('/frasi/?tipo=frasi');
-    await cur.getByRole('button', { name: '+ Aggiungi una frase' }).click();
-    await cur.getByLabel('La frase in italiano').fill(frase);
-    await cur.getByLabel('Situazione').fill('Salutare');
-    await cur.getByRole('button', { name: 'Aggiungi', exact: true }).click();
-    const nuova = cur.locator('#elenco li', { hasText: run });
+    await expect(cur.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(cur.getByRole('button', { name: '+ Aggiungi una frase' })).toBeHidden();
+    await adm.goto('/frasi/?tipo=frasi');
+    await adm.getByRole('button', { name: '+ Aggiungi una frase' }).click();
+    await adm.getByLabel('La frase in italiano').fill(frase);
+    await adm.getByLabel('Situazione').fill('Salutare');
+    await adm.getByRole('button', { name: 'Aggiungi', exact: true }).click();
+    const nuova = adm.locator('#elenco li', { hasText: run });
     await expect(nuova).toBeVisible();
-    await senzaScorrimento(cur);
+    await senzaScorrimento(adm);
     await nuova.getByRole('button', { name: /Togli/ }).click();
     await nuova.getByRole('button', { name: 'Togli', exact: true }).click();
     await expect(nuova).toHaveCount(0);

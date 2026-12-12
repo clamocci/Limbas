@@ -3,7 +3,7 @@
 // Telefono (390) e computer: i due progetti di Playwright lanciano lo stesso giro.
 import { expect, test } from '@playwright/test';
 import { MAIL } from '../ambiente';
-import { compilaRegistrazione, esciDaLimbas, linkFromMail, registra, uniqueEmail } from '../helpers';
+import { compilaRegistrazione, confermaEmail, entraConPassword, esciDaLimbas, linkFromMail, registra, uniqueEmail } from '../helpers';
 
 const nuova = 'una-password-nuova-e-lunga-9';
 const sigla = () => Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
@@ -24,6 +24,7 @@ test('registrazione → conferma una volta sola → esci → entra con username 
   const link = await linkFromMail(email);
   await esciDaLimbas(context);
   await page.goto(link);
+  await page.getByLabel('La password che hai scelto').fill('password-di-prova-per-gli-e2e');
   await page.getByRole('button', { name: /^Conferma/ }).click();
   await expect(page.getByRole('heading', { name: 'Questo link non vale più' })).toBeVisible();
   expect((await page.request.get('/api/v1/me')).status()).toBe(401);
@@ -101,7 +102,11 @@ test('chi non ha confermato non entra, e un indirizzo già registrato riceve un 
 
   // conferma e profilo
   await page.goto(await linkFromMail(email, since));
+  await page.getByLabel('La password che hai scelto').fill('una-password-sbagliata');
   await page.getByRole('button', { name: /^Conferma/ }).click();
+  await expect(page.locator('#err-conferma')).toContainText('Inserisci la password che hai scelto registrandoti');   // il link resta valido
+  await confermaEmail(page);
+  await entraConPassword(page, username);
   await page.getByRole('textbox', { name: 'Soprannome' }).fill('Nc ' + sigla().slice(0, 5));
   await page.getByRole('button', { name: /Comincia/ }).click();
   await expect(page.locator('#user-btn')).toBeVisible();

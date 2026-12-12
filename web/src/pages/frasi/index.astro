@@ -353,7 +353,7 @@ import '../../styles/frasi.css';
       frasi = r.data.daily.sort((a, b) => a.italian.localeCompare(b.italian, 'it'));
       disegna();
       const me = await getMe();
-      staff = !!me?.profileComplete && (me.isAdmin || me.curatorLanguages.length > 0);
+      staff = !!me?.profileComplete && me.isAdmin;   // le frasi di tutti i giorni le scrive e le toglie solo chi amministra (403 not_admin)
       if (staff) disegna();
     }
     carica();
