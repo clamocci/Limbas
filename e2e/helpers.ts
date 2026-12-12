@@ -115,7 +115,6 @@ export async function signIn(page: Page, email: string, nickname = 'E2E ' + Math
   ]);
   if (nuovo) {
     await page.getByRole('textbox', { name: 'Soprannome' }).fill(nickname);
-    if (await page.locator('#blocco-username').isVisible()) await page.locator('#p-username').fill('e2e' + Math.random().toString(36).slice(2, 10));
     if (await page.locator('#riga-eta').isVisible()) await page.locator('#s-primo').getByLabel(/Ho almeno 14 anni/).check();
     await page.getByRole('button', { name: /Comincia/ }).click();
   }

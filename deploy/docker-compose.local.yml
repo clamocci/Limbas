@@ -87,6 +87,8 @@ services:
       Web__BaseUrl: http://limbas.localhost
       RateLimits__AuthPerHour: "1000"     # solo in locale: i test E2E fanno molti accessi dallo stesso IP
       RateLimits__LoginPerHour: "1000"
+      RateLimits__MailPerHour: "100000"     # il tetto globale sulla posta: gli E2E ne mandano molta
+      RateLimits__MailPerRecipientPerHour: "1000"
       Admin__Email: "admin@limbas.localhost"   # solo in locale: chi amministra, creato all'avvio
       Web__AllowedOrigins: "http://limbas.localhost,http://localhost:4321"
       # Macondo come provider: l'Authority è l'indirizzo che vede il browser; con Macondo sull'host (http://localhost:PORTA) il server lo raggiunge da BackchannelBase (es. http://host.docker.internal:PORTA).

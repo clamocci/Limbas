@@ -432,6 +432,17 @@ public class AccessoConPasswordTests : IDisposable
     }
 
     [Fact]
+    public async Task Il_tetto_globale_sulla_posta_risponde_429_su_registrazione_e_password_dimenticata()
+    {
+        using var limitata = Factory(new() { ["RateLimits:AuthPerHour"] = "1000", ["RateLimits:MailPerHour"] = "2" });
+        var c = NewClient(limitata);
+        Assert.Equal(HttpStatusCode.Accepted, (await Register(c, Email("g"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = Email("g") })).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Register(c, Email("g"))).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = Email("g") })).StatusCode);
+    }
+
+    [Fact]
     public async Task Il_cookie_di_sessione_e_httponly_samesite_lax_e_dopo_l_uscita_non_vale()
     {
         var (_, username) = await Account("ck");

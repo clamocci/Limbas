@@ -79,6 +79,25 @@ public class ContattiTests : IDisposable
     private Task<HttpResponseMessage> Invia(object corpo) => NewClient().PostAsJsonAsync("/v1/contact", corpo);
 
     [Fact]
+    public async Task Il_tetto_globale_sulla_posta_rifiuta_con_429_anche_da_un_altro_IP()
+    {
+        using var limitata = _factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?> { ["RateLimits:MailPerHour"] = "1" })));
+        var c = limitata.CreateClient();
+        c.DefaultRequestHeaders.Add("Origin", Origin);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/v1/contact", Valido())).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await c.PostAsJsonAsync("/v1/contact", Valido())).StatusCode);
+        Assert.Single(_mail.Sent);
+    }
+
+    [Fact]
+    public async Task Un_indirizzo_che_MimeKit_rifiuta_da_400_e_non_manda_niente()
+    {
+        var r = await Invia(Valido(d => d["email"] = "a..b@esempio.it"));
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Empty(_mail.Sent);
+    }
+
+    [Fact]
     public async Task Un_messaggio_valido_parte_al_destinatario_con_Reply_To_oggetto_e_corpo()
     {
         Assert.Equal(HttpStatusCode.NoContent, (await Invia(Valido())).StatusCode);
@@ -239,8 +258,8 @@ public class ContattiFrequenzaTests : IDisposable
         var c = _factory.CreateClient();
         c.DefaultRequestHeaders.Add("Origin", "http://limbas.localhost");
         var corpo = new { nome = "Maria", cognome = "Pinna", email = "maria@esempio.it", motivo = "altro", messaggio = "Un messaggio abbastanza lungo.", sito = "" };
-        for (var i = 0; i < 5; i++) Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/v1/contact", corpo)).StatusCode);
+        for (var i = 0; i < 15; i++) Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/v1/contact", corpo)).StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await c.PostAsJsonAsync("/v1/contact", corpo)).StatusCode);
-        Assert.Equal(5, _mail.Sent.Count);
+        Assert.Equal(15, _mail.Sent.Count);
     }
 }

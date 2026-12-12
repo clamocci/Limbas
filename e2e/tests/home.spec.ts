@@ -9,7 +9,6 @@ const VUOTA = {
   phrase: null,
   latest: [],
   leaderboard: { month: [], all: [] },
-  macondo: { language: 'sdc', languageName: 'Sassarese', approved: 0, total: 38 },
 };
 
 const PIENA = {
@@ -33,7 +32,6 @@ const PIENA = {
     ],
     all: [{ name: 'E2E Sempre', approved: 40, language: 'sdc', languageName: 'Sassarese' }],
   },
-  macondo: { language: 'sdc', languageName: 'Sassarese', approved: 128, total: 500 },
 };
 
 test('home: si carica dal server, con mappa, ricerca e Partecipa', async ({ page }) => {

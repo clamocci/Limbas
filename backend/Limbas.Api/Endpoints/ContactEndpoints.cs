@@ -11,7 +11,11 @@ namespace Limbas.Api.Endpoints;
 /// </summary>
 public static class ContactEndpoints
 {
-    /// <summary>Limite per IP, stretto: ogni richiesta manda una email vera.</summary>
+    /// <summary>
+    /// Limite per IP, stretto: ogni richiesta manda una email vera. Conta ogni richiesta che arriva, anche quelle
+    /// poi rifiutate (400) o fallite (503): con il default a 15 l'ora un errore di battitura non blocca nessuno.
+    /// Sopra c'è il tetto globale sulla posta (<see cref="MailBudget"/>).
+    /// </summary>
     public const string Policy = "contact";
     public const string DefaultRecipient = "contatti@limbas.app";
     /// <summary>Il corpo più grande possibile: 3000 caratteri di messaggio (fino a 4 byte l'uno) più gli altri campi.</summary>
@@ -37,7 +41,7 @@ public static class ContactEndpoints
 
     public static void MapContact(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/v1/contact", async (ContactRequest req, IContactMailSender mail, IConfiguration config, ILoggerFactory logs, CancellationToken ct) =>
+        app.MapPost("/v1/contact", async (ContactRequest req, IContactMailSender mail, MailBudget budget, IConfiguration config, ILoggerFactory logs, CancellationToken ct) =>
         {
             var log = logs.CreateLogger("Contact");
             if (!string.IsNullOrEmpty(req.Sito))
@@ -59,6 +63,8 @@ public static class ContactEndpoints
             if (messaggio.Length is < MessageMin or > MessageMax) errors.Add("messaggio_invalid");
             if (errors.Count > 0) return Results.Json(new { error = "invalid_contact", errors }, statusCode: 400);
 
+            if (!MimeKit.MailboxAddress.TryParse(email!, out _)) return Results.Json(new { error = "invalid_contact", errors = new[] { "email_invalid" } }, statusCode: 400);
+            if (!budget.TryGlobal()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             var reason = Reasons[req.Motivo!];
             var to = config["Contact:Recipient"] is { Length: > 0 } configured ? configured : DefaultRecipient;
             var body = new StringBuilder()

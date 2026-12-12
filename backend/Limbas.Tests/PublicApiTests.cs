@@ -193,14 +193,6 @@ public class PublicApiTests : IDisposable
     }
 
     [Fact]
-    public async Task La_home_di_macondo_resta_in_sassarese_anche_con_le_lingue_dell_archivio()
-    {
-        Unit("Ciao", "", Macondo);
-        var m = (await Home()).Json.GetProperty("macondo");
-        Assert.Equal("sdc", m.GetProperty("language").GetString());
-    }
-
-    [Fact]
     public async Task Parola_tutte_le_categorie_e_solo_le_forme_approvate()
     {
         var nome = Unit("porta", "nome f");
@@ -477,34 +469,6 @@ public class PublicApiTests : IDisposable
         Assert.Equal("u9", latest[0].GetProperty("italian").GetString());
         Assert.Equal("Sassarese", latest[0].GetProperty("languageName").GetString());
         Assert.Equal(Now.AddMinutes(-91), latest[0].GetProperty("approvedAt").GetDateTimeOffset());
-    }
-
-    [Fact]
-    public async Task Avanzamento_di_Macondo_per_la_prima_lingua_aperta()
-    {
-        var a = Unit("Uno", "", Macondo);
-        var b = Unit("Due", "", Macondo);
-        Unit("Tre", "", Macondo);
-        Unit("Spenta", "", Macondo, active: false);
-        Form(a, "Unu", variant: false);
-        Form(b, "Dui", ProposalStatus.Pending, variant: false);
-        Form(b, "Dui-src", language: "src", variant: false);
-
-        var m = (await Home()).Json.GetProperty("macondo");
-        Assert.Equal("sdc", m.GetProperty("language").GetString());
-        Assert.Equal("Sassarese", m.GetProperty("languageName").GetString());
-        Assert.Equal(1, m.GetProperty("approved").GetInt32());
-        Assert.Equal(3, m.GetProperty("total").GetInt32());
-
-        await using (var db = _pg.NewDb())
-            await db.Database.ExecuteSqlRawAsync("""UPDATE limbas.languages SET "OpenForProposals" = ("Code" IN ('src','sdn'))""");
-        m = (await Home()).Json.GetProperty("macondo");
-        Assert.Equal("sdn", m.GetProperty("language").GetString());       // in ordine di codice: sdn prima di src
-        Assert.Equal(0, m.GetProperty("approved").GetInt32());
-
-        await using (var db = _pg.NewDb())
-            await db.Database.ExecuteSqlRawAsync("""UPDATE limbas.languages SET "OpenForProposals" = false""");
-        Assert.Equal(JsonValueKind.Null, (await Home()).Json.GetProperty("macondo").ValueKind);
     }
 
     // ---- ricerca --------------------------------------------------------------------------

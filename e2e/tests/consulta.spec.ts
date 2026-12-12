@@ -617,6 +617,20 @@ test('menu: voci nell\'ordine Parole, Frasi, Atlante, Cultura, Contribuisci, Chi
   await expect(pannello.locator('.mp-sg:not(.mp-sg-vuota)')).toHaveText(['Parole e frasi', 'Cultura']);
 });
 
+test('menu Contribuisci: i gruppi sono role=group con il nome dell\'etichetta e dentro hanno le loro voci', async ({ page }, info) => {
+  test.skip(info.project.name !== 'computer', 'sul telefono le azioni stanno nel pannello ☰');
+  await finto(page, PIENO);
+  await page.goto('/archivio/');
+  await page.locator('#contrib-btn').click();
+  const menu = page.locator('#contrib-menu');
+  await expect(menu.locator('[role=presentation]')).toHaveCount(0);
+  for (const [nome, voce] of [['Parole e frasi', 'Traduci le parole'], ['Cultura', 'Aggiungi una poesia']]) {
+    const gruppo = menu.getByRole('group', { name: nome });
+    await expect(gruppo).toBeVisible();
+    await expect(gruppo.getByRole('menuitem', { name: new RegExp(voce) })).toBeVisible();
+  }
+});
+
 test('menu Contribuisci: mouse, clic, tastiera ed Esc', async ({ page }, info) => {
   test.skip(info.project.name !== 'computer', 'sul telefono le azioni stanno nel pannello ☰');
   await finto(page, PIENO);

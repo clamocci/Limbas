@@ -246,7 +246,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
           </button>
           <div id="contrib-menu" class="menu-contrib mc-b" role="menu" aria-label="Contribuisci" hidden>
             <div class="mc-col">
-              {contribuisciGruppi.map((g) => <div class="mc-gr"><div class="mc-et" role="presentation">{g.nome}</div>{g.voci.map((c) => <a role="menuitem" tabindex="-1" href={c.href}><span class="mc-ic" set:html={iconaVoce(c, 21)}></span><span class="mc-tx"><b>{c.label}</b><small>{c.desc}</small></span></a>)}</div>)}
+              {contribuisciGruppi.map((g, i) => <div class="mc-gr" role="group" aria-labelledby={`mc-et-${i}`}><div class="mc-et" id={`mc-et-${i}`}>{g.nome}</div>{g.voci.map((c) => <a role="menuitem" tabindex="-1" href={c.href}><span class="mc-ic" set:html={iconaVoce(c, 21)}></span><span class="mc-tx"><b>{c.label}</b><small>{c.desc}</small></span></a>)}</div>)}
             </div>
             <hr role="separator" />
             <div class="mc-fondo">

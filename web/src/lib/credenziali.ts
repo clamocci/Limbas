@@ -25,7 +25,6 @@ export function passwordProblema(password: string, username = '', email = ''): s
 export const MESSAGGI: Record<string, string> = {
   username_invalid: 'Lo username deve avere da 3 a 30 caratteri: lettere minuscole, numeri, punto, trattino e trattino basso.',
   username_taken: 'Questo username è già preso. Scegline un altro.',
-  username_required: 'Scegli uno username.',
   username_fixed: 'Lo username non si cambia.',
   password_too_short: 'La password deve avere almeno 10 caratteri.',
   password_too_long: 'La password può avere al massimo 128 caratteri.',

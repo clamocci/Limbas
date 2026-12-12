@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Api;
 using Limbas.Api.Endpoints;
 using System.Threading.RateLimiting;
 using Limbas.Infrastructure;
@@ -14,6 +15,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMemoryCache();     // home e indice della ricerca pubblica, 60 s
 builder.Services.AddSingleton<VoiceUploadLimit>();
 builder.Services.AddSingleton<AvatarUploadLimit>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<MailBudget>();
 
 // Dietro Caddy: l'IP vero e lo schema arrivano dalle intestazioni X-Forwarded-*.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -33,7 +36,7 @@ builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy(SocialEndpoints.StartPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        ClientKey.Of(ctx),
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = int.TryParse(builder.Configuration["RateLimits:SocialStartPerHour"], out var n) ? n : 200,
@@ -50,7 +53,7 @@ builder.Services.AddRateLimiter(o =>
     };
     // Home e ricerca pubbliche: anonime, un limite per IP ampio (la cache di 60 s ne assorbe gran parte).
     o.AddPolicy(PublicEndpoints.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        ClientKey.Of(ctx),
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = int.TryParse(builder.Configuration["RateLimits:PublicPerMinute"], out var n) ? n : 120,
@@ -58,27 +61,27 @@ builder.Services.AddRateLimiter(o =>
         }));
     // L'ascolto delle voci: il browser ne chiede i pezzi uno alla volta.
     o.AddPolicy(VoiceEndpoints.AudioPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        ClientKey.Of(ctx),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy(AvatarEndpoints.ReadPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        ClientKey.Of(ctx),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy(AuthEndpoints.LoginPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        ClientKey.Of(ctx),
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = int.TryParse(builder.Configuration["RateLimits:LoginPerHour"], out var n) ? n : 30,
             Window = TimeSpan.FromHours(1),
         }));
     o.AddPolicy(ContactEndpoints.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        ClientKey.Of(ctx),
         _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = int.TryParse(builder.Configuration["RateLimits:ContactPerHour"], out var n) ? n : 5,
+            PermitLimit = int.TryParse(builder.Configuration["RateLimits:ContactPerHour"], out var n) ? n : 15,
             Window = TimeSpan.FromHours(1),
         }));
     o.AddPolicy("auth-link", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        ClientKey.Of(ctx),
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = int.TryParse(builder.Configuration["RateLimits:AuthPerHour"], out var n) ? n : 20,

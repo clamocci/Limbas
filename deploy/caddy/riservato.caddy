@@ -117,6 +117,10 @@
 	# tetti dei corpi, intestazioni di sicurezza). Senza la variabile, o con qualunque altro valore, il sito resta riservato.
 	@aperto expression `'{$LIMBAS_ACCESSO:riservato}' == 'aperto'`
 	handle @aperto {
+		# Chi veniva dall'accesso riservato ha ancora il cookie di cortesia «sola lettura»: qui non c'è gate che lo tolga, lo toglie il proxy
+		# (stessi attributi con cui lo scrive il gate, `cookieLettura`), così la fascia non resta a chi ora può contribuire.
+		@residuo header Cookie *limbas_lettura=*
+		header @residuo +Set-Cookie "limbas_lettura=; Path=/; Max-Age=0; SameSite=Lax; Secure"
 		handle_path /api/* {
 			reverse_proxy api:8080 {
 				import visitatore

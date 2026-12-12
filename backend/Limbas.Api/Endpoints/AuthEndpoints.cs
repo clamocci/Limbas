@@ -25,7 +25,7 @@ public static class AuthEndpoints
     public static void MapAuth(this IEndpointRouteBuilder app)
     {
         // Registrazione: crea l'account non confermato e manda il link. Risposta uguale che l'indirizzo esistesse o no.
-        app.MapPost("/v1/auth/register", async (RegisterRequest req, AuthService auth, CancellationToken ct) =>
+        app.MapPost("/v1/auth/register", async (RegisterRequest req, AuthService auth, MailBudget budget, CancellationToken ct) =>
         {
             var email = AuthService.NormalizeEmail(req.Email);
             if (email is null) return Results.Json(new { error = "invalid_email" }, statusCode: 400);
@@ -36,6 +36,8 @@ public static class AuthEndpoints
             if (!req.AcceptTerms) errors.Add("terms_required");
             if (!req.Over14) errors.Add("age_required");
             if (errors.Count > 0) return Results.Json(new { error = "invalid_registration", errors }, statusCode: 422);
+            // Tetto globale sulla posta (quello per destinatario, con risposta neutra, sta in AuthService).
+            if (!budget.TryGlobal()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             var res = await auth.RegisterAsync(email, username!, req.Password!, TermsVersion, ct, req.Next);
             return res == AuthService.RegisterResult.UsernameTaken
                 ? Results.Json(new { error = "username_taken" }, statusCode: 409)
@@ -61,10 +63,11 @@ public static class AuthEndpoints
         }).RequireRateLimiting("auth-link");
 
         // «Password dimenticata» e «Imposta la password»: sempre la stessa risposta.
-        app.MapPost("/v1/auth/password/forgot", async (ForgotRequest req, AuthService auth, CancellationToken ct) =>
+        app.MapPost("/v1/auth/password/forgot", async (ForgotRequest req, AuthService auth, MailBudget budget, CancellationToken ct) =>
         {
             var email = AuthService.NormalizeEmail(req.Email);
             if (email is null) return Results.Json(new { error = "invalid_email" }, statusCode: 400);
+            if (!budget.TryGlobal()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             await auth.ForgotPasswordAsync(email, ct);
             return Results.Accepted(value: new { status = "sent" });
         }).RequireRateLimiting("auth-link");

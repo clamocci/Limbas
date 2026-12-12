@@ -132,7 +132,7 @@ public class SocialLoginTests : IAsyncLifetime
     }
 
     [Fact]
-    public void L_authority_si_puo_sovrascrivere_solo_in_Development_e_Test()
+    public void La_regola_https_delle_authority_di_Macondo_vale_in_Production_e_non_in_Test()
     {
         Assert.Throws<InvalidOperationException>(() => Factory(Config(), "Production").CreateClient());
         using var test = Factory(Config(), "Test");

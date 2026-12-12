@@ -64,7 +64,7 @@ public static class PublicEndpoints
     public record Showcase(string Kind, Guid Id, string Text, string Italian, string Language, string LanguageName, string? Place, Credit? Credit);
     /// <summary>Una voce pubblicata per la sezione «Ascolta» della home: `Id` è quello della registrazione.</summary>
     public record Heard(Guid Id, string Italian, string Text, string Language, string LanguageName, string Place);
-    public record HomeResponse(Entry? Featured, Showcase? Phrase, IReadOnlyList<Latest> Latest, object Leaderboard, object? Macondo, IReadOnlyList<Heard> Heard);
+    public record HomeResponse(Entry? Featured, Showcase? Phrase, IReadOnlyList<Latest> Latest, object Leaderboard, IReadOnlyList<Heard> Heard);
 
     /// <summary>Un'unità attiva dell'archivio per la ricerca: italiano e forme approvate già normalizzati con <see cref="Fold"/>.</summary>
     private sealed record IndexEntry(Guid Id, string Key, string[] Forms, bool Local = false, string Means = "");
@@ -294,21 +294,7 @@ public static class PublicEndpoints
             all = await Leaderboard(db, null, null, ct),
         };
 
-        object? macondo = null;
-        var macondoId = await ProjectId(db, MacondoSlug, ct);
-        var lang = await db.Languages.AsNoTracking().Where(l => l.OpenForProposals && !l.ArchiveOnly).OrderBy(l => l.Code).FirstOrDefaultAsync(ct);
-        if (lang is not null)
-        {
-            var units = db.Units.AsNoTracking().Where(u => u.ProjectId == macondoId && u.Active);
-            macondo = new
-            {
-                language = lang.Code, languageName = lang.Name,
-                approved = await units.CountAsync(u => db.Proposals.Any(p => p.UnitId == u.Id && p.LanguageCode == lang.Code && p.Status == ProposalStatus.Approved), ct),
-                total = await units.CountAsync(ct),
-            };
-        }
-
-        return new HomeResponse(featured, await PhraseOfTheDay(db, day, ct), latest, leaderboard, macondo, voices ? await LatestHeard(db, archiveId, ct) : []);
+        return new HomeResponse(featured, await PhraseOfTheDay(db, day, ct), latest, leaderboard, voices ? await LatestHeard(db, archiveId, ct) : []);
     }
 
     /// <summary>Le ultime voci pubblicate delle parole dell'archivio: stessa regola delle pagine (voce e forma approvate, parola attiva).</summary>
