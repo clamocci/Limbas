@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // «I miei contributi», «Il mio profilo», il menu utente nella testata, Entra e l'immagine di profilo
 // (mockup approvato 09/12/2026: docs/Da fare/2026-12-09-contributi-profilo-e-accesso/).
+import { readFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { compilaRegistrazione, goToPhraseWithPlaceholder, signIn, signUp } from '../helpers';
@@ -159,7 +160,7 @@ test('profilo: cambia il soprannome sul posto, la spunta, e cancellare l\'accoun
 
   // «Cancella» chiede conferma sul posto: «No» non cancella niente
   await page.getByRole('button', { name: 'Cancella il mio account' }).click();
-  await expect(page.getByText(/Anche l'immagine sparisce/)).toBeVisible();
+  await expect(page.locator('#cancella-conf')).toContainText(/registrazioni vocali.*vengono cancellate.*testi già approvati restano, senza il tuo nome/);
   await page.locator('#cancella-no').click();
   await expect(page.locator('#cancella-conf')).toBeHidden();
   expect((await page.request.get('/api/v1/me')).status()).toBe(200);
@@ -358,4 +359,14 @@ test('immagine di profilo: scelta, ritaglio, salvataggio di 256 px, visibilità,
   await page.getByRole('button', { name: "Cancella l'account" }).click();
   await expect(page).toHaveURL((u) => u.pathname === "/");
   expect((await ospite.request.get('/api/v1/avatars/' + ultima)).status()).toBe(404);
+});
+
+test('profilo: «Scarica i tuoi dati» salva il file JSON di GET /v1/me/export', async ({ page }) => {
+  await signUp(page, 'esporta', { nickname: 'Esporta ' + Date.now().toString(36).slice(-4) });
+  await page.goto('/profilo/');
+  const [scarico] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Scarica i tuoi dati' }).click()]);
+  expect(scarico.suggestedFilename()).toMatch(/^limbas-i-miei-dati-\d{4}-\d{2}-\d{2}\.json$/);
+  const path = await scarico.path();
+  const dati = JSON.parse(await readFile(path!, 'utf8'));
+  expect(typeof dati).toBe('object');
 });
