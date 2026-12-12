@@ -48,7 +48,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     await expect(page.getByRole('heading', { name: 'Aggiungi come si dice' })).toBeVisible();
 
     // ---- il modulo: errori, significato, paese che propone la lingua ------------------------------
-    await page.getByRole('button', { name: 'Manda la proposta' }).click();
+    await page.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Manca qualcosa: guarda i campi segnati.')).toBeVisible();
     await expect(page.getByText('Scegli la lingua.')).toBeVisible();
     await expect(page.getByText('Scrivi come si dice.')).toBeVisible();
@@ -77,14 +77,14 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     // un paese che non è nell'elenco non passa
     await paese.fill('Paese inventato');
     await page.getByLabel('Come si dice', { exact: true }).fill(`[ESEMPIO] ${run}`);
-    await page.getByRole('button', { name: 'Manda la proposta' }).click();
+    await page.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Scegli il paese dall\'elenco, oppure lascia il campo vuoto.')).toBeVisible();
 
     // ---- si manda in una lingua senza curatori --------------------------------------------------
     await paese.fill('Sorso');
     await paese.press('Enter');
     await page.locator('#modulo').getByText('Algherese', { exact: true }).click();
-    await page.getByRole('button', { name: 'Manda la proposta' }).click();
+    await page.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();
     const riga = page.locator('li.mia', { hasText: run });
     await expect(riga).toContainText('Sorso');
@@ -119,7 +119,7 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     await page.getByRole('button', { name: 'Aggiungi come lo dici tu' }).click();
     await page.locator('#modulo').getByText('Tabarchino', { exact: true }).click();
     await page.getByLabel('Come si dice', { exact: true }).fill(`[ESEMPIO] rev ${run}`);
-    await page.getByRole('button', { name: 'Manda la proposta' }).click();
+    await page.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();
 
     const adm = await (await browser.newContext(opt)).newPage();

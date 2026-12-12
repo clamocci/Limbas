@@ -58,7 +58,7 @@ test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro
     await expect(dentro.getByRole('heading', { name: 'Anche da me si dice così' })).toBeVisible();
     await expect(page.getByLabel('Come si dice', { exact: true })).toBeHidden();
     await expect(page.locator('#r-lingua')).toBeHidden();
-    await dentro.getByRole('button', { name: 'Aggiungi il mio paese' }).click();
+    await dentro.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Scegli il paese.', { exact: true })).toBeVisible();
     const paese = page.getByRole('combobox', { name: /Paese/ });
     await paese.fill('Sorso');
@@ -68,7 +68,7 @@ test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro
     await paese.press('Enter');
     await expect(page.locator('#nota-paese')).toContainText('coincide con quella della forma');
     await senzaScorrimento();
-    await dentro.getByRole('button', { name: 'Aggiungi il mio paese' }).click();
+    await dentro.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();
     const mia = campidanese.locator('li.mia');
     await expect(mia).toContainText('domu');

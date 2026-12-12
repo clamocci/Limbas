@@ -99,8 +99,9 @@ test('menu utente da telefono: il tondo apre il pannello con la persona e le sue
   await expect(pannello).toBeVisible();
   const utente = page.locator('#mp-utente');
   await expect(utente).toContainText(nickname);
-  await expect(utente.getByRole('link').first()).toBeHidden();
-  await page.locator('#mp-b-utente').tap();
+  // dal tondo il blocco dell'utente si apre da solo, gli altri restano chiusi
+  await expect(page.locator('#mp-b-utente')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#mp-b-cultura')).toHaveAttribute('aria-expanded', 'false');
   await expect(utente.getByRole('link')).toHaveText(['I miei contributi', 'Il mio profilo']);
   await expect(utente.getByRole('button', { name: 'Esci' })).toBeVisible();
   await utente.getByRole('link', { name: 'Il mio profilo' }).tap();
@@ -180,7 +181,7 @@ test('I miei contributi: da vuota niente filtri né tabella, poi solo i filtri c
   await page.goto('/traduci/contributi/');
   await expect(page.getByText('Non hai ancora proposto niente.')).toBeVisible();
   await expect(page.locator('#filtri')).toBeHidden();
-  await expect(page.locator('.testa')).toBeHidden();
+  for (const t of await page.locator('.testa').all()) await expect(t).toBeHidden();      // due intestazioni di tabella: ognuna nascosta
   await expect(page.locator('#vuoto').getByRole('link', { name: 'Traduci le parole' })).toBeVisible();
   await expect(page.locator('#vuoto').getByRole('link', { name: 'Frasi e proverbi' })).toBeVisible();
 

@@ -211,9 +211,10 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
     #menu-pannello .mp-chi { display:flex; align-items:center; gap:12px; min-width:0; }
     #menu-pannello .mp-chi b { font-weight:600; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #menu-pannello .mp-email { display:block; font-size:12.5px; color:#9A9184; padding:10px 0 6px 14px; overflow-wrap:anywhere; }
-    #menu-pannello .mp-esci { padding-left:14px; }
     #menu-pannello .mp-chi .utente-tondo { width:32px; height:32px; font-size:14px; }
-    #menu-pannello .mp-esci { display:flex; align-items:center; width:100%; min-height:48px; font:inherit; font-size:15px; color:#3A362F; background:none; border:none; padding:0; cursor:pointer; text-align:left; }
+    #menu-pannello .mp-esci { display:flex; align-items:center; width:100%; min-height:48px; font:inherit; font-size:15px; color:#3A362F; background:none; border:none; padding:0 0 0 14px; cursor:pointer; text-align:left; }
+    /* Chi è entrato non vede «Entra»: la classe la mette lo script della testata dalla memoria, prima che il resto della pagina esista. */
+    html.con-utente [data-solo-anonimo] { display:none !important; }
     /* Sotto i 1200 px il nome lascia il posto al solo tondo: le voci restano su una riga. */
     @media (max-width: 1200px) { .utente-nome { display:none; } .nav-voci, nav[aria-label="Sezioni"] { gap:20px !important; } }
     @media (max-width: 1100px) { .testata-sotto { display:none; } .nav-voci, nav[aria-label="Sezioni"] { gap:14px !important; } .utente { padding-left:14px; } }
@@ -371,6 +372,7 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
       // t = { iniziale, nome, email?, admin, avatar, revisione } oppure null (nessuno è entrato)
       window.limbasUtente = function (t) {
         q('user-entra').hidden = !!t;
+        document.documentElement.classList.toggle('con-utente', !!t);
         document.querySelectorAll('[data-solo-anonimo]').forEach((e) => { e.hidden = !!t; });
         q('user-btn').hidden = !t;
         q('mp-utente').hidden = !t;
@@ -385,10 +387,13 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
         const dove = location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
         const mio = ['/profilo/', '/amministrazione/', '/traduci/contributi/'].includes(dove);
         const gu = q('mp-utente');
-        if (mio) document.querySelectorAll('#menu-pannello .mp-gr').forEach((g) => { g.dataset.apri = '0'; g.classList.remove('aperto'); g.querySelector('.mp-gb').setAttribute('aria-expanded', 'false'); });
-        gu.dataset.apri = mio ? '1' : '0';
-        gu.classList.toggle('aperto', mio);
-        q('mp-b-utente').setAttribute('aria-expanded', String(mio));
+        // Lo stato di partenza si imposta solo a pannello chiuso: un gruppo che la persona ha aperto non si richiude.
+        if (q('menu-pannello').hidden) {
+          if (mio) document.querySelectorAll('#menu-pannello .mp-gr').forEach((g) => { g.dataset.apri = '0'; g.classList.remove('aperto'); g.querySelector('.mp-gb').setAttribute('aria-expanded', 'false'); });
+          gu.dataset.apri = mio ? '1' : '0';
+          gu.classList.toggle('aperto', mio);
+          q('mp-b-utente').setAttribute('aria-expanded', String(mio));
+        }
         for (const a of gu.querySelectorAll('a')) { if (a.getAttribute('href') === dove) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
         const href = t.revisione ? '/revisione/?lingua=' + encodeURIComponent(t.revisione) : null;
         for (const a of document.querySelectorAll('a[data-extra]')) if (a.dataset.extra !== href) a.remove();

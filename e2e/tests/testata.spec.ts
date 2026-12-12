@@ -214,12 +214,19 @@ test('telefono: a gruppi chiusi Tab non raggiunge le voci interne', async ({ pag
   await page.locator('#menu-tel').click();
   await page.locator('#menu-tel').focus();
   const visti = new Set<string>();
+  const bottoni = new Set<string>();
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press('Tab');
-    const d = await page.evaluate(() => { const e = document.activeElement as HTMLElement; return e && e.closest('.mp-gp') ? (e.textContent ?? '').trim() : ''; });
-    if (d) visti.add(d);
+    const d = await page.evaluate(() => {
+      const e = document.activeElement as HTMLElement;
+      return { dentro: e && e.closest('.mp-gp') ? (e.textContent ?? '').trim() : '', bottone: e?.classList.contains('mp-gb') ? e.id : '' };
+    });
+    if (d.dentro) visti.add(d.dentro);
+    if (d.bottone) bottoni.add(d.bottone);
   }
   expect([...visti]).toEqual([]);
+  // i bottoni dei gruppi, invece, si raggiungono
+  expect([...bottoni].sort()).toEqual(['mp-b-cultura', 'mp-b-contribuisci', 'mp-b-progetto', 'mp-b-utente'].sort());
 });
 
 test('telefono: le pagine per contribuire aprono Contribuisci con la voce segnata, e un solo gruppo è aperto', async ({ page }, info) => {
@@ -230,7 +237,7 @@ test('telefono: le pagine per contribuire aprono Contribuisci con la voce segnat
     await page.goto(url);
     await page.locator('#menu-tel').click();
     await expect(page.locator('#mp-b-contribuisci')).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('#mp-p-contribuisci a[aria-current=page]')).toHaveCount(url === '/contribuisci/' ? 1 : 1);
+    await expect(page.locator('#mp-p-contribuisci a[aria-current=page]')).toHaveCount(1);
     expect(await aperti(page)).toBe(1);
   }
   for (const url of ['/cultura/aggiungi/poesia/', '/cultura/aggiungi/', '/cultura/poesie/', '/chi-siamo/', '/profilo/']) {
@@ -248,4 +255,48 @@ test('telefono: con movimento ridotto il pannello si apre senza transizione', as
   await page.locator('#menu-tel').click();
   expect(await page.locator('#mp-p-progetto').evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0s');
   expect(await page.locator('#mp-b-progetto svg').evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0s');
+});
+
+test('telefono: «Esci» sta allineato alle altre voci del blocco dell\'utente', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await signUp(page, 'te', { nickname: 'Te ' + Date.now().toString(36).slice(-4) });
+  await page.goto('/archivio/');
+  await page.locator('#menu-tel').click();
+  await page.locator('#mp-b-utente').click();
+  const x = async (sel: string) => Math.round(await page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft)));
+  const esci = await x('#mp-utente .mp-esci');
+  expect(esci).toBe(await x('#mp-utente .mp-sub'));
+  expect(esci).toBe(await x('#mp-email'));
+});
+
+test('«Entra» in home non si vede mai a chi è entrato, nemmeno prima che il server risponda', async ({ page }) => {
+  await signUp(page, 'ten', { nickname: 'Ten ' + Date.now().toString(36).slice(-4) });
+  await page.route('**/api/v1/me', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+  await page.goto('/', { waitUntil: 'commit' });
+  await page.waitForLoadState('domcontentloaded');
+  const entra = page.locator('[data-solo-anonimo]');
+  expect(await entra.count()).toBeGreaterThan(0);
+  expect(await entra.first().isVisible()).toBe(false);
+  expect(await page.locator('#user-entra').isVisible()).toBe(false);
+});
+
+test('telefono: il tondo apre il pannello con il blocco dell\'utente aperto e gli altri chiusi', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await signUp(page, 'tav', { nickname: 'Tav ' + Date.now().toString(36).slice(-4) });
+  await page.goto('/archivio/');
+  await page.locator('#user-btn').tap();
+  await expect(page.locator('#menu-pannello')).toBeVisible();
+  await expect(page.locator('#mp-b-utente')).toHaveAttribute('aria-expanded', 'true');
+  for (const b of ['#mp-b-cultura', '#mp-b-contribuisci', '#mp-b-progetto']) await expect(page.locator(b)).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#mp-utente .mp-esci')).toBeVisible();
+});
+
+test('telefono: la testata che si riempie dopo la risposta del server non richiude un gruppo aperto dalla persona', async ({ page }, info) => {
+  test.skip(info.project.name !== 'telefono', 'il pannello ☰ è del telefono');
+  await signUp(page, 'tri', { nickname: 'Tri ' + Date.now().toString(36).slice(-4) });
+  await page.goto('/archivio/');
+  await page.locator('#menu-tel').click();
+  await page.locator('#mp-b-progetto').click();
+  await page.evaluate(() => (window as any).limbasUtente({ iniziale: 'T', nome: 'Tri', admin: false, avatar: null, revisione: null }));
+  await expect(page.locator('#mp-b-progetto')).toHaveAttribute('aria-expanded', 'true');
 });

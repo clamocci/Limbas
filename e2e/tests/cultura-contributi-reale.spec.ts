@@ -60,7 +60,7 @@ test('dal modulo al pubblico: in revisione non si vede, il curatore decide (non 
   await anna.getByLabel('Un quaderno o un manoscritto di famiglia').check();
   await anna.getByLabel('Può essere pubblicata su Limbas con la licenza CC BY-SA 4.0').check();
   await anna.getByLabel('Il nome dell\'autore compare con la poesia').check();
-  await anna.getByRole('button', { name: 'Manda la poesia' }).click();
+  await anna.getByRole('button', { name: 'Aggiungi la poesia' }).click();
   await expect(anna).toHaveURL(/\/traduci\/contributi\/\?mandata=cultura$/);
   const riga = anna.locator('#righe-cultura .riga', { hasText: titolo });
   await expect(riga.locator('.stato')).toHaveText('In revisione');
@@ -106,7 +106,7 @@ test('dal modulo al pubblico: in revisione non si vede, il curatore decide (non 
   await scegli(cur, 'Natura');
   await cur.getByLabel('A voce, non è mai stato scritto').check();
   await cur.getByLabel('Può essere pubblicata su Limbas con la licenza CC BY-SA 4.0').check();
-  await cur.getByRole('button', { name: 'Manda la proposta' }).click();
+  await cur.getByRole('button', { name: 'Aggiungi la filastrocca' }).click();
   await expect(cur).toHaveURL(/mandata=cultura/);
   const sua = (await mieiContributi(cur)).find((c) => c.title.includes(`Sole ${tag}`))!;
   await cur.goto('/revisione/cultura/?lingua=nuorese');
@@ -132,7 +132,7 @@ test('dal modulo al pubblico: in revisione non si vede, il curatore decide (non 
   await scegli(anna, 'Natura');
   await anna.getByLabel('A voce, non è mai stato scritto').check();
   await anna.getByLabel('Può essere pubblicata su Limbas con la licenza CC BY-SA 4.0').check();
-  await anna.getByRole('button', { name: 'Manda la proposta' }).click();
+  await anna.getByRole('button', { name: 'Aggiungi la filastrocca' }).click();
   await expect(anna).toHaveURL(/mandata=cultura/);
   const motivo = 'Manca il permesso scritto degli eredi: mandacelo e riprova.';
   await cur.goto('/revisione/cultura/?lingua=nuorese');
@@ -175,7 +175,7 @@ test('dal modulo al pubblico: in revisione non si vede, il curatore decide (non 
   await anna.getByLabel('Dove è stampata').fill('[ESEMPIO] Un libro del 1900');
   await anna.getByLabel('Può essere pubblicata su Limbas con la licenza CC BY-SA 4.0').check();
   await anna.getByLabel('Il nome dell\'autore compare con la poesia').check();
-  await anna.getByRole('button', { name: 'Manda la poesia' }).click();
+  await anna.getByRole('button', { name: 'Aggiungi la poesia' }).click();
   await expect(anna).toHaveURL(/mandata=cultura/);
   const libera = anna.locator('#righe-cultura .riga', { hasText: `Antica ${tag}` });
   await expect(libera.locator('.stato')).toHaveText('In revisione');

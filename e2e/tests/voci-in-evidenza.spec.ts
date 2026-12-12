@@ -65,7 +65,7 @@ test('/parola/: «Registrala tu» da non entrato mostra il modulo spento con «E
   await expect(modulo).toBeVisible();
   await expect(modulo.locator('#entra-modulo')).toContainText('Per mandarla entra con il tuo account');
   await expect(modulo.locator('#rec-prepara')).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Manda la proposta' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Aggiungi la traduzione' })).toBeHidden();
   const entra = modulo.getByRole('link', { name: 'Entra per mandarlo →' });
   const next = decodeURIComponent((await entra.getAttribute('href'))!.split('next=')[1]);
   expect(next).toMatch(/^\/parola\/\?p=casa&aggiungi=1&forma=[0-9a-f-]+&modo=anche&registra=1$/);
@@ -127,7 +127,7 @@ test('/frasi/aggiungi/: da non entrato il modulo è intero, spento, con «Entra 
   await expect(page.locator('#modulo')).toBeVisible();
   await expect(page.locator('#forma')).toBeDisabled();
   await expect(page.locator('#significato')).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Manda la proposta' })).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Aggiungi il (proverbio|modo di dire)$/ })).toBeHidden();
   await expect(page.getByRole('link', { name: 'Entra per mandarlo →' })).toHaveAttribute('href', '/entra/?next=' + encodeURIComponent('/frasi/aggiungi/'));
 });
 
@@ -265,4 +265,30 @@ test('telefono: parola e freccia sulla prima riga, paesi e comandi sulla seconda
       expect(comandi!.y).toBeGreaterThan(freccia!.y + freccia!.height / 2);                                       // i comandi sono sotto
     }
   }
+});
+
+test('/parola/: il bottone di invio dice «Aggiungi la traduzione» in tutti e tre i modi', async ({ page }) => {
+  await page.goto('/parola/?p=casa');
+  const manda = page.locator('#manda');
+  // «Aggiungi come lo dici tu» (modo nuovo)
+  await page.getByRole('button', { name: 'Aggiungi come lo dici tu' }).click();
+  await expect(manda).toHaveText('Aggiungi la traduzione');
+  await page.locator('#modulo').getByRole('button', { name: 'Annulla' }).click();
+  // «Registrala tu» (modo anche)
+  const riga = page.locator('#categorie li.fr', { has: page.locator('b', { hasText: /^domo$/ }) }).first();
+  await riga.getByRole('button', { name: /^Registrala tu/ }).click();
+  await expect(page.locator('#modulo-t')).toHaveText('Anche da me si dice così');
+  await expect(manda).toHaveText('Aggiungi la traduzione');
+  await page.locator('#modulo').getByRole('button', { name: 'Annulla' }).click();
+  // «Anche da me si dice così» aperto da una forma
+  const domu = page.locator('li.fr-gruppo[data-lingua=sro] li.fr', { has: page.locator('b', { hasText: /^domu$/ }) });
+  await domu.locator('b').click();
+  await domu.getByRole('button', { name: 'Anche da me si dice così' }).click();
+  await expect(page.locator('#modulo-t')).toHaveText('Anche da me si dice così');
+  await expect(manda).toHaveText('Aggiungi la traduzione');
+  await page.locator('#modulo').getByRole('button', { name: 'Annulla' }).click();
+  // «Da me si dice in un altro modo»
+  await domu.getByRole('button', { name: 'Da me si dice in un altro modo' }).click();
+  await expect(page.locator('#modulo-t')).toHaveText('Da me si dice in un altro modo');
+  await expect(manda).toHaveText('Aggiungi la traduzione');
 });

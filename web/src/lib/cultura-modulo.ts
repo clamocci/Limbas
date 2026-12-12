@@ -88,6 +88,13 @@ export async function montaModulo(pagina: PaginaModulo) {
       chips('tipo', [['filastrocca', 'Filastrocca'], ['canto', 'Canto'], ['ninna-nanna', 'Ninna nanna']]))
     : null;
   if (rTipo) (rTipo.riga.querySelector('input[value="filastrocca"]') as HTMLInputElement).checked = true;
+  /** In modifica il bottone resta «Salva le modifiche»; altrimenti dice cosa si aggiunge. */
+  function nomeBottone() {
+    if (modifica || !rTipo) return;
+    const t = scelto('tipo');
+    $('manda').textContent = t === 'canto' ? 'Aggiungi il canto' : t === 'ninna-nanna' ? 'Aggiungi la ninna nanna' : 'Aggiungi la filastrocca';
+  }
+  rTipo?.riga.addEventListener('change', nomeBottone);
 
   const rTitolo = riga('titolo', 'Titolo', { facoltativo: true, nota: indovinello ? 'Se non lo scrivi, mettiamo la domanda.' : 'Se non ha un titolo, mettiamo il primo verso.' }, testoCampo('titolo', TITOLO_MAX, 'Il titolo'));
   descr(rTitolo.ctl.querySelector('input')!, 'titolo');

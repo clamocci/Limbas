@@ -119,7 +119,7 @@ const { tipo } = Astro.props;
       <div class="invia">
         <p class="errore" id="err-invio" role="alert" hidden></p>
         <div class="bottoni">
-          <button type="submit" class="primario" id="manda">Manda la proposta</button>
+          <button type="submit" class="primario" id="manda">Aggiungi la traduzione</button>
           <a class="primario" id="entra-invio" hidden>Entra per mandarlo →</a>
           <button type="button" class="neutro" data-chiudi>Annulla</button>
         </div>
@@ -550,7 +550,7 @@ const { tipo } = Astro.props;
 
     /**
      * Chi non è entrato vede il modulo intero, spento e in sola lettura, con l'invito a entrare in alto e «Entra per mandarlo →» al posto
-     * di «Manda la proposta»: si vede cosa si chiede prima di dare l'email. Dopo l'accesso si torna qui, allo stesso punto.
+     * di «Aggiungi la traduzione»: si vede cosa si chiede prima di dare l'email. Dopo l'accesso si torna qui, allo stesso punto.
      */
     let bloccato = false;
     function bloccaModulo(si: boolean, ritorno = '') {
@@ -625,7 +625,6 @@ const { tipo } = Astro.props;
       $('intro-anche').hidden = !anche;
       $('r-lingua').hidden = anche;
       $('r-forma').hidden = anche;
-      $('manda').textContent = anche ? 'Aggiungi il mio paese' : 'Manda la proposta';
       $('nota-invio').textContent = anche ? 'Compare dopo che un curatore l\'ha controllata.'
         : 'Compare nella pagina solo dopo che un curatore l\'ha controllata. Licenza delle voci e delle parole aggiunte: CC BY-SA 4.0.';
       $('v-vuota').querySelector<HTMLElement>('.nota')!.hidden = anche;

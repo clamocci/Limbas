@@ -55,7 +55,7 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     // ---- il modulo: con la voce il paese è obbligatorio e serve il consenso ------------------------
     await registra(page, run, 'una');
     await expect(page.locator('#nota-paese')).toContainText('Obbligatorio quando c\'è la voce');
-    await page.getByRole('button', { name: 'Manda la proposta' }).click();
+    await page.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Scegli il paese: con la voce serve sapere da dove viene.')).toBeVisible();
     await expect(page.getByText('Senza questa spunta la voce non si può mandare.')).toBeVisible();
     await page.getByText('Un\'altra persona', { exact: true }).click();
@@ -72,7 +72,7 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     await expect(page.getByRole('radio', { name: 'Tabarchino' })).toBeChecked();
     await page.getByLabel('Ho almeno 18 anni.').check();
     await senzaScorrimento(page);
-    await page.getByRole('button', { name: 'Manda la proposta' }).click();
+    await page.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();
     const mia = page.locator('li.mia', { hasText: run });
     await expect(mia.getByRole('button', { name: 'Ascolta la voce da Sorso' })).toBeVisible();
@@ -92,7 +92,7 @@ test('voce: si registra, il curatore decide, si ascolta, si segnala e si toglie'
     await registra(page, run, 'due');
     await scegliPaese(page);
     await page.getByLabel('Ho almeno 18 anni.').check();
-    await page.getByRole('button', { name: 'Manda la proposta' }).click();
+    await page.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();
 
     // ---- il curatore ascolta e approva forma e voce ------------------------------------------------

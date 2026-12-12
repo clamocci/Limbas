@@ -130,7 +130,7 @@ const COPIARE = [
       <div class="invia">
         <p class="errore" id="err-invio" role="alert" hidden></p>
         <div class="bottoni">
-          <button type="submit" class="primario" id="manda" aria-describedby="perche-no">Manda la proposta</button>
+          <button type="submit" class="primario" id="manda" aria-describedby="perche-no">Aggiungi il proverbio</button>
           <a class="primario" id="entra-invio" hidden>Entra per mandarlo →</a>
           <a class="neutro" id="annulla" href="/frasi/">Annulla</a>
         </div>
@@ -184,6 +184,12 @@ const COPIARE = [
       $<HTMLButtonElement>('manda').disabled = fermo || invio;
     }
     document.querySelectorAll('input[name=fonte], input[name=copiare]').forEach((r) => r.addEventListener('change', fonte));
+
+    /** Il bottone dice il nome di ciò che si aggiunge. */
+    function nomeBottone() {
+      $('manda').textContent = scelto('tipo') === 'idiom' ? 'Aggiungi il modo di dire' : 'Aggiungi il proverbio';
+    }
+    document.querySelectorAll('input[name=tipo]').forEach((r) => r.addEventListener('change', nomeBottone));
 
     const voce = registratore(() => errore('err-voce', ''));
     for (const [campo, err] of [['forma', 'err-forma'], ['significato', 'err-significato'], ['l-titolo', 'err-libro']])
@@ -259,6 +265,7 @@ const COPIARE = [
       const d = r.data.saying;
       stessoDi = d.id;
       document.querySelector<HTMLInputElement>(`input[name=tipo][value=${d.kind}]`)!.checked = true;
+      nomeBottone();
       $<HTMLTextAreaElement>('significato').value = d.meaning;
       $('come').textContent = `Stai aggiungendo come si dice da te «${d.meaning}». Se il curatore conferma che è lo stesso, comparirà accanto in «Lo stesso, altrove».`;
       $('come').hidden = false;

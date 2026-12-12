@@ -79,7 +79,7 @@ test('poesia: dal modulo a «I miei contributi» in revisione, con la forma del 
   await scriviPoesia(page);
   await expect(page.locator('#diritti')).toBeVisible();
   await expect(page.locator('#calcolo')).toHaveText('[ESEMPIO] Peppe Nuovu è morto nel 1998: la poesia è protetta fino al 2068.');
-  await page.getByRole('button', { name: 'Manda la poesia' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la poesia' }).click();
   await expect(page).toHaveURL(/\/traduci\/contributi\/\?mandata=cultura$/);
   await expect(page.getByText('Grazie, è arrivata.')).toBeVisible();
   const riga = page.locator('#righe-cultura .riga');
@@ -132,7 +132,7 @@ test('errori accanto ai campi, leggibili dal lettore di schermo, e il focus va a
   await page.goto('/cultura/aggiungi/poesia/');
   await page.getByLabel('La poesia', { exact: true }).fill('Una riga\nDue righe');
   await page.getByLabel('In italiano').fill('Una sola');
-  await page.getByRole('button', { name: 'Manda la poesia' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la poesia' }).click();
   await expect(page.locator('#err-traduzione')).toHaveText('Il testo ha 2 righe e la traduzione 1: una riga in italiano per ogni riga.');
   await expect(page.locator('#err-traduzione')).toHaveAttribute('role', 'alert');
   await expect(page.locator('#traduzione')).toHaveAttribute('aria-invalid', 'true');
@@ -147,7 +147,7 @@ test('errori accanto ai campi, leggibili dal lettore di schermo, e il focus va a
 test('il server risponde male: la bozza non si perde, nemmeno ricaricando la pagina, e il secondo invio va', async ({ page }) => {
   stato.guasti = 1;
   await scriviPoesia(page);
-  await page.getByRole('button', { name: 'Manda la poesia' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la poesia' }).click();
   await expect(page.locator('#err-invio')).toContainText('Quello che hai scritto è ancora qui');
   await expect(page.getByLabel('La poesia', { exact: true })).toHaveValue('Su entu passat\nsu entu torrat');
   await page.waitForTimeout(450);                            // la bozza si salva dopo una breve pausa di scrittura
@@ -157,7 +157,7 @@ test('il server risponde male: la bozza non si perde, nemmeno ricaricando la pag
   await expect(page.getByLabel('Sono un suo erede')).toBeChecked();
   await page.getByLabel('Può essere pubblicata su Limbas con la licenza CC BY-SA 4.0').check();          // il consenso si dà ogni volta
   await page.getByLabel('Il nome dell\'autore compare con la poesia').check();
-  await page.getByRole('button', { name: 'Manda la poesia' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la poesia' }).click();
   await expect(page).toHaveURL(/mandata=cultura/);
   expect(stato.invii).toHaveLength(2);
 });
@@ -187,7 +187,7 @@ test('un autore con lo stesso nome: «C\'è già un autore così», scelto o «u
 test('autore già esistente: la richiesta porta authorId e non un autore nuovo', async ({ page }) => {
   await scriviPoesia(page, { nome: '[ESEMPIO] Giuanne Esempiu', paese: 'Bitti', nato: '1921', morto: '1998' });
   await expect(page.locator('#gia input:checked')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Manda la poesia' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la poesia' }).click();
   await expect(page).toHaveURL(/mandata=cultura/);
   expect(stato.invii[0].corpo).toMatchObject({ authorId: AUTORI[0].id });
   expect(stato.invii[0].corpo).not.toHaveProperty('newAuthor');
@@ -199,7 +199,7 @@ test('409 author_exists: il modulo sceglie l\'autore che c\'è già e lo dice ac
   await page.route('**/api/v1/culture/authors/suggest*', (r) => r.fulfill({ json: { authors: [] } }));
   await page.reload();
   await scriviPoesia(page, { nome: '[ESEMPIO] Maria Prova', paese: 'Ozieri', nato: '1909', morto: '1987' });
-  await page.getByRole('button', { name: 'Manda la poesia' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la poesia' }).click();
   await expect(page.locator('#err-autore-nome')).toContainText('C\'è già un autore con questo nome');
   await expect(page.locator('#gia')).toBeVisible();
   await expect(page.locator('#gia input:checked')).toHaveCount(1);
@@ -209,12 +209,13 @@ test('filastrocca: traduzione e argomenti obbligatori, «stampato» chiede dove,
   await page.goto('/cultura/aggiungi/filastrocca/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aggiungi una filastrocca, un canto o una ninna nanna');
   await scegli(page, 'Ninna nanna');
+  await expect(page.getByRole('button', { name: 'Aggiungi la ninna nanna' })).toBeVisible();
   await scegli(page, 'Sardo nuorese');
   await page.getByLabel('Il testo', { exact: true }).fill('Anninnia, anninnia');
   await page.getByLabel('Quando si diceva').fill('Per far dormire i bambini');
   await page.getByLabel('Stampato o su un sito').check();
   await page.getByLabel('Può essere pubblicata su Limbas con la licenza CC BY-SA 4.0').check();
-  await page.getByRole('button', { name: 'Manda la proposta' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la ninna nanna' }).click();
   await expect(page.locator('#err-traduzione')).toContainText('La traduzione in italiano ci vuole');
   await expect(page.locator('#err-argomenti')).toBeVisible();
   await expect(page.locator('#err-origine-nota')).toContainText('dove è stampata');
@@ -223,7 +224,7 @@ test('filastrocca: traduzione e argomenti obbligatori, «stampato» chiede dove,
   await page.getByLabel('In italiano').fill('Ninna nanna, ninna nanna');
   await scegli(page, 'Casa e famiglia');
   await page.getByLabel('Dove è stampata').fill('[ESEMPIO] Un libro del 1950');
-  await page.getByRole('button', { name: 'Manda la proposta' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la ninna nanna' }).click();
   await expect(page).toHaveURL(/mandata=cultura/);
   expect(stato.invii[0].corpo).toMatchObject({
     kind: 'ninna-nanna', title: 'Anninnia, anninnia', language: 'nuorese', when: 'Per far dormire i bambini', topics: ['casa-famiglia'],
@@ -241,12 +242,12 @@ test('indovinello: la risposta è obbligatoria, in sardo e in italiano; il tipo 
   await page.getByLabel('La domanda in italiano').fill('[ESEMPIO] Scendo ridendo, salgo piangendo.');
   await page.getByLabel('A voce, non è mai stato scritto').check();
   await page.getByLabel('Può essere pubblicato su Limbas con la licenza CC BY-SA 4.0').check();
-  await page.getByRole('button', { name: 'Manda l\'indovinello' }).click();
+  await page.getByRole('button', { name: 'Aggiungi l\'indovinello' }).click();
   await expect(page.locator('#err-risposta')).toBeVisible();
   await expect(page.locator('#err-risposta-traduzione')).toBeVisible();
   await page.getByLabel('La risposta', { exact: true }).fill('[ESEMPIO] Su puale');
   await page.getByLabel('La risposta in italiano').fill('[ESEMPIO] La secchia');
-  await page.getByRole('button', { name: 'Manda l\'indovinello' }).click();
+  await page.getByRole('button', { name: 'Aggiungi l\'indovinello' }).click();
   await expect(page).toHaveURL(/mandata=cultura/);
   const c = stato.invii[0].corpo;
   expect(c).toMatchObject({ kind: 'indovinelli', riddles: [{ question: '[ESEMPIO] Falo ridende, anzio pranghende.', translation: '[ESEMPIO] Scendo ridendo, salgo piangendo.', answer: '[ESEMPIO] Su puale', answerTranslation: '[ESEMPIO] La secchia' }], origin: { kind: 'orale' } });
@@ -266,7 +267,7 @@ test('chi non è entrato vede il modulo spento e l\'invito a entrare', async ({ 
 
 test('I miei contributi: modifica di uno in attesa e ritiro; uno non accettato mostra il motivo', async ({ page }) => {
   await scriviPoesia(page);
-  await page.getByRole('button', { name: 'Manda la poesia' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la poesia' }).click();
   await expect(page).toHaveURL(/mandata=cultura/);
   await page.getByRole('link', { name: 'Modifica' }).click();
   await expect(page).toHaveURL(/\/cultura\/aggiungi\/poesia\/\?modifica=c-/);
@@ -290,7 +291,7 @@ test('I miei contributi: modifica di uno in attesa e ritiro; uno non accettato m
 test('il curatore: coda, dettaglio, unione all\'autore e approvazione; la poesia compare in Poesie con «Inserita da»', async ({ page }) => {
   await scriviPoesia(page, { nome: '[ESEMPIO] Giuanne Esempiu', paese: 'Orani', nato: '1950', morto: '' });
   await page.getByLabel('Chi sei per lui').fill('figlia');
-  await page.getByRole('button', { name: 'Manda la poesia' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la poesia' }).click();
   await expect(page).toHaveURL(/mandata=cultura/);
 
   stato.chi = 'bruno';
@@ -330,7 +331,7 @@ test('il curatore: coda, dettaglio, unione all\'autore e approvazione; la poesia
 
 test('il curatore rifiuta con un motivo che serve, e Anna lo legge in «I miei contributi»; un contributo proprio non lo decide', async ({ page }) => {
   await scriviPoesia(page);
-  await page.getByRole('button', { name: 'Manda la poesia' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la poesia' }).click();
   await expect(page).toHaveURL(/mandata=cultura/);
   stato.chi = 'bruno';
   await page.goto('/revisione/cultura/?lingua=nuorese');
@@ -356,7 +357,7 @@ test('il curatore rifiuta con un motivo che serve, e Anna lo legge in «I miei c
   await scegli(page, 'Natura');
   await page.getByLabel('A voce, non è mai stato scritto').check();
   await page.getByLabel('Può essere pubblicata su Limbas con la licenza CC BY-SA 4.0').check();
-  await page.getByRole('button', { name: 'Manda la proposta' }).click();
+  await page.getByRole('button', { name: 'Aggiungi la filastrocca' }).click();
   await expect(page).toHaveURL(/mandata=cultura/);
   await page.goto('/revisione/cultura/?lingua=nuorese');
   await page.locator('#coda a').click();

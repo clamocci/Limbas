@@ -13,7 +13,7 @@ export function errore(id: string, testo: string) {
 
 /**
  * Chi non è entrato vede il modulo intero, spento e in sola lettura, con l'invito a entrare in alto e «Entra per mandarlo →» al posto
- * di «Manda la proposta»: si vede cosa si chiede prima di dare l'email. Dopo l'accesso si torna qui, con la stessa query (la forma già scritta compresa).
+ * di «Aggiungi il …» (il bottone di invio): si vede cosa si chiede prima di dare l'email. Dopo l'accesso si torna qui, con la stessa query (la forma già scritta compresa).
  */
 export function spegniModulo() {
   const verso = '/entra/?next=' + encodeURIComponent(location.pathname + location.search);

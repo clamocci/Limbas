@@ -26,7 +26,7 @@ async function compila(page: Page, testo: string, significato: string, indirizzo
 }
 
 async function manda(page: Page) {
-  await page.getByRole('button', { name: 'Manda la proposta' }).click();
+  await page.getByRole('button', { name: /^Aggiungi il (proverbio|modo di dire)$/ }).click();
   await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();
   return new URL(page.url()).searchParams.get('id')!;
 }
@@ -59,7 +59,7 @@ test('frasi e proverbi: si aggiunge, il curatore decide, si legge e si ascolta',
     await expect(page.getByRole('link', { name: /Aggiungi un proverbio/ }).first()).toBeVisible();
     await compila(page, detto, significato);
     await page.getByText('L\'ho letto in un libro, un giornale o un sito').click();
-    const bottone = page.getByRole('button', { name: 'Manda la proposta' });
+    const bottone = page.getByRole('button', { name: /^Aggiungi il (proverbio|modo di dire)$/ });
     await expect(bottone).toBeDisabled();
     await expect(page.getByText('Per mandarlo serve sapere se si può copiare.')).toBeVisible();
     await page.getByText('Non lo so', { exact: true }).click();

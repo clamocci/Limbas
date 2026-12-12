@@ -16,7 +16,17 @@ export function initUserMenu(pannello: HTMLElement | null): void {
     attivo: () => !btn.hidden,
     clicTelefono: () => {
       if (!pannello) return false;
+      // Dal tondo il pannello si apre con il blocco dell'utente aperto e gli altri chiusi; lo stato di partenza di chi lo apre dal menu non cambia.
+      const gruppi = [...pannello.querySelectorAll<HTMLElement>('.mp-gr')];
+      const partenza = gruppi.map((g) => g.dataset.apri);
+      const era = pannello.hidden;
+      gruppi.forEach((g) => {
+        const su = g.id === 'mp-utente';
+        g.dataset.apri = su ? '1' : '0';
+        if (!era) { g.classList.toggle('aperto', su); g.querySelector('.mp-gb')?.setAttribute('aria-expanded', String(su)); }
+      });
       pannello.hidden = false;
+      queueMicrotask(() => gruppi.forEach((g, i) => { if (partenza[i] === undefined) delete g.dataset.apri; else g.dataset.apri = partenza[i]; }));
       document.getElementById('menu-tel')?.setAttribute('aria-expanded', 'true');
       document.getElementById('mp-b-utente')?.scrollIntoView({ block: 'nearest' });
       return true;

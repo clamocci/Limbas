@@ -46,7 +46,7 @@ test('la parola italiana c\'è già: il modulo lo dice e la forma finisce su que
   await expect(v.locator('#ap-nota')).toContainText(/zucchero, .*c'è già: la tua parola si aggiunge lì/);
   await expect(v.locator('#r-tipo')).toBeHidden();      // la parola c'è: non si chiede che parola è
   await expect(v.locator('#r-cosa')).toBeHidden();
-  await v.getByRole('button', { name: 'Manda la proposta' }).click();
+  await v.getByRole('button', { name: 'Aggiungi la parola' }).click();
   await expect(v.locator('#grazie')).toBeVisible();
 
   // in attesa: la vede solo chi l'ha mandata
@@ -73,10 +73,10 @@ test('la parola italiana è nuova: in attesa non si trova da nessuna parte, appr
   await expect(v.locator('#ap-nota')).toContainText('Su Limbas non c\'è ancora: la aggiungi tu.');
   await expect(v.locator('#r-tipo')).toBeVisible();
   await expect(v.locator('#cosa-facoltativo')).toBeVisible();     // qui cosa vuol dire è facoltativo
-  await v.getByRole('button', { name: 'Manda la proposta' }).click();
+  await v.getByRole('button', { name: 'Aggiungi la parola' }).click();
   await expect(v.getByText('Scegli che parola è.')).toBeVisible();
   await v.getByRole('radio', { name: 'Nome', exact: true }).check();
-  await v.getByRole('button', { name: 'Manda la proposta' }).click();
+  await v.getByRole('button', { name: 'Aggiungi la parola' }).click();
   await expect(v.locator('#grazie')).toBeVisible();
 
   const anon = await (await browser.newContext(opt)).newPage();
@@ -109,11 +109,11 @@ test('in italiano non c\'è una parola uguale: il significato è obbligatorio e 
   const v = await (await browser.newContext(opt)).newPage();
   await signUp(v, 'agg');
   await compila(v, forma, { senza: true, tipo: 'Nome' });
-  await v.getByRole('button', { name: 'Manda la proposta' }).click();
+  await v.getByRole('button', { name: 'Aggiungi la parola' }).click();
   await expect(v.getByText(/Scrivi cosa vuol dire/)).toBeVisible();
   await expect(v.locator('#cosa-facoltativo')).toBeHidden();
   await v.locator('#significato').fill(cosa);
-  await v.getByRole('button', { name: 'Manda la proposta' }).click();
+  await v.getByRole('button', { name: 'Aggiungi la parola' }).click();
   await expect(v.locator('#grazie')).toBeVisible();
 
   const anon = await (await browser.newContext(opt)).newPage();
@@ -152,7 +152,7 @@ test('rifiutata non esce: chi l\'ha mandata legge il motivo e la parola non è i
   const v = await (await browser.newContext(opt)).newPage();
   await signUp(v, 'agg');
   await compila(v, forma, { senza: true, tipo: 'Altro', cosa: `Una cosa ${run}.` });
-  await v.getByRole('button', { name: 'Manda la proposta' }).click();
+  await v.getByRole('button', { name: 'Aggiungi la parola' }).click();
   await expect(v.locator('#grazie')).toBeVisible();
 
   const cur = await curatore(browser, opt);
@@ -182,7 +182,7 @@ test('il curatore unisce una parola nuova a una che c\'è già: la nuova resta s
   const v = await (await browser.newContext(opt)).newPage();
   await signUp(v, 'agg');
   await compila(v, forma, { italiano: sbagliata, tipo: 'Nome' });
-  await v.getByRole('button', { name: 'Manda la proposta' }).click();
+  await v.getByRole('button', { name: 'Aggiungi la parola' }).click();
   await expect(v.locator('#grazie')).toBeVisible();
 
   const cur = await curatore(browser, opt);
@@ -239,7 +239,7 @@ test('da tastiera: le righe si percorrono con Tab e le frecce, e gli errori li l
   await v.getByRole('radio', { name: /Non c'è una parola uguale/ }).focus();
   await v.keyboard.press('ArrowUp');
   await expect(v.getByRole('radio', { name: /C'è la parola italiana/ })).toBeChecked();
-  await v.getByRole('button', { name: 'Manda la proposta' }).press('Enter');
+  await v.getByRole('button', { name: 'Aggiungi la parola' }).press('Enter');
   for (const id of ['err-lingua', 'err-forma', 'err-italiano']) await expect(v.locator('#' + id)).toHaveAttribute('role', 'alert');
   await expect(v.locator('#err-invio')).toBeVisible();
   await expect(v.locator('#forma')).toHaveAttribute('aria-describedby', /err-forma/);
@@ -259,10 +259,10 @@ test('«Intendo un altro significato»: con un significato solo e con più signi
     await expect(v.locator('#ap-nota')).toContainText(`Aggiungi un altro significato di «${parola}».`);
     await expect(v.locator('#cosa-facoltativo')).toBeHidden();
     await v.getByRole('radio', { name: tipo, exact: true }).check();
-    await v.getByRole('button', { name: 'Manda la proposta' }).click();
+    await v.getByRole('button', { name: 'Aggiungi la parola' }).click();
     await expect(v.getByText(/Scrivi cosa vuol dire/)).toBeVisible();      // senza, non passa
     await v.locator('#significato').fill(`Un altro senso ${run} [ESEMPIO].`);
-    await v.getByRole('button', { name: 'Manda la proposta' }).click();
+    await v.getByRole('button', { name: 'Aggiungi la parola' }).click();
     await expect(v.locator('#grazie')).toBeVisible();
     // la forma è su una parola nuova in attesa (categoria scelta), non su quella che c'era
     expect(psql(`SELECT count(*) FROM limbas.units u JOIN limbas.proposals p ON p."UnitId" = u."Id" WHERE p."Text" = '${forma}' AND u."AddedByPeople" AND NOT u."Active" AND u."Context" = '${tipo.toLowerCase()}'`)).toBe('1');
@@ -281,7 +281,7 @@ test('una parola dell\'elenco spenta si può aggiungere: passa dal curatore e po
   await compila(v, forma, { italiano: parola });
   await expect(v.locator('#ap-nota')).toContainText('Su Limbas non c\'è ancora: la aggiungi tu.');
   await v.getByRole('radio', { name: 'Verbo', exact: true }).check();
-  await v.getByRole('button', { name: 'Manda la proposta' }).click();
+  await v.getByRole('button', { name: 'Aggiungi la parola' }).click();
   await expect(v.locator('#grazie')).toBeVisible();
   expect(psql(`SELECT "AddedByPeople"::text || count(*) OVER () FROM limbas.units WHERE "Text" = '${parola}'`)).toBe('true1');
   const anon = await (await browser.newContext(opt)).newPage();
@@ -302,7 +302,7 @@ test('una parola scritta senza accento è riconosciuta: «eta» è «età» e la
   await compila(v, forma, { italiano: 'eta' });
   await expect(v.locator('#ap-nota')).toContainText(/età, .*c'è già: la tua parola si aggiunge lì/);
   await expect(v.locator('#r-tipo')).toBeHidden();
-  await v.getByRole('button', { name: 'Manda la proposta' }).click();       // subito: la pagina aspetta i suggerimenti, non decide sui dati di prima
+  await v.getByRole('button', { name: 'Aggiungi la parola' }).click();       // subito: la pagina aspetta i suggerimenti, non decide sui dati di prima
   await expect(v.locator('#grazie')).toBeVisible();
   expect(psql(`SELECT u."Text" FROM limbas.units u JOIN limbas.proposals p ON p."UnitId" = u."Id" WHERE p."Text" = '${forma}'`)).toBe('età');
 });
