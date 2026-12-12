@@ -113,6 +113,22 @@
 		}
 	}
 
+	# Sito aperto a tutti (LIMBAS_ACCESSO=aperto, solo sulla VM propria): niente gate, ma restano tutte le regole sopra (percorsi anomali,
+	# tetti dei corpi, intestazioni di sicurezza). Senza la variabile, o con qualunque altro valore, il sito resta riservato.
+	@aperto expression `'{$LIMBAS_ACCESSO:riservato}' == 'aperto'`
+	handle @aperto {
+		handle_path /api/* {
+			reverse_proxy api:8080 {
+				import visitatore
+			}
+		}
+		handle {
+			reverse_proxy web:4321 {
+				import visitatore
+			}
+		}
+	}
+
 	# Tutto il resto, API compresa, solo dopo la verifica del gate. Chi sta navigando va alla pagina «Entra» e poi torna dov'era;
 	# chi chiama l'API riceve un 401 senza corpo utile.
 	# `route` tiene l'ordine scritto: prima si toglie ciò che il visitatore potrebbe aver scritto, poi la verifica, poi il blocco della sola lettura.
