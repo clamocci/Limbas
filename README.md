@@ -8,8 +8,8 @@ vuole, la voce), raccogliere proverbi, modi di dire e frasi di tutti i giorni, e
 frasi dell'app Macondo. Ogni proposta passa da un curatore della lingua e ne resta la storia.
 Il progetto non è ancora in rete.
 
-Non ci sono ancora un'API pubblica stabile né un file da scaricare con tutto l'archivio: gli
-indirizzi di lettura usati dal sito sono elencati nella pagina «Dati aperti».
+Non ci sono ancora un'API pubblica stabile né un file da scaricare con tutto l'archivio: l'archivio
+si consulta dal sito; fonti e licenze sono nella pagina «Dati aperti».
 
 ## Struttura
 

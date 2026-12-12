@@ -9,7 +9,7 @@ test.beforeAll(() => {
   execSync('make -s parole forme-wikimedia AMBIENTE=prove', { cwd: resolve(__dirname, '../..'), stdio: 'pipe' });
 });
 
-test('pagina della parola, Archivio, Dati aperti e JSON pubblico portano l\'attribuzione', async ({ page, request }) => {
+test('pagina della parola, Archivio, Dati aperti e la risposta di /api/v1/archive portano l\'attribuzione', async ({ page, request }) => {
   await page.goto('/parola/?p=casa');
   const riga = page.locator('#categorie li.fr', { has: page.locator('b', { hasText: /^domu$/ }) });
   await expect(page.locator('#categorie .fonte-una')).toContainText('· CC BY-SA 4.0');      // la fonte e la licenza si dicono una volta sotto le forme

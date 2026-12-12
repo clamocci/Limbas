@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 test('dati aperti: fonti e licenze vere, nessun file dimostrativo', async ({ page }) => {
   await page.goto('/dati-aperti/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Cosa si può prendere, e da dove viene.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Da dove vengono i dati, e con quale licenza.' })).toBeVisible();
   const main = page.locator('main');
   for (const testo of ['CC BY-SA 4.0', 'AGPL-3.0-or-later', 'Camillo Bellieni', 'Località puntuali', 'openpolis/geojson-italy'])
     await expect(main).toContainText(testo);
