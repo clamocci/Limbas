@@ -132,7 +132,7 @@ public static partial class ReviewEndpoints
                     // La stessa grafia è già nell'archivio: la voce si aggiunge a quella riga.
                     sameSpelling = approved.Any(a => string.Equals(a.text, p.Text, StringComparison.OrdinalIgnoreCase)),
                     // Il paese si controlla solo dove si sa che lingua si parla; i vecchi nomi scritti a mano si segnalano.
-                    placeLanguage = Comuni.Find(p.Place)?.Language is { } spoken && spoken != language ? spoken : null,
+                    placeLanguage = Comuni.AcceptedLanguages(p.Place) is { Count: > 0 } spoken && !spoken.Contains(language) ? spoken[0] : null,
                     placeUnknown = p.Place != null && Comuni.Find(p.Place) == null,
                 }),
                 remaining, decidedToday = decided, finished = false, pending = all.Count, before,

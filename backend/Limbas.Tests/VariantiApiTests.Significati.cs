@@ -35,7 +35,7 @@ public partial class VariantiApiTests
         var unit = await UnitId(_varId, "questo");
         var giusto = await AltroSignificato(unit, "pronome");
         var uno = await Proposed(a, unit, "[ESEMPIO] chistu", "Sorso");
-        var due = await Proposed(b, unit, "[ESEMPIO] chistu", "Bitti");
+        var due = await Proposed(b, unit, "[ESEMPIO] chistu", "Sassari");
 
         var coda = await J(await cur.GetAsync($"/v1/review?language=sdc&project={_var}&focus={uno}"));
         Assert.Equal(giusto, coda.GetProperty("unit").GetProperty("meanings")[0].GetProperty("id").GetGuid());
@@ -90,8 +90,10 @@ public partial class VariantiApiTests
         var (cur, _) = await SignIn("cur", ["sdc"]);
         var unit = await UnitId(_varId, "acqua");
         await Proposed(a, unit, "[ESEMPIO] abba", "Sorso");
-        await Proposed(b, unit, "[ESEMPIO] àbba / eba", "Nuoro");
-        await Proposed(b, unit, "[ESEMPIO] àbba", "Nuoro");
+        await Proposed(b, unit, "[ESEMPIO] àbba / eba", "Porto Torres");
+        await Proposed(b, unit, "[ESEMPIO] àbba", "Porto Torres");
+        // Proposte vecchie, scritte prima che paese e lingua dovessero combaciare: il server oggi non le accetterebbe.
+        await using (var db = _pg.NewDb()) await db.Proposals.Where(p => p.UnitId == unit && p.Place == "Porto Torres").ExecuteUpdateAsync(u => u.SetProperty(p => p.Place, "Nuoro"));
 
         var coda = await J(await cur.GetAsync($"/v1/review?language=sdc&project={_var}"));
         JsonElement P(string testo) => coda.GetProperty("proposals").EnumerateArray().Single(p => p.GetProperty("text").GetString() == testo);

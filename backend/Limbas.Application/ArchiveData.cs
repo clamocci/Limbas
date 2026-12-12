@@ -19,6 +19,41 @@ public static class Comuni
 
     private static readonly Dictionary<string, Comune> ByKey = All.ToDictionary(c => Key(c.Name));
 
+    /// <summary>
+    /// Le seconde lingue documentate, in più di quella del TSV (una per comune): solo dove nell'uso se ne parla un'altra.
+    /// Ogni riga ha il suo motivo; il TSV non si tocca.
+    /// </summary>
+    private static readonly Dictionary<string, string[]> AlsoSpokenByKey = new()
+    {
+        [Key("Sennori")] = ["sdc"],                  // vi si parla sorsense, come a Sorso
+        [Key("Olbia")] = ["sdn"],                    // Gallura: il TSV dà logudorese, ma nell'uso c'è il gallurese
+        [Key("Golfo Aranci")] = ["sdn"],             // idem
+        [Key("Alghero")] = ["sdc", "src"],           // città con algherese, sassarese e logudorese
+        [Key("Baunei")] = ["nuorese"],               // Ogliastra: di transizione verso il nuorese
+        [Key("Urzulei")] = ["nuorese"],              // idem
+        [Key("Talana")] = ["nuorese"],               // idem
+        [Key("Triei")] = ["nuorese"],                // idem
+        [Key("Desulo")] = ["nuorese"],               // Barbagia di Belvì: zona di confine col nuorese
+        [Key("Tonara")] = ["nuorese"],               // idem
+        [Key("Aritzo")] = ["nuorese"],               // idem
+        [Key("Belvì")] = ["nuorese"],                // idem
+        [Key("Sorgono")] = ["nuorese"],              // Mandrolisai: zona di confine col nuorese
+        [Key("Atzara")] = ["nuorese"],               // idem
+        [Key("Austis")] = ["nuorese"],               // idem
+        [Key("Ortueri")] = ["nuorese"],              // idem
+    };
+
+    /// <summary>Le altre lingue che si parlano nel comune oltre a quella del TSV; vuoto se nessuna o se non è un comune dell'elenco.</summary>
+    public static IReadOnlyList<string> AlsoSpoken(string? place) =>
+        Find(place) is { } c ? AlsoSpokenByKey.GetValueOrDefault(Key(c.Name)) ?? [] : [];
+
+    /// <summary>
+    /// Le lingue ammesse per un paese: quella del TSV più le seconde lingue. Vuoto se il paese manca, non è un comune dell'elenco
+    /// o non ha lingua: lì nessun controllo. La prima è la principale.
+    /// </summary>
+    public static IReadOnlyList<string> AcceptedLanguages(string? place) =>
+        Find(place) is { Language: { } main } c ? [main, .. AlsoSpoken(c.Name)] : [];
+
     /// <summary>Il comune con quel nome, senza badare a maiuscole, accenti, spazi ai lati e tipo di apostrofo.</summary>
     public static Comune? Find(string? name) => string.IsNullOrWhiteSpace(name) ? null : ByKey.GetValueOrDefault(Key(name));
 

@@ -315,6 +315,26 @@ public class CorsiApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Una_scheda_in_disaccordo_fra_paese_e_lingua_e_422_prima_dei_doppioni_e_non_scrive_niente()
+    {
+        await Load();
+        var u = await LoadedCards();
+        var (me, _) = await SignIn("me");
+        await PostForms(me, u.Noun, new { sg = "su cane" }, comune: "Sorso");
+        var res = await me.PostAsJsonAsync($"/v1/course/cards/{u.Noun}/proposals", new { language = "sdc", forms = new { sg = "su cane" }, comune = "Nuoro" });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, res.StatusCode);
+        var j = await J(res);
+        Assert.Equal("place_language_mismatch", j.GetProperty("error").GetString());
+        Assert.Equal("Nuoro", j.GetProperty("place").GetString());
+        Assert.Equal("nuorese", j.GetProperty("expected").GetString());
+        await using var db = _pg.NewDb();
+        Assert.Equal(1, await db.Proposals.CountAsync(p => p.UnitId == u.Noun));
+        // Il paese facoltativo e quello d'accordo (anche con una seconda lingua) passano.
+        await PostForms(me, u.Noun, new { sg = "su cane bellu" });
+        await PostForms(me, u.Noun, new { sg = "su cane mannu" }, comune: "Sassari");
+    }
+
+    [Fact]
     public async Task Un_campo_non_valido_si_dice_per_campo_e_le_vie_sbagliate_sono_rifiutate()
     {
         await Load();

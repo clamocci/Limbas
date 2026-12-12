@@ -211,6 +211,9 @@ public static class ReviewCultureEndpoints
             poem ? item.AuthorId : null, null, poem ? item.AuthorRelation : null, item.RelationWord, new OriginIn(item.OriginKind, item.OriginNote), true);
         var (form, errors) = CultureContributionForm.Check(merged, year);
         if (form is null) return CultureContributionEndpoints.Invalid(errors);
+        // Solo se la correzione cambia il paese: un contributo vecchio in disaccordo si può correggere in altro.
+        if (req.Place is not null && !string.Equals(form.Place, item.Place, StringComparison.Ordinal)
+            && PlaceLanguage.Mismatch(form.Place, item.LanguageCode) is { } mismatch) return mismatch;
 
         CultureAuthor? author = null;
         var oldAuthorId = item.AuthorId;

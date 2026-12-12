@@ -164,6 +164,15 @@ public class CulturaSezioniTests : IDisposable
     // ---- autori: chi è lo stesso -----------------------------------------------------------
 
     [Fact]
+    public async Task L_import_non_controlla_paese_e_lingua_e_carica_come_prima()
+    {
+        // Il seed non si tocca: una riga con un paese di un'altra lingua entra lo stesso.
+        var r = await Load(Rhyme("paese-lingua-1", language: "sdc", place: "Nuoro"));
+        Assert.Equal(1, r.Added);
+        Assert.Empty(r.Ignored);
+    }
+
+    [Fact]
     public async Task The_same_name_place_and_birth_year_is_one_author_even_with_other_case_and_accents()
     {
         var r = await Load(Poem("p1", author: Author("[ESEMPIO] Giuanne Esèmpiu", "Bìtti", 1921)), Poem("p2", author: Author("[ESEMPIO] GIUANNE ESEMPIU", " bitti ", 1921)));

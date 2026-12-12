@@ -113,6 +113,7 @@ public static class WordEndpoints
         {
             place = Comuni.Find(c)?.Name;
             if (place is null) return No(Bad("comune"));
+            if (PlaceLanguage.Mismatch(place, lang.Code) is { } mismatch) return No(mismatch);
         }
         // La voce serve a ritrovare dove si dice così: senza il paese non passa (e non resta niente in giro per un invio rifiutato).
         if (hasVoice && place is null) return No(Bad("comune_required"));

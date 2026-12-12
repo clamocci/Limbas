@@ -146,6 +146,8 @@ public static class CultureContributionEndpoints
     {
         if (!f.Consent) return (null, Results.Json(new { error = "consent_required" }, statusCode: 422));
         if (!await db.Languages.AnyAsync(l => l.Code == f.Language, ct)) return (null, Results.NotFound(new { error = "not_found" }));
+        // Un `place` che non è un comune dell'elenco resta accettato (i dati importati hanno anche nomi liberi).
+        if (PlaceLanguage.Mismatch(f.Place, f.Language) is { } mismatch) return (null, mismatch);
 
         var titleKey = CultureKeys.Fold(f.Title);
         var mine = await db.CultureItems.AsNoTracking().Where(i => i.SubmittedBy == user.Id && i.Status == CultureStatus.Pending && i.Kind == f.Kind && i.LanguageCode == f.Language

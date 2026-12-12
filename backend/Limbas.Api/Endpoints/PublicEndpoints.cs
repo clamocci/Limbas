@@ -160,7 +160,7 @@ public static class PublicEndpoints
         group.MapGet("/comuni", (HttpContext ctx) =>
         {
             Cache(ctx);
-            return Results.Ok(Comuni.All.Select(c => new { name = c.Name, province = c.Province, language = c.Language, lat = c.Lat, lon = c.Lon }));
+            return Results.Ok(Comuni.All.Select(c => new { name = c.Name, province = c.Province, language = c.Language, alsoSpoken = Comuni.AlsoSpoken(c.Name), lat = c.Lat, lon = c.Lon }));
         });
     }
 

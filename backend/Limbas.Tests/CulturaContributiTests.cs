@@ -732,6 +732,62 @@ public class CulturaContributiTests : IDisposable
         }
         finally { Directory.Delete(dir, true); }
     }
+    // ---- paese e lingua devono combaciare ----------------------------------------------------
+
+    private static async Task<JsonElement> Mismatch(HttpResponseMessage r, string place, string expected, string language)
+    {
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, r.StatusCode);
+        var j = await Json(r);
+        Assert.Equal("place_language_mismatch", j.GetProperty("error").GetString());
+        Assert.Equal(place, j.GetProperty("place").GetString());
+        Assert.Equal(expected, j.GetProperty("expected").GetString());
+        Assert.Equal(language, j.GetProperty("language").GetString());
+        return j;
+    }
+
+    [Fact]
+    public async Task Un_contributo_con_un_comune_dell_elenco_vuole_la_sua_lingua_in_invio_e_in_correzione()
+    {
+        var (anna, _) = await SignIn("anna");
+        var wrong = Rhyme(); wrong["language"] = "sdc"; wrong["place"] = " nuoro ";
+        var j = await Mismatch(await Post(anna, wrong), "Nuoro", "nuorese", "sdc");
+        Assert.Equal(["nuorese"], j.GetProperty("accepted").EnumerateArray().Select(a => a.GetString()));
+
+        // Una seconda lingua documentata va bene; un luogo che non è un comune e nessun luogo restano accettati come prima.
+        var gallurese = Rhyme(); gallurese["language"] = "sdn"; gallurese["place"] = "Olbia";
+        var id = await Submit(anna, gallurese);
+        var sassarese = Rhyme(); sassarese["language"] = "sdc"; sassarese["place"] = "Olbia";
+        await Mismatch(await Post(anna, sassarese), "Olbia", "src", "sdc");
+        var free = Rhyme(); free["place"] = "Luogosegreto";
+        Assert.Equal(HttpStatusCode.Created, (await Post(anna, free)).StatusCode);
+        var none = Rhyme(); none["place"] = null; none["title"] = "[ESEMPIO] Senza paese";
+        Assert.Equal(HttpStatusCode.Created, (await Post(anna, none)).StatusCode);
+
+        // La correzione propria passa dalla stessa regola.
+        var edit = Rhyme(); edit["language"] = "sdc"; edit["place"] = "Nuoro";
+        await Mismatch(await anna.PutAsJsonAsync($"/v1/culture/contributions/{id}", edit), "Nuoro", "nuorese", "sdc");
+        var fixedEdit = Rhyme(title: "[ESEMPIO] Filastrocca Corretta"); fixedEdit["language"] = "nuorese"; fixedEdit["place"] = "Nuoro";
+        Assert.Equal(HttpStatusCode.NoContent, (await anna.PutAsJsonAsync($"/v1/culture/contributions/{id}", fixedEdit)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Il_curatore_che_corregge_un_contributo_vecchio_in_disaccordo_cambia_il_paese_solo_d_accordo()
+    {
+        var (anna, _) = await SignIn("anna");
+        var (curatore, _) = await SignIn("cura", curator: true);
+        var old = await Submit(anna, Rhyme());
+        var other = await Submit(anna, Rhyme(title: "[ESEMPIO] Altra Filastrocca Segreta"));
+        // Scritti prima della regola: lingua nuorese e paese sassarese.
+        await using (var db = _pg.NewDb()) await db.CultureItems.Where(i => i.Id == old || i.Id == other).ExecuteUpdateAsync(u => u.SetProperty(i => i.Place, "Sassari"));
+
+        await Mismatch(await curatore.PostAsJsonAsync($"/v1/review/culture/{other}/approve", new { place = "Sorso" }), "Sorso", "sdc", "nuorese");
+        // Un paese uguale a quello salvato non è un cambio: la correzione del solo titolo passa.
+        Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync($"/v1/review/culture/{old}/approve", new { title = "[ESEMPIO] Titolo corretto" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync($"/v1/review/culture/{other}/approve", new { place = "Nuoro" })).StatusCode);
+        await using var check = _pg.NewDb();
+        Assert.Equal("Nuoro", (await check.CultureItems.SingleAsync(i => i.Id == other)).Place);
+        Assert.Equal("Sassari", (await check.CultureItems.SingleAsync(i => i.Id == old)).Place);
+    }
 }
 
 /// <summary>Con la cache accesa: approvare rifà subito la panoramica (le altre rotte non sono in cache).</summary>

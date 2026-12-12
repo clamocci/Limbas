@@ -233,6 +233,7 @@ public static class PhraseEndpoints
         if (kind is not (SayingDetail.Proverb or SayingDetail.Idiom)) return No(Bad("kind"));
         var place = Comuni.Find(Field("comune"))?.Name;
         if (place is null) return No(Bad("comune"));
+        if (PlaceLanguage.Mismatch(place, lang.Code) is { } mismatch) return No(mismatch);
         var check = TextRules.CheckPhrase("", Field("text"));
         if (!check.Ok) return No(Bad([.. check.Errors]));
         var meaning = TextRules.Normalize(Field("meaning"));

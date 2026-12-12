@@ -390,7 +390,7 @@ public class AggiungiParolaTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, (await b.PostAsJsonAsync("/v1/reports", new { proposalId = id, reason = "spelling", note = "[ESEMPIO]" })).StatusCode);
         // «Aggiungi come lo dici tu» da un'altra lingua: una proposta sulla stessa unità
         var unit = await UnitOf(id);
-        var other = await b.PostAsJsonAsync($"/v1/units/{unit.Id}/proposals", new { language = "src", text = "[ESEMPIO] " + form + "o", place = "Bitti" });
+        var other = await b.PostAsJsonAsync($"/v1/units/{unit.Id}/proposals", new { language = "src", text = "[ESEMPIO] " + form + "o", place = "Ozieri" });
         Assert.Equal(HttpStatusCode.Created, other.StatusCode);
     }
 

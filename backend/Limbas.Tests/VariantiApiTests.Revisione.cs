@@ -20,7 +20,7 @@ public partial class VariantiApiTests
         var (a, _) = await SignIn("a");
         var (cur, _) = await SignIn("cur", ["sdc"]);
         var primo = await Proposed(a, await UnitId(_varId, "sole"), "[ESEMPIO] elenco uno", "Sorso");
-        await Proposed(a, await UnitId(_varId, "luna"), "[ESEMPIO] elenco due", "Bitti");
+        await Proposed(a, await UnitId(_varId, "luna"), "[ESEMPIO] elenco due", "Sassari");
         await Proposed(a, await UnitId(_stdId, "Salva"), "[ESEMPIO] elenco tre");
         await Approve(cur, primo);
 
@@ -32,7 +32,7 @@ public partial class VariantiApiTests
         Assert.Equal(["[ESEMPIO] elenco uno"], Testi(approvate.GetProperty("items")));
         var macondo = await J(await cur.GetAsync($"/v1/review/list?language=sdc&project={_std}"));
         Assert.Equal(["[ESEMPIO] elenco tre"], Testi(macondo.GetProperty("items")));
-        Assert.Contains("Bitti", attesa.GetProperty("places").EnumerateArray().Select(p => p.GetString()));
+        Assert.Contains("Sassari", attesa.GetProperty("places").EnumerateArray().Select(p => p.GetString()));
 
         var riepilogo = await J(await cur.GetAsync("/v1/review/summary"));
         Assert.Equal(2, riepilogo.GetProperty("languages")[0].GetProperty("pending").GetInt32());
@@ -48,7 +48,7 @@ public partial class VariantiApiTests
         var (cur, _) = await SignIn("cur", ["sdc"]);
         var unit = await UnitId(_varId, "mare");
         var uno = await Proposed(a, unit, "[ESEMPIO] mari", "Sorso");
-        var due = await Proposed(b, unit, "[ESEMPIO] mari", "Bitti");
+        var due = await Proposed(b, unit, "[ESEMPIO] mari", "Sassari");
         await Approve(cur, uno);
         await Approve(cur, due);
 

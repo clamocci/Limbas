@@ -374,6 +374,7 @@ public static class TranslateEndpoints
 
         var (place, bad) = ResolvePlace(variants, comune, placeName);
         if (bad is not null) return (null, bad);
+        if (PlaceLanguage.Mismatch(place, lang!.Code) is { } mismatch) return (null, mismatch);
         return (new Draft(id, lang!.Code, variants, check.Normalized, place, check.Warnings), null);
     }
 

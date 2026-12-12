@@ -114,6 +114,7 @@ public static class CourseEndpoints
             if (!check.Ok) return Results.Json(new { error = "invalid_forms", errors = check.Errors }, statusCode: 422);
             var (place, bad) = TranslateEndpoints.ResolvePlace(project!.AllowsVariants, req.Comune, null);
             if (bad is not null) return bad;
+            if (PlaceLanguage.Mismatch(place, lang!.Code) is { } mismatch) return mismatch;
 
             var lower = check.Summary.ToLower();
             var lowerPlace = place?.ToLower();

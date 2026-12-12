@@ -155,11 +155,11 @@ public partial class VariantiApiTests : IDisposable
             Assert.Equal("comune", body.GetProperty("errors")[0].GetString());
         }
 
-        var p1 = await Proposed(c, unit, "[ESEMPIO] pane", "  Bitti  ");
+        var p1 = await Proposed(c, unit, "[ESEMPIO] pane", "  Sassari  ");
         var p2 = await Proposed(c, unit, "[ESEMPIO] pane", "   ");          // vuoto = nessun luogo
-        var p3 = await Proposed(c, await UnitId(_stdId, "pane"), "[ESEMPIO] pane", "Bitti");
+        var p3 = await Proposed(c, await UnitId(_stdId, "pane"), "[ESEMPIO] pane", "Sassari");
         await using var db = _pg.NewDb();
-        Assert.Equal("Bitti", (await db.Proposals.SingleAsync(p => p.Id == p1)).Place);
+        Assert.Equal("Sassari", (await db.Proposals.SingleAsync(p => p.Id == p1)).Place);
         Assert.Null((await db.Proposals.SingleAsync(p => p.Id == p2)).Place);
         var std = await db.Proposals.SingleAsync(p => p.Id == p3);
         Assert.Null(std.Place);
@@ -174,9 +174,9 @@ public partial class VariantiApiTests : IDisposable
         var (c, _) = await SignIn("a");
         var (d, _) = await SignIn("d");
         var unit = await UnitId(_varId, "pane");
-        await Proposed(c, unit, "[ESEMPIO] pane", "Bitti");
-        Assert.Equal(HttpStatusCode.Conflict, (await Propose(d, unit, "[ESEMPIO] pane", "Bitti")).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await Propose(d, unit, "[ESEMPIO] pane", "Orune")).StatusCode);
+        await Proposed(c, unit, "[ESEMPIO] pane", "Sassari");
+        Assert.Equal(HttpStatusCode.Conflict, (await Propose(d, unit, "[ESEMPIO] pane", "Sassari")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Propose(d, unit, "[ESEMPIO] pane", "Stintino")).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await Propose(d, unit, "[ESEMPIO] pane")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Propose(c, unit, "[ESEMPIO] pane")).StatusCode);
     }
@@ -192,9 +192,9 @@ public partial class VariantiApiTests : IDisposable
         var (e, _) = await SignIn("e");
         var (cur, _) = await SignIn("c", curator: ["sdc"]);
         var unit = await UnitId(_varId, "pane");
-        var p1 = await Proposed(a, unit, "[ESEMPIO] pane", "Bitti");
-        var p2 = await Proposed(b, unit, "[ESEMPIO] pane", "Orune");
-        var p3 = await Proposed(e, unit, "[ESEMPIO] pane", "Nuoro");
+        var p1 = await Proposed(a, unit, "[ESEMPIO] pane", "Sassari");
+        var p2 = await Proposed(b, unit, "[ESEMPIO] pane", "Stintino");
+        var p3 = await Proposed(e, unit, "[ESEMPIO] pane", "Porto Torres");
 
         Assert.Equal(HttpStatusCode.OK, (await Approve(cur, p1)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Approve(cur, p2)).StatusCode);
@@ -211,7 +211,7 @@ public partial class VariantiApiTests : IDisposable
         Assert.Equal(_var, q.GetProperty("unit").GetProperty("project").GetString());
         Assert.True(q.GetProperty("unit").GetProperty("allowsVariants").GetBoolean());
         Assert.Equal(2, q.GetProperty("approved").GetArrayLength());
-        Assert.Equal("Nuoro", q.GetProperty("proposals")[0].GetProperty("place").GetString());
+        Assert.Equal("Porto Torres", q.GetProperty("proposals")[0].GetProperty("place").GetString());
     }
 
     [Fact]
@@ -237,14 +237,14 @@ public partial class VariantiApiTests : IDisposable
         var (b, _) = await SignIn("b");
         var (cur, _) = await SignIn("c", curator: ["sdc"]);
         var unit = await UnitId(_varId, "pane");
-        var altra = await Proposed(b, unit, "[ESEMPIO] pane", "Orune");
-        var orig = await Proposed(a, unit, "[ESEMPIO] pane", "Bitti");
+        var altra = await Proposed(b, unit, "[ESEMPIO] pane", "Stintino");
+        var orig = await Proposed(a, unit, "[ESEMPIO] pane", "Sassari");
         var res = await Approve(cur, orig, "[ESEMPIO] pane nuovo");
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var newId = Guid.Parse((await J(res)).GetProperty("approvedId").GetString()!);
         await using var db = _pg.NewDb();
         var nuova = await db.Proposals.SingleAsync(p => p.Id == newId);
-        Assert.Equal("Bitti", nuova.Place);
+        Assert.Equal("Sassari", nuova.Place);
         Assert.True(nuova.IsVariant);
         Assert.Equal(ProposalStatus.Approved, nuova.Status);
         Assert.Equal(ProposalStatus.Superseded, await Status(orig));
@@ -262,8 +262,8 @@ public partial class VariantiApiTests : IDisposable
         foreach (var (pid, variants) in new[] { (_varId, true), (_stdId, false) })
         {
             var unit = await UnitId(pid, "pane");
-            var rej = await Proposed(a, unit, "[ESEMPIO] pane", "Bitti");
-            var ok = await Proposed(b, unit, "[ESEMPIO] pane bello", "Orune");
+            var rej = await Proposed(a, unit, "[ESEMPIO] pane", "Sassari");
+            var ok = await Proposed(b, unit, "[ESEMPIO] pane bello", "Stintino");
             Assert.Equal(HttpStatusCode.NoContent, (await cur.PostAsJsonAsync($"/v1/proposals/{rej}/reject", new { reason = "no" })).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await Approve(cur, ok)).StatusCode);
             var undo = await cur.PostAsync($"/v1/proposals/{rej}/undo", null);
@@ -281,7 +281,7 @@ public partial class VariantiApiTests : IDisposable
         var (b, _) = await SignIn("b");
         var (cur, _) = await SignIn("c", curator: ["sdc"]);
         var alta = await UnitId(_varId, "alta");
-        var pa = await Proposed(a, alta, "[ESEMPIO] alta", "Bitti");
+        var pa = await Proposed(a, alta, "[ESEMPIO] alta", "Sassari");
         Assert.Equal(HttpStatusCode.OK, (await Approve(cur, pa)).StatusCode);
 
         // b: la parola con priorità maggiore è ancora lì, con la forma approvata e il luogo
@@ -290,7 +290,7 @@ public partial class VariantiApiTests : IDisposable
         var appr = nb.GetProperty("approved");
         Assert.Equal(1, appr.GetArrayLength());
         Assert.Equal("[ESEMPIO] alta", appr[0].GetProperty("text").GetString());
-        Assert.Equal("Bitti", appr[0].GetProperty("place").GetString());
+        Assert.Equal("Sassari", appr[0].GetProperty("place").GetString());
         Assert.Equal(2, nb.GetProperty("remaining").GetInt32());
 
         // a: ha già una sua approvata su «alta», passa a «bassa»
@@ -345,11 +345,11 @@ public partial class VariantiApiTests : IDisposable
     {
         await Load(_var, _tokenVar, ("pane", 1, "Nomi"));
         var (a, _) = await SignIn("a");
-        await Proposed(a, await UnitId(_varId, "pane"), "[ESEMPIO] pane", "Bitti");
+        await Proposed(a, await UnitId(_varId, "pane"), "[ESEMPIO] pane", "Sassari");
         var mine = await J(await a.GetAsync("/v1/me/proposals"));
         Assert.Equal(1, mine.GetArrayLength());
         Assert.Equal(_var, mine[0].GetProperty("project").GetString());
-        Assert.Equal("Bitti", mine[0].GetProperty("place").GetString());
+        Assert.Equal("Sassari", mine[0].GetProperty("place").GetString());
     }
 
     // ---- il caricamento dell'elenco vero --------------------------------------------------
@@ -492,8 +492,8 @@ public partial class VariantiApiTests : IDisposable
         var (sost1, _) = await SignIn("s1");
         var (sost2, _) = await SignIn("s2");
         var (cur, _) = await SignIn("c", curator: ["sdc"]);
-        var daApprovare = await Proposed(autore, unit, "[ESEMPIO] pane", "Bitti");
-        var daCorreggere = await Proposed(await Task.FromResult(sost2), unit, "[ESEMPIO] pane bianco", "Orune");
+        var daApprovare = await Proposed(autore, unit, "[ESEMPIO] pane", "Sassari");
+        var daCorreggere = await Proposed(await Task.FromResult(sost2), unit, "[ESEMPIO] pane bianco", "Stintino");
         Assert.True(await Offered(sost1, "pane"));
         Assert.Equal(HttpStatusCode.OK, (await sost1.PostAsync($"/v1/proposals/{daApprovare}/support", null)).StatusCode);
         Assert.False(await Offered(sost1, "pane"));            // sostenuta e ancora in attesa
@@ -520,11 +520,11 @@ public partial class VariantiApiTests : IDisposable
         var (b, _) = await SignIn("b");
         var (e, _) = await SignIn("e");
         var (cur, _) = await SignIn("c", curator: ["sdc"]);
-        var p1 = await Proposed(a, unit, "[ESEMPIO] Pane", "Bitti");
-        var p2 = await Proposed(b, unit, "[ESEMPIO] pane", "Nuoro");
+        var p1 = await Proposed(a, unit, "[ESEMPIO] Pane", "Sassari");
+        var p2 = await Proposed(b, unit, "[ESEMPIO] pane", "Porto Torres");
         await using (var db = _pg.NewDb())      // un doppione già in attesa (la proposta, ora, lo rifiuterebbe)
-            await db.Proposals.Where(x => x.Id == p2).ExecuteUpdateAsync(u => u.SetProperty(x => x.Place, "bitti"));
-        var p3 = await Proposed(e, unit, "[ESEMPIO] pane", "Orune");
+            await db.Proposals.Where(x => x.Id == p2).ExecuteUpdateAsync(u => u.SetProperty(x => x.Place, "sassari"));
+        var p3 = await Proposed(e, unit, "[ESEMPIO] pane", "Stintino");
         Assert.Equal(HttpStatusCode.OK, (await Approve(cur, p1)).StatusCode);
         var res = await Approve(cur, p2);
         Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
@@ -532,7 +532,7 @@ public partial class VariantiApiTests : IDisposable
         Assert.Equal(ProposalStatus.Pending, await Status(p2));
         Assert.Equal(HttpStatusCode.OK, (await Approve(cur, p3)).StatusCode);        // luogo diverso: ammessa
         // una correzione che porta al doppione è rifiutata allo stesso modo
-        var p4 = await Proposed(a, unit, "[ESEMPIO] altro", "Bitti");
+        var p4 = await Proposed(a, unit, "[ESEMPIO] altro", "Sassari");
         Assert.Equal(HttpStatusCode.Conflict, (await Approve(cur, p4, "[ESEMPIO] PANE")).StatusCode);
         Assert.Equal(ProposalStatus.Pending, await Status(p4));
     }
@@ -544,8 +544,8 @@ public partial class VariantiApiTests : IDisposable
         var unit = await UnitId(_varId, "pane");
         var (a, _) = await SignIn("a");
         var (b, _) = await SignIn("b");
-        await Proposed(a, unit, "[ESEMPIO] Pane", "Bitti");
-        var res = await Propose(b, unit, "[ESEMPIO] pane", "BITTI");
+        await Proposed(a, unit, "[ESEMPIO] Pane", "Sassari");
+        var res = await Propose(b, unit, "[ESEMPIO] pane", "SASSARI");
         Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
         Assert.Equal("already_proposed", (await J(res)).GetProperty("error").GetString());
         Assert.Equal(HttpStatusCode.Created, (await Propose(b, unit, "[ESEMPIO] pane")).StatusCode);      // senza luogo: è un'altra forma
