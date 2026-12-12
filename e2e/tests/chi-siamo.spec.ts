@@ -22,7 +22,7 @@ test('la pagina si apre e dice chi siamo', async ({ page }) => {
   expect(r!.status()).toBe(200);
   await expect(page).toHaveTitle(/Chi siamo · Limbas/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vogliamo che nessuna parola di Sardegna vada perduta');
-  for (const t of ['Una comunità, prima di tutto', 'Dati liberi, per tutti e tutte', 'Limbas e Macondo, un solo progetto', 'Scrivici'])
+  for (const t of ["Non è mia: l'ho regalata a tutta la comunità", 'Una comunità, prima di tutto', 'Dati liberi, per tutti e tutte', 'Limbas e Macondo, un solo progetto', 'Scrivici'])
     await expect(page.getByRole('heading', { level: 2, name: t })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Fonti e licenze →' })).toHaveAttribute('href', '/dati-aperti/#licenze');
   await expect(page.getByRole('link', { name: 'Scopri Macondo ↗' })).toHaveAttribute('href', 'https://macondoapp.eu/');
