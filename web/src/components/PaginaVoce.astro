@@ -680,10 +680,12 @@ const { tipo } = Astro.props;
       const spazio = $('paese-lingua');
       spazio.replaceChildren();
       if (modo !== 'anche' || !partenza) return;
-      if (c?.language) spazio.append(linguaTag(c.language, NOME_LINGUA[c.language] ?? c.language));
+      // la sigla dice la lingua della forma se il comune la ammette (anche come seconda lingua), altrimenti quella del comune
+      const coincide = !!c?.language && lingueAmmesse(c).includes(partenza.forma.language);
+      if (c?.language) spazio.append(linguaTag(coincide ? partenza.forma.language : c.language, NOME_LINGUA[coincide ? partenza.forma.language : c.language] ?? c.language));
       $('nota-paese').textContent = !c ? 'Il paese in cui si dice così. Scegli dall\'elenco dei comuni.'
         : !c.language ? 'Per questo paese l\'elenco non indica una lingua sola.'
-        : lingueAmmesse(c).includes(partenza.forma.language) ? 'Il paese propone la lingua: qui coincide con quella della forma.'
+        : coincide ? 'Il paese propone la lingua: qui coincide con quella della forma.'
         : disaccordo(c, partenza.forma.language, ALTRO_MODO)!;
     }
 
@@ -753,22 +755,16 @@ const { tipo } = Astro.props;
       let manca = false;
       let primoErrore: HTMLElement | undefined;
       const sua = voce.voce();
-      if (comune === false || ((sua || anche) && !comune)) {
-        errore('err-paese', sua ? PAESE_CON_VOCE : comune === false ? PAESE_DALL_ELENCO : 'Scegli il paese.');
-        $('cerca-paese').classList.add('err');
-        manca = true;
-      }
+      const segnaPaese = (t: string) => { errore('err-paese', t); $('cerca-paese').classList.add('err'); manca = true; primoErrore ??= paese; };
+      if (comune === false || ((sua || anche) && !comune)) segnaPaese(sua ? PAESE_CON_VOCE : comune === false ? PAESE_DALL_ELENCO : 'Scegli il paese.');
       if (voce.stato() === 'registra') { errore('err-voce', 'Ferma la registrazione prima di mandare.'); manca = true; }
       if (sua && !voce.consenso()) manca = true;
-      if (!lingua) { errore('err-lingua', 'Scegli la lingua.'); manca = true; }
-      else if (comune && !anche && controllaLingua()) { manca = true; if (!primoErrore) primoErrore = radioLingua.find((x) => x.checked) ?? radioLingua[0]; }
-      else if (comune && anche && !lingueAmmesse(comune).includes(lingua) && comune.language) {
-        errore('err-paese', disaccordo(comune, lingua, ALTRO_MODO)!);
-        $('cerca-paese').classList.add('err');
-        manca = true;
-      }
-      if (!testo) { errore('err-forma', 'Scrivi come si dice.'); manca = true; }
-      else if (!anche && controlla(testo).length) { errore('err-forma', spiega(controlla(testo)[0], testo)); manca = true; }
+      const sulLingua = () => radioLingua.find((x) => x.checked) ?? radioLingua[0];
+      if (!lingua) { errore('err-lingua', 'Scegli la lingua.'); manca = true; primoErrore ??= sulLingua(); }
+      else if (comune && !anche && controllaLingua()) { manca = true; primoErrore ??= sulLingua(); }
+      else if (comune && anche && !lingueAmmesse(comune).includes(lingua) && comune.language) segnaPaese(disaccordo(comune, lingua, ALTRO_MODO)!);
+      if (!testo) { errore('err-forma', 'Scrivi come si dice.'); manca = true; primoErrore ??= forma; }
+      else if (!anche && controlla(testo).length) { errore('err-forma', spiega(controlla(testo)[0], testo)); manca = true; primoErrore ??= forma; }
       if (manca || !unitId) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); primoErrore?.focus(); return; }
 
       let r;
@@ -802,8 +798,8 @@ const { tipo } = Astro.props;
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
       else if (r.data?.error === 'busy') errore('err-invio', 'Stiamo ricevendo molte voci insieme: riprova fra un minuto.');
       else if (disaccordoDelServer(r.data)) {
-        if (anche) { errore('err-paese', disaccordoDelServer(r.data)!); $('cerca-paese').classList.add('err'); }
-        else errore('err-lingua', disaccordoDelServer(r.data)!);
+        if (anche) { errore('err-paese', disaccordoDelServer(r.data)!); $('cerca-paese').classList.add('err'); paese.focus(); }
+        else { errore('err-lingua', disaccordoDelServer(r.data)!); (radioLingua.find((x) => x.checked) ?? radioLingua[0]).focus(); }
       }
       else if (r.status === 422) errore(anche ? 'err-invio' : 'err-forma', spiega(r.data?.errors?.[0] ?? '', testo));
       else errore('err-invio', 'Non sono riuscito a mandarla. Riprova fra poco.');

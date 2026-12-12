@@ -182,16 +182,22 @@ export async function montaModulo(pagina: PaginaModulo) {
 
   // ---- il paese e la lingua
   const radioLingua = [...document.querySelectorAll<HTMLInputElement>('input[name=lingua]')];
+  /** Il testo dell'errore e `aria-invalid` vanno e vengono insieme. */
+  const segnaCampo = (campo: string, testo: string) => {
+    errore(`err-${campo}`, testo);
+    const c = campo === 'paese' ? inPaese : document.getElementById(campo) ?? document.querySelector<HTMLElement>(`#riga-${campo} input`);
+    if (testo) c?.setAttribute('aria-invalid', 'true'); else c?.removeAttribute('aria-invalid');
+  };
   const campoPaese = campoComune({
     input: inPaese as HTMLInputElement, lista: $('lista-paesi'),
-    cambiato: () => { errore('err-paese', ''); linguaDelPaese.proponi(); },
-    guasto: (t) => errore('err-paese', t),
+    cambiato: () => { segnaCampo('paese', ''); linguaDelPaese.proponi(); },
+    guasto: (t) => segnaCampo('paese', t),
   });
   const linguaDelPaese = paeseELingua({
     radio: radioLingua,
     scritto: () => campoPaese.scritto(),
     nota: (t) => { $('nota-lingua').textContent = t; },
-    errore: (t) => errore('err-lingua', t),
+    errore: (t) => segnaCampo('lingua', t),
     senzaPaese: 'Scegli la lingua. Se scegli prima il paese, te la proponiamo noi.',
   });
 
@@ -306,6 +312,8 @@ export async function montaModulo(pagina: PaginaModulo) {
     }
     if (typeof v['__autore'] === 'string') idAutore = v['__autore'];
     aggiornaDiritti(); mostraNota(); soloBio(); nomeBottone();
+    // una bozza (o un contributo da correggere) con paese e lingua in disaccordo lo dice subito, non all'invio
+    void campoPaese.carica().then(() => linguaDelPaese.controlla());
   }
   let salva = 0;
   const bozza = () => { if (modifica) return; clearTimeout(salva); salva = window.setTimeout(() => { try { localStorage.setItem(chiaveBozza, JSON.stringify(leggiValori())); } catch { /* spazio finito: pazienza */ } }, 300); };

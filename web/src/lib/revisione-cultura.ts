@@ -168,7 +168,7 @@ function disegnaDettaglio(d: Dettaglio) {
   dx.setAttribute('aria-label', 'Decisione');
   const approva = mk('button', 'btn btn-pieno', 'Approva');
   approva.type = 'button';
-  const correggi = bottone('btn btn-vuoto', 'Correggi e approva', () => { pannelloCorr.hidden = !pannelloCorr.hidden; correggi.setAttribute('aria-expanded', String(!pannelloCorr.hidden)); });
+  const correggi = bottone('btn btn-vuoto', 'Correggi e approva', () => { errPaese.hidden = true; errPaese.textContent = ''; pannelloCorr.hidden = !pannelloCorr.hidden; correggi.setAttribute('aria-expanded', String(!pannelloCorr.hidden)); });
   correggi.setAttribute('aria-expanded', 'false');
   const rifiuta = bottone('btn btn-vuoto btn-rifiuta', daTogliere ? 'Togli dal sito' : 'Rifiuta', () => { pannelloRif.hidden = !pannelloRif.hidden; rifiuta.setAttribute('aria-expanded', String(!pannelloRif.hidden)); if (!pannelloRif.hidden) motivo.focus(); });
   rifiuta.setAttribute('aria-expanded', 'false');
@@ -187,7 +187,7 @@ function disegnaDettaglio(d: Dettaglio) {
   errPaese.setAttribute('role', 'alert');
   errPaese.id = 'rc-err-paese';
   errPaese.hidden = true;
-  paese.addEventListener('input', () => { errPaese.hidden = true; });
+  paese.addEventListener('input', () => { errPaese.hidden = true; paese.removeAttribute('aria-invalid'); });
   const argomenti = mk('div', 'rc-argomenti');
   for (const [k, n] of ARGOMENTI) {
     const c = mk('input');
@@ -209,7 +209,7 @@ function disegnaDettaglio(d: Dettaglio) {
   pannelloCorr.append(errCorr);
   const okCorr = mk('button', 'btn btn-pieno', 'Approva con le correzioni');
   okCorr.type = 'button';
-  pannelloCorr.append(mk('div', 'pannello-azioni', bottone('btn btn-vuoto', 'Annulla', () => { pannelloCorr.hidden = true; }), okCorr));
+  pannelloCorr.append(mk('div', 'pannello-azioni', bottone('btn btn-vuoto', 'Annulla', () => { pannelloCorr.hidden = true; errPaese.hidden = true; errPaese.textContent = ''; paese.removeAttribute('aria-invalid'); }), okCorr));
 
   const correzioni = () => {
     const c: Record<string, unknown> = {};
@@ -256,7 +256,7 @@ function disegnaDettaglio(d: Dettaglio) {
       else if (e === 'author_not_editable') { errCorr.textContent = 'L\'autore è già pubblico: non si corregge da qui. Se è un doppione, unisci la poesia all\'autore giusto.'; errCorr.hidden = false; fail('Controlla le correzioni.'); }
       else if (e === 'not_approved' || e === 'not_a_contribution') fail('Questo contributo non si può togliere.');
       else if (e === 'rights_required') fail('I diritti non tornano: chi l\'ha inserita non può dichiararsi «un\'altra persona» per un autore ancora protetto.');
-      else if (e === 'place_language_mismatch') { errPaese.textContent = disaccordoDelServer(r.data) ?? 'Il paese non corrisponde alla lingua.'; errPaese.hidden = false; pannelloCorr.hidden = false; fail('Controlla le correzioni.'); }
+      else if (e === 'place_language_mismatch') { errPaese.textContent = disaccordoDelServer(r.data) ?? 'Il paese non corrisponde alla lingua.'; errPaese.hidden = false; paese.setAttribute('aria-invalid', 'true'); pannelloCorr.hidden = false; fail('Controlla le correzioni.'); }
       else if (r.status === 422) fail('Le correzioni non vanno bene: controlla i testi (niente < > { } & ") e gli anni.');
       else if (r.status === 403) fail('Questo contributo non è di una tua lingua.');
       else fail('Non sono riuscito a salvare. Riprova.');

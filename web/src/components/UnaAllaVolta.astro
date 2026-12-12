@@ -146,7 +146,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
   </style>
 
   <script>
-    import { campoComune, disaccordoDelServer, lingueAmmesse, nomeMinuscolo, PAESE_DALL_ELENCO, siParla, type Comune } from '../lib/comuni';
+    import { campoComune, lingueAmmesse, paeseNonAmmesso as testoNonAmmesso, PAESE_DALL_ELENCO, type Comune } from '../lib/comuni';
     import { COLORE_LINGUA, NOME_LINGUA } from '../lib/lingue';
     import { api, checkFor, checkPhrase, errorMessage, MAX_FRASE, MAX_PAROLA, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../lib/traduci';
     import { creaCampi, haCampi, mostraCasellaVerbo, righeForme, type Campi, type SchedaCorso } from '../lib/corso-campi';
@@ -462,7 +462,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
       $('luogo').classList.toggle('sbagliato', !!testo);
     }
     /** «A Nuoro si parla sardo nuorese: qui stai scrivendo in sassarese.» */
-    const paeseNonAmmesso = (c: Comune) => `${siParla(c.name, lingueAmmesse(c))}: qui stai scrivendo in ${nomeMinuscolo(lingua)}.`;
+    const paeseNonAmmesso = (c: Comune) => testoNonAmmesso(c.name, lingueAmmesse(c), lingua);
     const paese = parole ? campoComune({
       input: $('luogo') as HTMLInputElement, lista: $('lista-paesi'), cambiato: () => erroreLuogo(''), guasto: erroreLuogo,
       lingua, rifiutato: (c) => erroreLuogo(paeseNonAmmesso(c)),
@@ -486,7 +486,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
       }
       send.disabled = false;
       if (r.status === 422 && campi && r.data.errors && !Array.isArray(r.data.errors)) campi.mostra(r.data.errors);
-      else if (disaccordoDelServer(r.data)) erroreLuogo(disaccordoDelServer(r.data)!);
+      else if (r.data?.error === 'place_language_mismatch' && r.data.place) { erroreLuogo(testoNonAmmesso(r.data.place, r.data.accepted?.length ? r.data.accepted : [r.data.expected], lingua)); $('luogo').focus(); }
       else if (r.status === 422 && r.data.errors?.[0] === 'comune') erroreLuogo(PAESE_DALL_ELENCO);
       else if (r.status === 422) setError(errorMessage(r.data.errors?.[0] ?? '', unit.text, area.value, parole));
       else if (r.status === 409) setError(errorMessage('already_proposed', unit.text, area.value));

@@ -297,11 +297,15 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       const comune = await campoPaese.leggi();
       const sua = voce.voce();
       let manca = false;
-      const segna = (id: string, t: string) => { errore(id, t); manca = true; };
+      const CAMPO_DI: Record<string, string> = {};
+      /** Il primo campo con un errore prende il fuoco (la lingua: la scelta in corso o la prima). */
+      let primo: HTMLElement | null = null;
+      const aFuoco = (id: string) => { primo ??= id === 'err-lingua' ? radioLingua.find((x) => x.checked) ?? radioLingua[0] : document.getElementById(CAMPO_DI[id] ?? id.slice(4)); };
+      const segna = (id: string, t: string) => { errore(id, t); manca = true; aFuoco(id); };
       if (comune === false) segna('err-paese', 'Scegli il paese dall\'elenco, oppure lascia il campo vuoto.');
       else if (comune === null && sua) segna('err-paese', PAESE_CON_VOCE);
       if (!lingua) segna('err-lingua', 'Scegli la lingua.');
-      else if (comune && linguaDelPaese.controlla()) manca = true;
+      else if (comune && linguaDelPaese.controlla()) { manca = true; aFuoco('err-lingua'); }
       const guasto = checkWord(testo)[0];
       if (guasto) segna('err-forma', guasto === 'empty' ? 'Scrivi come si dice.' : guasto === 'too_long' ? `Al massimo ${MAX_PAROLA} caratteri.` : 'Non vanno i segni < > { } né gli a capo.');
 
@@ -318,7 +322,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       if (senza && !valore('significato')) segna('err-significato', 'Scrivi cosa vuol dire: senza una parola italiana serve per capirla.');
       if (voce.stato() === 'registra') segna('err-voce', 'Ferma la registrazione prima di mandare.');
       if (sua && !voce.consenso()) manca = true;
-      if (manca) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); return; }
+      if (manca) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); (primo as HTMLElement | null)?.focus(); return; }
 
       const dati = new FormData();
       dati.set('language', lingua);
@@ -356,7 +360,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
       else if (codice === 'busy') errore('err-invio', 'Stiamo ricevendo molte voci insieme: riprova fra un minuto.');
       else if (codice === 'voice_limit') errore('err-voce', 'Per questa parola ci sono già tre voci da questo paese: puoi mandare solo il testo scritto.');
-      else if (disaccordoDelServer(r.data)) errore('err-lingua', disaccordoDelServer(r.data)!);
+      else if (disaccordoDelServer(r.data)) { errore('err-lingua', disaccordoDelServer(r.data)!); (radioLingua.find((x) => x.checked) ?? radioLingua[0]).focus(); }
       else if (r.status === 422) errore('err-invio', 'Qualcosa non va nei testi: non vanno i segni < >. Controlla e riprova.');
       else errore('err-invio', 'Non sono riuscito a mandarla. Riprova fra poco.');
     }
