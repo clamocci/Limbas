@@ -54,7 +54,7 @@ db: ## Apre psql sul database di sviluppo
 	$(COMPOSE) exec db psql -U $${POSTGRES_USER:-limbas_admin} -d $${POSTGRES_DB:-limbas_dev}
 
 ruoli: ## Crea o aggiorna il ruolo limbas_app dell'API su un database esistente (idempotente; per i volumi nati prima dei ruoli)
-	$(COMPOSE) exec -T -e LIMBAS_APP_PASSWORD=$${LIMBAS_APP_PASSWORD:-limbas_app_dev_password} db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/ruoli.psql'
+	$(COMPOSE) exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/ruoli.psql'
 
 shell: ## Shell dentro il contenitore dell'API
 	$(COMPOSE) exec api /bin/sh

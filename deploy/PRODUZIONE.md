@@ -411,9 +411,10 @@ Dove si scrive: `[Mac]` sul tuo computer, `[VM]` sul server, nella cartella del 
    `limbas-config POSTGRES_USER limbas_api_user` dal Mac (rispondere **no** alla domanda «Applico subito?»).
 3. **[Mac]** creare il ruolo e passargli lo schema, mentre il vecchio stack gira ancora (il vecchio API continua a funzionare: è ancora superutente):
    ```bash
-   ssh limbas-vm 'cd limbas && P=$(grep "^LIMBAS_APP_PASSWORD=" .env | cut -d= -f2- | tr -d "'"'"'") && docker compose exec -T -e LIMBAS_APP_PASSWORD="$P" db sh -c '"'"'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f -'"'"'' < deploy/postgres/init/ruoli.psql
+   ssh limbas-vm 'cd limbas && P=$(grep "^LIMBAS_APP_PASSWORD=" .env | cut -d= -f2- | tr -d "'"'"'") && export LIMBAS_APP_PASSWORD="$P" && docker compose exec -T -e LIMBAS_APP_PASSWORD db sh -c '"'"'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f -'"'"'' < deploy/postgres/init/ruoli.psql
    ```
-   Si vede: `ALTER SCHEMA`, `GRANT`, `DO` e nessun errore.
+   La password non compare fra gli argomenti di nessun comando (`-e LIMBAS_APP_PASSWORD` senza valore la prende dall'ambiente, dove non la vede `ps`).
+   Farlo **in un momento senza traffico**: il passaggio di proprietà prende per un istante un blocco sulle tabelle dello schema. Si vede: `ALTER SCHEMA`, `GRANT`, `DO` e nessun errore.
 4. **[Mac]** rilasciare come al solito (`limbas-rilascia`): il nuovo compose fa entrare l'API come `limbas_app`.
 5. Controlli **[VM]**:
    ```bash
@@ -434,10 +435,12 @@ scritto nel `.env` del server da `scripts/release-develop.sh` (`limbas-rilascia`
 ricaricasse su GHCR sotto un nome già usato non parte da sola, e ciò che gira corrisponde a un commit di questo repository (anche per l'obbligo dell'AGPL di offrire
 il sorgente di ciò che è in esercizio).
 
-- Lo script rifiuta di rilasciare con modifiche non salvate in un commit nei sorgenti delle immagini, e controlla che le cinque immagini di quello sha esistano su GHCR prima di toccare il server.
-- Ogni rilascio aggiunge una riga a `~/limbas/rilasci.log` sul server: data, sha, sha precedente.
-- **Tornare a un rilascio precedente**: `limbas-rilascia --deploy-only --sha <sha-della-riga-precedente>` (se le sue immagini sono ancora su GHCR), oppure `limbas-config LIMBAS_TAG <sha>` e
-  `limbas-riavvia`. Le migration non si annullano da sole: se il rilascio sbagliato ne aveva, ripristinare prima la copia di sicurezza fatta prima del rilascio.
+- Le immagini si costruiscono da una copia pulita del commit (`git archive`): corrispondono allo sha, non al lavoro non salvato né a file non tracciati. `--sha` diverso da HEAD si accetta solo con `--deploy-only`.
+- Prima di toccare il server lo script controlla che le immagini di quello sha esistano su GHCR. Sul server prende il compose **di quello sha**, scarica le immagini e avvia con `LIMBAS_TAG=<sha>` dato a quel solo comando;
+  **solo se riesce** scrive lo sha nel `.env` (con la copia `.env.bak`) e una riga in `~/limbas/rilasci.log` (data, sha, sha precedente). Se il pull o l'avvio falliscono, il `.env` resta com'era, il compose precedente si rimette
+  (`docker-compose.yml.prec`) e il log dice `FALLITO`. Poi attende fino a 10 minuti che `LIMBAS_HEALTH_URL` risponda 200 (all'avvio l'API applica le migration) e, se non risponde, esce con errore.
+- **Tornare a un rilascio precedente (rollback)**: `limbas-rilascia --deploy-only --sha <sha-della-riga-precedente-di-rilasci.log>`. Lo script prende da `git show <sha>:deploy/docker-compose.vm.yml` il compose e l'elenco delle immagini
+  di *quel* rilascio (non quelli del tuo lavoro di oggi), controlla che le immagini ci siano ancora su GHCR e fa lo stesso aggiornamento di un rilascio. Le migration non si annullano da sole: se il rilascio sbagliato ne aveva, ripristinare prima la copia di sicurezza fatta prima del rilascio.
 - Il computer che rilascia ha un token GitHub con il **solo** `write:packages` (in `scripts/.deploy.env`, permessi `600`, con una scadenza). **Il server non ne ha bisogno**: le immagini sono pubbliche
   e si scaricano senza account. Se un giorno si rendono private, sul server va un token con il **solo** `read:packages` (`docker login ghcr.io`), mai quello che scrive.
 - Il tag `develop` si continua a caricare (comodo da guardare su GHCR) ma il server non lo usa.

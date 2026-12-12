@@ -26,14 +26,14 @@
 #   scripts/release-develop.sh --skip-tests    # salta i test
 #   scripts/release-develop.sh --build-only    # solo build e push, senza deploy
 #   scripts/release-develop.sh --deploy-only   # solo backup e deploy (le immagini dello sha devono essere già su GHCR)
-#   scripts/release-develop.sh --sha <sha>     # forza lo sha (default: HEAD); con --deploy-only serve per tornare a uno sha già rilasciato
+#   scripts/release-develop.sh --deploy-only --sha <sha>   # rollback: rimette uno sha già rilasciato (compose e immagini di quello sha)
 #   scripts/release-develop.sh --force-build   # ricostruisce tutto, niente skip
 #   scripts/release-develop.sh --skip-backup   # deploy senza backup
 #   scripts/release-develop.sh --dry-run       # stampa cosa farebbe per ogni immagine, senza costruire né caricare
 #
 # Per ogni immagine la chiave è lo sha256 (16 caratteri) degli hash git (HEAD:<percorso>) dei suoi sorgenti,
 # del Dockerfile e della piattaforma. Se `src-<chiave>` esiste già su GHCR, l'immagine viene solo ritaggata.
-# Con modifiche non salvate (commit) nei sorgenti di un'immagine si costruisce, il tag `src-` NON si carica e il deploy si rifiuta.
+# Le immagini si costruiscono da una copia pulita del commit (git archive): corrispondono allo sha, mai al lavoro non salvato.
 #
 set -euo pipefail
 
@@ -45,7 +45,6 @@ cd "$REPO_ROOT"
 # shellcheck disable=SC1091
 [ -f "$SCRIPT_DIR/.deploy.env" ] && source "$SCRIPT_DIR/.deploy.env"
 
-ANY_DIRTY=false
 REGISTRY="ghcr.io"
 PLATFORM="linux/amd64"   # il server è x86: l'immagine del database lo è soltanto
 
@@ -83,6 +82,11 @@ fi
 OWNER="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
 [ -n "$OWNER" ] || die "GHCR_OWNER mancante e non si ricava da 'origin' (impostalo in scripts/.deploy.env)"
 IMAGE_PREFIX="${REGISTRY}/${OWNER}"
+SHA="$(git rev-parse --verify "${SHA}^{commit}" 2>/dev/null)" || die "Commit sconosciuto: $SHA"
+# Si costruisce (e si prova) sempre HEAD: un altro sha si può solo rilasciare, se le sue immagini ci sono già (--deploy-only: è il rollback).
+if ! $DEPLOY_ONLY && [ "$SHA" != "$(git rev-parse HEAD)" ]; then
+  die "--sha diverso da HEAD vale solo con --deploy-only (tornare a un rilascio già fatto). Per costruire un altro commit, fai il checkout."
+fi
 GHCR_USER="${GHCR_USER:-$OWNER}"
 
 # sha256 su macOS (shasum) e su Linux (sha256sum)
@@ -97,11 +101,15 @@ IMAGES=(
   "limbas-web:web/Dockerfile:.:web .dockerignore"
   "limbas-gate:deploy/gate/Dockerfile:.:deploy/gate web/public/fonts .dockerignore"
   "limbas-db:deploy/postgres/Dockerfile:.:deploy/postgres .dockerignore"
-  "limbas-proxy:deploy/caddy/Dockerfile.proxy:.:deploy/caddy/Caddyfile.proxy deploy/caddy/riservato.caddy .dockerignore"
+  "limbas-proxy:deploy/caddy/Dockerfile.proxy:.:deploy/caddy/Dockerfile.proxy deploy/caddy/Caddyfile.proxy deploy/caddy/riservato.caddy .dockerignore"
 )
 
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 [ "$BRANCH" = "develop" ] || echo "⚠  Non sei su 'develop' (sei su '$BRANCH'): rilascerai lo stato di $SHA."
+if ! $DEPLOY_ONLY && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "⚠  Ci sono modifiche non salvate in un commit: le immagini si costruiscono dal commit ${SHA:0:12}, non dal tuo lavoro, e i test girano sul lavoro."
+fi
+
 # --- 1. test ----------------------------------------------------------------
 if ! $DEPLOY_ONLY && ! $SKIP_TESTS && ! $DRY_RUN; then
   log "Test del servizio dell'accesso"
@@ -120,6 +128,7 @@ if ! $DEPLOY_ONLY; then
     printf '%s' "$GHCR_TOKEN" | docker login "$REGISTRY" -u "$GHCR_USER" --password-stdin
   fi
 
+  CTX=
   BUILT=0
   RETAGGED=0
   for entry in "${IMAGES[@]}"; do
@@ -128,24 +137,19 @@ if ! $DEPLOY_ONLY; then
 
     # shellcheck disable=SC2086  # $paths va diviso per parole di proposito
     KEY="$({
-      for p in $paths; do git rev-parse "HEAD:$p"; done
+      for p in $paths; do git rev-parse "${SHA}:$p"; done
       echo "$dockerfile"
       echo "$PLATFORM"
     } | hash256 | cut -c1-16)"
 
-    # shellcheck disable=SC2086
-    DIRTY=false
-    [ -n "$(git status --porcelain --untracked-files=no -- $paths)" ] && DIRTY=true
-    $DIRTY && ANY_DIRTY=true
-
     ACTION=build
-    if ! $FORCE_BUILD && ! $DIRTY && \
+    if ! $FORCE_BUILD && \
        docker buildx imagetools inspect "${ref}:src-${KEY}" >/dev/null 2>&1; then
       ACTION=retag
     fi
 
     if $DRY_RUN; then
-      echo "$name key=$KEY dirty=$DIRTY -> $ACTION"
+      echo "$name key=$KEY -> $ACTION"
       continue
     fi
 
@@ -157,19 +161,19 @@ if ! $DEPLOY_ONLY; then
       continue
     fi
 
-    TAGS=(--tag "${ref}:develop" --tag "${ref}:${SHA}")
-    if $DIRTY; then
-      echo "⚠  $name: sorgenti con modifiche non salvate in un commit, il tag src-$KEY NON viene caricato."
-    else
-      TAGS+=(--tag "${ref}:src-${KEY}")
+    TAGS=(--tag "${ref}:develop" --tag "${ref}:${SHA}" --tag "${ref}:src-${KEY}")
+    # Si costruisce da una copia pulita del commit (git archive): l'immagine corrisponde allo sha, non al lavoro in corso né a file non tracciati.
+    if [ -z "$CTX" ]; then
+      CTX="$(mktemp -d)"; trap 'rm -rf "$CTX"' EXIT
+      git archive "$SHA" | tar -x -C "$CTX"
     fi
     log "Build e push di $name"
     docker buildx build \
       --platform "$PLATFORM" \
-      --file "$dockerfile" \
+      --file "$CTX/$dockerfile" \
       "${TAGS[@]}" \
       --push \
-      "$context"
+      "$CTX/$context"
     BUILT=$((BUILT + 1))
   done
   $DRY_RUN || echo "✔ Immagini con tag :develop e :${SHA}: $BUILT costruite, $RETAGGED invariate (ritaggate)"
@@ -181,13 +185,15 @@ $DRY_RUN && exit 0
 if ! $BUILD_ONLY; then
   [ -n "${LIMBAS_SSH_HOST:-}" ] || die "LIMBAS_SSH_HOST mancante: su quale server devo rilasciare? (scripts/.deploy.env)"
   [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "Lo sha deve essere un commit intero (40 cifre esadecimali): $SHA"
-  # Il tag dello sha deve corrispondere al codice di quel commit: con modifiche non salvate nei sorgenti non si rilascia.
-  ! $ANY_DIRTY || die "Ci sono modifiche non salvate in un commit nei sorgenti delle immagini: fai il commit, poi rilascia (il server esegue l'immagine di uno sha preciso)."
 
+  # Compose e immagini sono quelli di QUELLO sha (così il rollback torna davvero a come era), non quelli del lavoro in corso.
+  COMPOSE_SHA="$(git show "${SHA}:deploy/docker-compose.vm.yml")" || die "Il commit ${SHA:0:12} non ha deploy/docker-compose.vm.yml"
+  NOMI=()
+  while IFS= read -r n; do NOMI+=("$n"); done < <(printf '%s\n' "$COMPOSE_SHA" | grep -oE 'limbas-[a-z]+:\$\{LIMBAS_TAG' | sed -E 's/:.*//' | sort -u)
+  [ "${#NOMI[@]}" -gt 0 ] || die "Nel compose di ${SHA:0:12} non trovo le immagini di Limbas"
   # Il server esegue le immagini di QUELLO sha: devono esserci tutte, altrimenti il deploy si fermerebbe a metà.
   log "Controllo che le immagini di ${SHA:0:12} ci siano"
-  for entry in "${IMAGES[@]}"; do
-    name="${entry%%:*}"
+  for name in "${NOMI[@]}"; do
     docker buildx imagetools inspect "${IMAGE_PREFIX}/${name}:${SHA}" >/dev/null 2>&1 \
       || die "Manca ${IMAGE_PREFIX}/${name}:${SHA}: costruiscila prima (senza --deploy-only) o scegli uno sha già rilasciato."
   done
@@ -201,31 +207,52 @@ if ! $BUILD_ONLY; then
     echo "⚠  Nessun backup: LIMBAS_BACKUP_CMD non è impostato. Le migration girano all'avvio dell'API."
   fi
 
-  # Si copia il compose, si scrive lo sha usato nel .env del server (LIMBAS_TAG) e si aggiornano i contenitori: le migration girano
-  # all'avvio dell'API. Il .env si riscrive in un file nuovo e si sostituisce, mai a pezzi. Lo sha precedente resta in rilasci.log:
-  # per tornare indietro basta rimettere uno sha di quell'elenco in LIMBAS_TAG (limbas-config LIMBAS_TAG <sha>, poi limbas-riavvia).
+  # Sul server: compose nuovo (il vecchio resta in docker-compose.yml.prec), pull e avvio con LIMBAS_TAG dato a quel solo comando,
+  # e SOLO se riescono si scrive lo sha nel .env (copia in .env.bak) e nel log. Se qualcosa fallisce il .env resta com'era,
+  # il compose precedente si rimette e il log dice «FALLITO». Per tornare indietro: --deploy-only --sha <sha del log>.
   VMDIR="${LIMBAS_VM_DIR:-limbas}"
   log "Aggiorno il server ($LIMBAS_SSH_HOST) allo sha ${SHA:0:12}"
-  scp -q deploy/docker-compose.vm.yml "$LIMBAS_SSH_HOST:$VMDIR/docker-compose.yml"
-  ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" "cd $VMDIR && test -f .env && umask 077 \
-    && prima=\$(grep '^LIMBAS_TAG=' .env | cut -d= -f2- | tr -d \"'\") \
-    && { grep -v '^LIMBAS_TAG=' .env > .env.nuovo || true; } && printf 'LIMBAS_TAG=%s\n' '$SHA' >> .env.nuovo && chmod 600 .env.nuovo && mv .env.nuovo .env \
-    && printf '%s %s (prima: %s)\n' \"\$(date -u +%FT%TZ)\" '$SHA' \"\${prima:-nessuno}\" >> rilasci.log \
-    && docker compose pull --quiet && docker compose up -d --remove-orphans && docker image prune -f >/dev/null \
-    && docker compose ps --format 'table {{.Service}}\t{{.Status}}'" \
-    || die "L'aggiornamento del server è fallito (il .env potrebbe già dire il nuovo sha: guarda rilasci.log)"
+  printf '%s\n' "$COMPOSE_SHA" | ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" "cat > '$VMDIR/docker-compose.yml.nuovo'" \
+    || die "Non riesco a copiare il compose sul server"
+  ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" bash -s -- "$VMDIR" "$SHA" <<'REMOTO' || die "L'aggiornamento del server è fallito: il .env è rimasto com'era (guarda rilasci.log sul server)"
+set -u
+cd "$1" || exit 1
+SHA="$2"
+umask 077
+test -r .env || { echo ".env non leggibile in $PWD"; exit 1; }
+prima="$(grep '^LIMBAS_TAG=' .env | cut -d= -f2- | tr -d "'")"
+ora() { date -u +%FT%TZ; }
+fallito() { echo "$(ora) $SHA FALLITO: $1 (prima: ${prima:-nessuno})" >> rilasci.log; cp -p docker-compose.yml.prec docker-compose.yml 2>/dev/null; echo "FALLITO: $1"; exit 1; }
+cp -p docker-compose.yml docker-compose.yml.prec 2>/dev/null || true
+mv docker-compose.yml.nuovo docker-compose.yml
+LIMBAS_TAG="$SHA" docker compose pull --quiet || fallito "pull"
+LIMBAS_TAG="$SHA" docker compose up -d --remove-orphans || fallito "up"
+# Il .env: il nuovo sa lo stesso numero di righe, meno quella di LIMBAS_TAG, più la nuova.
+grep -v '^LIMBAS_TAG=' .env > .env.nuovo; rc=$?
+[ "$rc" -le 1 ] || { rm -f .env.nuovo; fallito "lettura del .env"; }
+attese="$(grep -vc '^LIMBAS_TAG=' .env)"
+printf 'LIMBAS_TAG=%s\n' "$SHA" >> .env.nuovo
+trovate="$(grep -c '' .env.nuovo)"
+{ [ -s .env.nuovo ] && [ "$trovate" -eq $((attese + 1)) ]; } || { rm -f .env.nuovo; fallito ".env nuovo incoerente ($trovate righe, attese $((attese + 1)))"; }
+chmod 600 .env.nuovo
+cp -p .env .env.bak
+mv .env.nuovo .env
+echo "$(ora) $SHA ok (prima: ${prima:-nessuno})" >> rilasci.log
+docker image prune -f >/dev/null
+docker compose ps --format 'table {{.Service}}\t{{.Status}}'
+REMOTO
   echo "✔ Server aggiornato allo sha $SHA. Le migration si applicano all'avvio dell'API."
 
   if [ -n "${LIMBAS_HEALTH_URL:-}" ]; then
-    log "Attendo che il sito risponda (fino a 5 minuti)"
-    for _ in $(seq 1 30); do
+    log "Attendo che il sito risponda (fino a 10 minuti: all'avvio l'API applica le migration)"
+    OK=false
+    for _ in $(seq 1 60); do
       if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$LIMBAS_HEALTH_URL" || true)" = 200 ]; then
-        echo "✔ $LIMBAS_HEALTH_URL risponde 200"; break
+        echo "✔ $LIMBAS_HEALTH_URL risponde 200"; OK=true; break
       fi
       sleep 10
     done
-    [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$LIMBAS_HEALTH_URL" || true)" = 200 ] \
-      || echo "⚠  Non risponde ancora: guarda i log con limbas-log."
+    $OK || die "$LIMBAS_HEALTH_URL non risponde 200 dopo 10 minuti: guarda i log con limbas-log. Per tornare indietro: --deploy-only --sha <sha precedente> (rilasci.log sul server)."
   fi
 fi
 
