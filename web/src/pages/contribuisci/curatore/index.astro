@@ -1,0 +1,156 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// «Diventa curatore»: il modulo della candidatura (POST /api/v1/curator-applications: una email al gestore, niente database,
+// niente curriculum né allegati). Nasce da Contatti (stessi campi, errori e conferma). Il paese è facoltativo e non deve combaciare
+// con le lingue scelte: chi conosce una lingua può vivere altrove. Mockup: docs/Da fare/2026-12-12-diventa-curatore/.
+import Base from '../../../layouts/Base.astro';
+import { LINGUE } from '../../../lib/lingue';
+import '../../../styles/traduci.css';
+import '../../../styles/contatti.css';
+import '../../../styles/curatore.css';
+---
+<Base title="Diventa curatore" active="contribuisci" description="Conosci bene una lingua di Sardegna e sai scriverla? Candidati come curatore di Limbas: ci racconti perché e come conosci la lingua, e ti rispondiamo per email.">
+<div class="wrap contatti cur-p" style="padding-top:52px;">
+
+<section class="cs-contatti" aria-labelledby="cur-t">
+  <span class="etichetta">Contribuisci · Curatori</span>
+  <h1 class="titolo" id="cur-t">Diventa curatore</h1>
+  <p class="cs-contatti-intro" id="cur-intro">Raccontaci perché vuoi diventarlo e come conosci la lingua. Non serve un curriculum e non ci sono allegati: bastano le tue parole. La candidatura la legge una persona.</p>
+  <div id="cur-grazie" hidden>
+    <div class="cs-grazie" role="status" tabindex="-1" id="cur-grazie-box">
+      <h2 id="cur-grazie-t">Grazie: la candidatura è arrivata</h2>
+      <p>La leggiamo con calma, una persona alla volta.</p>
+    </div>
+    <h2 class="cur-dopo-t">Cosa succede adesso</h2>
+    <ol class="cur-dopo">
+      <li><b>Ti rispondiamo per email</b><span>All'indirizzo <span id="cur-grazie-email"></span>, di solito entro una settimana. Se ci serve sapere qualcosa in più, te lo chiediamo lì.</span></li>
+      <li><b>Ti arriva l'invito</b><span>Se va bene, nella stessa email trovi il link per diventare curatore. Lo apri, entri con il tuo account (o te lo crei) e leggi le regole del curatore.</span></li>
+      <li><b>Cominci dalla tua lingua</b><span>Dopo l'invito trovi «Revisione» nella barra in alto, con le proposte della lingua che ti abbiamo affidato.</span></li>
+    </ol>
+    <p class="cur-dopo-fine"><a href="/contribuisci/">Torna a Contribuisci</a></p>
+  </div>
+  <form id="cs-form" class="cs-form" action="#" method="post" novalidate>
+    <div class="cs-trappola" aria-hidden="true"><input type="text" name="sito" tabindex="-1" autocomplete="off" /></div>
+    <div class="cs-riga2">
+      <div class="cs-campo"><label for="f-nome">Nome</label><input type="text" id="f-nome" name="nome" autocomplete="given-name" maxlength="80" required aria-describedby="err-nome" /><span class="cs-err" id="err-nome" hidden></span></div>
+      <div class="cs-campo"><label for="f-cognome">Cognome</label><input type="text" id="f-cognome" name="cognome" autocomplete="family-name" maxlength="80" required aria-describedby="err-cognome" /><span class="cs-err" id="err-cognome" hidden></span></div>
+    </div>
+    <div class="cs-campo"><label for="f-email">Email</label><input type="email" id="f-email" name="email" autocomplete="email" maxlength="254" required aria-describedby="err-email" /><span class="cs-err" id="err-email" hidden></span></div>
+    <fieldset class="cs-campo cur-lingue" aria-describedby="err-lingue cur-nota-lingue">
+      <legend>Le lingue che conosci</legend>
+      <div class="chips">
+        {LINGUE.map((l) => <label class="chip" style={`--c:${l.colore}`}><input type="checkbox" name="lingue" value={l.code} /><span>{l.nome}</span></label>)}
+      </div>
+      <span class="cs-err" id="err-lingue" hidden></span>
+      <p class="cur-nota" id="cur-nota-lingue" aria-live="polite">Puoi sceglierne più d'una.</p>
+    </fieldset>
+    <div class="cs-campo"><label for="f-paese">Il tuo paese <i>facoltativo</i></label>
+      <div class="cur-cerca-box" id="cerca-paese">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16l4.5 4.5"/></svg>
+        <input id="f-paese" name="paese" role="combobox" aria-expanded="false" aria-controls="lista-paesi" aria-autocomplete="list" aria-describedby="cur-nota-paese err-paese" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Cerca il comune" />
+      </div>
+      <ul class="cerca-lista" id="lista-paesi" role="listbox" aria-label="Comuni" hidden></ul>
+      <span class="cs-err" id="err-paese" hidden></span>
+      <p class="cur-nota" id="cur-nota-paese">Dove hai imparato la lingua, o dove vivi. Scegli dall'elenco dei comuni.</p>
+    </div>
+    <div class="cs-campo"><label for="f-perche">Perché vuoi diventare curatore?</label><textarea id="f-perche" name="perche" rows="4" maxlength="2000" required aria-describedby="err-perche"></textarea><span class="cs-err" id="err-perche" hidden></span></div>
+    <div class="cs-campo"><label for="f-esperienza">La tua esperienza con la lingua</label>
+      <p class="cur-aiuto" id="aiuto-esperienza">Per esempio: se la parli in famiglia o con gli amici, se la insegni, se la scrivi (poesie, canti, articoli), se l'hai studiata o hai seguito un corso.</p>
+      <textarea id="f-esperienza" name="esperienza" rows="6" maxlength="3000" required aria-describedby="aiuto-esperienza err-esperienza"></textarea><span class="cs-err" id="err-esperienza" hidden></span></div>
+    <div class="cs-form-fine">
+      <button class="btn btn-pieno" type="submit" id="cs-invia">Manda la candidatura</button>
+      <p class="piccolo">Useremo nome, email e ciò che scrivi solo per leggere la candidatura e risponderti. <a href="/privacy/">Privacy</a></p>
+    </div>
+    <p class="cs-esito" id="cs-esito" role="status" aria-live="polite"></p>
+  </form>
+</section>
+
+</div>
+</Base>
+
+<script>
+  import { api } from '../../../lib/traduci';
+  import { campoComune } from '../../../lib/comuni';
+  import { CAMPI_CANDIDATURA, RIEPILOGO_ERRORI, TESTI_ERRORE, campiSbagliati, esitoErrore, notaLingueSenzaCuratori, soloLingueNote, type CampoCandidatura } from '../../../lib/curatori';
+
+  const form = document.getElementById('cs-form') as HTMLFormElement;
+  const invia = document.getElementById('cs-invia') as HTMLButtonElement;
+  const esito = document.getElementById('cs-esito') as HTMLElement;
+  const el = (id: string) => document.getElementById(id) as HTMLElement;
+  const testo = (id: string) => (el(id) as HTMLInputElement | HTMLTextAreaElement).value;
+  const lingueScelte = () => [...form.querySelectorAll<HTMLInputElement>('input[name=lingue]:checked')].map((i) => i.value);
+  const CAMPO_ID: Record<CampoCandidatura, string> = { nome: 'f-nome', cognome: 'f-cognome', email: 'f-email', lingue: '', paese: 'f-paese', perche: 'f-perche', esperienza: 'f-esperienza' };
+  const primoCampo = (n: CampoCandidatura) => (n === 'lingue' ? form.querySelector<HTMLInputElement>('input[name=lingue]')! : el(CAMPO_ID[n]));
+
+  function segna(n: CampoCandidatura, errore: boolean) {
+    const err = el('err-' + n);
+    err.textContent = errore ? TESTI_ERRORE[n] : '';
+    err.hidden = !errore;
+    if (n === 'lingue') return;
+    primoCampo(n).setAttribute('aria-invalid', errore ? 'true' : 'false');
+    if (n === 'paese') el('cerca-paese').classList.toggle('err', errore);
+  }
+
+  const dati = () => ({ nome: testo('f-nome'), cognome: testo('f-cognome'), email: testo('f-email'), lingue: lingueScelte(), perche: testo('f-perche'), esperienza: testo('f-esperienza') });
+  const campoValido = (n: CampoCandidatura) => !campiSbagliati(dati()).includes(n);
+
+  const paese = campoComune({
+    input: el('f-paese') as HTMLInputElement,
+    lista: el('lista-paesi'),
+    cambiato: () => segna('paese', false),
+    guasto: (t) => { el('err-paese').textContent = t; el('err-paese').hidden = false; },
+  });
+
+  for (const n of CAMPI_CANDIDATURA) {
+    if (n === 'paese') continue;
+    const campi = n === 'lingue' ? [...form.querySelectorAll('input[name=lingue]')] : [el(CAMPO_ID[n])];
+    for (const c of campi) c.addEventListener(n === 'lingue' ? 'change' : 'input', () => {
+      if (el('err-' + n).hidden === false && campoValido(n)) { segna(n, false); if (!CAMPI_CANDIDATURA.some((m) => !el('err-' + m).hidden)) esito.textContent = ''; }
+    });
+  }
+
+  // Le lingue senza curatori le calcola il server; se nessuna manca la nota resta quella generica.
+  api('/v1/public/languages-needing-curators').then((r) => {
+    el('cur-nota-lingue').textContent = notaLingueSenzaCuratori(r.ok ? soloLingueNote(r.data?.languages) : []);
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    esito.textContent = '';
+    const sbagliati: CampoCandidatura[] = campiSbagliati(dati());
+    const comune = await paese.leggi();
+    if (comune === false) sbagliati.push('paese');
+    const ordine = CAMPI_CANDIDATURA.filter((n) => sbagliati.includes(n));
+    for (const n of CAMPI_CANDIDATURA) segna(n, ordine.includes(n));
+    if (ordine.length) { esito.textContent = RIEPILOGO_ERRORI; primoCampo(ordine[0]).focus(); return; }
+
+    invia.disabled = true;
+    invia.textContent = 'Invio in corso…';
+    const d = dati();
+    const r = await api('/v1/curator-applications', {
+      body: {
+        nome: d.nome.trim(), cognome: d.cognome.trim(), email: d.email.trim(), lingue: d.lingue,
+        paese: comune ? comune.name : '', perche: d.perche.trim(), esperienza: d.esperienza.trim(),
+        sito: (form.elements.namedItem('sito') as HTMLInputElement).value,
+      },
+    });
+    if (r.ok) {
+      form.hidden = true;
+      el('cur-intro').hidden = true;
+      el('cur-grazie-t').textContent = `Grazie, ${d.nome.trim()}: la candidatura è arrivata`;
+      el('cur-grazie-email').textContent = d.email.trim();
+      el('cur-grazie').hidden = false;
+      el('cur-grazie-box').focus();
+      return;
+    }
+    invia.disabled = false;
+    invia.textContent = 'Manda la candidatura';
+    if (r.status === 400 && Array.isArray(r.data?.errors)) {
+      const dal_server = CAMPI_CANDIDATURA.filter((n) => r.data.errors.includes(n + '_invalid'));
+      for (const n of dal_server) segna(n, true);
+      if (dal_server.length) { esito.textContent = RIEPILOGO_ERRORI; primoCampo(dal_server[0]).focus(); return; }
+    }
+    // Il testo scritto resta nel modulo: nessun campo viene toccato.
+    esito.textContent = esitoErrore(r.status, r.data?.error);
+  });
+</script>

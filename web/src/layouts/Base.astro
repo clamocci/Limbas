@@ -44,12 +44,14 @@ const macondo = { href: '/traduci/', label: 'Traduci Macondo', desc: "Le frasi d
 const iconaVoce = (c: { d?: string; logo?: string }, n: number) =>
   c.logo ? `<img src="${c.logo}" alt="" width="${n}" height="${n}" />` : icona(c.d ?? '', n);
 const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
+// «Controlla le proposte»: chi conosce bene una lingua si candida come curatore (modulo in /contribuisci/curatore/).
+const curatore = { href: '/contribuisci/curatore/', label: 'Diventa curatore', desc: 'Controlla le proposte della tua lingua.', d: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.9"/>' };
 // Pannello del telefono: ogni gruppo con voci interne è una fisarmonica, chiusa finché la pagina corrente non sta dentro (percorso e `active`).
 const conBarra = (p: string) => (p.endsWith('/') ? p : p + '/');
 const percorso = conBarra(Astro.url.pathname);
 const corrente = (href: string) => (percorso === conBarra(href) ? 'page' : undefined);
 // Un solo gruppo parte aperto, quello della pagina: le pagine per contribuire (anche /cultura/aggiungi/…, che ha active="cultura") aprono «Contribuisci», mai «Cultura».
-const contribAperto = active === 'contribuisci' || percorso.startsWith('/cultura/aggiungi/') || contribuisciGruppi.some((g) => g.voci.some((c) => conBarra(c.href) === percorso)) || conBarra(macondo.href) === percorso;
+const contribAperto = active === 'contribuisci' || percorso.startsWith('/cultura/aggiungi/') || contribuisciGruppi.some((g) => g.voci.some((c) => conBarra(c.href) === percorso)) || conBarra(macondo.href) === percorso || conBarra(curatore.href) === percorso;
 const cuAperto = !contribAperto && active === 'cultura';
 const progettoAperto = !contribAperto && !cuAperto && progettoAttivo;
 const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>';
@@ -146,18 +148,21 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
     .menu-contrib.mc-b .mc-gr + .mc-gr { border-left:1px solid #E4DED4; }
     .menu-contrib.mc-b .mc-gr [role=menuitem] { padding:10px 18px; border-radius:0; }
     .menu-contrib.mc-b .mc-gr .mc-et + [role=menuitem] { padding-top:8px; }
-    .menu-contrib.mc-b .mc-fondo { display:flex; align-items:stretch; }
-    .menu-contrib.mc-b .mc-fondo [role=menuitem]:first-child { flex:1; border-radius:0 0 0 7px; padding:13px 18px; align-items:center; }
-    .menu-contrib.mc-b .mc-fondo [role=menuitem]:first-child small { margin-top:1px; }
-    .menu-contrib.mc-b .mc-fondo a.tutti { border-left:1px solid #E4DED4; border-radius:0 0 7px 0; gap:12px; justify-content:center; }
     /* Con la finestra stretta (860–1000 px) le due colonne diventano una e la tendina non esce dallo schermo */
     @media (max-width: 1000px) {
       .menu-contrib.mc-b { width:360px; }
       .menu-contrib.mc-b .mc-col { grid-template-columns:1fr; }
       .menu-contrib.mc-b .mc-gr + .mc-gr { border-left:0; border-top:1px solid #E4DED4; margin-top:6px; }
-      .menu-contrib.mc-b .mc-fondo { flex-direction:column; }
-      .menu-contrib.mc-b .mc-fondo [role=menuitem]:first-child { border-radius:0; }
-      .menu-contrib.mc-b .mc-fondo a.tutti { border-left:0; border-top:1px solid #E4DED4; border-radius:0 0 7px 7px; min-height:46px; justify-content:space-between; }
+    }
+    /* Fascia di fondo: «Traduci Macondo» e «Diventa curatore» affiancati, «Tutti i modi di contribuire» su una riga sua */
+    .menu-contrib.mc-b .mc-fondo { display:grid; grid-template-columns:1fr 1fr; }
+    .menu-contrib.mc-b .mc-fondo [role=menuitem] { padding:13px 18px; align-items:center; border-radius:0; }
+    .menu-contrib.mc-b .mc-fondo [role=menuitem] + [role=menuitem] { border-left:1px solid #E4DED4; }
+    .menu-contrib.mc-b .mc-tutti-r { border-top:1px solid #E4DED4; }
+    .menu-contrib.mc-b .mc-tutti-r a.tutti { display:flex; justify-content:space-between; align-items:center; min-height:46px; padding:0 18px; border-radius:0 0 7px 7px; border-left:0; }
+    @media (max-width: 1000px) {
+      .menu-contrib.mc-b .mc-fondo { grid-template-columns:1fr; }
+      .menu-contrib.mc-b .mc-fondo [role=menuitem] + [role=menuitem] { border-left:0; border-top:1px solid #E4DED4; }
     }
     /* «Cultura»: il link resta un link, la freccia apre la tendina con le quattro sezioni */
     .cu-voce { position:relative; display:inline-flex; align-items:center; gap:4px; }
@@ -277,6 +282,9 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
             <hr role="separator" />
             <div class="mc-fondo">
               <a role="menuitem" tabindex="-1" href={macondo.href}><span class="mc-ic" set:html={iconaVoce(macondo, 21)}></span><span class="mc-tx"><b>{macondo.label}</b><small>{macondo.desc}</small></span></a>
+              <a role="menuitem" tabindex="-1" href={curatore.href} aria-current={corrente(curatore.href)}><span class="mc-ic" set:html={iconaVoce(curatore, 21)}></span><span class="mc-tx"><b>{curatore.label}</b><small>{curatore.desc}</small></span></a>
+            </div>
+            <div class="mc-tutti-r">
               <a role="menuitem" class="tutti" tabindex="-1" href="/contribuisci/">Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
             </div>
           </div>
@@ -330,6 +338,9 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
               {contribuisciGruppi.map((g) => <><div class="mp-sg">{g.nome}</div>{g.voci.map((c) => <a class="mp-sub" href={c.href} aria-current={corrente(c.href)}><span class="mc-ic" set:html={iconaVoce(c, 20)}></span>{c.label}</a>)}</>)}
               <div class="mp-sg mp-sg-vuota" aria-hidden="true"></div>
               <a class="mp-sub" href={macondo.href} aria-current={corrente(macondo.href)}><span class="mc-ic" set:html={iconaVoce(macondo, 20)}></span>{macondo.label}</a>
+              <div class="mp-sg">Controlla le proposte</div>
+              <a class="mp-sub" href={curatore.href} aria-current={corrente(curatore.href)}><span class="mc-ic" set:html={iconaVoce(curatore, 20)}></span>{curatore.label}</a>
+              <div class="mp-sg mp-sg-vuota" aria-hidden="true"></div>
               <a class="mp-sub mp-tutti" href="/contribuisci/" aria-current={corrente('/contribuisci/')}>Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
             </div></div>
           </div>

@@ -33,9 +33,9 @@ test('/contribuisci/ è una pagina vera, non un rinvio con la pagina bianca', as
   await expect(page.getByRole('heading', { name: 'Come puoi aiutare' })).toBeVisible();
   await expect(page.locator('main')).not.toContainText('Redirecting');
   const righe = page.locator('.contrib-p .riga');
-  await expect(page.locator('.contrib-p h2.gruppo')).toHaveText(['Parole e frasi', 'Cultura', "Un'app da tradurre"]);
-  await expect(righe).toHaveText([/Traduci le parole/, /Aggiungi una parola/, /Aggiungi un proverbio/, /Aggiungi una poesia/, /Aggiungi una filastrocca o un canto/, /Aggiungi un indovinello/, /Traduci Macondo/]);
-  await expect(righe.locator('.ic svg, .ic img')).toHaveCount(7);
+  await expect(page.locator('.contrib-p h2.gruppo')).toHaveText(['Parole e frasi', 'Cultura', "Un'app da tradurre", 'Controlla le proposte']);
+  await expect(righe).toHaveText([/Traduci le parole/, /Aggiungi una parola/, /Aggiungi un proverbio/, /Aggiungi una poesia/, /Aggiungi una filastrocca o un canto/, /Aggiungi un indovinello/, /Traduci Macondo/, /Diventa curatore/]);
+  await expect(righe.locator('.ic svg, .ic img')).toHaveCount(8);
   await expect(righe.nth(0)).toHaveAttribute('href', '/parole/');
   await expect(righe.nth(1)).toHaveAttribute('href', '/parole/aggiungi/');
   await expect(righe.nth(2)).toHaveAttribute('href', '/frasi/aggiungi/');
@@ -43,6 +43,7 @@ test('/contribuisci/ è una pagina vera, non un rinvio con la pagina bianca', as
   await expect(righe.nth(4)).toHaveAttribute('href', '/cultura/aggiungi/filastrocca/');
   await expect(righe.nth(5)).toHaveAttribute('href', '/cultura/aggiungi/indovinello/');
   await expect(righe.nth(6)).toHaveAttribute('href', '/traduci/');
+  await expect(righe.nth(7)).toHaveAttribute('href', '/contribuisci/curatore/');
 });
 
 test('vecchi indirizzi: rinvii del server (301, con la query), mai una pagina «Redirecting»', async ({ request }) => {

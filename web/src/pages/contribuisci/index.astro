@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // «Tutti i modi di contribuire» (mockup 11 della revisione della UI): una pagina vera, non un rinvio. In un sito statico `Astro.redirect`
 // scrive un HTML con `meta refresh` che per due secondi è una pagina bianca. Le azioni sono quelle del menu «Contribuisci» della barra.
-import Base from '../layouts/Base.astro';
-import { SEZIONI } from '../lib/cultura-sezioni';
+import Base from '../../layouts/Base.astro';
+import { SEZIONI } from '../../lib/cultura-sezioni';
 
 // Le icone sono quelle della tendina «Contribuisci» e delle sezioni di Cultura.
 const icona = (d: string) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -45,6 +45,30 @@ const gruppi: { nome: string; azioni: Azione[] }[] = [
           </div>
         </>
       ))}
+      <h2 class="gruppo">Controlla le proposte</h2>
+      <div class="righe cur-righe">
+        <a class="riga" href="/contribuisci/curatore/"><span class="ic" aria-hidden="true" set:html={icona('<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.9"/>')}></span><span><b>Diventa curatore</b><small>Se conosci bene una lingua di Sardegna e sai scriverla, aiutaci a controllare quello che arriva.</small></span><span class="fr" aria-hidden="true">→</span></a>
+        <div class="cur-dett">
+          <div class="cur-col">
+            <h3>Cosa fa un curatore</h3>
+            <ul>
+              <li>Legge le proposte della sua lingua: parole, proverbi, poesie.</li>
+              <li>Corregge la grafia, se serve.</li>
+              <li>Approva o rifiuta, e dice perché.</li>
+              <li>Ascolta le voci registrate.</li>
+            </ul>
+          </div>
+          <div class="cur-col">
+            <h3>A chi lo chiediamo</h3>
+            <p>A chi parla bene una lingua di Sardegna e ne conosce la scrittura. Bastano poche ore al mese, quando vuoi tu.</p>
+            <p class="cur-cerca" id="cur-cerca" aria-live="polite" hidden><span>Cerchiamo curatori per</span></p>
+          </div>
+        </div>
+        <div class="cur-fine">
+          <a class="btn btn-pieno" href="/contribuisci/curatore/">Candidati</a>
+          <p>Niente curriculum: ci racconti perché vuoi farlo e come conosci la lingua. La candidatura la legge una persona, e ti risponde per email.</p>
+        </div>
+      </div>
       <p class="entra" id="entra-nota">La prima volta ti registri con email, username e password, e confermi l'email una volta sola. <a href="/entra/">Entra</a></p>
     </div>
   </div>
@@ -67,13 +91,48 @@ const gruppi: { nome: string; azioni: Azione[] }[] = [
     .contrib-p .riga > span.ic { color: #A9522C; flex: none; display: inline-flex; align-self: flex-start; margin-top: 2px; }
     .contrib-p .riga > span:nth-child(2) { flex: 1; min-width: 0; }
     .contrib-p .entra { font-size: 14.5px; color: #6B655C; margin: 30px 0 0; }
+    .contrib-p .cur-righe .riga { border-bottom: 0; }
+    .contrib-p .cur-dett { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; padding: 0 0 4px 40px; }
+    .contrib-p .cur-col h3 { font-family: 'IBM Plex Mono', monospace; font-weight: 400; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #9A9184; margin: 0 0 8px; }
+    .contrib-p .cur-col ul { list-style: none; margin: 0; padding: 0; }
+    .contrib-p .cur-col li { font-size: 15px; line-height: 1.45; color: #3A362F; padding: 8px 0; border-top: 1px solid #E4DED4; }
+    .contrib-p .cur-col p { font-size: 15px; line-height: 1.55; color: #3A362F; margin: 0; padding: 8px 0; border-top: 1px solid #E4DED4; }
+    .contrib-p .cur-cerca { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+    .contrib-p .cur-cerca[hidden] { display: none; }
+    .contrib-p .cur-cerca > span:first-child { color: #6B655C; }
+    .contrib-p .cur-lng { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--l); white-space: nowrap; }
+    .contrib-p .cur-lng i { width: 9px; height: 9px; border-radius: 50%; background: var(--l); }
+    .contrib-p .cur-fine { display: flex; align-items: center; gap: 12px 22px; padding: 16px 0 18px 40px; border-bottom: 1px solid #DFD8CD; }
+    .contrib-p .cur-fine .btn { flex: none; display: inline-flex; align-items: center; min-height: 48px; padding: 14px 22px; border-radius: 8px; font-size: 15px; font-weight: 600; background: #A9522C; color: #F7F4EE; }
+    .contrib-p .cur-fine .btn:hover { background: #7E3B1E; }
+    .contrib-p .cur-fine p { font-size: 14px; line-height: 1.5; color: #6B655C; margin: 0; }
     main .contrib-p a:focus-visible { outline: 2px solid #A9522C; outline-offset: 2px; }
-    @media (max-width: 640px) { .contrib-p { padding-top: 32px; } .contrib-p h1 { font-size: 36px; } .contrib-p h2.gruppo { margin-top: 28px; } .contrib-p .riga { gap: 14px; padding: 16px 0; } .contrib-p .riga b { font-size: 17px; } .contrib-p .riga small { font-size: 14.5px; } }
+    @media (max-width: 640px) { .contrib-p { padding-top: 32px; } .contrib-p h1 { font-size: 36px; } .contrib-p h2.gruppo { margin-top: 28px; } .contrib-p .riga { gap: 14px; padding: 16px 0; } .contrib-p .riga b { font-size: 17px; } .contrib-p .riga small { font-size: 14.5px; }
+      .contrib-p .cur-dett { grid-template-columns: 1fr; padding-left: 0; gap: 14px; }
+      .contrib-p .cur-cerca > span:first-child { flex-basis: 100%; }
+      .contrib-p .cur-col li, .contrib-p .cur-col p { font-size: 14.5px; }
+      .contrib-p .cur-fine { flex-direction: column; align-items: flex-start; padding-left: 0; }
+    }
   </style>
 
   <script>
-    import { initChrome } from '../lib/traduci';
+    import { api, initChrome } from '../../lib/traduci';
+    import { COLORE_LINGUA, NOME_LINGUA } from '../../lib/lingue';
+    import { soloLingueNote } from '../../lib/curatori';
     // Chi è già entrato non ha bisogno dell'invito a entrare.
+    // Le lingue senza nessun curatore le dice il server (solo codici): se nessuna manca la riga resta nascosta.
+    const cerca = document.getElementById('cur-cerca')!;
+    api('/v1/public/languages-needing-curators').then((r) => {
+      const codici = r.ok ? soloLingueNote(r.data?.languages) : [];
+      for (const c of codici) {
+        const l = document.createElement('span');
+        l.className = 'cur-lng';
+        l.style.setProperty('--l', COLORE_LINGUA[c]);
+        l.append(document.createElement('i'), NOME_LINGUA[c]);
+        cerca.append(l);
+      }
+      cerca.hidden = codici.length === 0;
+    });
     initChrome().then((me) => { if (me?.profileComplete) document.getElementById('entra-nota')!.hidden = true; });
   </script>
 </Base>

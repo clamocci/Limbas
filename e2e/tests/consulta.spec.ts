@@ -592,7 +592,7 @@ test('menu: voci nell\'ordine Parole, Frasi, Atlante, Cultura, Contribuisci, Il 
   expect(voci.map((v) => v.trim())).toEqual(['Parole', 'Frasi e proverbi', 'Atlante', 'Cultura']);   // «Contribuisci» e «Il progetto» sono bottoni con tendina
   await expect(page.locator('.nav-voci > a', { hasText: 'Cerca' })).toHaveCount(0);
   // «Dati aperti» non è nella barra
-  const nomi = ['Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Aggiungi una poesia', 'Aggiungi una filastrocca o un canto', 'Aggiungi un indovinello', 'Traduci Macondo', 'Tutti i modi di contribuire'];
+  const nomi = ['Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Aggiungi una poesia', 'Aggiungi una filastrocca o un canto', 'Aggiungi un indovinello', 'Traduci Macondo', 'Diventa curatore', 'Tutti i modi di contribuire'];
   const tutte = await page.locator('#contrib-menu [role=menuitem] b, #contrib-menu a.tutti').allTextContents();
   expect(tutte.map((v) => v.trim())).toEqual(nomi);
   // le voci nuove: testo e indirizzo
@@ -612,9 +612,9 @@ test('menu: voci nell\'ordine Parole, Frasi, Atlante, Cultura, Contribuisci, Il 
   // telefono: il pannello ha le voci nello stesso ordine e, sotto «Contribuisci», le azioni in due gruppi senza descrizioni
   await page.getByRole('button', { name: 'Menu' }).click();
   const pannello = page.locator('#pannello-voci');
-  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Atlante', 'Tutta la Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Aggiungi una poesia', 'Aggiungi una filastrocca o un canto', 'Aggiungi un indovinello', 'Traduci Macondo', 'Tutti i modi di contribuire', 'Chi siamo', 'Contattaci']);
+  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Atlante', 'Tutta la Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Aggiungi una poesia', 'Aggiungi una filastrocca o un canto', 'Aggiungi un indovinello', 'Traduci Macondo', 'Diventa curatore', 'Tutti i modi di contribuire', 'Chi siamo', 'Contattaci']);
   await expect(pannello.locator('.mp-gb')).toHaveText(['Cultura', 'Contribuisci', 'Il progetto']);
-  await expect(pannello.locator('.mp-sg:not(.mp-sg-vuota)')).toHaveText(['Parole e frasi', 'Cultura']);
+  await expect(pannello.locator('.mp-sg:not(.mp-sg-vuota)')).toHaveText(['Parole e frasi', 'Cultura', 'Controlla le proposte']);
 });
 
 test('menu Contribuisci: i gruppi sono role=group con il nome dell\'etichetta e dentro hanno le loro voci', async ({ page }, info) => {
@@ -668,6 +668,8 @@ test('menu Contribuisci: mouse, clic, tastiera ed Esc', async ({ page }, info) =
   await expect(menu.getByRole('menuitem', { name: /Aggiungi un indovinello/ })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: /Traduci Macondo/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: /Diventa curatore/ })).toBeFocused();
   await page.keyboard.press('End');
   await expect(menu.getByRole('menuitem', { name: 'Tutti i modi di contribuire' })).toBeFocused();
   await page.keyboard.press('Escape');

@@ -29,7 +29,7 @@ public static class ContactEndpoints
     public static readonly IReadOnlyDictionary<string, string> Reasons = new Dictionary<string, string>
     {
         ["informazioni"] = "Informazioni su Limbas",
-        ["collaborare"] = "Voglio collaborare",
+        ["collaborare"] = "Voglio collaborare (scuole, associazioni, enti)",
         ["errore"] = "Segnalare un errore",
         ["dati-licenze"] = "Dati e licenze",
         ["stampa"] = "Stampa e comunicazione",

@@ -12,6 +12,10 @@ import '../../styles/contatti.css';
   <span class="etichetta">Contattaci</span>
   <h1 class="titolo" id="cs-contatti-t">Scrivici</h1>
   <p class="cs-contatti-intro">Una domanda, un'idea, un errore da segnalare, un permesso da chiedere o una collaborazione da proporre: scrivici pure, ci fa piacere.<br>Ti rispondiamo per email.</p>
+  <div class="cur-avvisi">
+    <a href="/contribuisci/"><span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V13"/><path d="M12 6.5v14"/><path d="M18 3v6M15 6h6"/></svg></span><span><b>Vuoi aggiungere una parola o una voce?</b> Non serve scriverci: vai a Contribuisci.</span><span class="fr" aria-hidden="true">→</span></a>
+    <a href="/contribuisci/curatore/"><span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.9"/></svg></span><span><b>Vuoi diventare curatore?</b> Candidati qui.</span><span class="fr" aria-hidden="true">→</span></a>
+  </div>
   <div id="cs-grazie" class="cs-grazie" role="status" tabindex="-1" hidden>
     <h2>Grazie, ti rispondiamo per email</h2>
     <p>Il messaggio è arrivato. Ti scriviamo all'indirizzo che hai indicato.</p>
@@ -27,7 +31,7 @@ import '../../styles/contatti.css';
       <select id="f-motivo" name="motivo" autocomplete="off" required aria-describedby="err-motivo">
         <option value="" selected disabled>Scegli un motivo</option>
         <option value="informazioni">Informazioni su Limbas</option>
-        <option value="collaborare">Voglio collaborare</option>
+        <option value="collaborare">Voglio collaborare (scuole, associazioni, enti)</option>
         <option value="errore">Segnalare un errore</option>
         <option value="dati-licenze">Dati e licenze</option>
         <option value="stampa">Stampa e comunicazione</option>

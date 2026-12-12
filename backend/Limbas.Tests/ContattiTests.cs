@@ -104,17 +104,17 @@ public class ContattiTests : IDisposable
         var m = Assert.Single(_mail.Sent);
         Assert.Equal("posta@esempio.it", m.To);
         Assert.Equal("maria.pinna@esempio.it", m.ReplyTo);
-        Assert.Equal("[Limbas] Voglio collaborare — Maria Pinna", m.Subject);
+        Assert.Equal("[Limbas] Voglio collaborare (scuole, associazioni, enti) — Maria Pinna", m.Subject);
         Assert.Contains("Nome: Maria", m.Body);
         Assert.Contains("Cognome: Pinna", m.Body);
         Assert.Contains("Email: maria.pinna@esempio.it", m.Body);
-        Assert.Contains("Motivo: Voglio collaborare", m.Body);
+        Assert.Contains("Motivo: Voglio collaborare (scuole, associazioni, enti)", m.Body);
         Assert.Contains("Vorrei registrare le voci del mio paese.", m.Body);
     }
 
     [Theory]
     [InlineData("informazioni", "Informazioni su Limbas")]
-    [InlineData("collaborare", "Voglio collaborare")]
+    [InlineData("collaborare", "Voglio collaborare (scuole, associazioni, enti)")]
     [InlineData("errore", "Segnalare un errore")]
     [InlineData("dati-licenze", "Dati e licenze")]
     [InlineData("stampa", "Stampa e comunicazione")]
@@ -132,7 +132,7 @@ public class ContattiTests : IDisposable
     [InlineData("email", "non-una-email", "email_invalid")]
     [InlineData("email", "", "email_invalid")]
     [InlineData("motivo", "", "motivo_invalid")]
-    [InlineData("motivo", "Voglio collaborare", "motivo_invalid")]     // vale il valore stabile, non l'etichetta
+    [InlineData("motivo", "Voglio collaborare (scuole, associazioni, enti)", "motivo_invalid")]     // vale il valore stabile, non l'etichetta
     [InlineData("motivo", "sconosciuto", "motivo_invalid")]
     [InlineData("messaggio", "corto", "messaggio_invalid")]
     [InlineData("messaggio", "", "messaggio_invalid")]

@@ -81,6 +81,13 @@ builder.Services.AddRateLimiter(o =>
             PermitLimit = int.TryParse(builder.Configuration["RateLimits:ContactPerHour"], out var n) ? n : 15,
             Window = TimeSpan.FromHours(1),
         }));
+    o.AddPolicy(CuratorApplicationEndpoints.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ClientKey.Of(ctx),
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = int.TryParse(builder.Configuration["RateLimits:CuratorApplicationPerHour"], out var n) ? n : 10,
+            Window = TimeSpan.FromHours(1),
+        }));
     o.AddPolicy("auth-link", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ClientKey.Of(ctx),
         _ => new FixedWindowRateLimiterOptions
@@ -262,6 +269,7 @@ app.MapNumbers();
 Limbas.Api.Numbers.Rome.WarnIfFallback(app.Logger);
 app.MapPublic();
 app.MapContact();
+app.MapCuratorApplications();
 app.MapArchive();
 app.MapPhrases();
 app.MapWords();

@@ -388,6 +388,8 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
   `limbas.app` non ha posta in arrivo (serve un inoltro o un record MX), e finché non c'è i messaggi non arrivano. Limite: 5 messaggi l'ora per IP
   (`RateLimits__ContactPerHour`). Dietro l'accesso riservato il modulo funziona per chi è entrato con la scrittura; il ruolo «lettura» del gate blocca ogni POST.
 
+- **Modulo «Diventa curatore» (`/contribuisci/curatore/`)**: stessa posta del modulo Contatti (stesso `CONTACT_EMAIL`, Reply-To di chi si candida, nessun dato nel database, niente allegati); la email dice anche se l'indirizzo ha già un account o è già curatore. Limite: 10 richieste l'ora per IP (`RateLimits__CuratorApplicationPerHour`). `GET /v1/public/languages-needing-curators` è pubblico (solo i codici delle lingue senza curatori attivi, cache 60 s).
+
 - **Sicurezza dell'IP dei visitatori**: l'API si fida dell'IP dichiarato solo da Caddy (`Proxy__TrustedNetworks` è la rete
   fissa del compose, `172.28.0.0/24`). Se quella rete si scontra con un'altra del server, cambiarla in entrambi i punti
   del compose.

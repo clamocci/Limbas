@@ -27,3 +27,11 @@
 @media (max-width: 760px) {
   .cs-riga2 { grid-template-columns: 1fr; }
 }
+/* Rimandi in cima: chi cerca altro non deve scriverci. */
+.cur-avvisi { border-top: 1px solid var(--inchiostro); margin: 0 0 26px; }
+.cur-avvisi a { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--linea); font-size: 15px; line-height: 1.5; color: var(--testo); }
+.cur-avvisi a > span:nth-child(2) { flex: 1; min-width: 0; }
+.cur-avvisi b { font-weight: 600; color: var(--inchiostro); }
+.cur-avvisi .ic, .cur-avvisi .fr { color: var(--terra); flex: none; display: inline-flex; }
+.cur-avvisi a:hover b { color: var(--terra); }
+.cur-avvisi a:focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }

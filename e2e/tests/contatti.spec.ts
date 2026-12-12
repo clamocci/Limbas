@@ -77,7 +77,7 @@ test('modulo: invio riuscito, ringraziamento e email in posta con Reply-To di ch
   await page.getByRole('textbox', { name: 'Nome', exact: true }).fill(nome);
   await page.getByRole('textbox', { name: 'Cognome', exact: true }).fill('Pinna');
   await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
-  await page.getByLabel('Motivo della richiesta').selectOption({ label: 'Voglio collaborare' });
+  await page.getByLabel('Motivo della richiesta').selectOption({ label: 'Voglio collaborare (scuole, associazioni, enti)' });
   await page.getByRole('textbox', { name: 'Messaggio', exact: true }).fill('Vorrei registrare le voci del mio paese.\nGrazie.');
   const invio = page.getByRole('button', { name: 'Invia il messaggio' });
   await invio.click();
@@ -87,10 +87,10 @@ test('modulo: invio riuscito, ringraziamento e email in posta con Reply-To di ch
   await senzaScorrimentoOrizzontale(page);
 
   const m = await cercaMail(nome);
-  expect(m.Subject).toBe(`[Limbas] Voglio collaborare — ${nome} Pinna`);
+  expect(m.Subject).toBe(`[Limbas] Voglio collaborare (scuole, associazioni, enti) — ${nome} Pinna`);
   expect(m.To.map((t) => t.Address)).toEqual(['contatti@limbas.app']);
   expect(m.ReplyTo.map((t) => t.Address)).toEqual([email]);
   expect(m.From.Address).not.toBe(email);                   // il mittente resta quello del sito
   expect(m.Text.replace(/\r\n/g, '\n')).toContain('Vorrei registrare le voci del mio paese.\nGrazie.');
-  expect(m.Text.replace(/\r\n/g, '\n')).toContain('Motivo: Voglio collaborare');
+  expect(m.Text.replace(/\r\n/g, '\n')).toContain('Motivo: Voglio collaborare (scuole, associazioni, enti)');
 });

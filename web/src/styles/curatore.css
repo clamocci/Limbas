@@ -1,0 +1,30 @@
+/* «Diventa curatore» (/contribuisci/curatore/): parte dal modulo di Contatti (contatti.css) e aggiunge chip delle lingue, paese, ringraziamento. */
+.cur-p .cs-campo label i { font-style: normal; font-weight: 400; color: var(--grigio-chiaro); margin-left: 4px; }
+.cur-lingue { border: 0; margin: 0; padding: 0; min-width: 0; }
+.cur-lingue legend { padding: 0; margin-bottom: 6px; color: var(--inchiostro); font-size: 13px; font-weight: 600; }
+.cur-p .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cur-p .chip { position: relative; display: inline-flex; cursor: pointer; }
+.cur-p .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.cur-p .chip span { display: inline-flex; align-items: center; padding: 9px 15px; min-height: 40px; border-radius: 999px; font-size: 13.5px; border: 1.5px solid var(--c); color: #3A362F; }
+.cur-p .chip input:checked + span { background: var(--c); color: #F7F4EE; }
+.cur-p .chip input:focus-visible + span { outline: 2px solid #1C1A17; outline-offset: 2px; }
+.cur-p .cur-nota, .cur-p .cur-aiuto { font-size: 13px; line-height: 1.5; color: var(--grigio); margin: 0; }
+.cur-p .cur-aiuto { margin-top: -2px; }
+.cur-cerca-box { display: flex; align-items: center; gap: 10px; background: var(--carta-chiara); border: 1px solid var(--linea); border-radius: 8px; padding: 0 14px; color: var(--grigio); min-height: 48px; }
+.cur-cerca-box:focus-within { outline: 2px solid var(--terra); outline-offset: 1px; border-color: var(--terra); }
+.cur-cerca-box.err { border-color: #9a2f1c; }
+.cur-p .cs-campo .cur-cerca-box input { border: 0; background: transparent; padding: 12px 0; min-height: 0; outline: none; }
+.cur-p .cerca-lista { border: 1px solid var(--linea); border-radius: 8px; background: var(--carta-chiara); padding: 0 10px; }
+.cur-p .cerca-lista[hidden] { display: none; }
+.cur-p .cerca-lista li:last-child { border-bottom: 0; }
+.cur-p .cs-campo textarea::placeholder, .cur-p .cs-campo input::placeholder { color: #9A9184; }
+.cur-p .cs-campo textarea[aria-invalid="true"] { border-color: #9a2f1c; }
+.cur-p .cs-grazie:focus { outline: none; }
+.cur-dopo-t { font-family: 'IBM Plex Mono', monospace; font-weight: 400; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: #9A9184; margin: 34px 0 10px; }
+.cur-dopo { list-style: none; counter-reset: passo; margin: 0; padding: 0; border-top: 1px solid var(--inchiostro); }
+.cur-dopo li { counter-increment: passo; display: grid; grid-template-columns: 34px 1fr; gap: 2px 0; padding: 16px 0; border-bottom: 1px solid var(--linea); }
+.cur-dopo li::before { content: counter(passo); grid-row: span 2; font-family: var(--serif); font-size: 22px; font-weight: 600; color: var(--terra); line-height: 1.1; }
+.cur-dopo b { font-size: 16.5px; font-weight: 600; color: var(--inchiostro); }
+.cur-dopo span { font-size: 15px; line-height: 1.55; color: var(--grigio); }
+.cs-contatti p.cur-dopo-fine { margin-top: 22px; }
+.cur-dopo-fine a { color: var(--terra); font-weight: 600; }

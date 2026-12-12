@@ -177,7 +177,7 @@ test('menu: la voce «Cultura» c\'è nella barra e nel telefono, e «Contribuis
   await page.goto('/cultura/');
   await expect(page.locator('#cu-box > a[style*="color:#1C1A17"]')).toHaveText('Cultura');
   const nomi = await page.locator('#contrib-menu [role=menuitem] b, #contrib-menu a.tutti').allTextContents();
-  expect(nomi.map((v) => v.trim())).toEqual(['Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Aggiungi una poesia', 'Aggiungi una filastrocca o un canto', 'Aggiungi un indovinello', 'Traduci Macondo', 'Tutti i modi di contribuire']);
+  expect(nomi.map((v) => v.trim())).toEqual(['Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Aggiungi una poesia', 'Aggiungi una filastrocca o un canto', 'Aggiungi un indovinello', 'Traduci Macondo', 'Diventa curatore', 'Tutti i modi di contribuire']);
   if (info.project.name !== 'telefono') {
     await page.locator('#cu-box').getByRole('link', { name: 'Cultura' }).click();
     await expect(page).toHaveURL(/\/cultura\/$/);
