@@ -27,6 +27,9 @@ apps/ios/**/*.xcworkspace/xcshareddata/
 apps/ios/DerivedData/
 *.ipa
 
+# Regole personali per gli strumenti automatici (le pubbliche stanno in CLAUDE.md)
+CLAUDE.local.md
+
 # Sistema
 .DS_Store
 .env
