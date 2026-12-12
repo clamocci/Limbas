@@ -64,6 +64,7 @@ test('modulo: se l\'invio fallisce il testo resta e il pulsante torna attivo', a
   await page.getByRole('textbox', { name: 'Messaggio', exact: true }).fill('Un messaggio che non deve andare perso.');
   await page.getByRole('button', { name: 'Invia il messaggio' }).click();
   await expect(page.locator('#cs-esito')).toContainText('Non siamo riusciti a inviare il messaggio');
+  expect(await page.locator('#cs-esito').evaluate((e) => getComputedStyle(e).color)).toBe('rgb(154, 47, 28)');
   await expect(page.getByRole('textbox', { name: 'Messaggio', exact: true })).toHaveValue('Un messaggio che non deve andare perso.');
   await expect(page.getByRole('button', { name: 'Invia il messaggio' })).toBeEnabled();
   await expect(page.locator('#cs-grazie')).toBeHidden();

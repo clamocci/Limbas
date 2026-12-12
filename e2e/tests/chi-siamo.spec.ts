@@ -68,4 +68,12 @@ test('il vecchio indirizzo /chi-siamo/#scrivici arriva ai contatti', async ({ pa
   await page.goto('/chi-siamo/#scrivici');
   await expect(page).toHaveURL(/\/contatti\/$/);
   await expect(page.locator('#scrivici')).toBeVisible();
+  // Il rinvio è un replace: «Indietro» non riporta su /chi-siamo/#scrivici.
+  await page.goBack();
+  await expect(page).not.toHaveURL(/chi-siamo/);
+});
+
+test('l\'invito in fondo a «Chi siamo» è a 17 px', async ({ page }) => {
+  await page.goto('/chi-siamo/');
+  expect(await page.locator('.cs-invito').evaluate((e) => getComputedStyle(e).fontSize)).toBe('17px');
 });

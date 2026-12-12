@@ -5,7 +5,11 @@ import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
 import '../../styles/chi-siamo.css';
 ---
-<Base title="Chi siamo" active="chi-siamo" description="Limbas raccoglie le lingue di Sardegna, paese per paese, parola per parola, voce per voce. Chi siamo, come lavoriamo e come scriverci.">
+<Base title="Chi siamo" active="chi-siamo" description="Limbas raccoglie le lingue di Sardegna, paese per paese, parola per parola, voce per voce. Chi siamo e come lavoriamo.">
+<script is:inline>
+  // Il vecchio indirizzo /chi-siamo/#scrivici porta al modulo, che ora sta in /contatti/.
+  if (location.hash === '#scrivici') location.replace('/contatti/');
+</script>
 <div class="wrap cs" style="padding-top:52px;">
 
 <header class="cs-apertura">
@@ -69,12 +73,8 @@ import '../../styles/chi-siamo.css';
   </div>
 </section>
 
-<p class="cs-invito" id="scrivici">Hai una domanda o un'idea? <a class="cs-link" href="/contatti/">Scrivici →</a></p>
+<p class="cs-invito">Hai una domanda o un'idea? <a class="cs-link" href="/contatti/">Scrivici →</a></p>
 
 </div>
 </Base>
 
-<script>
-  // Il vecchio indirizzo /chi-siamo/#scrivici porta al modulo, che ora sta in /contatti/.
-  if (location.hash === '#scrivici') location.replace('/contatti/');
-</script>

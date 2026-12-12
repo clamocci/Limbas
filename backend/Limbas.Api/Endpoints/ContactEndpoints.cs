@@ -6,7 +6,7 @@ using Limbas.Infrastructure.Auth;
 namespace Limbas.Api.Endpoints;
 
 /// <summary>
-/// Il modulo «Scrivici» di «Chi siamo»: anonimo, un messaggio diventa una email al gestore e basta (niente database).
+/// Il modulo «Scrivici» della pagina Contatti (/contatti/): anonimo, un messaggio diventa una email al gestore e basta (niente database).
 /// Nome, email e testo non finiscono mai nei log: solo l'esito e il motivo.
 /// </summary>
 public static class ContactEndpoints

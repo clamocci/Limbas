@@ -46,4 +46,4 @@
   .cs-sogno p { font-size: 17.5px; }
   .cs-lede { font-size: 16.5px !important; }
 }
-.cs-invito { max-width: 680px; margin: 8px 0 12px; padding-top: 28px; border-top: 1px solid var(--linea); font-size: 17px; color: var(--inchiostro); }
+.cs p.cs-invito { max-width: 680px; margin: 8px 0 12px; padding-top: 28px; border-top: 1px solid var(--linea); font-size: 17px; color: var(--inchiostro); }

@@ -383,7 +383,7 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
 
 ## Cose da sapere
 
-- **Modulo «Scrivici» di «Chi siamo»**: i messaggi partono per email verso `CONTACT_EMAIL` (`Contact__Recipient`, predefinito `contatti@limbas.app`),
+- **Modulo «Scrivici» della pagina Contatti (`/contatti/`)**: i messaggi partono per email verso `CONTACT_EMAIL` (`Contact__Recipient`, predefinito `contatti@limbas.app`),
   con il Reply-To di chi scrive; niente si salva nel database. **L'indirizzo di destinazione deve avere una casella che riceve**: oggi il dominio
   `limbas.app` non ha posta in arrivo (serve un inoltro o un record MX), e finché non c'è i messaggi non arrivano. Limite: 5 messaggi l'ora per IP
   (`RateLimits__ContactPerHour`). Dietro l'accesso riservato il modulo funziona per chi è entrato con la scrittura; il ruolo «lettura» del gate blocca ogni POST.

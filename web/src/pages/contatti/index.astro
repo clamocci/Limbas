@@ -3,18 +3,17 @@
 // «Contatti»: il modulo «Scrivici» (POST /api/v1/contact: una email al gestore, niente database).
 import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
-import '../../styles/chi-siamo.css';
 import '../../styles/contatti.css';
 ---
-<Base title="Contatti" active="" description="Scrivi a Limbas: una domanda, un'idea, un errore da segnalare, un permesso o una collaborazione. Ti rispondiamo per email.">
-<div class="wrap cs" style="padding-top:52px;">
+<Base title="Contatti" active="contatti" description="Scrivi a Limbas: una domanda, un'idea, un errore da segnalare, un permesso o una collaborazione. Ti rispondiamo per email.">
+<div class="wrap contatti" style="padding-top:52px;">
 
 <section class="cs-contatti" id="scrivici" aria-labelledby="cs-contatti-t">
   <span class="etichetta">Contattaci</span>
   <h1 class="titolo" id="cs-contatti-t">Scrivici</h1>
   <p class="cs-contatti-intro">Una domanda, un'idea, un errore da segnalare, un permesso da chiedere o una collaborazione da proporre: scrivici pure, ci fa piacere.<br>Ti rispondiamo per email.</p>
   <div id="cs-grazie" class="cs-grazie" role="status" tabindex="-1" hidden>
-    <h3>Grazie, ti rispondiamo per email</h3>
+    <h2>Grazie, ti rispondiamo per email</h2>
     <p>Il messaggio è arrivato. Ti scriviamo all'indirizzo che hai indicato.</p>
   </div>
   <form id="cs-form" class="cs-form" action="#" method="post" novalidate>
