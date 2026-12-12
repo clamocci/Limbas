@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Il sito di Limbas dietro l'accesso riservato (servizio `gate`). Lo importano Caddyfile.coolify (esercizio, dietro Traefik)
+# Il sito di Limbas dietro l'accesso riservato (servizio `gate`). Lo importano Caddyfile.proxy (esercizio, dietro il Caddy `tls`)
 # e Caddyfile.prove (ambiente delle prove): le regole provate sono le stesse che vanno in rete.
 
 (sicurezza) {
@@ -19,7 +19,7 @@
 }
 
 # Verso l'API, il sito e il gate: l'IP del visitatore è uno solo, quello che Caddy ha stabilito.
-# Con `trusted_proxies` (opzioni globali) Caddy crede a X-Forwarded-For solo se la richiesta arriva da Traefik; da chiunque altro
+# Con `trusted_proxies` (opzioni globali) Caddy crede a X-Forwarded-For solo se la richiesta arriva dal Caddy che sta davanti; da chiunque altro
 # lo butta e usa l'indirizzo vero della connessione. `{client_ip}` è il visitatore, mai un valore scritto da chi chiama.
 (visitatore) {
 	header_up X-Forwarded-For {client_ip}

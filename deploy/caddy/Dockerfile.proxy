@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Il proxy di Limbas dietro Traefik, con le regole già dentro l'immagine (per Coolify: nessun file da montare dall'host).
+# Il proxy di Limbas dietro il Caddy che prende il certificato, con le regole già dentro l'immagine (nessun file da montare dall'host).
 FROM caddy:2-alpine
-COPY deploy/caddy/Caddyfile.coolify /etc/caddy/Caddyfile
+COPY deploy/caddy/Caddyfile.proxy /etc/caddy/Caddyfile
 COPY deploy/caddy/riservato.caddy /etc/caddy/riservato.caddy

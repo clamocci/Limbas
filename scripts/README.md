@@ -2,8 +2,8 @@
 
 ## `release-develop.sh` — rilascio su develop dal proprio computer
 
-Costruisce le cinque immagini di Limbas (`limbas-api`, `-web`, `-gate`, `-db`, `-proxy`), le carica su GHCR e avvia il deploy
-su Coolify. È lo stesso schema usato per Macondo. Istruzioni complete: `deploy/PRODUZIONE.md`, punti 5 bis e 14.
+Costruisce le cinque immagini di Limbas (`limbas-api`, `-web`, `-gate`, `-db`, `-proxy`), le carica su GHCR e aggiorna il server
+via SSH, scrivendo nel suo `.env` lo sha rilasciato (`LIMBAS_TAG`). Istruzioni complete: `deploy/PRODUZIONE.md`, punti 5 e 14 e «Rilascio per sha».
 
 ```bash
 cp scripts/.deploy.env.example scripts/.deploy.env     # e compilarlo
@@ -11,7 +11,7 @@ scripts/release-develop.sh --dry-run                    # cosa farebbe, senza co
 scripts/release-develop.sh                              # test + immagini + backup + deploy
 ```
 
-**Il repository è pubblico: nello script non c'è niente di personale.** Token, indirizzo del webhook, comando di backup e indirizzo del
+**Il repository è pubblico: nello script non c'è niente di personale.** Token, voce SSH del server, comando di backup e indirizzo del
 sito stanno solo in `scripts/.deploy.env`, che il `.gitignore` esclude. Il modello versionato è `scripts/.deploy.env.example`.
 Controllare sempre `git status` prima di un commit: `scripts/.deploy.env` non deve mai comparire.
 

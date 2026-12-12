@@ -92,7 +92,7 @@ services:
       db: { condition: service_healthy }
     networks: [prove]
 
-  # L'accesso riservato: davanti al sito, come sulla VM di Macondo (docker-compose.coolify.yml). Il segreto qui è solo di prova.
+  # L'accesso riservato: davanti al sito, come in esercizio (docker-compose.vm.yml). Il segreto qui è solo di prova.
   gate:
     build:
       context: ..
@@ -147,7 +147,7 @@ networks:
     ipam:
       config:
         - subnet: 10.213.79.0/24
-  # Fa le veci della rete di Coolify dove sta Traefik: solo per provare l'IP del visitatore.
+  # Fa le veci della rete dove sta il Caddy che prende il certificato: solo per provare l'IP del visitatore.
   traefik-finto:
     name: limbas-prove-traefik
     ipam:

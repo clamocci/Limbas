@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Limbas sulla VM di Macondo (deploy/docker-compose.coolify.yml). Il TLS lo fa Traefik di Coolify: qui solo HTTP dentro la rete,
+# Il proxy di Limbas in esercizio (deploy/docker-compose.vm.yml). Il TLS lo fa il Caddy `tls` che gli sta davanti: qui solo HTTP dentro la rete,
 # nessuna porta pubblicata e nessun certificato. Le regole del sito dietro l'accesso stanno in riservato.caddy.
 #
-# CADDY_TRUSTED_PROXIES: la rete da cui arriva Traefik (le sottoreti, separate da spazio). Solo da lì X-Forwarded-For è creduto.
+# CADDY_TRUSTED_PROXIES: la rete da cui arriva il Caddy `tls` (le sottoreti, separate da spazio). Solo da lì X-Forwarded-For è creduto.
 {
 	admin off
 	auto_https off
