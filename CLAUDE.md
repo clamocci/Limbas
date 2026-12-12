@@ -8,7 +8,9 @@ Per cos'è il progetto e come provarlo: [README.md](README.md). Per le regole di
   Niente indirizzi di server, host o percorsi del proprio computer nei file versionati.
 - **Dati**: solo fonti con licenza libera scritta, ognuna con fonte, indirizzo e licenza; mai testi protetti (dizionari, libri, siti senza licenza). Le forme dell'Istituto Bellieni sono un'eccezione già concordata e non si estende
   (`LICENSES/LicenseRef-Bellieni.txt`). Dettagli in CONTRIBUTING.md.
+<!-- REUSE-IgnoreStart -->
 - **Licenze**: i file di codice portano `SPDX-License-Identifier: AGPL-3.0-or-later` in testa; dati e testi sono coperti da `REUSE.toml` (CC BY-SA 4.0 e le eccezioni). Nomi e loghi sono esclusi (`LICENSES/LicenseRef-Marchi.txt`).
+<!-- REUSE-IgnoreEnd -->
 - **Commit**: firmati (`git commit -s`), in italiano, nel formato `tipo(ambito): cosa e perché`.
 - **Database**: lo schema è `limbas`; le migration (EF Core) partono all'avvio dell'API. L'API entra con il ruolo `limbas_app`, **non superutente**; l'amministratore (`POSTGRES_USER`) serve solo a estensioni, copie e `psql`.
   Dopo un ripristino da copia si rilancia `deploy/postgres/init/ruoli.psql` (`make ruoli` in locale). `make reset` cancella database e registrazioni: non usarlo senza chiedere.

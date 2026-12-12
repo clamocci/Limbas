@@ -35,7 +35,9 @@ make e2e                                                  # prove nel browser, s
   non fare affidamento su permessi che quel ruolo non ha.
 - **Niente segreti, mai**: né chiavi né password vere, né indirizzi di server, nemmeno «temporanei». I valori d'esempio sono finti e lo dicono.
 - Il sito deve restare usabile da telefono e da tastiera.
+<!-- REUSE-IgnoreStart -->
 - Intestazione di licenza: i file nuovi portano `SPDX-License-Identifier: AGPL-3.0-or-later` (codice) in testa; i dati sono coperti da [REUSE.toml](REUSE.toml). Un `reuse lint` pulito è benvenuto.
+<!-- REUSE-IgnoreEnd -->
 - Cambiamenti grandi (una pagina nuova, un modello nuovo): apri prima una issue per parlarne.
 
 ## Commit e pull request

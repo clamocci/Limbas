@@ -85,7 +85,7 @@ for lg, lista in archi.items():
 if mancano or diversi: sys.exit(f'nomi che non combaciano: {mancano} {diversi}')
 if set(lp) != api: sys.exit('lingua-per-comune.json e comuni-sardegna.tsv non hanno gli stessi comuni')
 with open(out, 'w', encoding='utf-8', newline='\n') as f:
-    f.write("// SPDX-License-Identifier: AGPL-3.0-or-later\n// Generato da web/scripts/zone-lingue.py: non si modifica a mano.\n"
+    f.write("// SPDX-" "License-Identifier: AGPL-3.0-or-later\n// Generato da web/scripts/zone-lingue.py: non si modifica a mano.\n"
             "// Zone: lingua per comune dalla «Sardinia Language Map» di Dch (Wikimedia Commons, CC BY-SA 3.0, adattata e rilasciata CC BY-SA);\n"
             "// confini: comuni ISTAT via openpolis/geojson-italy (CC BY 4.0). Un path per lingua nel viewBox della mappa.\n"
             "export const ZONE_LINGUE: Record<string, string> = " + json.dumps(per_lingua, separators=(',', ':'), indent=None).replace('","', '",\n  "').replace('{"', '{\n  "').replace('"}', '"\n}') + ";\n")
