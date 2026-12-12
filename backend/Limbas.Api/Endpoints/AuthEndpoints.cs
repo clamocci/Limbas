@@ -13,7 +13,7 @@ public static class AuthEndpoints
 
     public record RegisterRequest(string? Email, string? Username, string? Password, bool AcceptTerms, bool Over14, string? Next = null);
     public record LoginRequest(string? Identifier, string? Password);
-    public record ConfirmRequest(string? Token);
+    public record ConfirmRequest(string? Token, string? Password = null);
     public record ForgotRequest(string? Email);
     public record ResetRequest(string? Token, string? Password);
     public record ChangePasswordRequest(string? Current, string? New);
@@ -53,13 +53,16 @@ public static class AuthEndpoints
             return Results.Ok(Me(res.Value.User, await CuratorLanguages(db, res.Value.User, ct)));
         }).RequireRateLimiting(LoginPolicy);
 
-        // Il link di conferma: una volta sola, apre la sessione. Un link di un altro scopo non vale.
-        app.MapPost("/v1/auth/confirm", async (ConfirmRequest req, HttpContext ctx, AuthService auth, CancellationToken ct) =>
+        // Il link di conferma: una volta sola, serve la password scelta alla registrazione e NON apre una sessione (si entra da «Entra»).
+        // Un link di un altro scopo non vale; con la password sbagliata il link resta valido.
+        app.MapPost("/v1/auth/confirm", async (ConfirmRequest req, AuthService auth, CancellationToken ct) =>
         {
-            var res = await auth.ConfirmEmailAsync(req.Token ?? "", ct);
-            if (res is null) return Results.Json(new { error = "invalid_or_expired" }, statusCode: 400);
-            SessionCookie.Set(ctx, res.Value.Session);
-            return Results.Ok(Me(res.Value.User, []));
+            return await auth.ConfirmEmailAsync(req.Token ?? "", req.Password, ct) switch
+            {
+                AuthService.ConfirmResult.Confirmed => Results.Ok(new { status = "confirmed" }),
+                AuthService.ConfirmResult.WrongPassword => Results.Json(new { error = "wrong_password" }, statusCode: 403),
+                _ => Results.Json(new { error = "invalid_or_expired" }, statusCode: 400),
+            };
         }).RequireRateLimiting("auth-link");
 
         // «Password dimenticata» e «Imposta la password»: sempre la stessa risposta.

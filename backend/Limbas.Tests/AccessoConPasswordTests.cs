@@ -89,8 +89,11 @@ public class AccessoConPasswordTests : IDisposable
             Assert.NotNull(u.ConsentAt);                                                      // i consensi si danno qui, una volta sola
         }
         var token = Accesso.TokenDi(_mail, email);
-        var conferma = await c.PostAsJsonAsync("/v1/auth/confirm", new { token });
+        var conferma = await c.PostAsJsonAsync("/v1/auth/confirm", new { token, password = Accesso.Password });
         Assert.Equal(HttpStatusCode.OK, conferma.StatusCode);
+        Assert.False(conferma.Headers.Contains("Set-Cookie"));                                // il link non apre una sessione
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/v1/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Login(c, username)).StatusCode);
         var me = await J(await c.GetAsync("/v1/me"));
         Assert.Equal(username, me.GetProperty("username").GetString());
         Assert.True(me.GetProperty("hasPassword").GetBoolean());
@@ -190,8 +193,8 @@ public class AccessoConPasswordTests : IDisposable
         await Register(c, email, "secondo.nome", "altra-password-lunga-1");
         var nuovo = Accesso.TokenDi(_mail, email);
         Assert.NotEqual(vecchio, nuovo);
-        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token = vecchio })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token = nuovo })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token = vecchio, password = "altra-password-lunga-1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token = nuovo, password = "altra-password-lunga-1" })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Login(NewClient(), "secondo.nome", "altra-password-lunga-1")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Login(NewClient(), "primo.nome")).StatusCode);
         await using var db = _pg.NewDb();
@@ -269,13 +272,49 @@ public class AccessoConPasswordTests : IDisposable
     // ---- link: uno scopo, un uso ---------------------------------------------------------------
 
     [Fact]
+    public async Task Pre_hijacking_chi_possiede_la_casella_non_conferma_l_account_dell_attaccante()
+    {
+        var vittima = Email("v");
+        var attaccante = NewClient();
+        const string passwordAttaccante = "la-password-dell-attaccante-1";
+        await Register(attaccante, vittima, "attaccante.x", passwordAttaccante);
+        var token = Accesso.TokenDi(_mail, vittima);
+
+        // la vittima ha il link ma non conosce la password: senza o con una sua password non conferma e il link resta buono
+        var v = NewClient();
+        Assert.Equal(HttpStatusCode.Forbidden, (await v.PostAsJsonAsync("/v1/auth/confirm", new { token })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await v.PostAsJsonAsync("/v1/auth/confirm", new { token, password = "la-password-della-vittima-1" })).StatusCode);
+        await using (var db = _pg.NewDb())
+            Assert.Null((await db.Users.SingleAsync(x => x.NormalizedEmail == vittima)).EmailConfirmedAt);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Login(attaccante, "attaccante.x", passwordAttaccante)).StatusCode);
+
+        // chi sa la password (la persona che si è registrata davvero) conferma, ma il link non apre nessuna sessione
+        var conferma = await v.PostAsJsonAsync("/v1/auth/confirm", new { token, password = passwordAttaccante });
+        Assert.Equal(HttpStatusCode.OK, conferma.StatusCode);
+        Assert.False(conferma.Headers.Contains("Set-Cookie"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await v.GetAsync("/v1/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Login_CSRF_il_link_dell_attaccante_non_fa_entrare_la_vittima_con_l_account_dell_attaccante()
+    {
+        var email = Email("csrf");
+        await Register(NewClient(), email, "csrf.attaccante");
+        var token = Accesso.TokenDi(_mail, email);
+        var browserVittima = NewClient();
+        var res = await browserVittima.PostAsJsonAsync("/v1/auth/confirm", new { token });          // la vittima apre il link dell'attaccante
+        Assert.False(res.Headers.Contains("Set-Cookie"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browserVittima.GetAsync("/v1/me")).StatusCode);
+    }
+
+    [Fact]
     public async Task Il_link_di_conferma_si_usa_una_volta_sola_anche_con_richieste_insieme()
     {
         var c = NewClient();
         var email = Email("d");
         await Register(c, email);
         var token = Accesso.TokenDi(_mail, email);
-        var risultati = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token })));
+        var risultati = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token, password = Accesso.Password })));
         Assert.Equal(1, risultati.Count(r => r.StatusCode == HttpStatusCode.OK));
     }
 

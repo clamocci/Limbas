@@ -119,7 +119,7 @@ public class TranslateApiTests : IDisposable
         var c = NewClient();
         await Accesso.EntraAsync(c, _mail, email);
         var token = Accesso.TokenDi(_mail, email);
-        Assert.Equal(HttpStatusCode.BadRequest, (await NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token })).StatusCode);       // già usato
+        Assert.Equal(HttpStatusCode.BadRequest, (await NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token, password = Accesso.Password })).StatusCode);       // già usato
 
         var scaduto = EmailFor("o2");
         await NewClient().PostAsJsonAsync("/v1/auth/register", new { email = scaduto, username = Accesso.NuovoUsername(), password = Accesso.Password, acceptTerms = true, over14 = true });
@@ -136,7 +136,7 @@ public class TranslateApiTests : IDisposable
         var email = EmailFor("d");
         await NewClient().PostAsJsonAsync("/v1/auth/register", new { email, username = Accesso.NuovoUsername(), password = Accesso.Password, acceptTerms = true, over14 = true });
         var token = Accesso.TokenDi(_mail, email);
-        var risultati = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token })));
+        var risultati = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => NewClient().PostAsJsonAsync("/v1/auth/confirm", new { token, password = Accesso.Password })));
         Assert.Equal(1, risultati.Count(r => r.StatusCode == HttpStatusCode.OK));
     }
 
@@ -145,9 +145,11 @@ public class TranslateApiTests : IDisposable
     {
         var email = EmailFor("k");
         var c = NewClient();
-        await c.PostAsJsonAsync("/v1/auth/register", new { email, username = Accesso.NuovoUsername(), password = Accesso.Password, acceptTerms = true, over14 = true });
+        var username = Accesso.NuovoUsername();
+        await c.PostAsJsonAsync("/v1/auth/register", new { email, username, password = Accesso.Password, acceptTerms = true, over14 = true });
         var token = Accesso.TokenDi(_mail, email);
-        var res = await c.PostAsJsonAsync("/v1/auth/confirm", new { token });
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token, password = Accesso.Password })).StatusCode);
+        var res = await c.PostAsJsonAsync("/v1/auth/login", new { identifier = username, password = Accesso.Password });
         var cookie = res.Headers.GetValues("Set-Cookie").Single(h => h.StartsWith("limbas_session="));
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);

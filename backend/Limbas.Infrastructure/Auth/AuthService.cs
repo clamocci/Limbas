@@ -128,21 +128,30 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         return "&next=" + Uri.EscapeDataString(next);
     }
 
-    /// <summary>Consuma il link di conferma (una volta sola), conferma l'indirizzo e apre la sessione. Un link di altro scopo non vale.</summary>
-    public async Task<(string Session, User User)?> ConfirmEmailAsync(string token, CancellationToken ct)
+    public enum ConfirmResult { Confirmed, Invalid, WrongPassword }
+
+    /// <summary>
+    /// Consuma il link di conferma (una volta sola) e conferma l'indirizzo. Serve la password scelta alla registrazione: chi ha registrato un
+    /// indirizzo non suo (pre-hijacking) non può farlo confermare a chi possiede la casella, perché questi non la conosce. Il link non apre
+    /// mai una sessione (nessun login CSRF): si entra poi da «Entra». Con la password sbagliata il link non si consuma.
+    /// Un link di altro scopo non vale.
+    /// </summary>
+    public async Task<ConfirmResult> ConfirmEmailAsync(string token, string? password, CancellationToken ct)
     {
-        var userId = await ConsumeAsync(token, TokenPurposes.ConfirmEmail, ct);
-        if (userId is null) return null;
         var now = clock.GetUtcNow();
-        var user = await db.Users.SingleAsync(u => u.Id == userId, ct);
-        if (user.IsSuspended) return null;
-        if (user.EmailConfirmedAt is null)
-        {
-            user.EmailConfirmedAt = now;
-            await db.SaveChangesAsync(ct);
-        }
-        var session = await OpenSessionAsync(user.Id, now, ct);
-        return (session, user);
+        var hash = ProjectTokens.Hash(token ?? "");
+        var peek = await (from t in db.LoginTokens join u in db.Users on t.UserId equals u.Id
+                          where t.TokenHash == hash && t.Purpose == TokenPurposes.ConfirmEmail && t.UsedAt == null && t.ExpiresAt > now
+                          select new { u.Id, u.PasswordHash, u.IsSuspended }).SingleOrDefaultAsync(ct);
+        var pw = password ?? "";
+        // La password si verifica sempre (anche contro il segnaposto), perché il tempo non dica niente.
+        var ok = PasswordHasher.Verify(pw.Length <= CredentialRules.PasswordMax ? pw : "", peek?.PasswordHash ?? PasswordHasher.Decoy) && peek?.PasswordHash is not null;
+        if (peek is null || peek.IsSuspended) return ConfirmResult.Invalid;
+        if (!ok) return ConfirmResult.WrongPassword;
+        var userId = await ConsumeAsync(token!, TokenPurposes.ConfirmEmail, ct);
+        if (userId is null) return ConfirmResult.Invalid;
+        await db.Users.Where(u => u.Id == userId && u.EmailConfirmedAt == null).ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailConfirmedAt, now), ct);
+        return ConfirmResult.Confirmed;
     }
 
     /// <summary>Segna il link usato, condizionato (anche con due richieste insieme ne passa una): l'utente, o null se non vale (altro scopo, scaduto, già usato).</summary>

@@ -26,7 +26,9 @@ public static class Accesso
         Assert.Equal(HttpStatusCode.Accepted, reg.StatusCode);
         var token = TokenDi(mail, email);
         Assert.NotEmpty(token);
-        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token, password })).StatusCode);
+        // Il link non apre la sessione: si entra con username e password.
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/login", new { identifier = username, password })).StatusCode);
         return username;
     }
 }
