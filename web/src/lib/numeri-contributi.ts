@@ -3,7 +3,7 @@
 // Mockup approvato: 04-contributi.html. Dati: GET /v1/admin/metrics. Nessun nome di persona, solo totali.
 import { mk } from './staff';
 import { api } from './traduci';
-import { cifra, domandaPeriodo, dal, durata, fila, lingua, num, riga, sezione, sotto, variazione, type Counted, type Letto, type Measure, type Periodo, type PeriodoRisposta } from './numeri';
+import { cifra, domandaPeriodo, dal, durata, fila, griglia, lingua, num, riga, sezione, sotto, variazione, type Counted, type Letto, type Measure, type Periodo, type PeriodoRisposta } from './numeri';
 
 type Tipo = { type: string; value: number; previous: number };
 type LinguaMetrica = { code: string; name: string; curators: number; decisions: number; medianSeconds: number | null; p90Seconds: number | null; pending: number; oldestPendingAt: string | null; pendingOverSevenDays: number; oldestOverSevenDaysAt: string | null };
@@ -44,9 +44,13 @@ export function disegnaContributi(corpo: HTMLElement, m: Metriche, p: Periodo): 
   corpo.textContent = '';
   const inviati = m.submissions.total.value;
   const approvati = m.decisions.total.value;
-  const vuoto = inviati === 0 && approvati === 0 && m.confirmations.value === 0 && m.contributors.active.value === 0;
-  if (vuoto) {
-    corpo.append(riga('Nel periodo scelto nessuno ha ancora mandato un contributo: da qui in poi i numeri crescono giorno per giorno. Prova un periodo più lungo.'));
+  // «Vuoto» riguarda solo le parti del periodo (invii, approvazioni, iscrizioni, contributori): la coda di adesso e i tempi non dipendono dal periodo scelto.
+  const periodoVuoto = inviati === 0 && approvati === 0 && m.confirmations.value === 0 && m.contributors.active.value === 0 && m.voices.submitted.value === 0 && m.voices.approved.value === 0;
+  const inCoda = m.languages.some((l) => l.pending > 0 || l.pendingOverSevenDays > 0);
+
+  if (periodoVuoto) {
+    corpo.append(riga('Nel periodo scelto nessuno ha mandato un contributo e nessuna proposta è stata decisa: da qui in poi i numeri crescono giorno per giorno. Prova un periodo più lungo.'));
+    if (inCoda) corpo.append(tempiDiRevisione(m, true));
     return;
   }
 
@@ -64,17 +68,14 @@ export function disegnaContributi(corpo: HTMLElement, m: Metriche, p: Periodo): 
   for (const t of m.submissions.byType) tipi.set(t.type, { ...(tipi.get(t.type) ?? { inviati: 0, approvati: 0 }), inviati: t.value });
   for (const t of m.decisions.byType) tipi.set(t.type, { ...(tipi.get(t.type) ?? { inviati: 0, approvati: 0 }), approvati: t.value });
   const testa = mk('div', 'nm-tipi testa', mk('span', '', 'TIPO'), mk('span', '', 'INVIATI'), mk('span', '', 'APPROVATI'));
-  testa.setAttribute('aria-hidden', 'true');
-  testa.style.gridTemplateColumns = 'minmax(0, 1fr) 110px 130px';
-  corpo.append(testa);
   const righe: [string, { inviati: number; approvati: number }][] = [...tipi.entries()].map(([k, v]) => [NOME_TIPO[k] ?? k, v]);
   righe.push(['Voci', { inviati: m.voices.submitted.value, approvati: m.voices.approved.value }]);
+  const celle: HTMLElement[] = [];
   for (const [nome, v] of righe) {
     if (v.inviati === 0 && v.approvati === 0) continue;
-    const r = mk('div', 'nm-tipi', mk('span', '', nome), mk('span', '', num(v.inviati)), mk('span', '', num(v.approvati), ...(v.inviati > 0 ? [mk('small', '', quanto(v.approvati, v.inviati))] : [])));
-    r.style.gridTemplateColumns = 'minmax(0, 1fr) 110px 130px';
-    corpo.append(r);
+    celle.push(mk('div', 'nm-tipi', mk('span', '', nome), mk('span', '', num(v.inviati)), mk('span', '', num(v.approvati), ...(v.inviati > 0 ? [mk('small', '', quanto(v.approvati, v.inviati))] : []))));
   }
+  corpo.append(griglia('Contributi per tipo: inviati e approvati', testa, celle));
 
   // ---- iscrizioni e contributori ---------------------------------------------------------------------------------------
   const tre = fila([
@@ -85,25 +86,27 @@ export function disegnaContributi(corpo: HTMLElement, m: Metriche, p: Periodo): 
   tre.style.marginTop = '48px';
   corpo.append(tre);
 
-  // ---- tempi di revisione ------------------------------------------------------------------------------------------------
-  const rev = sezione('contributi-tempi', 'Tempi di revisione', "dall'invio alla decisione");
+  corpo.append(tempiDiRevisione(m, false));
+}
+
+/** Tempi di revisione e coda arretrata per lingua. `soloCoda`: il periodo è vuoto, resta ciò che aspetta adesso. */
+function tempiDiRevisione(m: Metriche, soloCoda: boolean): HTMLElement {
+  const rev = sezione('contributi-tempi', 'Tempi di revisione', soloCoda ? 'la coda di adesso' : "dall'invio alla decisione", 'h3');
   const lingue = m.languages;
-  if (!lingue.length) rev.append(riga('Nessuna lingua con proposte o curatori in questo periodo.'));
-  else {
-    const t = mk('div', 'nm-rev testa', mk('span', '', 'LINGUA'), mk('span', '', 'DI SOLITO'), mk('span', '', '9 SU 10 ENTRO'), mk('span', '', 'IN ATTESA DA PIÙ DI 7 GIORNI'));
-    t.setAttribute('aria-hidden', 'true');
-    rev.append(t);
-    for (const l of lingue) {
-      const senza = l.curators === 0;
-      const dec = l.medianSeconds === null;
-      const r = mk('div', 'nm-rev', mk('span', '', lingua(l.code, l.name)));
-      if (senza) r.append(mk('span', 'nessuno', 'nessun curatore'), mk('span'));
-      else if (dec) r.append(mk('span', 'nessuno', 'nessuna decisione'), mk('span'));
-      else r.append(mk('span', '', mk('i', 'tel', 'di solito '), durata(l.medianSeconds)), mk('span', '', mk('i', 'tel', '9 su 10 entro '), durata(l.p90Seconds)));
-      r.append(mk('span', l.pendingOverSevenDays ? 'ocra' : 'nessuno', ...attesaLunga(l)));
-      rev.append(r);
-    }
-    rev.append(sotto('«Di solito» è la mediana: metà delle proposte è decisa prima. Solo totali per lingua, nessun nome di curatore.'));
+  if (!lingue.length) { rev.append(riga('Nessuna lingua con proposte o curatori in questo periodo.')); return rev; }
+  const testa = mk('div', 'nm-rev testa', mk('span', '', 'LINGUA'), mk('span', '', 'DI SOLITO'), mk('span', '', '9 SU 10 ENTRO'), mk('span', '', 'IN ATTESA DA PIÙ DI 7 GIORNI'));
+  const righe: HTMLElement[] = [];
+  for (const l of lingue) {
+    const senza = l.curators === 0;
+    const dec = l.medianSeconds === null;
+    const r = mk('div', 'nm-rev', mk('span', '', lingua(l.code, l.name)));
+    if (senza) r.append(mk('span', 'nessuno', 'nessun curatore'), mk('span'));
+    else if (dec) r.append(mk('span', 'nessuno', 'nessuna decisione'), mk('span'));
+    else r.append(mk('span', '', mk('i', 'tel', 'di solito '), durata(l.medianSeconds)), mk('span', '', mk('i', 'tel', '9 su 10 entro '), durata(l.p90Seconds)));
+    r.append(mk('span', l.pendingOverSevenDays ? 'ocra' : 'nessuno', ...attesaLunga(l)));
+    righe.push(r);
   }
-  corpo.append(rev);
+  rev.append(griglia('Tempi di revisione per lingua', testa, righe));
+  rev.append(sotto('«Di solito» è la mediana: metà delle proposte è decisa prima. Solo totali per lingua, nessun nome di curatore.'));
+  return rev;
 }

@@ -22,6 +22,8 @@ export function intervallo(p: Periodo, oggi = oggiRoma()): { from: string; to: s
   if (p === '12m') { const [y, m, d] = oggi.split('-').map(Number); return { from: comeYmd(Date.UTC(y - 1, m - 1, d) + GIORNO_MS), to: oggi }; }
   return { from: comeYmd(giornoUtc(oggi) - ((p === '7g' ? 7 : 30) - 1) * GIORNO_MS), to: oggi };
 }
+/** Il mese di oggi a Roma, «2026-12». */
+export const meseRoma = (oggi = oggiRoma()) => oggi.slice(0, 7);
 export const domandaPeriodo = (p: Periodo) => { const i = intervallo(p); return `?from=${i.from}&to=${i.to}`; };
 const NOME_PERIODO: Record<Periodo, string> = { '7g': 'sui 7 giorni prima', '30g': 'sui 30 giorni prima', '12m': 'sui 12 mesi prima' };
 export const nomeConfronto = (p: Periodo) => NOME_PERIODO[p];
@@ -54,6 +56,19 @@ export const giornoCorto = (ymd: string) => { const [, m, d] = ymd.split('-').ma
 /** «ottobre» da un mese «2026-10». */
 export const meseLungo = (ym: string) => MESI_LUNGHI[Number(ym.split('-')[1]) - 1];
 export const meseBreve = (ym: string) => MESI[Number(ym.split('-')[1]) - 1];
+/** «dicembre 2025» (per i titoli dei grafici, dove l'anno serve). */
+export const meseConAnno = (ym: string) => `${meseLungo(ym)} ${ym.split('-')[0]}`;
+/**
+ * Le etichette dell'asse dei mesi: «dic», «gen»… e l'anno solo dove serve — sul primo mese, a gennaio e sull'ultimo se ricomincia
+ * lo stesso nome (13 mesi: «dic 2025» … «dic 2026», mai due «dic» uguali).
+ */
+export function etichetteMesi(mesi: string[]): string[] {
+  const anni = new Set(mesi.map((m) => m.split('-')[0]));
+  return mesi.map((m, i) => {
+    const conAnno = anni.size > 1 && (i === 0 || m.endsWith('-01') || (i === mesi.length - 1 && meseBreve(m) === meseBreve(mesi[0])));
+    return conAnno ? `${meseBreve(m)} ${m.split('-')[0]}` : meseBreve(m);
+  });
+}
 const ROMA_GIORNO_ORA = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' });
 const ORA = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' });
 /** «oggi», «ieri» o «4 dic» (giorni di Roma). */
@@ -74,6 +89,13 @@ export const dal = (iso: string) => giornoCorto(ROMA_GIORNO_ORA.format(new Date(
 export const coloreLingua = (code: string) => COLORE_LINGUA[code] ?? '#6B655C';
 /** Il primo nome di «Maria Esempio». */
 export const primoNome = (nome: string) => nome.split(/\s+/)[0] ?? nome;
+export const maiuscola = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** Le etichette che il server dà a chi non ha un nome da mostrare (stesse parole di `ReviewerReport`): non sono nomi, e non si accorciano. */
+export const ETICHETTA_LASCIATO = 'una persona che ha lasciato lo staff';
+export const ETICHETTA_SENZA_NOME = 'una persona senza nome';
+export const haUnNome = (p: { displayName: string; left: boolean }) => !p.left && p.displayName !== ETICHETTA_LASCIATO && p.displayName !== ETICHETTA_SENZA_NOME;
+/** Il nome com'è scritto a schermo, con la maiuscola anche per le etichette («Una persona senza nome»). */
+export const nomeVisibile = (nome: string) => maiuscola(nome);
 
 // ---- mattoni ---------------------------------------------------------------------------------------------------------------------
 const SVG = 'http://www.w3.org/2000/svg';
@@ -101,14 +123,31 @@ export function lingua(code: string, nome: string, extra?: string) {
 }
 
 /** Una sezione: titolo con filetto e una nota a destra. Il corpo si riempie dopo. */
-export function sezione(id: string, titolo: string, nota?: string) {
+export function sezione(id: string, titolo: string, nota?: string, livello: 'h2' | 'h3' = 'h2') {
   const sec = mk('section', 'ad-sez');
   sec.id = id;
   sec.setAttribute('aria-labelledby', `${id}-t`);
-  const h = mk('h2', '', titolo);
+  const h = mk(livello, '', titolo);
   h.id = `${id}-t`;
   sec.append(mk('div', 'ad-sez-t', h, ...(nota ? [mk('span', '', nota)] : [])));
   return sec;
+}
+
+/**
+ * Una tabella fatta di righe a griglia: i ruoli ARIA rendono lette le intestazioni di colonna anche se le celle sono `div`/`span`.
+ * Sul telefono l'intestazione sparisce (`display: none`) e ogni cella porta la sua etichetta (`i.tel`).
+ */
+export function griglia(aria: string, testa: HTMLElement, righe: HTMLElement[]): HTMLElement {
+  const t = mk('div', 'nm-griglia', testa, ...righe);
+  t.setAttribute('role', 'table');
+  t.setAttribute('aria-label', aria);
+  testa.setAttribute('role', 'row');
+  for (const c of Array.from(testa.children)) c.setAttribute('role', 'columnheader');
+  for (const r of righe) {
+    r.setAttribute('role', 'row');
+    for (const c of Array.from(r.children)) c.setAttribute('role', 'cell');
+  }
+  return t;
 }
 
 /** Una cifra grande: etichetta, numero, riga sotto (testo o nodi). */
@@ -157,7 +196,7 @@ export function graficoBarre(o: { aria: string; barre: Barra[]; legenda: [string
 
   const graf = mk('div', 'nm-graf basso');
   graf.setAttribute('role', 'img');
-  graf.setAttribute('aria-label', o.aria);
+  graf.setAttribute('aria-label', `${o.aria}. ${o.barre.map((b) => b.titolo).join('; ')}.`);
   for (let k = 0; k <= n; k++) {
     const y = mk('span', 'y', num(k * passo));
     y.style.bottom = `${(k / n) * 100}%`;
@@ -211,7 +250,7 @@ export function barrette(aria: string, settimane: Settimana[]): HTMLElement {
   const max = Math.max(1, ...settimane.map((w) => w.decisions));
   const box = mk('div', 'nr-spark');
   box.setAttribute('role', 'img');
-  box.setAttribute('aria-label', aria);
+  box.setAttribute('aria-label', `${aria}, dalla più vecchia alla più recente: ${settimane.map((w) => w.decisions).join(', ')}`);
   settimane.forEach((w, i) => {
     const b = mk('i', w.decisions === 0 ? 'zero' : i === settimane.length - 1 ? 'ora' : '');
     if (w.decisions > 0) b.style.setProperty('--h', `${Math.round((w.decisions / max) * 100)}%`);

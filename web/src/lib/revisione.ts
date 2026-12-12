@@ -117,8 +117,10 @@ function forme(ul: HTMLElement, approvate: Form[], dettaglio: 'scheda' | 'storia
 // ---- testa: lingue e schede -------------------------------------------------------------------------
 
 async function testa(me: Me) {
-  const r = await api<{ decidedToday: number; languages: { code: string; pending: number; oldest: string | null; reports: number; phrases?: number }[] }>('/v1/review/summary');
+  const r = await api<{ decidedToday: number; numbersEnabled?: boolean; languages: { code: string; pending: number; oldest: string | null; reports: number; phrases?: number }[] }>('/v1/review/summary');
   if (!r.ok) return;
+  // «I tuoi numeri» compare solo se il server dice che i numeri per persona sono accesi e chi legge è curatore.
+  $('s-numeri').hidden = r.data.numbersEnabled !== true;
   const ordine = (c: string) => LINGUE.findIndex((l) => l.code === c);
   const mie = r.data.languages.sort((a, b) => ordine(a.code) - ordine(b.code));
   const box = $('lingue');

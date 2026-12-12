@@ -36,7 +36,7 @@ public static partial class ReviewEndpoints
     public static void MapReviewMore(this IEndpointRouteBuilder app)
     {
         // Le lingue del curatore, con quante proposte aspettano e da quando.
-        app.MapGet("/v1/review/summary", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/v1/review/summary", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IConfiguration config, CancellationToken ct) =>
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
@@ -60,6 +60,8 @@ public static partial class ReviewEndpoints
             return Results.Ok(new
             {
                 decidedToday = decided,
+                // Vero solo se i numeri per persona sono accesi e chi chiede è curatore: la Revisione mostra «I tuoi numeri» solo allora.
+                numbersEnabled = mine.Count > 0 && NumbersEndpoints.ReviewerStatsEnabled(config),
                 languages = mine.Select(code =>
                 {
                     var w = waiting.FirstOrDefault(x => x.Key == code);

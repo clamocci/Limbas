@@ -4,7 +4,7 @@
 import { mk } from './staff';
 import { api, initChrome } from './traduci';
 import {
-  barraPeriodo, cifra, domandaPeriodo, durata, fila, graficoSettimane, iconaSpunta, ilGiorno, lingua, num, periodoValido, quandoCorto, riga, sezione, sotto, ultimi,
+  barraPeriodo, cifra, domandaPeriodo, durata, fila, graficoSettimane, griglia, iconaInfo, iconaSpunta, ilGiorno, lingua, num, periodoValido, quandoCorto, riga, sezione, sotto, ultimi,
   type Letto, type Periodo, type PeriodoRisposta, type Settimana,
 } from './numeri';
 
@@ -38,21 +38,24 @@ export function disegnaMieiNumeri(corpo: HTMLElement, m: Mie, p: Periodo): void 
     cifra('In attesa nelle tue lingue', num(inAttesa), [dove.length ? dove.join(' · ') : 'niente in coda']),
   ]));
 
-  const sett = sezione('tuoi-settimane', 'Le tue settimane', 'ultime 12 settimane');
-  sett.append(graficoSettimane('Le tue decisioni per settimana, ultime 12 settimane', m.weeks, 'Le tue decisioni'));
-  corpo.append(sett);
+  // Niente grafico di dodici settimane a zero: finché non c'è una decisione resta una riga «da qui in poi».
+  if (m.weeks.every((w) => w.decisions === 0)) {
+    corpo.append(mk('p', 'nm-inizio', iconaInfo(), mk('span', '', "Da qui in poi i numeri crescono decisione dopo decisione: l'andamento delle tue settimane compare dopo la tua prima decisione.")));
+  } else {
+    const sett = sezione('tuoi-settimane', 'Le tue settimane', 'ultime 12 settimane');
+    sett.append(graficoSettimane('Le tue decisioni per settimana, ultime 12 settimane', m.weeks, 'Le tue decisioni'));
+    corpo.append(sett);
+  }
 
   const per = sezione('tuoi-lingue', 'Per lingua', ultimi(p));
   if (!m.byLanguage.length) per.append(riga('Nel periodo scelto non hai ancora deciso niente: le lingue compaiono qui appena ne decidi una proposta.'));
   else {
     const testa = mk('div', 'nr-tab testa', ...['LINGUA', 'DECISIONI', 'APPROVATE', 'CORRETTE', 'RIFIUTATE', 'DI SOLITO DOPO'].map((t) => mk('span', '', t)));
-    testa.setAttribute('aria-hidden', 'true');
-    per.append(testa);
-    for (const r of m.byLanguage) {
-      per.append(mk('div', 'nr-tab', mk('span', '', lingua(r.key, r.name ?? r.key)), mk('span', '', mk('b', '', num(r.decisions))),
+    per.append(griglia('Le tue decisioni per lingua', testa, m.byLanguage.map((r) => {
+      return mk('div', 'nr-tab', mk('span', '', lingua(r.key, r.name ?? r.key)), mk('span', '', mk('b', '', num(r.decisions))),
         mk('span', '', mk('i', 'tel', 'Approvate'), num(r.approved)), mk('span', '', mk('i', 'tel', 'Corrette'), num(r.corrected)),
-        mk('span', '', mk('i', 'tel', 'Rifiutate'), num(r.rejected)), mk('span', '', mk('i', 'tel', 'Di solito dopo'), durata(r.medianAgeSeconds))));
-    }
+        mk('span', '', mk('i', 'tel', 'Rifiutate'), num(r.rejected)), mk('span', '', mk('i', 'tel', 'Di solito dopo'), durata(r.medianAgeSeconds)));
+    })));
   }
   const c = m.changedAfter;
   if (c.count > 0) {
@@ -79,7 +82,7 @@ function cosaContiamo(): HTMLElement {
       voce(true, 'Le segnalazioni che chiudi e le forme che correggi.'),
       voce(true, 'Quanto aspettavano le proposte quando le hai decise.'))),
     mk('div', '', mk('p', 'nr-come-t', 'Non contiamo'), mk('ul', 'nr-misura no',
-      voce(false, 'Quanto tempo passi qui, né quando sei collegato.'),
+      voce(false, 'Quanto tempo passi qui, né i momenti in cui ti colleghi.'),
       voce(false, "Quello che guardi o salti senza decidere. Il primo ascolto di una voce resta nel registro dello staff, come oggi, ma qui non conta."),
       voce(false, 'Nessuna classifica e nessun confronto con gli altri curatori.'))));
   const box = mk('div', 'nm-come', mk('h2', '', 'Cosa contiamo, e cosa no'), due,
@@ -91,7 +94,8 @@ function cosaContiamo(): HTMLElement {
 /** Avvio della pagina «I tuoi numeri». Se non c'è niente da mostrare (spento, non curatore) la pagina resta vuota e rimanda a Revisione. */
 export async function avviaTuoiNumeri(radice: HTMLElement): Promise<void> {
   const me = await initChrome();
-  if (!me) { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+  const accesso = () => { location.href = '/entra/?next=' + encodeURIComponent(location.pathname + location.search); };
+  if (!me) { accesso(); return; }
   const url = new URL(location.href);
   let periodo: Periodo = periodoValido(url.searchParams.get('periodo')) ? (url.searchParams.get('periodo') as Periodo) : '30g';
   const barra = mk('div');
@@ -99,24 +103,44 @@ export async function avviaTuoiNumeri(radice: HTMLElement): Promise<void> {
   radice.append(barra, corpo);
   let giro = 0;
 
+  const scelto = (p: Periodo) => {
+    periodo = p;
+    url.searchParams.set('periodo', p);
+    history.replaceState(null, '', url);
+    disegnaBarra();
+    void carica();
+  };
+  const disegnaBarra = () => { barra.textContent = ''; barra.append(barraPeriodo(periodo, scelto)); };
+  /** Un errore che passa: il selettore resta e c'è «Riprova». */
+  const errore = () => {
+    corpo.textContent = '';
+    const b = mk('button', 'btn btn-vuoto', 'Riprova');
+    b.type = 'button';
+    b.addEventListener('click', () => { void carica(); });
+    corpo.append(riga('Non riesco a leggere i tuoi numeri. Riprova fra poco.'), b);
+  };
+
   const carica = async () => {
     const mio = ++giro;
-    const r = await leggiMieiNumeri(periodo);
+    corpo.textContent = '';
+    corpo.append(riga('Carico…'));
+    let r: Letto<Mie>;
+    try { r = await leggiMieiNumeri(periodo); } catch { r = { ok: false, stato: 0, errore: null }; }
     if (mio !== giro) return;
     if (!r.ok) {
-      barra.textContent = '';
-      corpo.textContent = '';
-      corpo.append(riga(r.stato === 404 || r.stato === 403 ? 'Qui non c\'è ancora niente da mostrare.' : 'Non riesco a leggere i tuoi numeri. Riprova fra poco.'));
+      if (r.stato === 401) { accesso(); return; }
+      if (r.stato === 404 || r.stato === 403) {
+        barra.textContent = '';
+        corpo.textContent = '';
+        corpo.append(riga('Qui non c\'è ancora niente da mostrare.'));
+        return;
+      }
+      disegnaBarra();
+      errore();
       return;
     }
-    barra.textContent = '';
-    barra.append(barraPeriodo(periodo, (p) => {
-      periodo = p;
-      url.searchParams.set('periodo', p);
-      history.replaceState(null, '', url);
-      void carica();
-    }));
-    disegnaMieiNumeri(corpo, r.dati, periodo);
+    disegnaBarra();
+    try { disegnaMieiNumeri(corpo, r.dati, periodo); } catch { errore(); }
   };
   await carica();
 }

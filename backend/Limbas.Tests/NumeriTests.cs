@@ -831,6 +831,19 @@ public class NumeriTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, (await NewClient(off).GetAsync("/v1/review/me/numbers")).StatusCode);
     }
 
+    [Fact]
+    public async Task IlRiepilogoDellaRevisioneDiceSeLaVoceINostriNumeriVaMostrata()
+    {
+        var cur = await SignIn("cur", curator: true);
+        var plain = await SignIn("plain");
+        Assert.True((await J(await cur.Client.GetAsync("/v1/review/summary"))).GetProperty("numbersEnabled").GetBoolean());       // interruttore acceso, curatore
+        Assert.False((await J(await plain.Client.GetAsync("/v1/review/summary"))).GetProperty("numbersEnabled").GetBoolean());    // non curatore
+
+        using var off = _factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?> { ["Numbers:ReviewerStatsEnabled"] = "false" })));
+        var curOff = await SignIn("curoff", curator: true, factory: off);
+        Assert.False((await J(await curOff.Client.GetAsync("/v1/review/summary"))).GetProperty("numbersEnabled").GetBoolean());   // interruttore spento
+    }
+
     // ---- giorni di Roma ------------------------------------------------------------------------------
 
     private static DateOnly LastSunday(int year, int month)
