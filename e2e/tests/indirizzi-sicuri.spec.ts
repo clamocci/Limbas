@@ -7,14 +7,13 @@ const CATTIVI = ['javascript:window.__eseguito=1', 'JaVaScRiPt:window.__eseguito
 test('la fonte di una forma con un indirizzo malevolo non diventa un collegamento', async ({ page }) => {
   const forme = CATTIVI.map((url, i) => ({ text: `[ESEMPIO] forma${i}`, language: 'sdc', languageName: 'Sassarese', place: 'Sassari', id: `m${i}`, voices: [], author: null,
     credit: { license: 'CC BY-SA 4.0', sources: [{ name: `Fonte malevola ${i}`, url }, { name: 'Fonte buona', url: 'https://it.wikipedia.org/wiki/Casa' }], reviewed: false } }));
-  await page.route('**/api/v1/word?**', (r) => r.fulfill({ json: { results: [{ unitId: 'u1', italian: 'e2e-malevolo', category: 'nome m', example: null, forms }] } }));
+  await page.route('**/api/v1/word?**', (r) => r.fulfill({ json: { results: [{ unitId: 'u1', italian: 'e2e-malevolo', category: 'nome m', example: null, forms: forme }] } }));
   await page.goto('/parola/?p=e2e-malevolo');
   await expect(page.locator('li.fr')).toHaveCount(CATTIVI.length);
-  for (const b of await page.locator('li.fr .fonte-i-b').all()) await b.click();
+  for (const b of await page.getByRole('button', { name: /^Apri «forma/ }).all()) await b.click();
   const href = await page.locator('a[href]').evaluateAll((v) => v.map((a) => a.getAttribute('href') ?? ''));
   expect(href.filter((h) => /^\s*(javascript|data|vbscript):/i.test(h))).toEqual([]);
   expect(href.some((h) => h.startsWith('https://it.wikipedia.org/wiki/Casa'))).toBe(true);   // il collegamento buono resta
-  for (const a of await page.locator('li.fr a', { hasText: /Fonte malevola/ }).all()) await a.click({ trial: true }).catch(() => undefined);
   expect(await page.evaluate(() => (window as any).__eseguito)).toBeUndefined();
 });
 
