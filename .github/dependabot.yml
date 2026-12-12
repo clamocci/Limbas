@@ -20,6 +20,10 @@ updates:
   - package-ecosystem: docker
     directories: [/backend/Limbas.Api, /web, /deploy/gate, /deploy/postgres]
     schedule: { interval: weekly }
+    ignore:
+      # Un salto di versione maggiore di PostGIS/PostgreSQL non è un aggiornamento: cambia il formato dei dati (serve una migrazione dei volumi).
+      - dependency-name: "postgis/postgis"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Ogni commit di una pull request deve portare «Signed-off-by: Nome <email>» (Developer Certificate of Origin, vedi CONTRIBUTING.md).
+name: DCO
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  firma:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: I commit della pull request sono firmati
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mancanti=0
+          for c in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            if ! git log -1 --format=%B "$c" | grep -qE '^Signed-off-by: .+ <[^<>@ ]+@[^<>@ ]+>$'; then
+              echo "::error::Il commit $(git log -1 --format='%h %s' "$c") non ha la riga Signed-off-by (usa git commit -s, o git rebase --signoff)"
+              mancanti=$((mancanti + 1))
+            fi
+          done
+          [ "$mancanti" -eq 0 ] || exit 1
