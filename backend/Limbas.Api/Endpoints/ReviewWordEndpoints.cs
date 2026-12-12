@@ -41,6 +41,8 @@ public static partial class ReviewEndpoints
             if (!TextRules.CheckWord("", lower).Ok) return (null, Unprocessable("italian"));
             if (lower != unit.Text)
             {
+                // La riga dell'unità si blocca prima del controllo sulle altre lingue: una proposta che arriva nello stesso momento aspetta (nella stessa transazione è un no-op).
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {unit.Id} FOR UPDATE", ct);
                 if (!user.IsAdmin && await db.Proposals.AnyAsync(p => p.UnitId == unit.Id && p.LanguageCode != languageCode
                         && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved), ct))
                     return (null, Results.Json(new { error = "italian_is_admin_only" }, statusCode: 403));
