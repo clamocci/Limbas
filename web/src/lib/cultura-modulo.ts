@@ -4,7 +4,7 @@
 import { api, initChrome } from './traduci';
 import { $, mk } from './staff';
 import { errore, spegniModulo } from './modulo';
-import { campoComune } from './comuni';
+import { campoComune, disaccordo, paeseELingua } from './comuni';
 import { LINGUE } from './lingue';
 import {
   ARGOMENTI, CHI_ERA_MAX, NOTA_ORIGINE_MAX, PAROLA_EREDE_MAX, QUANDO_MAX, RELAZIONI, ROTTE, TITOLO_MAX, annoDa, controllaContributo, costruisciRichiesta, dirittiDi,
@@ -181,20 +181,19 @@ export async function montaModulo(pagina: PaginaModulo) {
     .filter(Boolean) as { riga: HTMLElement }[]).map((r) => r.riga));
 
   // ---- il paese e la lingua
-  let linguaDaPaese = true;
   const radioLingua = [...document.querySelectorAll<HTMLInputElement>('input[name=lingua]')];
   const campoPaese = campoComune({
     input: inPaese as HTMLInputElement, lista: $('lista-paesi'),
-    cambiato: () => { errore('err-paese', ''); proponiLingua(); },
+    cambiato: () => { errore('err-paese', ''); linguaDelPaese.proponi(); },
     guasto: (t) => errore('err-paese', t),
   });
-  function proponiLingua() {
-    if (!linguaDaPaese) return;
-    const c = campoPaese.scritto();
-    if (c?.language) for (const r of radioLingua) r.checked = r.value === c.language;
-    $('nota-lingua').textContent = c?.language ? `Proposta dal paese (${c.name}). Cambiala se da te si parla un'altra lingua.` : 'Scegli la lingua. Se scegli prima il paese, te la proponiamo noi.';
-  }
-  for (const r of radioLingua) r.addEventListener('change', () => { linguaDaPaese = false; $('nota-lingua').textContent = ''; errore('err-lingua', ''); });
+  const linguaDelPaese = paeseELingua({
+    radio: radioLingua,
+    scritto: () => campoPaese.scritto(),
+    nota: (t) => { $('nota-lingua').textContent = t; },
+    errore: (t) => errore('err-lingua', t),
+    senzaPaese: 'Scegli la lingua. Se scegli prima il paese, te la proponiamo noi.',
+  });
 
   // ---- i diritti e la domanda «tu chi sei per l'autore»
   function aggiornaDiritti() {
@@ -306,7 +305,6 @@ export async function montaModulo(pagina: PaginaModulo) {
       } else if (typeof v[c.id] === 'string') c.value = v[c.id] as string;
     }
     if (typeof v['__autore'] === 'string') idAutore = v['__autore'];
-    if (scelto('lingua')) linguaDaPaese = false;
     aggiornaDiritti(); mostraNota(); soloBio(); nomeBottone();
   }
   let salva = 0;
@@ -356,6 +354,7 @@ export async function montaModulo(pagina: PaginaModulo) {
     const errs: Record<string, string> = { ...controllaContributo(dati, annoCorrente()) };
     const comune = await campoPaese.leggi();
     if (comune === false) errs.paese = 'Scegli il paese dall\'elenco dei comuni, oppure lascia il campo vuoto.';
+    else if (comune && dati.lingua) { const d = disaccordo(comune, dati.lingua); if (d) errs.lingua = d; }
     const con = Object.keys(errs);
     if (con.length) {
       for (const c of con) mostra(c, errs[c]);

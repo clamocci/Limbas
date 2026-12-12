@@ -61,9 +61,11 @@ test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro
     await dentro.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Scegli il paese.', { exact: true })).toBeVisible();
     const paese = page.getByRole('combobox', { name: /Paese/ });
-    await paese.fill('Sorso');
-    await paese.press('Enter');
-    await expect(page.locator('#nota-paese')).toContainText('si parla di solito un\'altra lingua');
+    // il comune di un'altra lingua è in grigio e non si sceglie; scritto per intero dà l'errore sul paese
+    await paese.fill('Sassari');
+    await expect(page.getByRole('option', { name: /^Sassari/ })).toHaveAttribute('aria-disabled', 'true');
+    await paese.blur();
+    await expect(page.locator('#err-paese')).toContainText('A Sassari si parla sassarese, non sardo campidanese.');
     await paese.fill('Cagliari');
     await paese.press('Enter');
     await expect(page.locator('#nota-paese')).toContainText('coincide con quella della forma');
@@ -89,9 +91,10 @@ test('parola: forme per lingua, si apre una forma, solo il paese oppure un altro
     await expect(page.getByRole('heading', { name: 'Da me si dice in un altro modo' })).toBeVisible();
     await expect(page.locator('#parti')).toHaveText('Parti da domu · Sardo campidanese');
     await expect(page.getByRole('radio', { name: 'Sardo campidanese' })).toBeChecked();
+    // in «un altro modo» la lingua non è fissa: il paese comanda, e Sorso è sassarese
     await paese.fill('Sorso');
     await paese.press('Enter');
-    await expect(page.getByRole('radio', { name: 'Sardo campidanese' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Sassarese' })).toBeChecked();
     await expect(page.locator('li.fr.aperta')).toHaveCount(0);
     await expect(page.locator('#paese-lingua')).toBeEmpty();      // niente di rimasto da «anche»
     await senzaScorrimento();

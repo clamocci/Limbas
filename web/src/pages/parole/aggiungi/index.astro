@@ -127,9 +127,8 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
   <script>
     import { api, checkWord, initChrome, MAX_PAROLA } from '../../../lib/traduci';
     import { registratore, AUDIO_NON_VA, VERSIONE_CONSENSO } from '../../../lib/registra';
-    import { campoComune, type Comune } from '../../../lib/comuni';
+    import { campoComune, disaccordoDelServer, paeseELingua, type Comune } from '../../../lib/comuni';
     import { descriviCategoria, pezziEsempio } from '../../../lib/categorie';
-    import { NOME_LINGUA } from '../../../lib/lingue';
     import { $, errore, spegniModulo } from '../../../lib/modulo';
 
     type Significato = { id: string; category: string; example: string | null; text?: string };
@@ -148,7 +147,6 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
     const radioLingua = [...document.querySelectorAll<HTMLInputElement>('input[name=lingua]')];
     const italiano = $<HTMLInputElement>('italiano');
 
-    let daPaese = true;                 // la lingua la propone il paese finché non la sceglie la persona
     let uguali: Significato[] = [];     // le parole italiane che ci sono già, scritte come nel campo
     let vicine: Parola[] = [];          // parole che cominciano così (suggerimenti)
     let scelta = '';                    // il significato scelto: l'id di una parola che c'è, oppure 'nuovo'
@@ -256,20 +254,18 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
     italiano.addEventListener('input', () => { scelta = ''; cercaItaliano(); });
     document.querySelectorAll('input[name=ital]').forEach((r) => r.addEventListener('change', () => { errore('err-italiano', ''); vesti(); }));
 
-    function proponiLingua() {
-      if (!daPaese) return;
-      const c = campoPaese.scritto();
-      for (const r of radioLingua) r.checked = r.value === c?.language;
-      $('nota-lingua').textContent = c?.language
-        ? `A ${c.name} si parla ${(NOME_LINGUA[c.language] ?? c.language).toLowerCase()}. Se tu parli un'altra lingua, cambiala.`
-        : 'Scegli la lingua in cui la dici. Se scegli prima il paese, te la proponiamo noi.';
-    }
-    for (const r of radioLingua) r.addEventListener('change', () => { daPaese = false; $('nota-lingua').textContent = ''; errore('err-lingua', ''); });
+    const linguaDelPaese = paeseELingua({
+      radio: radioLingua,
+      scritto: () => campoPaese.scritto(),
+      nota: (t) => { $('nota-lingua').textContent = t; },
+      errore: (t) => errore('err-lingua', t),
+      senzaPaese: 'Scegli la lingua in cui la dici. Se scegli prima il paese, te la proponiamo noi.',
+    });
 
     const campoPaese = campoComune({
       input: $<HTMLInputElement>('paese'),
       lista: $('lista-paesi'),
-      cambiato: () => { errore('err-paese', ''); proponiLingua(); },
+      cambiato: () => { errore('err-paese', ''); linguaDelPaese.proponi(); },
       guasto: (t) => errore('err-paese', t),
     });
 
@@ -305,6 +301,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       if (comune === false) segna('err-paese', 'Scegli il paese dall\'elenco, oppure lascia il campo vuoto.');
       else if (comune === null && sua) segna('err-paese', PAESE_CON_VOCE);
       if (!lingua) segna('err-lingua', 'Scegli la lingua.');
+      else if (comune && linguaDelPaese.controlla()) manca = true;
       const guasto = checkWord(testo)[0];
       if (guasto) segna('err-forma', guasto === 'empty' ? 'Scrivi come si dice.' : guasto === 'too_long' ? `Al massimo ${MAX_PAROLA} caratteri.` : 'Non vanno i segni < > { } né gli a capo.');
 
@@ -359,6 +356,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
       else if (codice === 'busy') errore('err-invio', 'Stiamo ricevendo molte voci insieme: riprova fra un minuto.');
       else if (codice === 'voice_limit') errore('err-voce', 'Per questa parola ci sono già tre voci da questo paese: puoi mandare solo il testo scritto.');
+      else if (disaccordoDelServer(r.data)) errore('err-lingua', disaccordoDelServer(r.data)!);
       else if (r.status === 422) errore('err-invio', 'Qualcosa non va nei testi: non vanno i segni < >. Controlla e riprova.');
       else errore('err-invio', 'Non sono riuscito a mandarla. Riprova fra poco.');
     }

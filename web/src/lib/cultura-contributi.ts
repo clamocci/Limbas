@@ -3,6 +3,7 @@
 // Solo funzioni pure (niente DOM): le prova `node --test` in web/test/cultura-contributi.test.mjs.
 // Regole: docs/Da fare/2026-12-10-cultura/contratto-sezioni.md, «Decisioni di Claudio per S2». Il server ripete gli stessi controlli: qui servono a dire
 // subito cosa manca, mai a decidere.
+import { disaccordoDelServer } from './paese-lingua.ts';
 
 // ---- le rotte del server (un posto solo: se il server cambia un nome, si cambia qui) ------------------------------
 export const ROTTE = {
@@ -265,8 +266,10 @@ const ERRORI_SERVER: Record<string, [campo: Campo, testo: string]> = {
 };
 export type RispostaErrore = { campo: Campo; testo: string; altri: [Campo, string][]; autoreId?: string };
 /** Cosa dire e dove, dalla risposta del server. Un codice sconosciuto va in fondo al modulo, con il testo che non perde niente. */
-export function leggiErroreServer(status: number, dati: { error?: string; errors?: string[]; authorId?: string } | null | undefined): RispostaErrore {
+export function leggiErroreServer(status: number, dati: { error?: string; errors?: string[]; authorId?: string; place?: string; language?: string; expected?: string; accepted?: string[] } | null | undefined): RispostaErrore {
   const codice = dati?.error;
+  const mismatch = disaccordoDelServer(dati);
+  if (mismatch) return { campo: 'lingua', testo: mismatch, altri: [] };
   const noto = codice ? ERRORI_SERVER[codice] : undefined;
   if (noto) return { campo: noto[0], testo: noto[1], altri: [], autoreId: codice === 'author_exists' ? dati?.authorId : undefined };
   if (codice === 'invalid_text' && Array.isArray(dati?.errors) && dati!.errors!.length) {

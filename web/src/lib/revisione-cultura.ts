@@ -6,6 +6,7 @@ import { $, mk, bottone, nomeLingua, dataCorta, dataLunga, entra } from './staff
 import { COLORE_LINGUA, LINGUE } from './lingue';
 import { ARGOMENTI, ROTTE, TIPO_TESTO, annoDa, origineTesto } from './cultura-contributi';
 import { anni } from './cultura-sezioni';
+import { disaccordoDelServer } from './paese-lingua.ts';
 
 type Riga = { text: string; translation: string };
 type Omonimo = { id: string; name: string; place: string; born: number; died?: number | null; poemCount?: number; visible?: boolean };
@@ -182,13 +183,18 @@ function disegnaDettaglio(d: Dettaglio) {
   pannelloCorr.hidden = true;
   const titolo = input(d.title, 120);
   const paese = input(d.place ?? '', 120);
+  const errPaese = mk('p', 'errore');
+  errPaese.setAttribute('role', 'alert');
+  errPaese.id = 'rc-err-paese';
+  errPaese.hidden = true;
+  paese.addEventListener('input', () => { errPaese.hidden = true; });
   const argomenti = mk('div', 'rc-argomenti');
   for (const [k, n] of ARGOMENTI) {
     const c = mk('input');
     c.type = 'checkbox'; c.value = k; c.checked = !!d.topics?.some((t) => t.key === k);
     argomenti.append(mk('label', '', c, n));
   }
-  pannelloCorr.append(mk('p', 'piccolo', 'Cambia solo quello che non va. Il resto resta com\'era.'), campo('Titolo', titolo), campo('Paese', paese));
+  pannelloCorr.append(mk('p', 'piccolo', 'Cambia solo quello che non va. Il resto resta com\'era.'), campo('Titolo', titolo), campo('Paese', paese), errPaese);
   if (!d.riddles?.length) {
     pannelloCorr.append(mk('span', 'rc-campo', 'Argomenti (da uno a tre)'), argomenti);
   }
@@ -250,6 +256,7 @@ function disegnaDettaglio(d: Dettaglio) {
       else if (e === 'author_not_editable') { errCorr.textContent = 'L\'autore è già pubblico: non si corregge da qui. Se è un doppione, unisci la poesia all\'autore giusto.'; errCorr.hidden = false; fail('Controlla le correzioni.'); }
       else if (e === 'not_approved' || e === 'not_a_contribution') fail('Questo contributo non si può togliere.');
       else if (e === 'rights_required') fail('I diritti non tornano: chi l\'ha inserita non può dichiararsi «un\'altra persona» per un autore ancora protetto.');
+      else if (e === 'place_language_mismatch') { errPaese.textContent = disaccordoDelServer(r.data) ?? 'Il paese non corrisponde alla lingua.'; errPaese.hidden = false; pannelloCorr.hidden = false; fail('Controlla le correzioni.'); }
       else if (r.status === 422) fail('Le correzioni non vanno bene: controlla i testi (niente < > { } & ") e gli anni.');
       else if (r.status === 403) fail('Questo contributo non è di una tua lingua.');
       else fail('Non sono riuscito a salvare. Riprova.');

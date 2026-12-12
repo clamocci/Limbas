@@ -57,22 +57,25 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     const paese = page.getByRole('combobox', { name: /Paese/ });
     await paese.fill('Bitt');
     await page.getByRole('option', { name: /^Bitti/ }).click();
-    // Ogni comune ha la sua lingua (dalla mappa di Dch): la proposta c'è per tutti, e si cambia a mano.
+    // Il paese comanda: la lingua è quella del comune (dalla mappa di Dch).
     await expect(page.getByRole('radio', { name: 'Sardo nuorese' })).toBeChecked();
     await paese.fill('Sor');
     await expect(page.getByRole('option', { name: /Sorso.*Sassarese/ })).toBeVisible();
     await page.getByRole('option', { name: /^Sorso/ }).click();
     await expect(paese).toHaveValue('Sorso');
     await expect(page.getByRole('radio', { name: 'Sassarese' })).toBeChecked();
-    await expect(page.locator('#nota-lingua')).toContainText('Proposta dal paese (Sorso)');
-    // un altro paese cambia la proposta; la scelta a mano invece resta
-    await paese.fill('alghe');
+    await expect(page.locator('#nota-lingua')).toContainText('A Sorso si parla sassarese.');
+    // un altro paese cambia la lingua; una lingua diversa da quella del paese si dice subito sul campo
+    await paese.fill('Cagliari');
     await paese.press('Enter');
-    await expect(page.getByRole('radio', { name: 'Algherese' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Sardo campidanese' })).toBeChecked();
     await page.locator('#modulo').getByText('Gallurese', { exact: true }).click();
+    await expect(page.locator('#err-lingua')).toContainText('A Cagliari si parla sardo campidanese, non gallurese.');
+    // e se si cambia paese, il paese comanda di nuovo
     await paese.fill('Sorso');
     await paese.blur();
-    await expect(page.getByRole('radio', { name: 'Gallurese' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Sassarese' })).toBeChecked();
+    await expect(page.locator('#err-lingua')).toBeHidden();
 
     // un paese che non è nell'elenco non passa
     await paese.fill('Paese inventato');
@@ -81,18 +84,20 @@ test('parola: non entrato, accesso e ritorno, proposta con il paese, in attesa s
     await expect(page.getByText('Scegli il paese dall\'elenco, oppure lascia il campo vuoto.')).toBeVisible();
 
     // ---- si manda in una lingua senza curatori --------------------------------------------------
-    await paese.fill('Sorso');
+    await paese.fill('Alghero');
     await paese.press('Enter');
-    await page.locator('#modulo').getByText('Algherese', { exact: true }).click();
+    await page.locator('#r-lingua').getByText('Algherese', { exact: true }).click();
+    await expect(page.getByRole('radio', { name: 'Algherese' })).toBeChecked();
+    await expect(page.locator('#err-lingua')).toBeHidden();
     await page.getByRole('button', { name: 'Aggiungi la traduzione' }).click();
     await expect(page.getByText('Grazie, la tua proposta è arrivata.')).toBeVisible();
     const riga = page.locator('li.mia', { hasText: run });
-    await expect(riga).toContainText('Sorso');
+    await expect(riga).toContainText('Alghero');
     await expect(page.locator('#categorie li.fr-gruppo[data-lingua=algherese] li.mia', { hasText: run })).toContainText('[ESEMPIO]');
     await expect(riga).toContainText('In attesa di un curatore · la vedi solo tu');
     // sta sotto il significato scelto
     await expect(page.locator('#categorie section').nth(1).locator('li.mia', { hasText: run })).toBeVisible();
-    expect((await mie(ctx)).find((p) => p.text.includes(run))).toMatchObject({ status: 'pending', language: 'algherese', place: 'Sorso' });
+    expect((await mie(ctx)).find((p) => p.text.includes(run))).toMatchObject({ status: 'pending', language: 'algherese', place: 'Alghero' });
 
     // gli altri non la vedono
     const altro = await (await browser.newContext(opt)).newPage();

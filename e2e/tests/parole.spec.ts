@@ -115,7 +115,7 @@ test('archivio: una parola alla volta, con il paese; forma uguale all\'italiano 
   }
 });
 
-test('revisione: una proposta sul significato sbagliato si sposta, con gli avvisi sul paese e sulla grafia', async ({ browser }) => {
+test('revisione: una proposta sul significato sbagliato si sposta, con l\'avviso sulla grafia', async ({ browser }) => {
   test.setTimeout(150_000);
   const run = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const opt = test.info().project.use;
@@ -129,7 +129,7 @@ test('revisione: una proposta sul significato sbagliato si sposta, con gli avvis
     const parola = (await (await ctxA.request.get(`${BASE}/api/v1/word?it=questo`)).json()) as { results: { unitId: string }[] };
     expect(parola.results.length).toBeGreaterThan(1);
     const mandata = await ctxA.request.post(`${BASE}/api/v1/units/${parola.results[0].unitId}/proposals`, {
-      headers, data: { language: 'sdc', text: `[ESEMPIO] ${run} 1`, comune: 'Nuoro' },
+      headers, data: { language: 'sdc', text: `[ESEMPIO] ${run} 1`, comune: 'Sassari' },
     });
     expect(mandata.status()).toBe(201);
 
@@ -139,7 +139,7 @@ test('revisione: una proposta sul significato sbagliato si sposta, con gli avvis
     await invitaCuratore(adm, cur, curEmail, 'sdc');
     await cur.goto(`/revisione/?lingua=sdc&q=${run}`);
     await expect(cur.locator('.scelta', { hasText: run })).toBeVisible();
-    await expect(cur.locator('#avvisi')).toContainText('Nuoro è fra i paesi del Sardo nuorese');
+    await expect(cur.locator('#avvisi')).not.toContainText('è fra i paesi');       // paese e lingua d'accordo: nessun avviso (quello sul paese resta per le proposte vecchie)
     await expect(cur.locator('#avvisi')).toContainText('Ci sono dei numeri');
     const prima = await cur.locator('#esempio').innerText();
 

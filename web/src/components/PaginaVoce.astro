@@ -147,7 +147,7 @@ const { tipo } = Astro.props;
     import { COLORE_LINGUA, LINGUE, NOME_LINGUA } from '../lib/lingue';
     import { bersagliDi, segnalazioni } from '../lib/segnala';
     import { descriviCategoria, pezziEsempio } from '../lib/categorie';
-    import { campoComune, PAESE_DALL_ELENCO, type Comune } from '../lib/comuni';
+    import { campoComune, disaccordo, disaccordoDelServer, lingueAmmesse, PAESE_DALL_ELENCO, siParla, type Comune } from '../lib/comuni';
     import { libera, rigaFonte, fonteBreve, LICENZA, infoFonte, nonRivista, rigaFonteUnaOPermesso, permessoSePresente, type Credito } from '../lib/fonte';
     import { registralaTu } from '../lib/registrala';
     import { sigla } from '../lib/sigla';
@@ -605,7 +605,6 @@ const { tipo } = Astro.props;
     const forma = $<HTMLInputElement>('forma');
     const lista = $('lista-paesi');
     const radioLingua = [...document.querySelectorAll<HTMLInputElement>('input[name=lingua]')];
-    let daPaese = true;        // la lingua la propone il paese finché non la sceglie la persona
 
     const errore = (id: string, testo: string) => {
       $(id).textContent = testo;
@@ -644,11 +643,10 @@ const { tipo } = Astro.props;
       campoPaese.chiudi();
       $('paese-lingua').replaceChildren();      // il reset del modulo non lo svuota
       vesti();
-      daPaese = modo === 'nuovo';
       notaLingua(null);
       if (modo === 'altro' && partenza) {
         for (const r of radioLingua) r.checked = r.value === partenza.forma.language;
-        $('nota-lingua').textContent = 'Già scelta: è la lingua della forma da cui parti. Cambiala se da te si parla un\'altra lingua.';
+        $('nota-lingua').textContent = 'Già scelta: è la lingua della forma da cui parti.';
       }
       paeseObbligatorio(false);
       const box = $('significati');
@@ -672,7 +670,7 @@ const { tipo } = Astro.props;
 
     function notaLingua(c: Comune | null) {
       $('nota-lingua').textContent = c
-        ? `Proposta dal paese (${c.name}). Cambiala se da te si parla un'altra lingua: succede nei paesi di confine e a chi si è trasferito.`
+        ? `${siParla(c.name, lingueAmmesse(c))}.`
         : 'Scegli la lingua in cui lo dici. Se scegli prima il paese, te la proponiamo noi.';
     }
 
@@ -685,24 +683,37 @@ const { tipo } = Astro.props;
       if (c?.language) spazio.append(linguaTag(c.language, NOME_LINGUA[c.language] ?? c.language));
       $('nota-paese').textContent = !c ? 'Il paese in cui si dice così. Scegli dall\'elenco dei comuni.'
         : !c.language ? 'Per questo paese l\'elenco non indica una lingua sola.'
-        : c.language === partenza.forma.language ? 'Il paese propone la lingua: qui coincide con quella della forma.'
-        : `A ${c.name} si parla di solito un'altra lingua. Se da te la parola cambia, usa «Da me si dice in un altro modo».`;
+        : lingueAmmesse(c).includes(partenza.forma.language) ? 'Il paese propone la lingua: qui coincide con quella della forma.'
+        : disaccordo(c, partenza.forma.language, ALTRO_MODO)!;
     }
 
-    /** Il paese propone la sua lingua solo se l'elenco ne dà una, e mai sopra una scelta fatta a mano. */
+    const ALTRO_MODO = 'Se da te si dice in un\'altra lingua, usa «Da me si dice in un altro modo».';
+    const linguaScelta = () => radioLingua.find((r) => r.checked)?.value;
+    /** Il paese comanda: scelto un comune la lingua diventa la sua (una già scelta e ammessa lì resta). */
     function proponiLingua() {
-      if (!daPaese) return;
+      if (modo === 'anche') return;
       const c = campoPaese.scritto();
-      for (const r of radioLingua) r.checked = r.value === c?.language;
-      notaLingua(c?.language ? c : null);
+      if (c?.language) {
+        if (!lingueAmmesse(c).includes(linguaScelta() ?? '')) for (const r of radioLingua) r.checked = r.value === c.language;
+        notaLingua(c);
+      } else notaLingua(null);
+      errore('err-lingua', '');
     }
-    for (const r of radioLingua) r.addEventListener('change', () => { daPaese = false; notaLingua(null); errore('err-lingua', ''); });
+    /** Il disaccordo si dice subito, sul campo della lingua. */
+    function controllaLingua() {
+      const t = modo === 'anche' ? null : disaccordo(campoPaese.scritto(), linguaScelta());
+      errore('err-lingua', t ?? '');
+      return t;
+    }
+    for (const r of radioLingua) r.addEventListener('change', () => { notaLingua(campoPaese.scritto()?.language ? campoPaese.scritto() : null); controllaLingua(); });
 
     const campoPaese = campoComune({
       input: paese,
       lista,
       cambiato: () => { errore('err-paese', ''); $('cerca-paese').classList.remove('err'); proponiLingua(); paeseDiAnche(); },
       guasto: (t) => errore('err-paese', t),
+      lingua: () => (modo === 'anche' && partenza ? partenza.forma.language : undefined),
+      rifiutato: (c) => { errore('err-paese', disaccordo(c, partenza?.forma.language, ALTRO_MODO) ?? ''); $('cerca-paese').classList.add('err'); },
     });
     forma.addEventListener('input', () => errore('err-forma', ''));
 
@@ -740,6 +751,7 @@ const { tipo } = Astro.props;
       const testo = anche ? anche.forma.text : forma.value.trim();
       const comune = await campoPaese.leggi();
       let manca = false;
+      let primoErrore: HTMLElement | undefined;
       const sua = voce.voce();
       if (comune === false || ((sua || anche) && !comune)) {
         errore('err-paese', sua ? PAESE_CON_VOCE : comune === false ? PAESE_DALL_ELENCO : 'Scegli il paese.');
@@ -749,9 +761,15 @@ const { tipo } = Astro.props;
       if (voce.stato() === 'registra') { errore('err-voce', 'Ferma la registrazione prima di mandare.'); manca = true; }
       if (sua && !voce.consenso()) manca = true;
       if (!lingua) { errore('err-lingua', 'Scegli la lingua.'); manca = true; }
+      else if (comune && !anche && controllaLingua()) { manca = true; if (!primoErrore) primoErrore = radioLingua.find((x) => x.checked) ?? radioLingua[0]; }
+      else if (comune && anche && !lingueAmmesse(comune).includes(lingua) && comune.language) {
+        errore('err-paese', disaccordo(comune, lingua, ALTRO_MODO)!);
+        $('cerca-paese').classList.add('err');
+        manca = true;
+      }
       if (!testo) { errore('err-forma', 'Scrivi come si dice.'); manca = true; }
       else if (!anche && controlla(testo).length) { errore('err-forma', spiega(controlla(testo)[0], testo)); manca = true; }
-      if (manca || !unitId) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); return; }
+      if (manca || !unitId) { errore('err-invio', 'Manca qualcosa: guarda i campi segnati.'); primoErrore?.focus(); return; }
 
       let r;
       if (sua) {
@@ -783,6 +801,10 @@ const { tipo } = Astro.props;
       else if (r.status === 409) errore('err-invio', anche ? 'Questo paese c\'è già per questa forma, o è in attesa di un curatore.' : 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.');
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
       else if (r.data?.error === 'busy') errore('err-invio', 'Stiamo ricevendo molte voci insieme: riprova fra un minuto.');
+      else if (disaccordoDelServer(r.data)) {
+        if (anche) { errore('err-paese', disaccordoDelServer(r.data)!); $('cerca-paese').classList.add('err'); }
+        else errore('err-lingua', disaccordoDelServer(r.data)!);
+      }
       else if (r.status === 422) errore(anche ? 'err-invio' : 'err-forma', spiega(r.data?.errors?.[0] ?? '', testo));
       else errore('err-invio', 'Non sono riuscito a mandarla. Riprova fra poco.');
     }

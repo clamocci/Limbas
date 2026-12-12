@@ -146,7 +146,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
   </style>
 
   <script>
-    import { campoComune, PAESE_DALL_ELENCO } from '../lib/comuni';
+    import { campoComune, disaccordoDelServer, lingueAmmesse, nomeMinuscolo, PAESE_DALL_ELENCO, siParla, type Comune } from '../lib/comuni';
     import { COLORE_LINGUA, NOME_LINGUA } from '../lib/lingue';
     import { api, checkFor, checkPhrase, errorMessage, MAX_FRASE, MAX_PAROLA, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../lib/traduci';
     import { creaCampi, haCampi, mostraCasellaVerbo, righeForme, type Campi, type SchedaCorso } from '../lib/corso-campi';
@@ -461,13 +461,20 @@ const inizio = parole ? '/parole/' : '/traduci/';
       $('err-luogo').hidden = !testo;
       $('luogo').classList.toggle('sbagliato', !!testo);
     }
-    const paese = parole ? campoComune({ input: $('luogo') as HTMLInputElement, lista: $('lista-paesi'), cambiato: () => erroreLuogo(''), guasto: erroreLuogo }) : null;
+    /** «A Nuoro si parla sardo nuorese: qui stai scrivendo in sassarese.» */
+    const paeseNonAmmesso = (c: Comune) => `${siParla(c.name, lingueAmmesse(c))}: qui stai scrivendo in ${nomeMinuscolo(lingua)}.`;
+    const paese = parole ? campoComune({
+      input: $('luogo') as HTMLInputElement, lista: $('lista-paesi'), cambiato: () => erroreLuogo(''), guasto: erroreLuogo,
+      lingua, rifiutato: (c) => erroreLuogo(paeseNonAmmesso(c)),
+    }) : null;
 
     async function submit() {
       if (!unit || send.disabled) return;
       send.disabled = true;
       const comune = paese ? await paese.leggi() : null;
       if (comune === false) { erroreLuogo(PAESE_DALL_ELENCO); send.disabled = false; return; }
+      const fuori = paese?.rifiutatoOra();
+      if (fuori) { erroreLuogo(paeseNonAmmesso(fuori)); $('luogo').focus(); send.disabled = false; return; }
       const r = campi
         ? await api(`/v1/course/cards/${unit.id}/proposals`, { body: { language: lingua, forms: campi.leggi(), comune: comune ? comune.name : null } })
         : await api(`/v1/units/${unit.id}/proposals`, { body: parole
@@ -479,6 +486,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
       }
       send.disabled = false;
       if (r.status === 422 && campi && r.data.errors && !Array.isArray(r.data.errors)) campi.mostra(r.data.errors);
+      else if (disaccordoDelServer(r.data)) erroreLuogo(disaccordoDelServer(r.data)!);
       else if (r.status === 422 && r.data.errors?.[0] === 'comune') erroreLuogo(PAESE_DALL_ELENCO);
       else if (r.status === 422) setError(errorMessage(r.data.errors?.[0] ?? '', unit.text, area.value, parole));
       else if (r.status === 409) setError(errorMessage('already_proposed', unit.text, area.value));
