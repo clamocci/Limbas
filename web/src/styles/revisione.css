@@ -118,6 +118,8 @@ main { padding-bottom: 72px; }
 .ad-riga { padding: 13px 0; border-bottom: 1px solid var(--linea-chiara); font-size: 14px; color: var(--testo); min-height: 50px; }
 .ad-riga .n { font-family: var(--mono); font-size: 13px; }
 .ad-riga .forte { color: var(--inchiostro); }
+.ad-riga a.cur-nome { text-decoration: underline; text-decoration-color: var(--linea); text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: 40px; }
+.ad-riga a.cur-nome:hover { text-decoration-color: var(--terra); }
 .ad-riga .dx { text-align: right; }
 .ad-riga .ocra { color: var(--ocra); }
 .ad-riga .grigio { color: var(--grigio-chiaro); }

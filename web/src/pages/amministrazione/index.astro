@@ -204,8 +204,10 @@ import '../../styles/numeri.css';
         const prima = righe.find((r) => r.since === date[0]);
         const da = date.length ? `dal ${dataLunga(date[0])}` + (prima?.invitedBy ? ` · ${prima.invited ? 'invito' : 'nomina'} di ${prima.invitedBy}` : '') : 'da prima del registro';
         const aperta = conferma === id;
-        const forte = mk('span', 'forte', nome);
-        forte.title = p.email;
+        // Il nome apre l'analisi di quella persona (Numeri › Revisori): quanto lavora, su cosa, con quanta cura.
+        const forte = mk('a', 'forte cur-nome', nome);
+        forte.setAttribute('href', `/amministrazione/?scheda=numeri&periodo=12m&elenco=30g&revisore=${encodeURIComponent(id)}`);
+        forte.title = `${p.email}: apri i suoi numeri`;
         const riga = mk('div', 'ad-riga cur-g', forte,
           azione(aperta ? '' : 'Togli', () => { conferma = id; fail(''); disegnaCuratori(); }, `Togli ${nome}`),
           mk('span', 'tel-piena', righe.map((r) => nomeLingua(r.language)).join(', ')),

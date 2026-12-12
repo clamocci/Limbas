@@ -120,6 +120,16 @@ test('chi amministra: la scheda Numeri ha Contributi e Revisori in una pagina so
   await expect(adm.locator('.nr-riga', { hasText: NOME_CURATORE })).toBeVisible();
 });
 
+test('Lingue e curatori: il nome di un curatore è un link che apre i suoi numeri', async () => {
+  await adm.goto('/amministrazione/');
+  const nome = adm.locator('#curatori a.cur-nome', { hasText: NOME_CURATORE });
+  await expect(nome).toBeVisible();
+  await expect(nome).toHaveAttribute('href', /scheda=numeri.*revisore=[0-9a-f-]{36}/);
+  await nome.click();
+  await expect(adm).toHaveURL(/scheda=numeri.*revisore=/);
+  await expect(adm.locator('#v-numeri')).toContainText(NOME_CURATORE);
+});
+
 test('a 1440 e a 390 nessuno scorrimento orizzontale: elenco e dettaglio', async () => {
   for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await adm.setViewportSize({ width: w, height: h });
