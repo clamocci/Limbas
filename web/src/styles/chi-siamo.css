@@ -14,12 +14,11 @@
 .cs-lingue li { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--linea); background: var(--carta-chiara); color: var(--testo); }
 .cs-lingue li i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 
-.cs-libera { border-radius: 14px; background: #7E3B1E; padding: 30px 32px 28px; margin: 0 0 40px; }
-.cs-libera .etichetta { color: #F0D2B4; }
-.cs-libera h2 { color: #FBF3EA; font-size: clamp(26px, 3vw, 34px); line-height: 1.2; margin: 6px 0 14px; max-width: 720px; text-wrap: balance; }
-.cs-libera p { color: #F3E3D3; font-size: 17px; line-height: 1.65; max-width: 740px; }
-.cs-libera b { color: #FFFFFF; }
-.cs-libera .cs-link { display: inline-block; margin-top: 4px; color: #F0B54D; }
+.cs-libera { max-width: 760px; margin: 0 0 52px; padding: 30px 0 6px; border-top: 1px solid var(--linea); }
+.cs-libera h2 { font-size: clamp(26px, 3vw, 34px); line-height: 1.2; margin: 6px 0 16px; text-wrap: balance; }
+.cs-libera p { font-size: 17px; line-height: 1.65; }
+.cs-libera b { color: var(--inchiostro); }
+.cs-libera .cs-link { display: inline-block; margin-top: 2px; }
 .cs-sogno { max-width: 760px; padding: 4px 0 4px 22px; border-left: 3px solid var(--terra); margin: 0 0 52px; }
 .cs-sogno p { font-family: var(--serif); font-size: 19px; line-height: 1.6; color: var(--inchiostro); }
 .cs-sogno p:last-child { margin-bottom: 0; color: var(--terra-scura); font-style: italic; }
@@ -56,7 +55,6 @@
 @media (max-width: 760px) {
   .cs-pilastri { grid-template-columns: 1fr; gap: 16px; }
   .cs-pilastro { padding: 22px 20px 20px; }
-  .cs-libera { padding: 24px 20px 22px; }
   .cs-macondo { flex-direction: column; gap: 14px; padding: 24px 20px; }
   .cs-riga2 { grid-template-columns: 1fr; }
   .cs-sogno p { font-size: 17.5px; }

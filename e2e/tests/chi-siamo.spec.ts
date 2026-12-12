@@ -22,7 +22,7 @@ test('la pagina si apre e dice chi siamo', async ({ page }) => {
   expect(r!.status()).toBe(200);
   await expect(page).toHaveTitle(/Chi siamo · Limbas/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vogliamo che nessuna parola di Sardegna vada perduta');
-  for (const t of ["Non è mia: l'ho regalata a tutta la comunità", 'Una comunità, prima di tutto', 'Dati liberi, per tutti e tutte', 'Limbas e Macondo, un solo progetto', 'Scrivici'])
+  for (const t of ['Non è di una persona sola: è di tutta la comunità', 'Una comunità, prima di tutto', 'Dati liberi, per tutti e tutte', 'Limbas e Macondo, un solo progetto', 'Scrivici'])
     await expect(page.getByRole('heading', { level: 2, name: t })).toBeVisible();
   // il link a «Fonti e licenze» sta sia nella sezione in evidenza sia nella carta «Dati liberi»
   const fonti = page.getByRole('link', { name: 'Fonti e licenze →' });
