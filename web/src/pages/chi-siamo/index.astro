@@ -6,10 +6,7 @@ import '../../styles/traduci.css';
 import '../../styles/chi-siamo.css';
 ---
 <Base title="Chi siamo" active="chi-siamo" description="Limbas raccoglie le lingue di Sardegna, paese per paese, parola per parola, voce per voce. Chi siamo e come lavoriamo.">
-<script is:inline>
-  // Il vecchio indirizzo /chi-siamo/#scrivici porta al modulo, che ora sta in /contatti/.
-  if (location.hash === '#scrivici') location.replace('/contatti/');
-</script>
+<script is:inline src="/js/scrivici.js"></script>
 <div class="wrap cs" style="padding-top:52px;">
 
 <header class="cs-apertura">
