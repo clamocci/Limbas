@@ -21,13 +21,14 @@ services:
     logging: *log
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-limbas}
-      POSTGRES_USER: ${POSTGRES_USER:-limbas_api_user}
+      POSTGRES_USER: ${POSTGRES_USER:-limbas_admin}       # amministrazione (superutente): l'API non lo usa, vedi postgres/init/ruoli.psql
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Manca POSTGRES_PASSWORD in deploy/.env}
+      LIMBAS_APP_PASSWORD: ${LIMBAS_APP_PASSWORD:?Manca LIMBAS_APP_PASSWORD in deploy/.env}     # il ruolo `limbas_app` dell'API
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-limbas_api_user} -d ${POSTGRES_DB:-limbas}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-limbas_admin} -d ${POSTGRES_DB:-limbas}"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -44,7 +45,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production      # rende `Secure` il cookie di sessione
       ASPNETCORE_HTTP_PORTS: 8080
-      ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-limbas};Username=${POSTGRES_USER:-limbas_api_user};Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-limbas};Username=limbas_app;Password=${LIMBAS_APP_PASSWORD}"
       Database__MigrateOnStartup: "true"
       # Le voci stanno su un volume proprio e si leggono solo attraverso l'API. La pubblicazione è spenta finché non si decide.
       Audio__StoragePath: /var/limbas/audio

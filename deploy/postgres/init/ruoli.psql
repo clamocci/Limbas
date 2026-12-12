@@ -1,0 +1,63 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+--
+-- I ruoli del database. Due, con compiti diversi:
+--   * il ruolo di amministrazione (POSTGRES_USER, superutente): crea le estensioni, fa le copie di sicurezza, apre psql a mano.
+--     L'API NON lo usa mai: una falla nell'API non diventa un superutente di PostgreSQL;
+--   * `limbas_app`, il ruolo dell'API: NON superutente, proprietario dello schema `limbas` e di tutto ciò che c'è dentro
+--     (le migration partono all'avvio dell'API e creano e cambiano le tabelle), e nient'altro. Non può creare ruoli o database,
+--     né leggere o scrivere fuori da questo database.
+--
+-- È idempotente: si esegue alla creazione del volume (02-ruoli.sh) e a mano su un database che esiste già (deploy/PRODUZIONE.md,
+-- «Il ruolo dell'API»), anche dopo un ripristino da copia (pg_restore --no-owner rende tutto proprietà di chi ripristina).
+-- La password si legge dalla variabile d'ambiente LIMBAS_APP_PASSWORD (mai dalla riga di comando).
+-- Si lancia come ruolo di amministrazione:  psql -v ON_ERROR_STOP=1 -f ruoli.psql
+
+\getenv api_password LIMBAS_APP_PASSWORD
+SELECT (:'api_password' = '') AS senza_password \gset
+\if :senza_password
+  \echo 'Manca LIMBAS_APP_PASSWORD'
+  \quit 3
+\endif
+
+SELECT 'CREATE ROLE limbas_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS'
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'limbas_app') \gexec
+SELECT format('ALTER ROLE limbas_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L', :'api_password') \gexec
+
+-- Il database: si entra, e basta. (CREATE serve alla migration iniziale, che fa `CREATE SCHEMA IF NOT EXISTS limbas`.)
+SELECT format('GRANT CONNECT, CREATE ON DATABASE %I TO limbas_app', current_database()) \gexec
+
+-- Lo schema dedicato, e tutto ciò che contiene, è dell'API. Le estensioni e la configurazione di ricerca stanno in `public` e
+-- restano dell'amministratore: l'API le usa e non le cambia.
+CREATE SCHEMA IF NOT EXISTS limbas;
+ALTER SCHEMA limbas OWNER TO limbas_app;
+GRANT USAGE ON SCHEMA public TO limbas_app;
+
+-- Un database nato prima dei ruoli (o ripristinato da una copia) ha gli oggetti dell'amministratore: si passano all'API.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT format('ALTER %s %s OWNER TO limbas_app',
+                  CASE c.relkind WHEN 'S' THEN 'SEQUENCE' WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'f' THEN 'FOREIGN TABLE' ELSE 'TABLE' END,
+                  c.oid::regclass) AS comando
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'limbas' AND c.relkind IN ('r','p','v','m','S','f')
+      AND pg_get_userbyid(c.relowner) <> 'limbas_app'
+      -- una sequenza legata a una colonna segue la sua tabella
+      AND NOT (c.relkind = 'S' AND EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype IN ('a','i')))
+  LOOP EXECUTE r.comando; END LOOP;
+
+  FOR r IN
+    SELECT format('ALTER %s %s OWNER TO limbas_app', CASE p.prokind WHEN 'p' THEN 'PROCEDURE' ELSE 'FUNCTION' END, p.oid::regprocedure) AS comando
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'limbas' AND pg_get_userbyid(p.proowner) <> 'limbas_app'
+      AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+  LOOP EXECUTE r.comando; END LOOP;
+
+  FOR r IN
+    SELECT format('ALTER %s %s OWNER TO limbas_app', CASE t.typtype WHEN 'd' THEN 'DOMAIN' ELSE 'TYPE' END, t.oid::regtype) AS comando
+    FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE n.nspname = 'limbas' AND t.typtype IN ('e','d') AND pg_get_userbyid(t.typowner) <> 'limbas_app'
+  LOOP EXECUTE r.comando; END LOOP;
+END
+$$;

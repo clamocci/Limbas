@@ -11,13 +11,14 @@ services:
     container_name: limbas-prove-db
     environment:
       POSTGRES_DB: limbas_prove
-      POSTGRES_USER: limbas_api_user
+      POSTGRES_USER: limbas_admin       # amministrazione (superutente): l'API non lo usa, vedi postgres/init/ruoli.psql
       POSTGRES_PASSWORD: limbas_prove_password
+      LIMBAS_APP_PASSWORD: limbas_app_prove_password
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U limbas_api_user -d limbas_prove"]
+      test: ["CMD-SHELL", "pg_isready -U limbas_admin -d limbas_prove"]
       interval: 3s
       timeout: 3s
       retries: 30
@@ -58,7 +59,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       Database__MigrateOnStartup: "true"
       ASPNETCORE_HTTP_PORTS: 8080
-      ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=limbas_prove;Username=limbas_api_user;Password=limbas_prove_password"
+      ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=limbas_prove;Username=limbas_app;Password=limbas_app_prove_password"
       Audio__StoragePath: /var/limbas/audio
       Avatars__StoragePath: /var/limbas/avatars
       Voices__Publish: "true"

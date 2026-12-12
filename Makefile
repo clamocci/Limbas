@@ -17,7 +17,7 @@ endif
 PROVE := docker compose -f deploy/docker-compose.prove.yml
 
 .DEFAULT_GOAL := help
-.PHONY: prove-su prove-giu help up up-app up-social down stop logs ps db shell reset migrate script urls backup ripristino-prova pulisci-prove token parole forme forme-wikimedia frasario corso cultura carica e2e
+.PHONY: prove-su prove-giu help up up-app up-social down stop logs ps db ruoli shell reset migrate script urls backup ripristino-prova pulisci-prove token parole forme forme-wikimedia frasario corso cultura carica e2e
 
 help: ## Mostra i comandi disponibili
 	@grep -hE '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -50,7 +50,10 @@ ps: ## Stato dei servizi
 	$(COMPOSE) --profile app ps
 
 db: ## Apre psql sul database di sviluppo
-	$(COMPOSE) exec db psql -U $${POSTGRES_USER:-limbas_api_user} -d $${POSTGRES_DB:-limbas_dev}
+	$(COMPOSE) exec db psql -U $${POSTGRES_USER:-limbas_admin} -d $${POSTGRES_DB:-limbas_dev}
+
+ruoli: ## Crea o aggiorna il ruolo limbas_app dell'API su un database esistente (idempotente; per i volumi nati prima dei ruoli)
+	$(COMPOSE) exec -T -e LIMBAS_APP_PASSWORD=$${LIMBAS_APP_PASSWORD:-limbas_app_dev_password} db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/ruoli.psql'
 
 shell: ## Shell dentro il contenitore dell'API
 	$(COMPOSE) exec api /bin/sh

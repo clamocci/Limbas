@@ -354,6 +354,7 @@ Per averla ogni notte alle 03:15 (`crontab -e`):
 docker compose -f deploy/docker-compose.prod.yml stop api
 docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" -T template0 "$POSTGRES_DB"'
 docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner' < "$BACKUP_DIR"/limbas-….dump
+docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/ruoli.psql'   # lo schema torna al ruolo dell'API
 docker compose -f deploy/docker-compose.prod.yml start api
 docker compose -f deploy/docker-compose.prod.yml exec -T api tar -C /var/limbas/audio -xf - < "$BACKUP_DIR"/limbas-…-voci.tar   # le voci
 docker compose -f deploy/docker-compose.prod.yml exec -T api tar -C /var/limbas/avatars -xf - < "$BACKUP_DIR"/limbas-…-immagini.tar   # le immagini di profilo
@@ -444,3 +445,45 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
 - **Mai** `make up-social` né il profilo `social-finto`, e mai un `AUTH_MACONDO_AUTHORITY` che non sia https né `AUTH_MACONDO_BACKCHANNEL_BASE`: l'API non parte.
 - **Manca ancora** (L5, lo decidi tu): i testi veri di informativa (`/privacy/`) e regole di grafia (`/regole-sassarese/`),
   ora bozze con i punti `[DA COMPLETARE]`; il parere sulla licenza CC0 (A2).
+
+## Il ruolo dell'API (non è il superutente di PostgreSQL)
+
+Due ruoli, con compiti diversi (`deploy/postgres/init/ruoli.psql`, eseguito da `02-ruoli.sh` alla creazione del volume):
+
+| Ruolo | Che cos'è | Chi lo usa |
+|---|---|---|
+| `POSTGRES_USER` (nuove installazioni: `limbas_admin`) | superutente: crea le estensioni, fa le copie di sicurezza, apre `psql` a mano | copie di sicurezza, ripristino, tu. **Mai l'API** |
+| `limbas_app` (password `LIMBAS_APP_PASSWORD`) | non superutente, proprietario dello schema `limbas` e di tutto ciò che c'è dentro; non crea ruoli né database | solo l'API (le migration partono all'avvio e hanno bisogno di creare e cambiare le tabelle) |
+
+Una falla futura nell'API (per esempio una SQL injection) non diventa così l'esecuzione di comandi nel contenitore del database.
+Le estensioni (`postgis`, `unaccent`, `pg_trgm`, `uuid-ossp`) e la configurazione di ricerca `limbas_it` restano dell'amministratore: l'API le usa e non le cambia.
+
+**Una nuova installazione** non ha niente da fare: il compose chiede `LIMBAS_APP_PASSWORD` (`openssl rand -base64 32 | tr -d '=+/'`, diversa da `POSTGRES_PASSWORD`) e il ruolo nasce da solo.
+
+### Passare un server che c'è già (passi manuali, una volta)
+
+Fino a oggi l'API entrava con lo stesso ruolo che PostgreSQL ha creato all'avvio (`limbas_api_user`, superutente). Quel ruolo **resta** come amministratore
+(PostgreSQL non permette di togliere il superutente al primo ruolo) e si aggiunge `limbas_app`. I passi si possono ripetere: sono idempotenti.
+Dove si scrive: `[Mac]` sul tuo computer, `[VM]` sul server, nella cartella del compose (`~/limbas`).
+
+1. **[Mac]** una copia di sicurezza fresca: `limbas-backup`.
+2. **[VM]** nel `.env` aggiungere, **prima di aggiornare il compose**: `POSTGRES_USER=limbas_api_user` (il nome che il database ha già: senza questa riga il nuovo compose
+   cercherebbe un amministratore che non esiste) e `LIMBAS_APP_PASSWORD='…'` (nuova, `openssl rand -base64 32 | tr -d '=+/\n'`). Con `limbas-config LIMBAS_APP_PASSWORD` e
+   `limbas-config POSTGRES_USER limbas_api_user` dal Mac (rispondere **no** alla domanda «Applico subito?»).
+3. **[Mac]** creare il ruolo e passargli lo schema, mentre il vecchio stack gira ancora (il vecchio API continua a funzionare: è ancora superutente):
+   ```bash
+   ssh limbas-vm 'cd limbas && P=$(grep "^LIMBAS_APP_PASSWORD=" .env | cut -d= -f2- | tr -d "'"'"'") && docker compose exec -T -e LIMBAS_APP_PASSWORD="$P" db sh -c '"'"'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f -'"'"'' < deploy/postgres/init/ruoli.psql
+   ```
+   Si vede: `ALTER SCHEMA`, `GRANT`, `DO` e nessun errore.
+4. **[Mac]** rilasciare come al solito (`limbas-rilascia`): il nuovo compose fa entrare l'API come `limbas_app`.
+5. Controlli **[VM]**:
+   ```bash
+   docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select rolname, rolsuper from pg_roles where rolname in ('"'"'limbas_app'"'"', '"'"'$POSTGRES_USER'"'"')"'
+   docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from pg_tables where schemaname = '"'"'limbas'"'"' and tableowner <> '"'"'limbas_app'"'"'"'      # 0
+   curl -s https://TUO-DOMINIO/api/health      # {"status":"ok"}
+   ```
+   `limbas_app|f` e il conteggio `0`: l'API gira senza il superutente. Se l'API non parte con un errore di permesso, `docker compose logs api` dice quale: ripetere il passo 3 (non fa danni).
+6. **Tornare indietro**: rimettere il compose precedente (`git show <sha-vecchio>:deploy/docker-compose.vm.yml`): usa il ruolo `limbas_api_user`, che esiste ancora ed è superutente. `limbas_app` può restare.
+
+Dopo **ogni ripristino da copia** (`pg_restore --no-owner` rende tutto proprietà di chi ripristina) rilanciare il passo 3 (o `make ruoli` in locale): rimette lo schema all'API.
+In locale, un database nato prima dei ruoli si aggiorna con `make ruoli` (oppure `make reset`, che lo cancella).

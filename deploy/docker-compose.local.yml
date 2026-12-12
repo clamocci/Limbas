@@ -11,15 +11,16 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-limbas_dev}
-      POSTGRES_USER: ${POSTGRES_USER:-limbas_api_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-limbas_api_dev_password}
+      POSTGRES_USER: ${POSTGRES_USER:-limbas_admin}       # amministrazione (superutente): l'API non lo usa, vedi postgres/init/ruoli.psql
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-limbas_admin_dev_password}
+      LIMBAS_APP_PASSWORD: ${LIMBAS_APP_PASSWORD:-limbas_app_dev_password}     # il ruolo `limbas_app` dell'API (non superutente)
     ports:
       - "${DB_PORT:-15433}:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-limbas_api_user} -d ${POSTGRES_DB:-limbas_dev}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-limbas_admin} -d ${POSTGRES_DB:-limbas_dev}"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -76,7 +77,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       Database__MigrateOnStartup: "true"
       ASPNETCORE_HTTP_PORTS: 8080
-      ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-limbas_dev};Username=${POSTGRES_USER:-limbas_api_user};Password=${POSTGRES_PASSWORD:-limbas_api_dev_password}"
+      ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-limbas_dev};Username=limbas_app;Password=${LIMBAS_APP_PASSWORD:-limbas_app_dev_password}"
       Audio__StoragePath: /var/limbas/audio
       Avatars__StoragePath: /var/limbas/avatars     # le immagini di profilo: volume proprio, mai una cartella pubblica
       Numbers__ReviewerStatsEnabled: "true"      # i numeri per persona dei revisori: accesi solo in locale

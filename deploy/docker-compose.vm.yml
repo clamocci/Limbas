@@ -22,12 +22,13 @@ services:
     cpus: ${DB_CPUS:-1.0}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-limbas}
-      POSTGRES_USER: ${POSTGRES_USER:-limbas_api_user}
+      POSTGRES_USER: ${POSTGRES_USER:-limbas_admin}     # amministrazione (superutente): copie di sicurezza e psql a mano; l'API non lo usa mai
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Manca POSTGRES_PASSWORD (openssl rand -base64 32)}
+      LIMBAS_APP_PASSWORD: ${LIMBAS_APP_PASSWORD:?Manca LIMBAS_APP_PASSWORD (openssl rand -base64 32 | tr -d '=+/')}     # il ruolo `limbas_app` dell'API, non superutente
     volumes:
       - limbas_db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-limbas_api_user} -d ${POSTGRES_DB:-limbas}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-limbas_admin} -d ${POSTGRES_DB:-limbas}"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -44,7 +45,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production      # rende `Secure` il cookie di sessione
       ASPNETCORE_HTTP_PORTS: 8080
-      ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-limbas};Username=${POSTGRES_USER:-limbas_api_user};Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__LimbasDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-limbas};Username=limbas_app;Password=${LIMBAS_APP_PASSWORD}"
       Database__MigrateOnStartup: "true"
       Audio__StoragePath: /var/limbas/audio
       Avatars__StoragePath: /var/limbas/avatars
