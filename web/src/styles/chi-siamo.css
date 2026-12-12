@@ -10,9 +10,6 @@
 .cs-apertura { max-width: 760px; margin-bottom: 44px; }
 .cs-apertura .titolo { font-size: clamp(32px, 4.8vw, 48px); margin: 14px 0 16px; }
 .cs-lede { font-size: 18px !important; line-height: 1.65 !important; color: var(--grigio) !important; }
-.cs-lingue { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; padding: 0; }
-.cs-lingue li { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--linea); background: var(--carta-chiara); color: var(--testo); }
-.cs-lingue li i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 
 .cs-libera { max-width: 760px; margin: 0 0 52px; padding: 30px 0 6px; border-top: 1px solid var(--linea); }
 .cs-libera h2 { font-size: clamp(26px, 3vw, 34px); line-height: 1.2; margin: 6px 0 16px; text-wrap: balance; }
