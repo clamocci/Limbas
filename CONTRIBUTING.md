@@ -51,4 +51,4 @@ make e2e                                                  # prove nel browser, s
 
 ## Domande
 
-Apri una issue, scegliendo il modello più vicino. Per tutto il resto: `support@limbas.app`.
+Apri una issue, scegliendo il modello più vicino. Per tutto il resto: `supporto@limbas.app`.

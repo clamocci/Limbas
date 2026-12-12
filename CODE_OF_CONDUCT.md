@@ -27,7 +27,7 @@ Nel repository (issue, pull request, discussioni, commit) e sul sito (proposte, 
 ## Applicazione
 
 Chi mantiene il progetto può correggere, nascondere o rimuovere contributi e commenti che non rispettano queste regole, e allontanare, anche per sempre, chi le viola.
-Per segnalare un comportamento scrivi, in privato, a **support@limbas.app**: la segnalazione resta riservata, e chi la riceve non la gira a chi è segnalato.
+Per segnalare un comportamento scrivi, in privato, a **supporto@limbas.app**: la segnalazione resta riservata, e chi la riceve non la gira a chi è segnalato.
 Si seguono, in ordine, la correzione (un chiarimento in privato), l'avvertimento, la sospensione temporanea e l'allontanamento definitivo.
 
 Questo testo è adattato dal Contributor Covenant, versione 2.1, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

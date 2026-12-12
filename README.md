@@ -71,7 +71,7 @@ Chi vuole fare il curatore di una lingua può candidarsi dal sito. Partecipando 
 
 ## Sicurezza
 
-Hai trovato un difetto di sicurezza? **Non aprire una issue pubblica**: scrivi a `support@limbas.app` o usa le segnalazioni private di GitHub. Dettagli in [SECURITY.md](SECURITY.md).
+Hai trovato un difetto di sicurezza? **Non aprire una issue pubblica**: scrivi a `supporto@limbas.app` o usa le segnalazioni private di GitHub. Dettagli in [SECURITY.md](SECURITY.md).
 
 ## Messa in rete
 

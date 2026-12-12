@@ -3,4 +3,4 @@ blank_issues_enabled: false
 contact_links:
   - name: Un difetto di sicurezza
     url: https://github.com/clamocci/Limbas/security/advisories/new
-    about: Non aprire una issue pubblica. Segnalalo in privato qui, oppure scrivi a support@limbas.app (vedi SECURITY.md).
+    about: Non aprire una issue pubblica. Segnalalo in privato qui, oppure scrivi a supporto@limbas.app (vedi SECURITY.md).

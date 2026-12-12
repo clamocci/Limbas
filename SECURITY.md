@@ -4,7 +4,7 @@
 
 **Non aprire una issue né una pull request pubblica** per un difetto di sicurezza: finché non è corretto, chiunque la leggerebbe.
 
-Scrivi a **support@limbas.app**, oppure usa «Report a vulnerability» nella scheda *Security* di questo repository su GitHub (segnalazione privata).
+Scrivi a **supporto@limbas.app**, oppure usa «Report a vulnerability» nella scheda *Security* di questo repository su GitHub (segnalazione privata).
 Aiuta molto: cosa hai trovato, come ripeterlo (indirizzo, passi, una richiesta d'esempio) e che cosa potrebbe fare chi lo sfrutta. Non servono prove di sfruttamento: basta che si capisca.
 
 Rispondiamo in genere **entro 7 giorni** per dire che abbiamo ricevuto la segnalazione, e ti teniamo aggiornato sulla correzione. Chiediamo di non rendere pubblico il difetto prima che sia corretto;
