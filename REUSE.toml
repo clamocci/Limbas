@@ -22,11 +22,6 @@ path = ["CODE_OF_CONDUCT.md"]
 SPDX-FileCopyrightText = "2021 Contributor Covenant (https://www.contributor-covenant.org), adattato"
 SPDX-License-Identifier = "CC-BY-4.0"
 
-[[annotations]]
-path = ["LICENSE"]
-SPDX-FileCopyrightText = "2007 Free Software Foundation, Inc. <https://fsf.org/>"
-SPDX-License-Identifier = "CC0-1.0"
-
 # --- dati (CC BY-SA 4.0), poi le eccezioni ---------------------------------------
 [[annotations]]
 path = "data/**"
@@ -54,7 +49,8 @@ SPDX-FileCopyrightText = "i contributori del Wikizionario sardo (Incubator), del
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
 [[annotations]]
-path = "data/archivio/sassarese-standard.tsv"
+path = ["data/archivio/sassarese-standard.tsv", "e2e/tests/voci-in-evidenza.spec.ts"]
+precedence = "override"
 SPDX-FileCopyrightText = "Istituto di Studi e Ricerche «Camillo Bellieni», proprietà letteraria riservata (usato con permesso)"
 SPDX-License-Identifier = "LicenseRef-Bellieni"
 
