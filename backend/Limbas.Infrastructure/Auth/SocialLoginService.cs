@@ -90,8 +90,10 @@ public class SocialLoginService(LimbasDb db, AuthService auth, OidcClient oidc, 
         var row = hash is null ? null : await db.ExternalLoginStates.SingleOrDefaultAsync(s => s.StateHash == hash, ct);
         if (row is null || await db.ExternalLoginStates.Where(s => s.Id == row.Id).ExecuteDeleteAsync(ct) != 1)
             return Fail("non_riuscito", null);
-        if (row.Provider != p.Name || row.ExpiresAt <= clock.GetUtcNow() || string.IsNullOrEmpty(binding)
-            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(row.BindingHash), Encoding.ASCII.GetBytes(ProjectTokens.Hash(binding))))
+        if (row.Provider != p.Name || row.ExpiresAt <= clock.GetUtcNow()) return Fail("non_riuscito", null);
+        // Senza il cookie del flusso il ritorno è rifiutato lo stesso (niente sessione): ma di solito è un altro browser, e la pagina lo dice.
+        if (string.IsNullOrEmpty(binding)) return Fail("altro_browser", row.Next);
+        if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(row.BindingHash), Encoding.ASCII.GetBytes(ProjectTokens.Hash(binding))))
             return Fail("non_riuscito", null);
 
         if (!string.IsNullOrEmpty(providerError))

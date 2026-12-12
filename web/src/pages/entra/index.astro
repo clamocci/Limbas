@@ -64,6 +64,10 @@ import '../../styles/traduci.css';
             <img src="/macondo-logo.svg" alt="" width="24" height="24" />
             Continua con Macondo
           </a>
+          <p class="piccolo m-centro" id="macondo-app" data-testid="macondo-app" hidden>
+            Serve un account Macondo: si crea dall'app.
+            <a id="macondo-store" target="_blank" rel="noopener">Scaricala</a>
+          </p>
         </div>
       </div>
       <p class="m-priv">L'email serve solo per entrare e per ritrovare la password: non la vedono gli altri volontari né i curatori, solo chi amministra il sito. In pubblico compare il soprannome, e solo se vuoi. Niente pubblicità. <a href="/privacy/">Come trattiamo i dati</a></p>
@@ -326,6 +330,16 @@ import '../../styles/traduci.css';
     });
 
     // Macondo: solo se acceso sul server.
+    // Dal telefono l'account Macondo si crea dall'app: il link porta allo store della piattaforma.
+    function avvisoApp() {
+      const ua = navigator.userAgent;
+      const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (!ios && !/Android/.test(ua)) return;
+      (document.getElementById('macondo-store') as HTMLAnchorElement).href = ios
+        ? 'https://apps.apple.com/it/app/macondo/id6831593081'
+        : 'https://play.google.com/store/apps/details?id=eu.macondoapp';
+      $('macondo-app').hidden = false;
+    }
     async function initSocial() {
       const r = await api<{ providers: string[] }>('/v1/auth/providers');
       if (!r.ok) return;
@@ -335,6 +349,7 @@ import '../../styles/traduci.css';
         a.href = `/api/v1/auth/${p}/start?next=${encodeURIComponent(next)}`;
         a.hidden = false;
         $('social').hidden = false;
+        if (p === 'macondo') avvisoApp();
       }
     }
     const SOCIAL_ERR: Record<string, string> = {
@@ -342,6 +357,7 @@ import '../../styles/traduci.css';
       email_mancante: 'Non abbiamo ricevuto un\'email verificata. Prova con username e password.',
       usa_email: 'Esiste già un account con questa email. Entra con username e password, o scegli una nuova password con «Password dimenticata?».',
       troppi_tentativi: 'Troppi tentativi. Riprova fra un po\'.',
+      altro_browser: 'Hai iniziato l\'accesso da un altro browser. Riprova da qui: tocca di nuovo «Continua con Macondo».',
       sospeso: 'Questo account è sospeso.',
       non_riuscito: 'L\'accesso non è riuscito. Riprova, o usa username e password.',
     };

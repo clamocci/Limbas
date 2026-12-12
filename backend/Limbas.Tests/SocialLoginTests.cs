@@ -188,12 +188,12 @@ public class SocialLoginTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task State_sbagliato_o_cookie_mancante_e_non_riuscito()
+    public async Task State_sbagliato_e_non_riuscito_cookie_mancante_e_altro_browser()
     {
         var f = await Start("macondo");
         await AssertErrore(await Callback(f, Code(f, Sub(), Email()), state: "inventato"), "non_riuscito");
         var g = await Start("macondo");
-        await AssertErrore(await Callback(g, Code(g, Sub(), Email()), sendCookie: false), "non_riuscito");
+        await AssertErrore(await Callback(g, Code(g, Sub(), Email()), sendCookie: false), "altro_browser");
         // il cookie di un altro flusso non lega questo state
         var h = await Start("macondo"); var altro = await Start("macondo");
         var res = await NewClient().SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/v1/auth/macondo/callback?code={Code(h, Sub(), Email())}&state={h.State}") { Headers = { { "Cookie", CookieValue(altro) } } });
