@@ -120,7 +120,7 @@ public static class AuthEndpoints
             var first = user.ConsentAt is null;
             if (first && !req.AcceptTerms) errors.Add("terms_required");
             if (first && !req.Over14) errors.Add("age_required");
-            // Lo username si sceglie una volta sola (chi si è registrato ce l'ha già); chi entra con un account esterno lo sceglie al primo profilo.
+            // Lo username si sceglie una volta sola (chi si è registrato ce l'ha già); chi entra con un account esterno può sceglierlo dal profilo, se vuole una password.
             string? username = null;
             if (!string.IsNullOrWhiteSpace(req.Username))
             {
@@ -128,7 +128,6 @@ public static class AuthEndpoints
                 if (username is null) errors.Add("username_invalid");
                 else if (user.Username is not null && user.Username != username) errors.Add("username_fixed");
             }
-            else if (first && user.Username is null) errors.Add("username_required");
             if (errors.Count > 0) return Results.Json(new { error = "invalid_profile", errors }, statusCode: 422);
 
             var tracked = await db.Users.SingleAsync(u => u.Id == user.Id, ct);

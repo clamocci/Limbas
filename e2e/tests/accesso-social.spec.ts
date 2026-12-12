@@ -20,8 +20,8 @@ import { HOST } from '../ambiente';
 async function completaProfilo(page: Page) {
   await expect(page.getByRole('heading', { name: 'Come vuoi farti chiamare?' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Soprannome' }).fill(nickname());
-  // un account esterno sceglie lo username (per poter entrare anche con una password) e dà il consenso qui
-  await page.locator('#p-username').fill('soc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  // un account esterno dà il consenso qui; lo username non si chiede (si sceglie dal profilo, se si vuole una password)
+  await expect(page.locator('#p-username')).toHaveCount(0);
   await page.locator('#s-primo').getByLabel(/Ho almeno 14 anni/).check();
   await page.getByRole('button', { name: /Comincia/ }).click();
   await expect(page).toHaveURL(HOME);

@@ -99,11 +99,6 @@ import '../../styles/traduci.css';
       <p class="intro">Bastano un nome o un soprannome. L'email non la vedono gli altri volontari né i curatori.</p>
       <label class="etichetta" for="sopr">Soprannome</label>
       <input id="sopr" class="campo" type="text" autocomplete="nickname" minlength="2" maxlength="40" placeholder="es. Maria S." required />
-      <div id="blocco-username" hidden>
-        <label class="etichetta" for="p-username">Username</label>
-        <input id="p-username" class="campo" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" minlength="3" maxlength="30" aria-describedby="nota-p-user" />
-        <p class="piccolo nota-campo" id="nota-p-user">Serve per entrare insieme a una password, e non si cambia. Da 3 a 30 caratteri: lettere minuscole, numeri, punto, trattino.</p>
-      </div>
       <ul class="m-righe">
         <li>
           <label class="spunta">
@@ -304,9 +299,7 @@ import '../../styles/traduci.css';
 
     // ---- il primo profilo ----------------------------------------------------------------------------
     function preparaPrimo(me: { username?: string | null; consentGiven?: boolean }) {
-      // Chi si è registrato ha già username e consenso; chi arriva da un account esterno li dà qui.
-      $('blocco-username').hidden = !!me.username;
-      input('p-username').required = !me.username;
+      // Chi si è registrato ha già il consenso; chi arriva da un account esterno lo dà qui. Lo username non si chiede: serve solo a chi vuole una password, e si sceglie dal profilo.
       $('riga-eta').hidden = !!me.consentGiven;
       input('eta').required = !me.consentGiven;
       if (!input('sopr').value && me.username) input('sopr').value = me.username;
@@ -323,17 +316,11 @@ import '../../styles/traduci.css';
         acceptTerms: consenso ? input('eta').checked : true,
         over14: consenso ? input('eta').checked : true,
       };
-      if (!$('blocco-username').hidden) {
-        const u = usernameValido(input('p-username').value);
-        if (!u) { err('err-primo', messaggio('username_invalid')); return; }
-        body.username = u;
-      }
       const r = await api('/v1/me', { method: 'PUT', body });
       if (r.ok) { location.href = next; return; }
       const codes: string[] = r.data?.errors ?? [];
       if (codes.includes('nickname_chars')) err('err-primo', 'Nel soprannome non puoi usare i simboli < > { } & ".');
       else if (codes.includes('nickname_length')) err('err-primo', 'Il soprannome deve avere da 2 a 40 caratteri.');
-      else if (codes.some((c) => c.startsWith('username'))) err('err-primo', messaggio(codes.find((c) => c.startsWith('username'))!));
       else if (codes.length) err('err-primo', 'Per continuare serve spuntare la casella sull\'età e sui dati.');
       else err('err-primo', 'Non sono riuscito a salvare. Riprova.');
     });

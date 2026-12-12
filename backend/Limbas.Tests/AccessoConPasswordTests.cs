@@ -579,7 +579,7 @@ public class AccessoConPasswordTests : IDisposable
     }
 
     [Fact]
-    public async Task Un_account_senza_username_lo_sceglie_al_primo_profilo_ed_e_unico()
+    public async Task Un_account_senza_username_puo_sceglierlo_dopo_ed_e_unico()
     {
         var (_, preso) = await Account("pr");
         var email = Email("so");
@@ -592,8 +592,8 @@ public class AccessoConPasswordTests : IDisposable
             sessione = await scope.ServiceProvider.GetRequiredService<AuthService>().OpenSessionAsync(uid, DateTimeOffset.UtcNow, default);
         c.DefaultRequestHeaders.Add("Cookie", "limbas_session=" + sessione);
         var senza = await c.PutAsJsonAsync("/v1/me", new { nickname = "Esterno", showName = true, acceptTerms = true, over14 = true });
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, senza.StatusCode);
-        Assert.Contains("username_required", await senza.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, senza.StatusCode);                       // lo username non è obbligatorio: serve solo a chi vuole una password
+        Assert.Null((await J(senza)).GetProperty("username").GetString());
         var doppio = await c.PutAsJsonAsync("/v1/me", new { nickname = "Esterno", showName = true, acceptTerms = true, over14 = true, username = preso.ToUpperInvariant() });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, doppio.StatusCode);
         Assert.Contains("username_taken", await doppio.Content.ReadAsStringAsync());

@@ -219,7 +219,7 @@ public class TranslateApiTests : IDisposable
         var err = (await J(senza)).GetProperty("errors").EnumerateArray().Select(e => e.GetString()).ToList();
         Assert.Contains("terms_required", err);
         Assert.Contains("age_required", err);
-        Assert.Contains("username_required", err);
+        Assert.DoesNotContain("username_required", err);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await c.PutAsJsonAsync("/v1/me", new { nickname = "<b>x</b>", showName = true, acceptTerms = true, over14 = true, username = Accesso.NuovoUsername() })).StatusCode);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await c.PutAsJsonAsync("/v1/me", new { nickname = "x", showName = true, acceptTerms = true, over14 = true, username = Accesso.NuovoUsername() })).StatusCode);
 
