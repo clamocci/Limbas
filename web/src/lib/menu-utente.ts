@@ -62,3 +62,12 @@ export function initCultura(): void {
   if (!box || !btn || !menu) return;
   creaTendina({ box, btn, menu });
 }
+
+/** «Il progetto» nella barra del computer (Chi siamo, Contattaci): stessa tendina di «Contribuisci». */
+export function initProgetto(): void {
+  const box = document.getElementById('progetto-box');
+  const btn = document.getElementById('progetto-btn');
+  const menu = document.getElementById('progetto-menu');
+  if (!box || !btn || !menu) return;
+  creaTendina({ box, btn, menu });
+}

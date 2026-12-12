@@ -585,11 +585,11 @@ test('archivio con 3000 parole: numeri col punto, ricerca, e un luogo che non è
   await expect(page.getByText('e2e-non-un-comune')).toHaveCount(0);
 });
 
-test('menu: voci nell\'ordine Parole, Frasi, Atlante, Cultura, Contribuisci, Chi siamo e «Contribuisci» con sei azioni più Macondo', async ({ page }, info) => {
+test('menu: voci nell\'ordine Parole, Frasi, Atlante, Cultura, Contribuisci, Il progetto e «Contribuisci» con sei azioni più Macondo', async ({ page }, info) => {
   await finto(page, PIENO);
   await page.goto('/archivio/');
   const voci = await page.locator('.nav-voci > a, .nav-voci > .cu-voce > a').allTextContents();
-  expect(voci.map((v) => v.trim())).toEqual(['Parole', 'Frasi e proverbi', 'Atlante', 'Cultura', 'Chi siamo']);
+  expect(voci.map((v) => v.trim())).toEqual(['Parole', 'Frasi e proverbi', 'Atlante', 'Cultura']);   // «Contribuisci» e «Il progetto» sono bottoni con tendina
   await expect(page.locator('.nav-voci > a', { hasText: 'Cerca' })).toHaveCount(0);
   // «Dati aperti» non è nella barra
   const nomi = ['Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Aggiungi una poesia', 'Aggiungi una filastrocca o un canto', 'Aggiungi un indovinello', 'Traduci Macondo', 'Tutti i modi di contribuire'];
@@ -601,9 +601,9 @@ test('menu: voci nell\'ordine Parole, Frasi, Atlante, Cultura, Contribuisci, Chi
     await expect(voce).toHaveAttribute('href', href);
     await expect(voce.locator('svg')).toHaveCount(1);
   }
-  // l'ordine della barra: Cultura e Contribuisci uno dopo l'altro, prima di «Chi siamo»
+  // l'ordine della barra: Cultura e Contribuisci uno dopo l'altro, prima di «Il progetto»
   const ordine = await page.locator('.nav-voci > a, .nav-voci > span > a, .nav-voci > span > button.nav-btn').evaluateAll((e) => e.map((x) => x.textContent!.trim()));
-  expect(ordine).toEqual(['Parole', 'Frasi e proverbi', 'Atlante', 'Cultura', 'Contribuisci', 'Chi siamo']);
+  expect(ordine).toEqual(['Parole', 'Frasi e proverbi', 'Atlante', 'Cultura', 'Contribuisci', 'Il progetto']);
   await expect(page.locator('.nav-voci').getByText('Dati aperti')).toHaveCount(0);
   await expect(page.locator('footer').getByRole('link', { name: 'Dati aperti' })).toHaveAttribute('href', '/dati-aperti/');
   // la voce attiva è «Parole»
@@ -612,8 +612,8 @@ test('menu: voci nell\'ordine Parole, Frasi, Atlante, Cultura, Contribuisci, Chi
   // telefono: il pannello ha le voci nello stesso ordine e, sotto «Contribuisci», le azioni in due gruppi senza descrizioni
   await page.getByRole('button', { name: 'Menu' }).click();
   const pannello = page.locator('#pannello-voci');
-  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Atlante', 'Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Aggiungi una poesia', 'Aggiungi una filastrocca o un canto', 'Aggiungi un indovinello', 'Traduci Macondo', 'Tutti i modi di contribuire', 'Chi siamo']);
-  await expect(pannello.locator('.mp-et')).toHaveText('Contribuisci');
+  await expect(pannello.locator('a')).toHaveText(['Parole', 'Frasi e proverbi', 'Atlante', 'Cultura', 'Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità', 'Traduci le parole', 'Aggiungi una parola', 'Aggiungi un proverbio', 'Aggiungi una poesia', 'Aggiungi una filastrocca o un canto', 'Aggiungi un indovinello', 'Traduci Macondo', 'Tutti i modi di contribuire', 'Chi siamo', 'Contattaci']);
+  await expect(pannello.locator('.mp-et')).toHaveText(['Contribuisci', 'Il progetto']);
   await expect(pannello.locator('.mp-sg:not(.mp-sg-vuota)')).toHaveText(['Parole e frasi', 'Cultura']);
 });
 

@@ -24,9 +24,9 @@ test('«Chi siamo» è nel menu ed è la voce attiva; la testata non va a capo n
   await page.goto('/chi-siamo/');
   if (info.project.name === 'computer') {
     const voci = page.locator('.nav-voci > a');
-    expect(await voci.allTextContents()).toEqual(['Parole', 'Frasi e proverbi', 'Atlante', 'Chi siamo']);   // «Cultura» ha la sua tendina
-    const voce = page.locator('.nav-voci').getByRole('link', { name: 'Chi siamo' });
-    await expect(voce).toHaveAttribute('href', '/chi-siamo/');
+    expect(await voci.allTextContents()).toEqual(['Parole', 'Frasi e proverbi', 'Atlante']);   // «Cultura», «Contribuisci» e «Il progetto» hanno la loro tendina
+    const voce = page.locator('#progetto-btn');
+    await expect(voce).toHaveAttribute('aria-current', 'page');
     await expect(voce).toHaveCSS('border-bottom-color', 'rgb(169, 82, 44)');                       // la voce attiva ha la riga color terra
     await expect(page.locator('.nav-voci').getByRole('link', { name: 'Atlante' })).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
     // Larghezze da computer: la testata resta su una riga e la pagina non scorre di lato.
@@ -44,6 +44,7 @@ test('«Chi siamo» è nel menu ed è la voce attiva; la testata non va a capo n
     await page.locator('#menu-tel').click();
     const voce = page.locator('#pannello-voci').getByRole('link', { name: 'Chi siamo' });
     await expect(voce).toBeVisible();
+    await expect(voce).toHaveAttribute('aria-current', 'page');
     await expect(voce).toHaveAttribute('href', '/chi-siamo/');
     await senzaScorrimentoOrizzontale(page);
   }

@@ -17,11 +17,12 @@ const navItems = [
   { key: 'atlante', href: '/atlante/', label: 'Atlante' },
   { key: 'cultura', href: '/cultura/', label: 'Cultura' },
 ];
-// «Chi siamo» sta in fondo alla barra, dopo «Contribuisci».
-const chiSiamo = { key: 'chi-siamo', href: '/chi-siamo/', label: 'Chi siamo' };
-const stileVoce = (attiva: boolean) => attiva
-  ? 'color:#1C1A17; border-bottom:1.5px solid #A9522C; padding-bottom:4px;'
-  : 'color:#6B655C; border-bottom:1.5px solid transparent; padding-bottom:4px;';
+// «Il progetto» sta in fondo alla barra, dopo «Contribuisci»: una tendina con «Chi siamo» e «Contattaci».
+const progettoVoci = [
+  { href: '/chi-siamo/', label: 'Chi siamo', desc: 'Il progetto, la licenza e chi lo porta avanti.', d: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>' },
+  { href: '/contatti/', label: 'Contattaci', desc: 'Scrivici una domanda o un\'idea.', d: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>' },
+];
+const progettoAttivo = active === 'chi-siamo' || active === 'contatti';
 // Icone fisse del sito (mai dati dell'utente): tracciati dentro un svg 24×24.
 const icona = (d: string, n: number) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const sezioneIcona = (chiave: string) => SEZIONI.find((c) => c.chiave === chiave)?.icona ?? '';
@@ -154,6 +155,10 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     .cu-giu { display:inline-flex; align-items:center; justify-content:center; background:none; border:0; padding:0 0 4px; margin:0; cursor:pointer; color:#9A9184; }
     .cu-giu svg { transition:transform .15s; }
     .cu-voce.aperto .cu-giu svg { transform:rotate(180deg); }
+    .menu-contrib.menu-progetto { width:340px; padding:0; }
+    .menu-progetto [role=menuitem] { padding:13px 18px; }
+    .menu-progetto [role=menuitem]:last-child { border-radius:0 0 7px 7px; }
+    .menu-progetto [role=menuitem][aria-current="page"] b { color:#A9522C; }
     .menu-contrib.menu-cu { left:-18px; right:auto; width:330px; }
     .menu-cu [role=menuitem] { padding:13px 18px; }
     #menu-pannello a.mp-cu { min-height:44px; padding-left:18px; font-size:14.5px; color:#3A362F; border-left:2px solid #E4DED4; margin-left:2px; }
@@ -255,7 +260,14 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
             </div>
           </div>
         </span>
-        <a id="voce-chi-siamo" href={chiSiamo.href} style={stileVoce(active === 'chi-siamo')}>{chiSiamo.label}</a>
+        <span id="progetto-box" class="contrib">
+          <button id="progetto-btn" class={`nav-btn${progettoAttivo ? ' attiva' : ''}`} type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="progetto-menu" aria-current={progettoAttivo ? 'page' : undefined}>Il progetto
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+          </button>
+          <div id="progetto-menu" class="menu-contrib menu-progetto" role="menu" aria-label="Il progetto" hidden>
+            {progettoVoci.map((c) => <a role="menuitem" tabindex="-1" href={c.href} aria-current={active === (c.href === '/chi-siamo/' ? 'chi-siamo' : 'contatti') ? 'page' : undefined}><span class="mc-ic" set:html={icona(c.d, 21)}></span><span class="mc-tx"><b>{c.label}</b><small>{c.desc}</small></span></a>)}
+          </div>
+        </span>
         </span>
         <div id="user-slot" class="utente-menu">
           <a id="user-entra" class="utente utente-entra" href="/entra/" aria-label="Entra" title="Entra">
@@ -289,7 +301,8 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
           <div class="mp-sg mp-sg-vuota" aria-hidden="true"></div>
           <a class="mp-sub" href={macondo.href}><span class="mc-ic" set:html={iconaVoce(macondo, 20)}></span>{macondo.label}</a>
           <a class="mp-sub mp-tutti" href="/contribuisci/">Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
-          <a id="mp-chi-siamo" class="mp-ultima" href={chiSiamo.href}>{chiSiamo.label}</a>
+          <div id="mp-progetto" class="mp-et">Il progetto</div>
+          {progettoVoci.map((c) => <a class="mp-sub" href={c.href} aria-current={active === (c.href === '/chi-siamo/' ? 'chi-siamo' : 'contatti') ? 'page' : undefined}><span class="mc-ic" set:html={icona(c.d, 20)}></span>{c.label}</a>)}
         </div>
         <div id="mp-utente" class="mp-utente" hidden>
           <div class="mp-chi"><span id="mp-tondo" class="utente-tondo"></span><span><b id="mp-nome"></b><small id="mp-email"></small></span></div>
@@ -339,7 +352,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
             a.href = href;
             a.dataset.extra = href;
             if (box.classList.contains('nav-voci')) a.setAttribute('style', 'color:inherit; text-decoration:none; border-bottom:1.5px solid transparent; padding-bottom:4px;');
-            const ultima = box.querySelector('#voce-chi-siamo, #mp-chi-siamo');
+            const ultima = box.querySelector('#progetto-box, #mp-progetto');
             if (ultima) box.insertBefore(a, ultima); else box.append(a);
           }
         }

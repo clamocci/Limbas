@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Codice comune delle pagine di traduzione. Parla con l'API su /api (D8: stesso host, nessun CORS).
-import { initContribuisci, initCultura, initUserMenu } from './menu-utente';
+import { initContribuisci, initCultura, initProgetto, initUserMenu } from './menu-utente';
 import { percorsoInterno } from './prossimo';
 
 export type Me = {
@@ -196,6 +196,7 @@ export function initChrome(): Promise<Me | null> {
     initUserMenu(panel);
     initContribuisci();
     initCultura();
+    initProgetto();
     const me = await getMe();
     paintChrome(me);
     return me;
