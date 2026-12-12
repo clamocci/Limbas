@@ -10,7 +10,7 @@ Gli script (`*.py`, `*.sh`) di questa cartella sono invece software, AGPL-3.0-or
 |---|---|---|
 | Elenco delle parole italiane (`archivio/lemmi-*.tsv`, `correzioni-lemmi.tsv`) | CC BY-SA 4.0 (derivato da Morph-it!, CC BY-SA 2.0, e da FrequencyWords/OpenSubtitles, CC BY-SA 4.0) | `archivio/ATTRIBUZIONE.md` |
 | Forme da Wikimedia (`archivio/wikimedia/`) | CC BY-SA 4.0 (i contributi anteriori a giugno 2023 possono essere 3.0), con fonte e indirizzo per riga | `archivio/ATTRIBUZIONE.md` |
-| **Forme in sassarese dallo standard ortografico** (`archivio/sassarese-standard.tsv`) | **Non CC BY-SA.** © Istituto di Studi e Ricerche «Camillo Bellieni», proprietà letteraria riservata; usate con il suo permesso, citando la fonte | [`LICENSES/LicenseRef-Bellieni.txt`](../LICENSES/LicenseRef-Bellieni.txt) |
+| **Forme in sassarese dallo standard ortografico** (non sono nel repository) | **Non CC BY-SA.** © Istituto di Studi e Ricerche «Camillo Bellieni», proprietà letteraria riservata; pubblicate sul sito con il suo permesso, citando la fonte | [`archivio/ATTRIBUZIONE.md`](archivio/ATTRIBUZIONE.md) |
 | Esempi dei significati, corsi (`archivio/esempi-significati.tsv`, `corsi/`) | CC BY-SA 4.0 (testi del progetto) | — |
 | Testi di Grazia Deledda (1894), Pintor Sirigu, traduzione di Pischedda (1854) (`cultura/`, `frasi/`) | **Pubblico dominio** gli originali; la trascrizione e le note del progetto CC BY-SA 4.0 | fonte e indirizzo nei file e in `frasi/README.md` |
 | Comuni e coordinate (`seed/comuni-sardegna.tsv`) | CC BY 4.0 (ISTAT) | `seed/ATTRIBUZIONE.md` |

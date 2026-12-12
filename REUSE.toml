@@ -49,12 +49,6 @@ SPDX-FileCopyrightText = "i contributori del Wikizionario sardo (Incubator), del
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
 [[annotations]]
-path = ["data/archivio/sassarese-standard.tsv", "e2e/tests/voci-in-evidenza.spec.ts"]
-precedence = "override"
-SPDX-FileCopyrightText = "Istituto di Studi e Ricerche «Camillo Bellieni», proprietà letteraria riservata (usato con permesso)"
-SPDX-License-Identifier = "LicenseRef-Bellieni"
-
-[[annotations]]
 path = "data/seed/comuni-sardegna.tsv"
 SPDX-FileCopyrightText = "ISTAT (confini e località puntuali, basi territoriali)"
 SPDX-License-Identifier = "CC-BY-4.0"

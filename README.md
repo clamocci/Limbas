@@ -55,7 +55,7 @@ make e2e                                   # prove nel browser, sull'ambiente de
 |---|---|
 | **Software** (backend, sito, script, configurazioni) | [AGPL-3.0-or-later](LICENSE). Chi offre il servizio, anche modificato, deve offrire a chi lo usa il sorgente della versione in esercizio |
 | **Dati e testi** (`data/`, documentazione, ciò che scrivono le persone sul sito) | [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt), salvo le eccezioni qui sotto. Le fonti di ogni elenco sono in [data/LICENSE.md](data/LICENSE.md) |
-| **Forme e modi di dire dell'Istituto «Camillo Bellieni»** (sassarese) | **Non** CC BY-SA: © Istituto di Studi e Ricerche «Camillo Bellieni», usati con il suo permesso citando sempre la fonte. Vedi [LICENSES/LicenseRef-Bellieni.txt](LICENSES/LicenseRef-Bellieni.txt) |
+| **Forme e modi di dire dell'Istituto «Camillo Bellieni»** (sassarese) | **Non** CC BY-SA e **non sono in questo repository**: © Istituto di Studi e Ricerche «Camillo Bellieni», pubblicati sul sito con il suo permesso citando sempre la fonte. Chi ripubblica il sito deve chiedere il permesso all'Istituto |
 | **Comuni e coordinate** (ISTAT) | CC BY 4.0 |
 | **Dati di terzi** (Wikimedia, Morph-it!, FrequencyWords…) | le loro licenze, con fonte e attribuzione in [data/archivio/ATTRIBUZIONE.md](data/archivio/ATTRIBUZIONE.md) e [data/seed/ATTRIBUZIONE.md](data/seed/ATTRIBUZIONE.md) |
 | **Caratteri** (Archivo, Bodoni Moda, IBM Plex Mono) | SIL Open Font License 1.1, accanto ai file in `web/public/fonts/` |

@@ -165,8 +165,8 @@ rsync -av data/cultura data/archivio/wikimedia limbas-vm:limbas-dati/
     docker compose cp ~/limbas-dati/wikimedia/$l.tsv api:/tmp/wikimedia-$l.tsv && docker compose exec -T api dotnet Limbas.Api.dll load-forms /tmp/wikimedia-$l.tsv $l
   done
   ```
-- **Forme e frasario del sassarese** (Istituto Bellieni, con il suo permesso e citando la fonte): con `ALLOW_RESERVED_FORMS=true` (`limbas-config ALLOW_RESERVED_FORMS`), copiare `data/archivio/sassarese-standard.tsv` e il frasario
-  (il file dei testi non è nel repository) in `~/limbas-dati/` e caricarli con `load-forms <file> sdc` e `load-sayings <file> sdc`. Senza la variabile l'API li rifiuta (`reserved_not_allowed`).
+- **Forme e frasario del sassarese** (Istituto Bellieni, con il suo permesso e citando la fonte): con `ALLOW_RESERVED_FORMS=true` (`limbas-config ALLOW_RESERVED_FORMS`), copiare il file delle forme e il frasario
+  (nessuno dei due è nel repository) in `~/limbas-dati/` e caricarli con `load-forms <file> sdc` e `load-sayings <file> sdc`. Senza la variabile l'API li rifiuta (`reserved_not_allowed`).
 Si vede: `load-culture` stampa i conteggi; la pagina `/cultura/` li mostra.
 
 ### 12. Collegare Macondo ([Mac])
@@ -362,7 +362,7 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
 - **Mai il Wikizionario italiano** (anche via Kaikki): copia un dizionario protetto (vedi `data/archivio/ATTRIBUZIONE.md`). `load-forms`
   rifiuta ogni file che lo cita, e con righe sue nel database l'API non parte, anche con `ALLOW_RESERVED_FORMS=true`;
   si tolgono con `exclude-reserved` (qui sotto).
-- **Forme di proprietà riservata** (`data/archivio/sassarese-standard.tsv`, Istituto Bellieni; non sono CC BY-SA, vedi `data/archivio/ATTRIBUZIONE.md`): si usano con il permesso dell'Istituto,
+- **Forme di proprietà riservata** (file fuori dal repository, Istituto Bellieni; non sono CC BY-SA, vedi `data/archivio/ATTRIBUZIONE.md`): si usano con il permesso dell'Istituto,
   citando sempre la fonte; senza la variabile non vanno in rete, e **lo controlla l'API**. Nel database hanno `"License" = 'riservata'` (le Wikimedia `'CC BY-SA 4.0'`,
   ciò che scrivono le persone nessuna). In produzione:
   - `load-forms` sul volume risponde `reserved_not_allowed` e non carica niente;

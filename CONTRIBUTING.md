@@ -10,7 +10,7 @@ Limbas è un archivio condiviso e tutto ciò che contiene si ridistribuisce con 
 1. **Niente testi protetti.** Non copiare parole, esempi, definizioni, frasi da dizionari, grammatiche, libri, siti o app che non hanno una licenza libera. «Si trova su internet» non è una licenza.
    In particolare **non si usa il Wikizionario italiano** per le forme sarde (molte voci copiano un dizionario protetto) e il caricatore lo rifiuta. Nel dubbio, **non copiare**: apri una issue e chiedi.
 2. **Solo fonti con licenza libera scritta**: pubblico dominio (autore morto da più di 70 anni), CC0, CC BY, CC BY-SA, o un permesso scritto di chi ha i diritti, che dica che si può pubblicare con la licenza del progetto.
-   Le **forme dell'Istituto «Camillo Bellieni»** sono un'eccezione già concordata e **non si estende**: non aggiungere altro da quel volume.
+   I dati dell'Istituto «Camillo Bellieni» sono usati sul sito con un permesso che vale solo per quello: **non stanno nel repository** e non se ne aggiungono.
 3. **Ogni dato dichiara la sua fonte**: nome, indirizzo (o titolo, curatori, editore, anno e pagina) e licenza, riga per riga dove il file ha le colonne `fonte`, `indirizzo`, `licenza`, e comunque nel `ATTRIBUZIONE.md` della cartella.
    Chi riusa una fonte CC BY-SA mantiene l'attribuzione e dice cosa ha cambiato.
 4. **Ciò che sai tu, perché lo dici così nel tuo paese, è un dato tuo**: puoi proporlo (dal sito, o con una pull request) e passa da un curatore. Dichiara il paese e la lingua o la varietà; non mescolare varietà diverse nella stessa riga.

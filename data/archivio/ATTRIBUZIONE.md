@@ -15,7 +15,7 @@ Le due fonti hanno versioni diverse di CC BY-SA (4.0 e 2.0). L'elenco è ridistr
 permette di distribuire un'opera derivata con una versione successiva della stessa licenza. L'elenco contiene solo lemma, categoria e conteggi derivati, senza i testi dei sottotitoli.
 Non è un parere legale: chi ha dubbi può aprire una issue.
 
-# Forme in sassarese (`sassarese-standard.tsv`)
+# Forme in sassarese (volume dell'Istituto Bellieni, non nel repository)
 
 Singole parole con la traduzione scritta nel testo, tratte da *Standard ortografico della lingua turritana o sassarese*,
 a cura di Mario L. Marras, Riccardo Mura, Maurizio Virdis; © Istituto di Studi e Ricerche «Camillo Bellieni», «Proprietà
@@ -25,8 +25,7 @@ Nessuna forma con asterisco (sconsigliate), niente frasi, niente varianti di Sti
 **Permesso dell'Istituto Bellieni ricevuto l'11/12/2026**: forme e modi di dire si possono usare, citando sempre la fonte (titolo, curatori, EDES 2022, pagina). Non sono sotto CC BY-SA.
 Nel database restano marcate `riservata` (licenza propria, non CC BY-SA); in produzione serve `ALLOW_RESERVED_FORMS=true` (`deploy/PRODUZIONE.md`).
 
-Anche i modi di dire del capitolo di fraseologia (pagine 72-76) si possono caricare in locale (`make frasario`), con la
-stessa marcatura `riservata`. I loro testi non stanno nel repository.
+Il file delle forme (`sassarese-standard.tsv`) e quello dei modi di dire (pagine 72-76) **non sono in questo repository**: stanno fuori, in una cartella privata, e si caricano con `make forme` e `make frasario`, con la stessa marcatura `riservata`.
 
 # Forme da Wikimedia (`wikimedia/<lingua>.tsv`)
 

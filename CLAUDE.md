@@ -6,8 +6,7 @@ Per cos'è il progetto e come provarlo: [README.md](README.md). Per le regole di
 
 - **Segreti**: mai nel repository. I segreti veri stanno in `deploy/.env` (e sul server nel suo `.env`), in `scripts/.deploy.env` (rilascio, non versionato) o nelle variabili d'ambiente. I valori d'esempio sono finti e lo dicono.
   Niente indirizzi di server, host o percorsi del proprio computer nei file versionati.
-- **Dati**: solo fonti con licenza libera scritta, ognuna con fonte, indirizzo e licenza; mai testi protetti (dizionari, libri, siti senza licenza). Le forme dell'Istituto Bellieni sono un'eccezione già concordata e non si estende
-  (`LICENSES/LicenseRef-Bellieni.txt`). Dettagli in CONTRIBUTING.md.
+- **Dati**: solo fonti con licenza libera scritta, ognuna con fonte, indirizzo e licenza; mai testi protetti (dizionari, libri, siti senza licenza). I dati dell'Istituto Bellieni non stanno nel repository e non se ne aggiungono (il file riservato vive in `../Limbas-riservato/`). Dettagli in CONTRIBUTING.md.
 <!-- REUSE-IgnoreStart -->
 - **Licenze**: i file di codice portano `SPDX-License-Identifier: AGPL-3.0-or-later` in testa; dati e testi sono coperti da `REUSE.toml` (CC BY-SA 4.0 e le eccezioni). Nomi e loghi sono esclusi (`LICENSES/LicenseRef-Marchi.txt`).
 <!-- REUSE-IgnoreEnd -->

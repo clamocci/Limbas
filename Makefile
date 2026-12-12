@@ -83,8 +83,11 @@ parole: ## Carica i lemmi dell'archivio nel database locale (FILE=data/archivio/
 	@docker cp "$(or $(FILE),data/archivio/lemmi-10000.tsv)" $(API_CT):/tmp/parole.tsv
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-words /tmp/parole.tsv
 
-forme: ## Carica le forme in sassarese dallo standard ortografico (proprietà riservata: solo in locale); ricaricabile
-	@docker cp data/archivio/sassarese-standard.tsv $(API_CT):/tmp/forme.tsv
+FORME ?= ../Limbas-riservato/sassarese-standard.tsv
+
+forme: ## Carica le forme in sassarese dallo standard ortografico (file riservato fuori dal repository, FORME=...); ricaricabile
+	@test -f "$(FORME)" || { echo "File non trovato: $(FORME)."; exit 1; }
+	@docker cp "$(FORME)" $(API_CT):/tmp/forme.tsv
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-forms /tmp/forme.tsv sdc
 
 FRASARIO ?= ../Limbas-riservato/frasario-sassarese.tsv
