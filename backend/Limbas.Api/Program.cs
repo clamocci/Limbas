@@ -245,6 +245,13 @@ if (AuthService.NormalizeEmail(builder.Configuration["Admin:Email"]) is { } admi
         db.Users.Add(new Limbas.Domain.User { Id = Guid.NewGuid(), Email = adminEmail, IsAdmin = true, CreatedAt = DateTimeOffset.UtcNow, EmailConfirmedAt = DateTimeOffset.UtcNow });
     else if (!admin.IsAdmin) admin.IsAdmin = true;
     await db.SaveChangesAsync();
+    // Un amministratore senza password non resta senza credenziali: gli arriva il link per sceglierla (30 minuti, una volta sola).
+    try
+    {
+        if (await scope.ServiceProvider.GetRequiredService<AuthService>().SendInitialPasswordLinkAsync(adminEmail, CancellationToken.None))
+            app.Logger.LogWarning("L'amministratore {AdminEmail} non ha ancora una password: gli è arrivato il collegamento per sceglierla (vale 30 minuti).", adminEmail);
+    }
+    catch (Exception e) { app.Logger.LogError(e, "Non sono riuscito a mandare all'amministratore il collegamento per la password."); }
 }
 
 app.MapGet("/health", async (LimbasDb db, CancellationToken ct) =>

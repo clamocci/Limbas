@@ -272,6 +272,26 @@ public class AccessoConPasswordTests : IDisposable
     // ---- link: uno scopo, un uso ---------------------------------------------------------------
 
     [Fact]
+    public async Task L_amministratore_senza_password_riceve_all_avvio_il_link_per_sceglierla_e_un_solo_link_alla_volta()
+    {
+        var admin = Email("adm");
+        var f = Factory(new() { ["Admin:Email"] = admin });
+        using (var c = f.CreateClient()) { }                       // l'avvio crea l'amministratore e manda il link
+        var primo = _mail.Sent.Where(m => m.To == admin && m.Body.Contains("/entra/nuova-password/")).ToList();
+        Assert.Single(primo);
+        f.Dispose();
+        using (var g = Factory(new() { ["Admin:Email"] = admin })) { using var c2 = g.CreateClient(); }       // riavvio con il link ancora valido: niente secondo messaggio
+        Assert.Single(_mail.Sent.Where(m => m.To == admin && m.Body.Contains("/entra/nuova-password/")));
+
+        var token = Accesso.TokenDi(_mail, admin, "/entra/nuova-password/");
+        var nc = NewClient();
+        Assert.Equal(HttpStatusCode.NoContent, (await nc.PostAsJsonAsync("/v1/auth/password/reset", new { token, password = "una-password-scelta-da-me-1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await nc.PostAsJsonAsync("/v1/auth/password/reset", new { token, password = "una-password-scelta-da-me-2" })).StatusCode);   // una volta sola
+        using (var h = Factory(new() { ["Admin:Email"] = admin })) { using var c3 = h.CreateClient(); }        // con la password scelta non arriva altro
+        Assert.Single(_mail.Sent.Where(m => m.To == admin && m.Body.Contains("/entra/nuova-password/")));
+    }
+
+    [Fact]
     public async Task Pre_hijacking_chi_possiede_la_casella_non_conferma_l_account_dell_attaccante()
     {
         var vittima = Email("v");

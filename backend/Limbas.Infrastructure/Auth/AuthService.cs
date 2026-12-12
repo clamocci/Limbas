@@ -230,6 +230,21 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
             "Quando la cambi, le altre sessioni aperte si chiudono. Se non l'hai chiesto tu, ignora questo messaggio: la password di prima resta com'è.\n", ct);
     }
 
+    /// <summary>
+    /// Per l'amministratore creato all'avvio senza password: se l'account è confermato, non ha password e non c'è già un link di «nuova password»
+    /// ancora valido, manda il link (30 minuti, una volta sola). <c>true</c> se l'ha mandato. Un riavvio con il link ancora valido non ne manda un altro.
+    /// </summary>
+    public async Task<bool> SendInitialPasswordLinkAsync(string normalizedEmail, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, ct);
+        if (user is null || user.PasswordHash is not null || user.EmailConfirmedAt is null || user.IsSuspended) return false;
+        if (await db.LoginTokens.AnyAsync(t => t.UserId == user.Id && t.Purpose == TokenPurposes.ResetPassword && t.UsedAt == null && t.ExpiresAt > now, ct)) return false;
+        var before = await db.LoginTokens.CountAsync(t => t.UserId == user.Id && t.Purpose == TokenPurposes.ResetPassword, ct);
+        await ForgotPasswordAsync(normalizedEmail, ct);
+        return await db.LoginTokens.CountAsync(t => t.UserId == user.Id && t.Purpose == TokenPurposes.ResetPassword, ct) > before;
+    }
+
     /// <summary>Il risultato di una nuova password: <c>null</c> se è andata, altrimenti un codice (`invalid_or_expired` o un errore di <see cref="CredentialRules"/>).</summary>
     public async Task<string?> ResetPasswordAsync(string token, string newPassword, CancellationToken ct)
     {
