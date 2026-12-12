@@ -12,7 +12,7 @@ import { tastoVoce, lettore, durata, ferma } from './ascolta';
 import { libera, nomiFonti, rigaFonte, PERMESSO, type Credito } from './fonte';
 import { creaCampi, haCampi, righeForme, approvaTutte, approvaTutteMin, INF, type Campi, type FormaScritta, type SchedaCorso } from './corso-campi';
 import { vistaCorso } from './revisione-corso';
-import { gestoDi, rigaUguale, spiegaUnione, spiegaChiudi, avvisoForma, testoUnisci as testoUnisciCopie, vociDelGruppo, fraseUnione, type VoceSostegno } from './revisione-copie';
+import { gestoDi as gestoDiCopie, rigaUguale, spiegaUnione, spiegaChiudi, avvisoForma, testoUnisci as testoUnisciCopie, vociDelGruppo, fraseUnione, type Gesto, type VoceSostegno } from './revisione-copie';
 import { $, mk, bottone, nomeLingua, linguaTag, delParlato, giorni, daQuando, giorniDa, dataCorta, dataLunga, entra, delNome } from './staff';
 
 type Unit = { id: string; text: string; context: string; section: string; note: string; uses: number; project: string; allowsVariants: boolean; example: string | null; meanings: Significato[]; added?: boolean; local?: boolean };
@@ -416,27 +416,54 @@ function avvisi() {
 const sostegni = new Map<string, { voice: 'approve' | 'reject'; reason: string }>();
 const decisioniSostegno = (p: Prop) => Object.fromEntries((p.supporterVoices ?? []).map((v) => [v.id, sostegni.get(v.id) ?? { voice: 'approve' as const, reason: '' }]));
 const perServer = (p: Prop) => Object.fromEntries(Object.entries(decisioniSostegno(p)).map(([id, c]) => [id, c.voice === 'approve' ? { voice: 'approve' } : { voice: 'reject', reason: c.reason }]));
+/** Il gesto della scheda: il numero di voci dell'unione segue le voci che il curatore ha tolto con «Non tenerla». */
+const gestoDi = (ps: Prop[], i: number) => gestoDiCopie(ps, i, (id) => sostegni.get(id)?.voice === 'reject');
 const conSostegni = (p: Prop) => ((p.supporterVoices?.length ?? 0) ? { supporterVoices: perServer(p) } : {});
 
-/** Sotto la voce di una proposta: quella di chi la sostiene, con «Tienila» e «Non tenerla». */
+/** Sotto la voce di una proposta: quella di chi la sostiene. «Tienila» e «Non tenerla» si vedono solo sulla scheda scelta (`vestiVociSostegno`). */
 function voceDiSostegno(v: VoceSostegno) {
   const motivo = mk('select', 'motivo-sostegno');
   motivo.setAttribute('aria-label', `Perché non tieni la voce di ${v.by}`);
   for (const [nome] of MOTIVI_VOCE) motivo.add(new Option(nome, nome));
-  const tieni = bottone('link-btn', 'Tienila', () => scegli('approve'));
-  const non = bottone('link-btn', 'Non tenerla', () => scegli('reject'));
-  const scegli = (voice: 'approve' | 'reject') => {
+  const tieni = bottone('link-btn', 'Tienila', () => scegli('approve', true));
+  const non = bottone('link-btn', 'Non tenerla', () => scegli('reject', true));
+  tieni.setAttribute('aria-label', `Tienila (voce di ${v.by})`);
+  non.setAttribute('aria-label', `Non tenerla (voce di ${v.by})`);
+  const scegli = (voice: 'approve' | 'reject', dalPersona = false) => {
     sostegni.set(v.id, { voice, reason: voice === 'reject' ? MOTIVI_VOCE.find(([n]) => n === motivo.value)![1] : '' });
     tieni.setAttribute('aria-pressed', String(voice === 'approve'));
     non.setAttribute('aria-pressed', String(voice === 'reject'));
     motivo.hidden = voice === 'approve';
+    if (dalPersona && q) vestiGesto();                 // il conto delle voci dell'unione cambia
   };
-  motivo.addEventListener('change', () => scegli('reject'));
+  motivo.addEventListener('change', () => scegli('reject', true));
   motivo.hidden = true;
-  const riga = mk('div', 'voce-sostegno', mk('div', 'voce-sostegno-t', `Voce di ${v.by}, che la sostiene`), lettore(v.id, v.seconds, v.place), mk('div', 'voce-sostegno-az', tieni, non, motivo));
-  riga.dataset.voce = v.id;
-  scegli(sostegni.get(v.id)?.voice ?? 'approve');
+  const az = mk('div', 'voce-sostegno-az', tieni, non, motivo);
+  const nota = mk('p', 'piccolo voce-sostegno-nota');
+  nota.hidden = true;
+  const riga = mk('div', 'voce-sostegno', mk('div', 'voce-sostegno-t', `Voce di ${v.by}, che la sostiene`), lettore(v.id, v.seconds, v.place), az, nota);
+  riga.dataset.voceSostegno = v.id;
+  // una decisione già presa (la scheda è stata ridisegnata) si ritrova com'era, motivo compreso
+  const prima = sostegni.get(v.id);
+  const nomeMotivo = prima?.voice === 'reject' ? MOTIVI_VOCE.find(([, testo]) => testo === prima.reason)?.[0] : undefined;
+  if (nomeMotivo) motivo.value = nomeMotivo;
+  scegli(prima?.voice ?? 'approve');
   return riga;
+}
+
+/** Le voci di chi sostiene si decidono solo sulla scheda scelta per approvare o unire: altrove si ascoltano soltanto. */
+function vestiVociSostegno() {
+  [...$('scelte').children].forEach((scheda, j) => {
+    const decide = j === sel && gestoDi(q!.proposals, j)?.tipo !== 'chiudi';
+    const chiude = gestoDi(q!.proposals, j)?.tipo === 'chiudi';
+    for (const riga of scheda.querySelectorAll<HTMLElement>('.voce-sostegno')) {
+      riga.querySelector<HTMLElement>('.voce-sostegno-az')!.hidden = !decide;
+      const nota = riga.querySelector<HTMLElement>('.voce-sostegno-nota')!;
+      nota.hidden = decide;
+      nota.textContent = chiude ? 'Con «Chiudi come copia» questa voce non entra.'
+        : 'Se questa voce non va, rifiuta prima la copia: le voci delle copie entrano tutte nell\'unione.';
+    }
+  });
 }
 
 /** Il pulsante pieno, i gesti brevi e la spiegazione sotto, secondo il gesto della scheda scelta. */
@@ -453,12 +480,17 @@ function vestiGesto() {
   $('b-copia').hidden = !(aggiungi || chiudi);
   $('b-copia').classList.toggle('btn-pieno', chiudi);
   $('b-copia').classList.toggle('btn-vuoto', !chiudi);
+  vestiVociSostegno();
   $('dt-approva').hidden = chiudi;
   $('dd-approva').hidden = chiudi;
   if (g?.tipo === 'unisci') { $('t-approva').textContent = testoUnisciCopie(g.voci); $('dd-approva').textContent = 'approva e unisci le copie'; }
   if (aggiungi) { $('t-approva').textContent = `Aggiungi la voce a ${p.sameAs!.text}`; $('dd-approva').textContent = 'aggiungi la voce alla forma che c\'è'; }
-  if (unisci || aggiungi || chiudi) $('b-senza-voce').hidden = true;
-  const spiega = unisci ? spiegaUnione(q!.proposals, sel) : aggiungi || chiudi ? spiegaChiudi(p as never) : [];
+  if (aggiungi || chiudi) $('b-senza-voce').hidden = true;      // con l'unione «Approva la forma, rifiuta la voce» c'è (B1)
+  // «V» vale con una voce sola da rifiutare e nessun gesto di copia: la forma c'è già, e lì la voce si aggiunge o non entra
+  const vVale = !!p.voice && !p.blocked && !aggiungi && !chiudi;
+  $('dt-senza-voce').hidden = !vVale;
+  $('dd-senza-voce').hidden = !vVale;
+  const spiega = unisci ? spiegaUnione(q!.proposals, sel, (id) => sostegni.get(id)?.voice === 'reject') : aggiungi || chiudi ? spiegaChiudi(p as never) : [];
   $('spiega-gesto').replaceChildren(...spiega.map((x) => (x.forte ? mk('b', '', x.testo) : document.createTextNode(x.testo))));
 }
 
@@ -511,7 +543,9 @@ function pick(i: number, fuoco = true) {
 
 function render() {
   fail('');
-  sostegni.clear();
+  // le decisioni sulle voci di sostegno restano per id di voce; quella di una voce che non c'è più si scarta
+  const viste = new Set((q?.proposals ?? []).flatMap((p) => (p.supporterVoices ?? []).map((v) => v.id)));
+  for (const id of [...sostegni.keys()]) if (!viste.has(id)) sostegni.delete(id);
   const finished = !q || q.finished || !q.unit;
   $('v-prossima').hidden = finished;
   $('finita').hidden = !finished;
@@ -673,16 +707,17 @@ const parolaCorretta = () => !q?.unit?.added ? {} : correzioniParola(q.unit.loca
   { italiano: q.unit.text, cosa: prop().means ?? '' });
 
 const nome = () => (prop()?.saying ? prop().text : q?.unit?.text ?? '');
+/** Il corpo di un'unione: le copie, la decisione sulla voce della scelta, quelle sui sostegni e le voci che il curatore ha davanti (una arrivata dopo ferma l'unione). */
+const corpoUnione = (g: Extract<Gesto, { tipo: 'unisci' }>, p: Prop, voce: object) => ({
+  copies: g.copie.map((j) => q!.proposals[j].id), ...voce, ...conSostegni(p), seenVoices: vociDelGruppo(q!.proposals, sel).map((v) => v.id),
+});
 const approva = () => {
   if (!q?.unit || !prop()) return;
   const p = prop();
   const g = gestoDi(q.proposals, sel);
   if (g?.tipo === 'chiudi') return;
   if (g?.tipo === 'unisci') {
-    // Le voci che il curatore ha davanti (della scelta e delle copie): una arrivata dopo ferma l'unione.
-    const viste = vociDelGruppo(q.proposals, sel).map((v) => v.id);
-    return decidi('merge', { copies: g.copie.map((j) => q!.proposals[j].id), ...(p.voice ? { voice: 'approve' } : {}), ...conSostegni(p), seenVoices: viste },
-      (d) => `✓ ${fraseUnione(d)}`);
+    return decidi('merge', corpoUnione(g, p, p.voice ? { voice: 'approve' } : {}), (d) => `✓ ${fraseUnione(d)}`);
   }
   const voce = !!p.voice;
   if (g?.tipo === 'aggiungi') return decidi('approve', { ...(voce ? { voice: 'approve' } : {}), ...conSostegni(p) }, `Aggiunta la voce di ${chi()} a «${p.sameAs!.text}»${p.sameAs!.place ? ` per ${p.sameAs!.place}` : ''}. Ecco la prossima.`);
@@ -703,8 +738,12 @@ const conferma = () => {
     const voce = prop().voice ? { voiceSays: dice, voice: resta ? 'approve' : 'reject', voiceReason: resta ? null : 'Dice un\'altra parola.' } : {};
     return decidi('approve', { text: correzione(), ...conSostegni(prop()), ...voce, ...(prop().saying ? italianiCorretti() : {}), ...parolaCorretta(), ...stesso() }, `Approvata, con la tua correzione, «${nome()}». Ecco la prossima.`);
   }
-  if (modo === 'voce' && !$<HTMLButtonElement>('ok-voce').disabled)
-    return decidi('approve', { voice: 'reject', voiceReason: $<HTMLTextAreaElement>('motivo-voce').value.trim(), ...conSostegni(prop()), ...stesso() }, `Approvata ${laForma()} di ${chi()} per «${nome()}», senza voce. Ecco la prossima.`);
+  if (modo === 'voce' && !$<HTMLButtonElement>('ok-voce').disabled) {
+    const rifiuto = { voice: 'reject', voiceReason: $<HTMLTextAreaElement>('motivo-voce').value.trim() };
+    const g = gestoDi(q!.proposals, sel);
+    if (g?.tipo === 'unisci') return decidi('merge', corpoUnione(g, prop(), rifiuto), (d) => `✓ ${fraseUnione(d)}`);
+    return decidi('approve', { ...rifiuto, ...conSostegni(prop()), ...stesso() }, `Approvata ${laForma()} di ${chi()} per «${nome()}», senza voce. Ecco la prossima.`);
+  }
   if (modo === 'rifiuta' && !$<HTMLButtonElement>('ok-rif').disabled && !$('scegli-motivo').hidden)
     return decidi('reject', { reason: $<HTMLTextAreaElement>('motivo').value.trim() }, `Non accettata la proposta di ${chi()} per «${nome()}». Ecco la prossima.`);
 };
@@ -750,7 +789,7 @@ function ascoltaProssima() {
       e.preventDefault();
       return $('scelte').children[sel].querySelector<HTMLButtonElement>('.lettore .play')?.click();
     }
-    if (k === 'v' && prop().voice && !prop().blocked && !gestoDi(q.proposals, sel)) { e.preventDefault(); return setMode('voce'); }
+    if (k === 'v' && prop().voice && !prop().blocked && [undefined, 'unisci'].includes(gestoDi(q.proposals, sel)?.tipo)) { e.preventDefault(); return setMode('voce'); }
     if (/^[1-9]$/.test(k)) { e.preventDefault(); pick(Number(k) - 1); }
     else if (k === 'a') { e.preventDefault(); void approva(); }
     else if (k === 'u' && !prop().blocked) { e.preventDefault(); void chiudiCopia(); }

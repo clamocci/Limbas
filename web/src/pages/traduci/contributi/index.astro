@@ -209,10 +209,34 @@ import '../../../styles/traduci.css';
         if (s.status === 'pending') {
           const b = mk('button', 'azione', 'Ritira il sostegno');
           b.type = 'button';
-          b.addEventListener('click', async () => {
-            const r = await api(`/v1/proposals/${s.proposalId}/support`, { method: 'DELETE' });
-            if (r.ok) { sostegni = sostegni.filter((x) => x.proposalId !== s.proposalId); renderSostegni(); }
-            else fail(r.data?.error === 'try_again' ? 'Riprova fra un momento.' : 'Non sono riuscito a ritirare il sostegno: forse la proposta è già stata decisa.');
+          // prima si chiede conferma: con il sostegno si cancella anche la voce
+          b.addEventListener('click', () => {
+            const dice = mk('p', 'piccolo', s.voice ? 'Ritirando il sostegno si cancella anche la tua voce.' : 'Ritirando il sostegno, il curatore non lo vede più.');
+            dice.setAttribute('role', 'alert');
+            const si = mk('button', 'azione', 'Sì, ritira il sostegno');
+            si.type = 'button';
+            const no = mk('button', 'azione', 'Lascia com\'è');
+            no.type = 'button';
+            no.addEventListener('click', () => { dice.remove(); si.remove(); no.remove(); b.hidden = false; b.focus(); });
+            si.addEventListener('click', async () => {
+              const r = await api(`/v1/proposals/${s.proposalId}/support`, { method: 'DELETE' });
+              if (r.ok) {
+                const posto = sostegni.findIndex((x) => x.proposalId === s.proposalId);
+                sostegni = sostegni.filter((x) => x.proposalId !== s.proposalId);
+                renderSostegni();
+                // il fuoco passa alla riga che prende il suo posto, o al titolo della sezione (o della pagina, se non resta niente)
+                const prossimo = document.querySelectorAll<HTMLElement>('#righe-sostegni .riga')[posto]?.querySelector<HTMLElement>('button, a');
+                const dove = prossimo ?? ($('sostegni').hidden ? document.querySelector<HTMLElement>('h1')! : $('t-sostegni'));
+                dove.setAttribute('tabindex', dove === prossimo ? '0' : '-1');
+                dove.focus();
+              } else {
+                dice.remove(); si.remove(); no.remove(); b.hidden = false;
+                fail(r.data?.error === 'try_again' ? 'Riprova fra un momento.' : 'Non sono riuscito a ritirare il sostegno: forse la proposta è già stata decisa.');
+              }
+            });
+            b.hidden = true;
+            az.append(dice, si, no);
+            no.focus();
           });
           az.append(b);
         }

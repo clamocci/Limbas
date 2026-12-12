@@ -152,7 +152,7 @@ const { tipo } = Astro.props;
     import { libera, rigaFonte, fonteBreve, LICENZA, infoFonte, nonRivista, rigaFonteUnaOPermesso, permessoSePresente, type Credito } from '../lib/fonte';
     import { registralaTu } from '../lib/registrala';
     import { sigla } from '../lib/sigla';
-    import { controllaForma, riquadro, testoInvio, voceObbligatoria, GIA_PROPOSTA_IDENTICA, type Esito, type Scelta } from '../lib/forma-uguale';
+    import { controllaForma, riquadro, testoInvio, voceObbligatoria, voceImpossibile, erroreGiaProposta, type Esito, type Scelta } from '../lib/forma-uguale';
     import { apriCondividi } from '../lib/condividi-parola';
     import { paginaParola } from '../lib/indirizzi';
     import { sezioniSotto } from '../lib/dove-si-dice';
@@ -749,12 +749,18 @@ const { tipo } = Astro.props;
         const r = await api<Esito>(`/v1/units/${c.unitId}/same-form?${q}`);
         return r.ok && r.data ? r.data : { state: 'none' };
       },
-      risultato: (e) => { esito = e; chiaveEsito = JSON.stringify(datiGia()); disegnaGia(); },
+      // la chiave si scrive solo con una risposta vera del server: un azzeramento (null) la lascia vuota, e l'invio rapido ricontrolla
+      risultato: (e) => { esito = e; chiaveEsito = e ? JSON.stringify(datiGia()) : ''; disegnaGia(); },
     });
 
+    let firmaGia = '';
     function disegnaGia() {
       const box = $('forma-gia');
       const r = esito ? riquadro(esito) : null;
+      const firma = r ? JSON.stringify(r) : '';
+      // lo stesso riquadro non si ridisegna (e la zona «aria-live» non lo riannuncia)
+      if (r && firma === firmaGia && !box.hidden) { vestiInvio(); return; }
+      firmaGia = firma;
       box.replaceChildren();
       box.hidden = !r;
       if (!r) { scelta = null; vestiInvio(); return; }
@@ -813,7 +819,7 @@ const { tipo } = Astro.props;
         $('grazie-nota').textContent = 'Ogni lingua ha i suoi curatori: se per una lingua non ce ne sono ancora, la voce aspetta più a lungo.';
       } else {
         $('grazie-t').textContent = `Grazie, hai sostenuto ${forma.text}${per}.`;
-        const insieme = quanti === 2 ? 'Adesso siete in due a dirla così' : 'Adesso siete di più a dirla così';
+        const insieme = quanti === 1 ? 'Adesso siete in due a dirla così' : 'Adesso siete di più a dirla così';
         $('grazie-p').replaceChildren(`${insieme}, e il curatore lo vede. ${conVoce ? 'La tua voce va con la forma se il curatore approva l\'una e l\'altra. ' : ''}`, ...coda);
       }
     }
@@ -862,6 +868,7 @@ const { tipo } = Astro.props;
         if (fresco && fresco.state !== 'none') { esito = fresco; chiaveEsito = JSON.stringify(datiGia()); disegnaGia(); errore('err-invio', 'Guarda l\'avviso sotto «Come si dice», poi manda.'); return; }
       }
       if (esito?.state === 'mine' && !anche) { errore('err-invio', 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.'); return; }
+      if (sua && !anche && modo === 'nuovo' && esito?.state === 'pending' && (scelta === 'sostegno' || scelta === 'voce') && voceImpossibile(esito)) { errore('err-voce', voceImpossibile(esito)! + ' Sostienila senza voce.'); manca = true; }
       if (voceObbligatoria(esito, scelta) && !sua) { errore('err-voce', 'Serve la voce: la parola scritta c\'è già.'); manca = true; }
       if (voce.stato() === 'registra') { errore('err-voce', 'Ferma la registrazione prima di mandare.'); manca = true; }
       if (sua && !voce.consenso()) manca = true;
@@ -917,7 +924,7 @@ const { tipo } = Astro.props;
       else if (r.data?.error === 'place_required') errore('err-invio', 'Questa proposta non ha un paese: la voce non si può aggiungere. Sostienila senza voce.');
       else if (sostiene && (r.data?.error === 'not_pending' || r.data?.error === 'not_available')) { errore('err-invio', 'Nel frattempo la proposta è stata decisa: ricontrolla.'); gia.cambiato(); }
       else if (r.data?.error === 'own_proposal') errore('err-invio', 'Questa proposta è tua: la trovi in «I miei contributi».');
-      else if (r.data?.error === 'already_proposed' && !anche) errore('err-invio', GIA_PROPOSTA_IDENTICA);
+      else if (r.data?.error === 'already_proposed' && !anche) errore('err-invio', modo === 'nuovo' ? erroreGiaProposta(esito) : 'Questa grafia c\'è già: cambiala.');
       else if (r.status === 409) errore('err-invio', anche ? 'Questo paese c\'è già per questa forma, o è in attesa di un curatore.' : 'Questa forma c\'è già: è stata proposta per lo stesso significato e lo stesso paese.');
       else if (r.status === 429) errore('err-invio', 'Hai mandato molte proposte: riprova fra un po\'.');
       else if (r.data?.error === 'busy') errore('err-invio', 'Stiamo ricevendo molte voci insieme: riprova fra un minuto.');

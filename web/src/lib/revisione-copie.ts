@@ -3,6 +3,8 @@
 // Mockup approvati: docs/Da fare/2026-12-12-doppioni-e-voci/ (B1, B2, B3). Funzioni pure: le regole di cosa si può fare le dà il server
 // con `copyOf`, `copies` e `sameAs` (GET /v1/review); qui si scrivono solo i testi e si sceglie il gesto.
 
+import { prepA } from './paese-lingua.ts';
+
 export type VoceProposta = { id: string; place: string; seconds: number; otherSpeaker?: boolean };
 export type VoceSostegno = VoceProposta & { by: string };
 export type ProposteCopie = {
@@ -37,6 +39,14 @@ export const vociDi = (p: ProposteCopie): VoceProposta[] => [...(p.voice ? [p.vo
 /** Tutte le voci che l'unione porta con sé: quelle del gruppo, della scelta e delle copie. */
 export const vociDelGruppo = (ps: ProposteCopie[], i: number): VoceProposta[] => gruppoDi(ps, i).flatMap((j) => vociDi(ps[j]));
 
+/** Il posto per le voci di un paese su una forma: tre. */
+const POSTI = 3;
+/** Quante voci entrano con l'unione: quelle del gruppo che il curatore non ha tolto, mai più del posto rimasto. */
+export const vociCheEntrano = (ps: ProposteCopie[], i: number, tolta: (id: string) => boolean = () => false): number =>
+  Math.min(POSTI, vociDelGruppo(ps, i).filter((v) => !tolta(v.id)).length);
+/** Una scheda ha voci da ascoltare? (la sua o di chi la sostiene) */
+export const haVoci = (p: ProposteCopie) => !!p.voice || (p.supporterVoices?.length ?? 0) > 0;
+
 const NUMERO: Record<number, string> = { 1: 'una', 2: 'due', 3: 'tre' };
 export const quanteVoci = (n: number) => (n === 1 ? '1 voce' : `${n} voci`);
 const conLeVoci = (n: number) => (n <= 0 ? 'senza voce' : n === 1 ? 'con una voce' : `con ${NUMERO[n] ?? n} voci`);
@@ -55,7 +65,7 @@ export function rigaUguale(ps: ProposteCopie[], i: number): RigaUguale | null {
   if (p.sameAs) {
     const tre = p.sameAs.voices >= 3;
     const dove = `${p.sameAs.text}${p.sameAs.place ? `, ${p.sameAs.place}` : ''}`;
-    return { testo: `Uguale a una forma già approvata: ${dove}${tre ? ' · ha già 3 voci' : ''}`, gesto: !p.voice || tre ? 'chiudi' : 'aggiungi' };
+    return { testo: `Uguale a una forma già approvata: ${dove}${tre ? ' · ha già 3 voci' : ''}`, gesto: !haVoci(p) || tre ? 'chiudi' : 'aggiungi' };
   }
   const g = gruppoDi(ps, i);
   if (g.length > 1) {
@@ -77,11 +87,11 @@ export type Gesto =
   | { tipo: 'chiudi' }
   | null;
 
-export function gestoDi(ps: ProposteCopie[], i: number): Gesto {
+export function gestoDi(ps: ProposteCopie[], i: number, tolta: (id: string) => boolean = () => false): Gesto {
   const p = ps[i];
   if (p.sameAs) return rigaUguale(ps, i)?.gesto === 'aggiungi' ? { tipo: 'aggiungi' } : { tipo: 'chiudi' };
   const copie = copieDi(ps, i);
-  if (copie.length) return { tipo: 'unisci', voci: vociDelGruppo(ps, i).length, copie };
+  if (copie.length) return { tipo: 'unisci', voci: vociCheEntrano(ps, i, tolta), copie };
   return null;
 }
 
@@ -89,10 +99,10 @@ export function gestoDi(ps: ProposteCopie[], i: number): Gesto {
 export const testoUnisci = (voci: number) => (voci ? `Approva e unisci le copie (${quanteVoci(voci)})` : 'Approva e unisci le copie');
 
 /** Sotto i pulsanti: cosa succede all'unione, in parole. */
-export function spiegaUnione(ps: ProposteCopie[], i: number): { testo: string; forte: string }[] {
+export function spiegaUnione(ps: ProposteCopie[], i: number, tolta: (id: string) => boolean = () => false): { testo: string; forte: string }[] {
   const p = ps[i];
   const g = gruppoDi(ps, i);
-  const chi = [...new Set(g.flatMap((j) => [ps[j].voice ? ps[j].author : null, ...(ps[j].supporterVoices ?? []).map((v) => v.by)]).filter((x): x is string => !!x))];
+  const chi = [...new Set(g.flatMap((j) => [ps[j].voice ? ps[j].author : null, ...(ps[j].supporterVoices ?? []).filter((v) => !tolta(v.id)).map((v) => v.by)]).filter((x): x is string => !!x))];
   return [
     { testo: 'Con l\'unione ', forte: '' }, { testo: p.text, forte: 'b' },
     { testo: ` entra${perPaese(p.place)}${chi.length ? ` con le voci di ${elenco(chi)}` : ''}, nella grafia della proposta scelta. ${tutti(g.length)} la vedono approvata.`, forte: '' },
@@ -103,7 +113,7 @@ export function spiegaUnione(ps: ProposteCopie[], i: number): { testo: string; f
 export function spiegaChiudi(p: ProposteCopie): { testo: string; forte: string }[] {
   const tre = (p.sameAs?.voices ?? 0) >= 3;
   return [
-    { testo: 'Con «Chiudi come copia» non serve un motivo: a ', forte: '' }, { testo: p.author, forte: '' },
+    { testo: `Con «Chiudi come copia» non serve un motivo: ${prepA(p.author)} `, forte: '' }, { testo: p.author, forte: '' },
     { testo: ' diciamo che ', forte: '' }, { testo: p.sameAs?.text ?? p.text, forte: 'b' },
     { testo: `${perPaese(p.sameAs?.place ?? p.place)} c'era già${tre ? ', con tre voci' : ''}, e la voce non entra.`, forte: '' },
   ];
@@ -119,7 +129,8 @@ export function avvisoForma(p: ProposteCopie): { testo: string; forte: string }[
     return [{ testo: s.text, forte: 'b' }, { testo: `${dove} ha già tre voci, il massimo per un paese.${p.voice ? ` La voce di ${p.author} non può entrare in più.` : ''}`, forte: '' }];
   }
   return [{ testo: s.text, forte: 'b' },
-    { testo: `${dove} c'è già, ${conLeVoci(s.voices)}. ${p.voice ? `${p.author} manda la sua: va con quella forma, e la sua proposta si chiude come copia.` : `La proposta di ${p.author} è un doppione: si chiude come copia.`}`, forte: '' }];
+    { testo: `${dove} c'è già, ${conLeVoci(s.voices)}. ${p.voice ? `${p.author} manda la sua: va con quella forma, e la sua proposta si chiude come copia.`
+      : haVoci(p) ? `Le voci di chi sostiene la proposta di ${p.author} vanno con quella forma, e la proposta si chiude come copia.` : `La proposta di ${p.author} è un doppione: si chiude come copia.`}`, forte: '' }];
 }
 
 /** La riga del riquadro «Fatto» dopo un'unione. */

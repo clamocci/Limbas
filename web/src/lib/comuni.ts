@@ -142,6 +142,11 @@ export function campoComune(opts: {
       // Il nome scritto per intero vince su ogni altra voce, a meno che non si sia scelto a mano con le frecce; mai un comune diverso da quello scritto.
       const c = (!navigato && scritto()) || trovati[attivo];
       if (c) scegli(c);
+      else if (trovati.length && !trovati.some(ammesso)) {
+        // tutte le voci spente e nessun nome intero: Invio non sceglie niente, e lo dice
+        const l = typeof opts.lingua === 'function' ? opts.lingua() : opts.lingua;
+        opts.guasto(`Nessuno di questi paesi parla ${nomeMinuscolo(l ?? '')}: sono in grigio, non si scelgono.`);
+      }
     }
     else if (e.key === 'Escape') { e.preventDefault(); chiudi(); }
   });

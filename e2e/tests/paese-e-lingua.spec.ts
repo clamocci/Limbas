@@ -198,6 +198,10 @@ test('«Anche da me si dice così»: la lingua è fissa, i comuni di un\'altra l
     await page.getByRole('option', { name: /^Nuoro/ }).click({ force: true });         // spenta: Playwright non la clicca da sé
     await expect(page.locator('#err-paese')).toContainText('A Nuoro si parla sardo nuorese, non sardo campidanese.');
     await expect(paese).toHaveValue('Nuor');
+    // Invio con tutte le voci spente e nessun nome intero non sceglie niente, e lo dice
+    await paese.press('Enter');
+    await expect(page.locator('#err-paese')).toContainText('Nessuno di questi paesi parla sardo campidanese');
+    await expect(paese).toHaveValue('Nuor');
 
     // «Mara» è del logudorese e Maracalagonis del campidanese: con Mara scritto per intero Invio non sceglie Maracalagonis
     await paese.fill('Mara');

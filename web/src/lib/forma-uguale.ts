@@ -55,17 +55,32 @@ export function riquadro(e: Esito): Riquadro | null {
   if (e.myVoice) {
     return { titolo: 'L\'hai già sostenuta', nota: [{ t: e.text, forte: true }, { t: `${per} aspetta già un curatore, e hai già mandato la tua voce.` }], opzioni: [STESSO], predefinita: 'stesso' };
   }
+  const perche = voceImpossibile(e);
   const sostegno: Opzione = e.supportedByMe
-    ? { valore: 'voce', titolo: 'Aggiungi la tua voce', piccolo: 'Hai già sostenuto questa proposta: manca la voce.', spenta: false }
-    : { valore: 'sostegno', titolo: 'Sì, la sostengo', piccolo: 'Se vuoi, aggiungi anche la tua voce qui sotto.', spenta: false };
+    ? { valore: 'voce', titolo: 'Aggiungi la tua voce', piccolo: perche ?? 'Hai già sostenuto questa proposta: manca la voce.', spenta: !!perche }
+    : { valore: 'sostegno', titolo: 'Sì, la sostengo', piccolo: perche ?? 'Se vuoi, aggiungi anche la tua voce qui sotto.', spenta: false };
   return {
     titolo: e.supportedByMe ? 'L\'hai già sostenuta' : 'Qualcuno l\'ha già proposta: la sostieni?',
     nota: [{ t: e.text, forte: true }, { t: e.supportedByMe
-      ? `${per} aspetta già un curatore. Se vuoi, aggiungi la tua voce.`
+      ? `${per} aspetta già un curatore.${perche ? '' : ' Se vuoi, aggiungi la tua voce.'}`
       : `${per} aspetta già un curatore. Se la dici così anche tu, sostienila: il curatore vede che siete in due.` }],
     opzioni: [sostegno, STESSO],
-    predefinita: sostegno.valore,
+    predefinita: sostegno.spenta ? 'stesso' : sostegno.valore,
   };
+}
+
+/** Perché su una proposta in attesa non si può aggiungere la voce, o `null` se si può. */
+export function voceImpossibile(e: Esito | null): string | null {
+  if (e?.state !== 'pending') return null;
+  if (!e.place) return 'La proposta non ha un paese: la voce non si può aggiungere.';
+  if (e.voiceSlots <= 0) return `${e.place} ha già tre voci per ${e.text}: per ora non ne servono altre.`;
+  return null;
+}
+
+/** L'errore di «Questa grafia c'è già»: la voce si suggerisce solo se c'è davvero modo di aggiungerla. */
+export function erroreGiaProposta(e: Esito | null): string {
+  const si = e?.state === 'approved' ? !!e.place && e.voiceSlots > 0 : e?.state === 'pending' ? !e.myVoice && !voceImpossibile(e) : false;
+  return si ? GIA_PROPOSTA_IDENTICA : 'Questa grafia c\'è già: cambiala.';
 }
 
 /** Il testo del bottone d'invio secondo ciò che si sta facendo. */

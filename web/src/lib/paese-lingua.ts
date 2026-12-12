@@ -9,6 +9,8 @@ export const lingueAmmesse = (c: Comune | null | undefined): string[] => (c?.lan
 
 export const nomeMinuscolo = (code: string) => (NOME_LINGUA[code] ?? code).toLowerCase();
 const elenco = (codici: string[], congiunzione: string) => (codici.length < 2 ? nomeMinuscolo(codici[0] ?? '') : codici.slice(0, -1).map(nomeMinuscolo).join(', ') + ` ${congiunzione} ` + nomeMinuscolo(codici[codici.length - 1]));
+/** «a» o, davanti a una A, «ad»: «ad Anna», «a Maria». */
+export const prepA = (nome: string) => (/^a/i.test(nome) ? 'ad' : 'a');
 const inComune = (nome: string) => (/^a/i.test(nome) ? 'Ad ' : 'A ') + nome;
 
 /** «A Nuoro si parla sardo nuorese». Con più lingue: nella nota «e» («A Olbia si parla sardo logudorese e gallurese»), negli errori «o» (`congiunzione`). */
