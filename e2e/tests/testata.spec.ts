@@ -40,7 +40,8 @@ test('«Il progetto»: la tendina ha «Chi siamo» e «Contattaci», la voce è 
       await expect(btn).toHaveText('Il progetto');
       await expect(btn).toHaveAttribute('aria-expanded', 'false');
       await expect(menu).toBeHidden();
-      await expect(btn).toHaveAttribute('aria-current', 'page');
+      await expect(btn).not.toHaveAttribute('aria-current', /.*/);
+      await expect(btn).toHaveClass(/attiva/);
       await expect(btn).toHaveCSS('border-bottom-color', 'rgb(169, 82, 44)');
       await btn.click();
       await expect(btn).toHaveAttribute('aria-expanded', 'true');
@@ -50,7 +51,6 @@ test('«Il progetto»: la tendina ha «Chi siamo» e «Contattaci», la voce è 
       await expect(menu.getByRole('menuitem').nth(1)).toContainText('Contattaci');
       await expect(menu.getByRole('menuitem').nth(1)).toHaveAttribute('href', '/contatti/');
       await expect(menu.getByRole('menuitem', { name: new RegExp('^' + nome) })).toHaveAttribute('aria-current', 'page');
-      await page.screenshot({ path: `/private/tmp/claude-501/s/009729489878/scratchpad/progetto-aperto-${nome === 'Chi siamo' ? 'chi' : 'contatti'}-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 420 } });
       await page.keyboard.press('Escape');
       await expect(menu).toBeHidden();
       await btn.click();
@@ -64,7 +64,7 @@ test('«Il progetto»: la tendina ha «Chi siamo» e «Contattaci», la voce è 
       await btn.click();
       await menu.getByRole('menuitem', { name: nome === 'Chi siamo' ? /^Contattaci/ : /^Chi siamo/ }).click();
       await expect(page).toHaveURL(nome === 'Chi siamo' ? /\/contatti\/$/ : /\/chi-siamo\/$/);
-      await expect(page.locator('#progetto-btn')).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('#progetto-btn')).toHaveClass(/attiva/);
     } else {
       await page.locator('#menu-tel').click();
       const pannello = page.locator('#pannello-voci');
@@ -72,16 +72,28 @@ test('«Il progetto»: la tendina ha «Chi siamo» e «Contattaci», la voce è 
       await expect(pannello.getByRole('link', { name: nome })).toHaveAttribute('aria-current', 'page');
       await expect(pannello.getByRole('link', { name: 'Chi siamo' })).toHaveAttribute('href', '/chi-siamo/');
       await expect(pannello.getByRole('link', { name: 'Contattaci' })).toHaveAttribute('href', '/contatti/');
-      await page.screenshot({ path: `/private/tmp/claude-501/s/009729489878/scratchpad/progetto-pannello-${nome === 'Chi siamo' ? 'chi' : 'contatti'}-390.png`, fullPage: true });
     }
     await senzaScorrimento();
   }
 });
 
-test('«Revisione» dei curatori resta prima di «Il progetto»', async ({ page }, info) => {
-  test.skip(info.project.name !== 'computer', 'sul telefono è nel pannello, stesso script');
-  await page.route('**/api/v1/me', (r) => r.fulfill({ json: { email: 'c@e2e.test', nickname: 'Curatore', profileComplete: true, isAdmin: false, avatar: null, curatorLanguages: ['sc'] } }));
-  await page.goto('/archivio/');
-  const ordine = await page.locator('.nav-voci > a, .nav-voci > span > a, .nav-voci > span > button.nav-btn').evaluateAll((e) => e.map((x) => x.textContent!.trim()));
-  expect(ordine.slice(-2)).toEqual(['Revisione', 'Il progetto']);
+const mockCuratore = (page: Page) => page.route('**/api/v1/me', (r) => r.fulfill({ json: { email: 'c@e2e.test', nickname: 'Curatore', profileComplete: true, isAdmin: false, avatar: null, curatorLanguages: ['sc'] } }));
+
+test('«Revisione» dei curatori resta prima di «Il progetto», senza doppioni dopo due caricamenti', async ({ page }, info) => {
+  await mockCuratore(page);
+  for (const url of ['/archivio/', '/archivio/']) {
+    await page.goto(url);
+    if (info.project.name === 'computer') {
+      const ordine = await page.locator('.nav-voci > a, .nav-voci > span > a, .nav-voci > span > button.nav-btn').evaluateAll((e) => e.map((x) => x.textContent!.trim()));
+      expect(ordine.slice(-2)).toEqual(['Revisione', 'Il progetto']);
+      expect(ordine.filter((x) => x === 'Revisione')).toHaveLength(1);
+    } else {
+      await page.locator('#menu-tel').click();
+      const voci = await page.locator('#pannello-voci > *').evaluateAll((e) => e.map((x) => x.textContent!.trim()));
+      const r = voci.indexOf('Revisione');
+      expect(voci.filter((x) => x === 'Revisione')).toHaveLength(1);
+      expect(r).toBeGreaterThan(voci.indexOf('Contribuisci'));
+      expect(r).toBeLessThan(voci.indexOf('Il progetto'));
+    }
+  }
 });

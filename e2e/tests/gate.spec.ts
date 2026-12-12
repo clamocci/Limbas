@@ -438,6 +438,7 @@ test.describe('accesso in sola lettura', () => {
       await page.goto(p);
       await expect(page.getByRole('status').filter({ hasText: 'Stai guardando Limbas in sola lettura: non si può proporre né entrare con un account.' })).toBeVisible();
       await expect(page.locator('#contrib-box')).toBeHidden();
+      if (!telefono) await expect(page.locator('#progetto-btn')).toBeVisible();
       await expect(page.locator('#user-slot')).toBeHidden();
       await expect(page.locator('#user-entra')).toBeHidden();
     }
@@ -445,10 +446,14 @@ test.describe('accesso in sola lettura', () => {
       await page.locator('#menu-tel').click();
       await expect(page.locator('#menu-pannello')).toBeVisible();
       await expect(page.locator('#pannello-voci a:not(.mp-sub)', { hasText: 'Parole' })).toBeVisible();
-      await expect(page.locator('#pannello-voci .mp-et')).toBeHidden();
-      await expect(page.locator('#pannello-voci a.mp-sub')).toHaveCount(8);
+      await expect(page.locator('#pannello-voci .mp-et:not(.mp-pr)')).toBeHidden();
+      await expect(page.locator('#pannello-voci a.mp-sub:not(.mp-pr)')).toHaveCount(8);
+      await expect(page.locator('#pannello-voci .mp-et.mp-pr')).toBeVisible();
+      await expect(page.locator('#pannello-voci a.mp-sub.mp-pr')).toHaveCount(2);
+      await expect(page.locator('#pannello-voci a.mp-sub.mp-pr').first()).toBeVisible();
+      await expect(page.locator('#pannello-voci a.mp-sub.mp-pr').last()).toBeVisible();
       await expect(page.locator('#pannello-voci .mp-sg:not(.mp-sg-vuota)').first()).toBeHidden();
-      await expect(page.locator('#pannello-voci a.mp-sub').first()).toBeHidden();
+      await expect(page.locator('#pannello-voci a.mp-sub:not(.mp-pr)').first()).toBeHidden();
       await expect(page.locator('#mp-utente')).toBeHidden();
     }
     // passa a pieno: alla richiesta dopo il cookie di cortesia sparisce e la fascia non c'è più (la sessione resta)

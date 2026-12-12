@@ -66,7 +66,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     .piede-dx a[aria-current="page"] { color:#1C1A17; }
     @media (max-width: 640px) { .wrap.piede { flex-direction:column; } .piede-lic { display:block; margin:2px 0 0; } }
     /* Sola lettura: niente «Contribuisci» né «Entra», e in cima una fascia che lo dice. */
-    html.lettura .contrib, html.lettura #user-slot, html.lettura #pannello-voci .mp-et, html.lettura #pannello-voci .mp-sg, html.lettura #pannello-voci a.mp-sub, html.lettura #mp-utente { display:none !important; }
+    html.lettura .contrib:not(#progetto-box), html.lettura #user-slot, html.lettura #pannello-voci .mp-et:not(.mp-pr), html.lettura #pannello-voci .mp-sg, html.lettura #pannello-voci a.mp-sub:not(.mp-pr), html.lettura #mp-utente { display:none !important; }
     .fascia-lettura { background:#EFE9DF; border-bottom:1px solid #DFD8CD; color:#3A362F; font-size:12.5px; line-height:1.4; text-align:center; padding:7px 20px; }
     /* Il posto della barra di scorrimento resta anche nelle pagine corte: la testata non si sposta di lato. */
     html { scrollbar-gutter: stable; }
@@ -167,6 +167,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
     #menu-pannello a.mp-sub { display:flex; align-items:center; gap:14px; padding-left:14px; }
     #menu-pannello .mp-sg { font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:#B0A797; padding:12px 0 4px 14px; border-bottom:1px solid #E4DED4; }
     #menu-pannello .mp-sg-vuota { padding:0; height:10px; }
+    #menu-pannello a[aria-current="page"] { color:#A9522C; }
     #menu-pannello a.mp-tutti { color:#A9522C; font-weight:600; font-size:14.5px; gap:8px; }
     #menu-pannello .mc-ic { display:inline-flex; color:#A9522C; flex:none; }
     /* Il bottone dell'utente e il suo menu (si apre al passaggio del mouse, al clic e da tastiera) */
@@ -261,7 +262,7 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
           </div>
         </span>
         <span id="progetto-box" class="contrib">
-          <button id="progetto-btn" class={`nav-btn${progettoAttivo ? ' attiva' : ''}`} type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="progetto-menu" aria-current={progettoAttivo ? 'page' : undefined}>Il progetto
+          <button id="progetto-btn" class={`nav-btn${progettoAttivo ? ' attiva' : ''}`} type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="progetto-menu">Il progetto
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
           </button>
           <div id="progetto-menu" class="menu-contrib menu-progetto" role="menu" aria-label="Il progetto" hidden>
@@ -301,8 +302,8 @@ const freccia = '<path d="M5 12h14M13 6l6 6-6 6"/>';
           <div class="mp-sg mp-sg-vuota" aria-hidden="true"></div>
           <a class="mp-sub" href={macondo.href}><span class="mc-ic" set:html={iconaVoce(macondo, 20)}></span>{macondo.label}</a>
           <a class="mp-sub mp-tutti" href="/contribuisci/">Tutti i modi di contribuire <span set:html={icona(freccia, 16)}></span></a>
-          <div id="mp-progetto" class="mp-et">Il progetto</div>
-          {progettoVoci.map((c) => <a class="mp-sub" href={c.href} aria-current={active === (c.href === '/chi-siamo/' ? 'chi-siamo' : 'contatti') ? 'page' : undefined}><span class="mc-ic" set:html={icona(c.d, 20)}></span>{c.label}</a>)}
+          <div id="mp-progetto" class="mp-et mp-pr">Il progetto</div>
+          {progettoVoci.map((c) => <a class="mp-sub mp-pr" href={c.href} aria-current={active === (c.href === '/chi-siamo/' ? 'chi-siamo' : 'contatti') ? 'page' : undefined}><span class="mc-ic" set:html={icona(c.d, 20)}></span>{c.label}</a>)}
         </div>
         <div id="mp-utente" class="mp-utente" hidden>
           <div class="mp-chi"><span id="mp-tondo" class="utente-tondo"></span><span><b id="mp-nome"></b><small id="mp-email"></small></span></div>

@@ -26,16 +26,16 @@ test('«Chi siamo» è nel menu ed è la voce attiva; la testata non va a capo n
     const voci = page.locator('.nav-voci > a');
     expect(await voci.allTextContents()).toEqual(['Parole', 'Frasi e proverbi', 'Atlante']);   // «Cultura», «Contribuisci» e «Il progetto» hanno la loro tendina
     const voce = page.locator('#progetto-btn');
-    await expect(voce).toHaveAttribute('aria-current', 'page');
+    await expect(voce).toHaveClass(/attiva/);
     await expect(voce).toHaveCSS('border-bottom-color', 'rgb(169, 82, 44)');                       // la voce attiva ha la riga color terra
     await expect(page.locator('.nav-voci').getByRole('link', { name: 'Atlante' })).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
     // Larghezze da computer: la testata resta su una riga e la pagina non scorre di lato.
     for (const larghezza of [1440, 1100, 880]) {
       await page.setViewportSize({ width: larghezza, height: 800 });
-      const alte = await page.$$eval('.testata-wrap, .nav-voci > a, #contrib-btn', (e) => e.map((x) => Math.round(x.getBoundingClientRect().height)));
+      const alte = await page.$$eval('.testata-wrap, .nav-voci > a, #contrib-btn, #progetto-btn', (e) => e.map((x) => Math.round(x.getBoundingClientRect().height)));
       const testata = alte[0];
       expect(testata, `testata a ${larghezza}px`).toBeLessThanOrEqual(90);
-      const y = await page.$$eval('.nav-voci > a, #contrib-btn', (e) => new Set(e.map((x) => Math.round(x.getBoundingClientRect().y))).size);
+      const y = await page.$$eval('.nav-voci > a, #contrib-btn, #progetto-btn', (e) => new Set(e.map((x) => Math.round(x.getBoundingClientRect().y))).size);
       expect(y, `voci su una riga a ${larghezza}px`).toBe(1);
       await senzaScorrimentoOrizzontale(page);
     }
@@ -77,4 +77,18 @@ test('il vecchio indirizzo /chi-siamo/#scrivici arriva ai contatti', async ({ pa
 test('l\'invito in fondo a «Chi siamo» è a 17 px', async ({ page }) => {
   await page.goto('/chi-siamo/');
   expect(await page.locator('.cs-invito').evaluate((e) => getComputedStyle(e).fontSize)).toBe('17px');
+});
+
+test('da curatore (con «Revisione») la testata sta su una riga e non scorre di lato', async ({ page }, info) => {
+  test.skip(info.project.name !== 'computer', 'sul telefono le voci stanno nel menu ☰');
+  await page.route('**/api/v1/me', (r) => r.fulfill({ json: { email: 'c@e2e.test', nickname: 'Curatore', profileComplete: true, isAdmin: false, avatar: null, curatorLanguages: ['sc'] } }));
+  await page.goto('/chi-siamo/');
+  await expect(page.locator('.nav-voci a[data-extra]')).toHaveText('Revisione');
+  for (const larghezza of [1280, 1100, 900, 880]) {
+    await page.setViewportSize({ width: larghezza, height: 800 });
+    const y = await page.$$eval('.nav-voci > a, .nav-voci > span > a, #contrib-btn, #progetto-btn', (e) => new Set(e.map((x) => Math.round(x.getBoundingClientRect().y))).size);
+    expect(y, `voci su una riga a ${larghezza}px`).toBe(1);
+    expect(await page.locator('.testata-wrap').evaluate((e) => e.getBoundingClientRect().height), `testata a ${larghezza}px`).toBeLessThanOrEqual(90);
+    await senzaScorrimentoOrizzontale(page);
+  }
 });
