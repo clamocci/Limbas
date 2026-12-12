@@ -195,7 +195,7 @@ public static class AuthEndpoints
             await db.CultureItems.Where(i => i.SubmittedBy == user.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.SubmittedBy, (Guid?)null).SetProperty(i => i.RelationWord, (string?)null), ct);
             // La voce è un dato personale: tutte le registrazioni di chi se ne va (anche le approvate) si tolgono col file. I testi restano, senza autore.
-            var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved)).ToListAsync(ct);
+            var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved || (r.Status == RecordingStatus.Rejected && r.FileName != null))).ToListAsync(ct);   // la rifiutata tiene il file per l'«Annulla» del curatore
             var files = voices.Select(r => r.FileName).Concat(withdrawnFiles).ToList();
             foreach (var r in voices)
             {

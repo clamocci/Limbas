@@ -461,6 +461,24 @@ public class VoiceApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Cancellando_l_account_va_via_anche_la_voce_rifiutata_ancora_annullabile()
+    {
+        await Load();
+        var (a, _) = await SignIn("a");
+        var (cur, _) = await SignIn("cur", curator: ["sdc"]);
+        var (p, v) = await Sent(a, "[ESEMPIO] rifiutata");
+        Assert.Equal(HttpStatusCode.NoContent, (await cur.PostAsJsonAsync($"/v1/proposals/{p}/reject", new { reason = "[ESEMPIO] no" })).StatusCode);
+        var file = (await Row(v)).FileName;
+        Assert.True(FileExists(file));                                              // finestra dell'«Annulla»: il file c'è ancora
+        Assert.Equal(HttpStatusCode.NoContent, (await a.DeleteAsync("/v1/me")).StatusCode);
+        Assert.False(FileExists(file));
+        Assert.Null((await Row(v)).FileName);
+        Assert.Equal(RecordingStatus.Withdrawn, (await Row(v)).Status);
+        await cur.PostAsync($"/v1/proposals/{p}/undo", null);
+        Assert.NotEqual(RecordingStatus.Pending, (await Row(v)).Status);            // «Annulla» non rimette in revisione una voce senza file
+    }
+
+    [Fact]
     public async Task L_esportazione_dei_miei_dati_e_solo_mia_senza_segreti_e_con_un_limite()
     {
         await Load();
