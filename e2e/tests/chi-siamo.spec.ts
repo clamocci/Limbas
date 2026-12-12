@@ -94,9 +94,10 @@ test('da curatore (con «Revisione») la testata sta su una riga e non scorre di
 });
 
 test('il codice sorgente si raggiunge dal piede di ogni pagina, e i loghi non sono sotto licenza libera', async ({ page }) => {
-  for (const percorso of ['/', '/chi-siamo/', '/dati-aperti/']) {
+  for (const percorso of ['/', '/chi-siamo/', '/dati-aperti/', '/pagina-che-non-esiste/']) {
     await page.goto(percorso);
     await expect(page.locator('footer').getByRole('link', { name: 'Codice sorgente' })).toHaveAttribute('href', 'https://github.com/clamocci/Limbas');
   }
+  await page.goto('/chi-siamo/');
   await expect(page.getByText('non sono sotto AGPL né CC BY-SA').first()).toBeVisible();
 });

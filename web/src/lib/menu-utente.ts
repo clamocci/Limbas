@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Il menu dell'utente nella testata (mockup approvato, schermate 5 e 13). Il disegno sta in layouts/Base.astro; qui il comportamento.
 // Il comportamento della tendina sta in menu-tendina.ts (lo condivide «Contribuisci»); qui il pannello del telefono, «Esci» e gli attributi del bottone.
+import { dimenticaTutto } from './memoria';
 import { creaTendina } from './menu-tendina';
 let fatto = false;
 
@@ -51,7 +52,7 @@ export function initUserMenu(pannello: HTMLElement | null): void {
   sincronizza();
 
   // «Esci»: dal menu e dal pannello del telefono.
-  const esci = async () => { try { await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* senza rete si esce lo stesso dalla pagina */ } try { localStorage.removeItem('limbas.testata'); } catch { /* niente memoria */ } location.href = '/'; };
+  const esci = async () => { try { await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* senza rete si esce lo stesso dalla pagina */ } dimenticaTutto(); location.href = '/'; };
   document.querySelectorAll('.mu-esci, .mp-esci').forEach((b) => b.addEventListener('click', esci));
 }
 

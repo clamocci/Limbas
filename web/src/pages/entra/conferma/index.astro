@@ -36,30 +36,39 @@ import '../../../styles/traduci.css';
     ($('vai-entra') as HTMLAnchorElement).href = '/entra/' + suffisso;
     ($('vai-registrati') as HTMLAnchorElement).href = '/entra/?scheda=registrati' + (rawNext ? '&next=' + encodeURIComponent(next) : '');
 
-    $('conferma-btn').addEventListener('click', async () => {
-      const err = $('err-conferma');
-      err.hidden = true;
+    const campo = $('conferma-pw') as HTMLInputElement;
+    const bottone = $('conferma-btn') as HTMLButtonElement;
+    const errore = (m: string) => { $('err-conferma').textContent = m; $('err-conferma').hidden = !m; };
+
+    async function conferma() {
+      if (bottone.disabled) return;
+      errore('');
       const token = params.get('token') ?? '';
-      const password = (document.getElementById('conferma-pw') as HTMLInputElement).value;
-      if (!password) { err.textContent = 'Inserisci la password che hai scelto registrandoti.'; err.hidden = false; return; }
-      const r = await api('/v1/auth/confirm', { body: { token, password } });
-      if (r.status === 403 && r.data?.error === 'wrong_password') {
-        err.textContent = 'Inserisci la password che hai scelto registrandoti.';
-        err.hidden = false;
-        (document.getElementById('conferma-pw') as HTMLInputElement).select();
-        return;
-      }
-      if (r.status === 429 || r.status === 0) {
-        err.textContent = r.status === 429 ? 'Troppi tentativi: riprova fra un po\'.' : 'Non riesco a raggiungere Limbas. Riprova.';
-        err.hidden = false;
-        return;
-      }
-      // Il link non resta nell'indirizzo, ne' nella cronologia.
-      history.replaceState(null, '', '/entra/conferma/' + suffisso);
-      if (!r.ok) { $('s-link').hidden = true; $('s-scaduto').hidden = false; return; }
-      // La conferma non apre la sessione: si entra da «Entra», con username e password.
-      location.href = '/entra/' + (rawNext ? suffisso + '&' : '?') + 'confermata=1';
-    });
+      const password = campo.value;
+      if (!password) { errore('Inserisci la password che hai scelto registrandoti.'); campo.focus(); return; }
+      bottone.disabled = true;
+      try {
+        const r = await api('/v1/auth/confirm', { body: { token, password } });
+        if (r.status === 403 && r.data?.error === 'wrong_password') { errore('La password non è quella che hai scelto registrandoti.'); campo.select(); return; }
+        if (r.status === 400 && r.data?.error === 'invalid_or_expired') {
+          // Solo questo vuol dire «link non valido»: il link non resta nell'indirizzo, né nella cronologia.
+          history.replaceState(null, '', '/entra/conferma/' + suffisso);
+          $('s-link').hidden = true;
+          $('s-scaduto').hidden = false;
+          return;
+        }
+        if (!r.ok) {
+          // Rete assente, errore del server, sola lettura, troppi tentativi: il link vale ancora, si riprova senza perdere niente.
+          errore(r.status === 429 ? 'Troppi tentativi: riprova fra un po\'.' : 'Non è andata: riprova fra un momento.');
+          return;
+        }
+        history.replaceState(null, '', '/entra/conferma/' + suffisso);
+        // La conferma non apre la sessione: si entra da «Entra», con username e password.
+        location.href = '/entra/' + (rawNext ? suffisso + '&' : '?') + 'confermata=1';
+      } finally { bottone.disabled = false; }
+    }
+    bottone.addEventListener('click', conferma);
+    campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); void conferma(); } });
 
     (async () => {
       await initChrome();

@@ -125,10 +125,10 @@ import '../../styles/traduci.css';
         <div class="pr-riga" id="r-cancella">
           <div class="pr-cosa">
             <button class="pr-az rosso" id="cancella" type="button">Cancella il mio account</button>
-            <span class="piccolo">I testi approvati restano, senza il tuo nome. Le registrazioni vocali si cancellano, e così le proposte in attesa e l'immagine.</span>
+            <span class="piccolo">I testi approvati restano, senza il tuo nome. Le registrazioni vocali si cancellano, e così le proposte in attesa e l'immagine. Il nome dell'autore di una poesia, se l'hai fatto comparire, resta con la poesia.</span>
           </div>
           <div class="pr-conf" id="cancella-conf" role="group" hidden>
-            <span>Vuoi cancellare il tuo account? Le tue registrazioni vocali e l'immagine vengono cancellate; i testi già approvati restano, senza il tuo nome. Non si può annullare.</span>
+            <span>Vuoi cancellare il tuo account? Le tue registrazioni vocali e l'immagine vengono cancellate; i testi già approvati restano, senza il tuo nome. Il nome dell'autore di una poesia, se l'hai fatto comparire, resta con la poesia. Non si può annullare.</span>
             <button type="button" class="rosso si" id="cancella-si">Cancella l'account</button><button type="button" class="no" id="cancella-no">No</button>
           </div>
         </div>
@@ -140,6 +140,7 @@ import '../../styles/traduci.css';
     import { api, avatarUrl, initChrome, paintChrome, type Me } from '../../lib/traduci';
     import { messaggio, passwordProblema, usernameValido } from '../../lib/credenziali';
     import { delParlato } from '../../lib/staff';
+    import { dimenticaTutto } from '../../lib/memoria';
     import { carica, controllaFile, inDataUrl, dentro, messaggioErrore, PASSO, ritaglia, baseScala, type Ritaglio } from '../../lib/immagine';
 
     const $ = (id: string) => document.getElementById(id)!;
@@ -331,14 +332,14 @@ import '../../styles/traduci.css';
 
     $('esci').addEventListener('click', async () => {
       await api('/v1/auth/logout', { method: 'POST' });
-      try { localStorage.removeItem('limbas.testata'); } catch { /* niente memoria */ }
+      dimenticaTutto();
       location.href = '/';
     });
     $('cancella').addEventListener('click', () => { $('cancella-conf').hidden = false; $('cancella-no').focus(); });
     $('cancella-no').addEventListener('click', () => { $('cancella-conf').hidden = true; $('cancella').focus(); });
     $('cancella-si').addEventListener('click', async () => {
       const r = await api('/v1/me', { method: 'DELETE' });
-      if (r.ok) { try { localStorage.removeItem('limbas.testata'); } catch { /* niente memoria */ } location.href = '/'; }
+      if (r.ok) { dimenticaTutto(); location.href = '/'; }
       else fail('Non sono riuscito a cancellare l\'account. Riprova.');
     });
 
@@ -355,7 +356,7 @@ import '../../styles/traduci.css';
         document.body.append(a);
         a.click();
         a.remove();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
       } catch { fail('Non sono riuscito a preparare i tuoi dati. Riprova.'); }
       finally { bottone.disabled = false; }
     });

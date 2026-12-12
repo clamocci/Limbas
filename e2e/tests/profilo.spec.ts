@@ -164,10 +164,23 @@ test('profilo: cambia il soprannome sul posto, la spunta, e cancellare l\'accoun
   await page.locator('#cancella-no').click();
   await expect(page.locator('#cancella-conf')).toBeHidden();
   expect((await page.request.get('/api/v1/me')).status()).toBe(200);
+  await page.evaluate(() => { localStorage.setItem('limbas.cultura.bozza.poesia', '{"titolo":"x"}'); localStorage.setItem('limbas.oggi.archivio.sdc', '{"n":3}'); });
   await page.getByRole('button', { name: 'Cancella il mio account' }).click();
+  await expect(page.locator('#cancella-conf')).toContainText("Il nome dell'autore di una poesia, se l'hai fatto comparire, resta con la poesia");
   await page.getByRole('button', { name: "Cancella l'account" }).click();
   await expect(page).toHaveURL((u) => u.pathname === "/");
   expect((await page.request.get('/api/v1/me')).status()).toBe(401);
+  // dopo la cancellazione il browser non ricorda più niente di lei: nessuna chiave limbas.* (bozze, contatori, testata)
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('limbas.')))).toEqual([]);
+});
+
+test('«Esci» toglie dal browser bozze e contatori', async ({ page }) => {
+  await signUp(page, 'esci', { nickname: 'Esci ' + Date.now().toString(36).slice(-4) });
+  await page.goto('/profilo/');
+  await page.evaluate(() => { localStorage.setItem('limbas.cultura.bozza.poesia', '{"titolo":"x"}'); localStorage.setItem('limbas.oggi.archivio.sdc', '{"n":3}'); });
+  await page.locator('#esci').click();
+  await expect(page).toHaveURL((u) => u.pathname === '/');
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('limbas.')))).toEqual([]);
 });
 
 test('profilo e contributi senza accesso mandano a Entra, e tornano qui', async ({ page }) => {
@@ -369,4 +382,5 @@ test('profilo: «Scarica i tuoi dati» salva il file JSON di GET /v1/me/export',
   const path = await scarico.path();
   const dati = JSON.parse(await readFile(path!, 'utf8'));
   expect(typeof dati).toBe('object');
+  expect(dati.account.email).toMatch(/^esporta\./);
 });

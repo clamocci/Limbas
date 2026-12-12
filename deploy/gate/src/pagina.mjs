@@ -55,7 +55,7 @@ ${FONT_CSS}
 <body>
 <header class="testata"><div class="wrap">${LOGO}<div><div class="marchio">LIMBAS</div><div class="sotto">Archivio delle lingue di Sardegna</div></div></div></header>
 <main class="wrap">${corpo}</main>
-<footer class="wrap piede">Limbas · accesso riservato</footer>
+<footer class="wrap piede">Limbas · accesso riservato · <a href="https://github.com/clamocci/Limbas" rel="noopener">Codice sorgente</a></footer>
 </body>
 </html>`;
 }
