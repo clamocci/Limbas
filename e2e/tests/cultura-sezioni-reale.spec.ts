@@ -17,7 +17,7 @@ test('menu e sezioni: le quattro voci, le linguette coi conteggi del server, la 
   await page.goto('/cultura/');
   const nav = page.getByRole('navigation', { name: 'Sezioni di Cultura' });
   await expect(nav.locator('a')).toHaveText(['Tutto', `Filastrocche${n.filastrocche}`, `Indovinelli${n.indovinelli}`, `Poesie${n.poesie}`, `Curiosità${n.curiosita}`]);
-  expect(n.poesie).toBe(4);
+  expect(n.poesie).toBe(5);                                              // quattro di prova + l'ode vera di Pintor Sirigu (data/cultura)
   expect(n.filastrocche).toBe(6);
   const nomi = ['Filastrocche', 'Indovinelli', 'Poesie', 'Curiosità'];
   if (info.project.name === 'telefono') {
@@ -57,8 +57,8 @@ test('filastrocche: le cinque nuove di Deledda ci sono tutte, e il filtro piccol
 
 test('poesie: ricerca e filtri lingua, paese e argomento stanno nell\'indirizzo e tornano ricaricando', async ({ page }) => {
   await page.goto('/cultura/poesie/');
-  await expect(page.locator('#conta')).toHaveText('4 poesie · le ultime inserite prima');
-  await expect(page.locator('#elenco .cu-el > li')).toHaveCount(4);
+  await expect(page.locator('#conta')).toHaveText('5 poesie · le ultime inserite prima');
+  await expect(page.locator('#elenco .cu-el > li')).toHaveCount(5);
   // l'ordine delle lingue lo decide il server: si controlla l'insieme (il sito accorcia «Sardo nuorese» in «Nuorese»)
   const lingue = await page.locator('#f-lingua option').allTextContents();
   expect(lingue[0]).toBe('Tutte');
@@ -86,20 +86,20 @@ test('poesie: ricerca e filtri lingua, paese e argomento stanno nell\'indirizzo 
   await page.goto('/cultura/poesie/');
   await page.getByRole('searchbox', { name: 'Cerca' }).fill('LUNA');
   await expect(page).toHaveURL(/\?q=LUNA$/);
-  await expect(page.locator('#elenco .cu-el > li')).toHaveCount(2);      // «cun sa luna in tzima» e «a sa luna de argiolas»
+  await expect(page.locator('#elenco .cu-el > li')).toHaveCount(3);      // «cun sa luna in tzima», «a sa luna de argiolas» e «Nascit sa luna» dell'ode vera
   await page.getByRole('searchbox', { name: 'Cerca' }).fill('maria');
-  await expect(page.locator('#elenco .cu-el > li')).toHaveCount(1);
+  await expect(page.locator('#elenco .cu-el > li')).toHaveCount(2);      // l'autrice di prova e «Sa natividadi de sa V. Maria»
   await page.getByRole('searchbox', { name: 'Cerca' }).fill('zzzz');
   await expect(page.locator('#stato')).toHaveText('Niente con queste parole o con questi filtri.');
   await page.getByRole('button', { name: 'Togli ricerca e filtri' }).click();
   await expect(page).toHaveURL(/\/cultura\/poesie\/$/);
-  await expect(page.locator('#elenco .cu-el > li')).toHaveCount(4);
+  await expect(page.locator('#elenco .cu-el > li')).toHaveCount(5);
 });
 
 test('autori: stesso nome con paese o nascita diversi sono due autori, stessa chiave scritta in un altro modo è lo stesso', async ({ page }) => {
   // nel file «Giuanne Esempiu / Bitti / 1921» è scritto due volte, con maiuscole e spazi diversi: un autore con due poesie; quello di Sanluri è un altro
   await page.goto('/cultura/autori/');
-  await expect(page.locator('#conta')).toHaveText('3 autori · in ordine alfabetico');
+  await expect(page.locator('#conta')).toHaveText('4 autori · in ordine alfabetico');
   await page.getByRole('searchbox', { name: 'Cerca' }).fill('giuanne');
   await expect(page.locator('#elenco .cu-el > li')).toHaveCount(2);
   await page.locator('#elenco .cu-el > li', { hasText: 'Bitti' }).locator('a').first().click();
