@@ -149,7 +149,7 @@ public static class AuthEndpoints
             return Results.Ok(Me(tracked, await CuratorLanguages(db, tracked, ct)));
         });
 
-        // Chi cancella l'account diventa anonimo; le frasi approvate restano.
+        // Chi cancella l'account diventa anonimo; le frasi approvate restano (senza autore), le sue registrazioni vocali no: si cancellano col file.
         app.MapDelete("/v1/me", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, Limbas.Infrastructure.Audio.AudioStore store, Limbas.Infrastructure.Images.AvatarStore avatars,
             Microsoft.Extensions.Caching.Memory.IMemoryCache cache, CancellationToken ct) =>
         {
@@ -194,10 +194,16 @@ public static class AuthEndpoints
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, CultureStatus.Withdrawn).SetProperty(i => i.Active, false).SetProperty(i => i.DecidedAt, now).SetProperty(i => i.UpdatedAt, now), ct);
             await db.CultureItems.Where(i => i.SubmittedBy == user.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.SubmittedBy, (Guid?)null).SetProperty(i => i.RelationWord, (string?)null), ct);
-            // Le voci in attesa se ne vanno col file; quelle approvate restano nell'archivio, senza il nome.
-            var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && r.Status == RecordingStatus.Pending).ToListAsync(ct);
+            // La voce è un dato personale: tutte le registrazioni di chi se ne va (anche le approvate) si tolgono col file. I testi restano, senza autore.
+            var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved)).ToListAsync(ct);
             var files = voices.Select(r => r.FileName).Concat(withdrawnFiles).ToList();
-            foreach (var r in voices) { r.Status = RecordingStatus.Withdrawn; r.DecidedAt = now; r.FileName = null; }
+            foreach (var r in voices)
+            {
+                r.Status = r.Status == RecordingStatus.Approved ? RecordingStatus.Removed : RecordingStatus.Withdrawn;
+                r.Reason = "Ha cancellato il suo account.";
+                r.DecidedAt = now;
+                r.FileName = null;
+            }
             await db.SaveChangesAsync(ct);
             await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.Email, $"anonimo-{user.Id:N}@anonimo.invalid")
@@ -215,6 +221,7 @@ public static class AuthEndpoints
             foreach (var file in files) store.Delete(file);
             avatars.Delete(avatarFile);
             CultureEndpoints.Forget(cache, clock);
+            PublicEndpoints.Forget(cache, clock.GetUtcNow());
             SessionCookie.Clear(ctx);
             return Results.NoContent();
         });

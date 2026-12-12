@@ -74,6 +74,13 @@ builder.Services.AddRateLimiter(o =>
             PermitLimit = int.TryParse(builder.Configuration["RateLimits:LoginPerHour"], out var n) ? n : 30,
             Window = TimeSpan.FromHours(1),
         }));
+    o.AddPolicy(MeExportEndpoints.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ClientKey.Of(ctx),
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = int.TryParse(builder.Configuration["RateLimits:ExportPerHour"], out var n) ? n : 5,
+            Window = TimeSpan.FromHours(1),
+        }));
     o.AddPolicy(ContactEndpoints.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ClientKey.Of(ctx),
         _ => new FixedWindowRateLimiterOptions
@@ -261,6 +268,7 @@ app.MapGet("/health", async (LimbasDb db, CancellationToken ct) =>
 
 app.MapMacondo();
 app.MapAuth();
+app.MapMeExport();
 app.MapAvatars();
 app.MapSocial();
 app.MapTranslate();

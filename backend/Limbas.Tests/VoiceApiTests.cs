@@ -433,7 +433,7 @@ public class VoiceApiTests : IDisposable
     // ---- ritirare e andarsene ------------------------------------------------------------
 
     [Fact]
-    public async Task Ritirare_toglie_il_file_e_chi_cancella_l_account_lascia_le_voci_approvate()
+    public async Task Ritirare_toglie_il_file_e_chi_cancella_l_account_porta_via_tutte_le_sue_voci_anche_le_approvate()
     {
         await Load();
         var (a, aid) = await SignIn("a");
@@ -449,13 +449,40 @@ public class VoiceApiTests : IDisposable
         var (_, v2) = await Sent(a, "[ESEMPIO] in attesa");
         var (f1, f2) = ((await Row(v1)).FileName, (await Row(v2)).FileName);
         Assert.Equal(HttpStatusCode.NoContent, (await a.DeleteAsync("/v1/me")).StatusCode);
-        Assert.True(FileExists(f1));
+        Assert.False(FileExists(f1));                                              // la voce è un dato personale: va via anche l'approvata
         Assert.False(FileExists(f2));
-        Assert.Equal(RecordingStatus.Approved, (await Row(v1)).Status);
+        Assert.Equal(RecordingStatus.Removed, (await Row(v1)).Status);
+        Assert.Null((await Row(v1)).FileName);
         Assert.Equal(RecordingStatus.Withdrawn, (await Row(v2)).Status);
-        Assert.Equal(HttpStatusCode.OK, (await Listen(NewClient(), v1)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Listen(NewClient(), v1)).StatusCode);
+        Assert.Equal(ProposalStatus.Approved, await Status(p1));                    // il testo resta
         await using var db = _pg.NewDb();
         Assert.Null((await db.Users.SingleAsync(u => u.Id == aid)).Nickname);
+    }
+
+    [Fact]
+    public async Task L_esportazione_dei_miei_dati_e_solo_mia_senza_segreti_e_con_un_limite()
+    {
+        await Load();
+        var (a, aid) = await SignIn("a");
+        var (b, _) = await SignIn("b");
+        var (p, v) = await Sent(a, "[ESEMPIO] esportata");
+        await Sent(b, "[ESEMPIO] di un altro");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await NewClient().GetAsync("/v1/me/export")).StatusCode);
+        var res = await a.GetAsync("/v1/me/export");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Contains("attachment", res.Content.Headers.ContentDisposition?.ToString());
+        var text = await res.Content.ReadAsStringAsync();
+        var json = System.Text.Json.JsonDocument.Parse(text).RootElement;
+        Assert.Equal(p, json.GetProperty("proposals").EnumerateArray().Single().GetProperty("id").GetGuid());
+        Assert.Equal(v, json.GetProperty("voices").EnumerateArray().Single().GetProperty("id").GetGuid());
+        Assert.DoesNotContain("di un altro", text);
+        Assert.DoesNotContain("passwordHash", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("tokenHash", text, StringComparison.OrdinalIgnoreCase);
+        await using (var db = _pg.NewDb())
+            Assert.DoesNotContain((await db.Users.SingleAsync(u => u.Id == aid)).PasswordHash!, text);
+        for (var i = 0; i < 4; i++) await a.GetAsync("/v1/me/export");
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await a.GetAsync("/v1/me/export")).StatusCode);       // oltre il limite per ora
     }
 
     // ---- segnalare e togliere ------------------------------------------------------------
