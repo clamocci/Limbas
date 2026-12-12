@@ -254,9 +254,21 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, ct);
         if (user is null || user.PasswordHash is not null || user.EmailConfirmedAt is null || user.IsSuspended) return false;
         if (await db.LoginTokens.AnyAsync(t => t.UserId == user.Id && t.Purpose == TokenPurposes.ResetPassword && t.UsedAt == null && t.ExpiresAt > now, ct)) return false;
-        var before = await db.LoginTokens.CountAsync(t => t.UserId == user.Id && t.Purpose == TokenPurposes.ResetPassword, ct);
-        await ForgotPasswordAsync(normalizedEmail, ct);
-        return await db.LoginTokens.CountAsync(t => t.UserId == user.Id && t.Purpose == TokenPurposes.ResetPassword, ct) > before;
+        if (!await UnderMailLimitAsync(user.Id, now, ct)) return false;
+        var token = await NewTokenAsync(user.Id, TokenPurposes.ResetPassword, now, ct);
+        try
+        {
+            await email.SendAsync(user.Email, "Scegli la password di Limbas",
+                "Ciao,\n\nper scegliere la password dell'amministratore di Limbas apri questo link: vale 30 minuti e si può usare una volta sola.\n\n" +
+                $"{BaseUrl}/entra/nuova-password/?token={token}\n\nSe non te l'aspettavi, ignora questo messaggio.\n", ct);
+            return true;
+        }
+        catch
+        {
+            // Un invio fallito non lascia un link valido che blocca il tentativo successivo.
+            await db.LoginTokens.Where(t => t.TokenHash == ProjectTokens.Hash(token)).ExecuteDeleteAsync(CancellationToken.None);
+            return false;
+        }
     }
 
     /// <summary>Il risultato di una nuova password: <c>null</c> se è andata, altrimenti un codice (`invalid_or_expired` o un errore di <see cref="CredentialRules"/>).</summary>

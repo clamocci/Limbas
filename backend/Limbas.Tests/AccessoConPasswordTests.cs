@@ -276,18 +276,47 @@ public class AccessoConPasswordTests : IDisposable
     {
         var admin = Email("adm");
         var f = Factory(new() { ["Admin:Email"] = admin });
-        using (var c = f.CreateClient()) { }                       // l'avvio crea l'amministratore e manda il link
+        using (var c = f.CreateClient()) { }                       // l'avvio crea l'amministratore; il link parte subito dopo, senza bloccarlo
+        await Attende(admin);
         var primo = _mail.Sent.Where(m => m.To == admin && m.Body.Contains("/entra/nuova-password/")).ToList();
         Assert.Single(primo);
         f.Dispose();
-        using (var g = Factory(new() { ["Admin:Email"] = admin })) { using var c2 = g.CreateClient(); }       // riavvio con il link ancora valido: niente secondo messaggio
+        using (var g = Factory(new() { ["Admin:Email"] = admin })) { using var c2 = g.CreateClient(); await Task.Delay(1500); }       // riavvio con il link ancora valido: niente secondo messaggio
         Assert.Single(_mail.Sent, m => m.To == admin && m.Body.Contains("/entra/nuova-password/"));
 
         var token = Accesso.TokenDi(_mail, admin, "/entra/nuova-password/");
         var nc = NewClient();
         Assert.Equal(HttpStatusCode.NoContent, (await nc.PostAsJsonAsync("/v1/auth/password/reset", new { token, password = "una-password-scelta-da-me-1" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await nc.PostAsJsonAsync("/v1/auth/password/reset", new { token, password = "una-password-scelta-da-me-2" })).StatusCode);   // una volta sola
-        using (var h = Factory(new() { ["Admin:Email"] = admin })) { using var c3 = h.CreateClient(); }        // con la password scelta non arriva altro
+        using (var h = Factory(new() { ["Admin:Email"] = admin })) { using var c3 = h.CreateClient(); await Task.Delay(1500); }        // con la password scelta non arriva altro
+        Assert.Single(_mail.Sent, m => m.To == admin && m.Body.Contains("/entra/nuova-password/"));
+    }
+
+    private async Task Attende(string to)
+    {
+        for (var i = 0; i < 100 && !_mail.Sent.Any(m => m.To == to); i++) await Task.Delay(100);
+    }
+
+    private sealed class FailingSender : IEmailSender
+    {
+        public Task SendAsync(string to, string subject, string textBody, CancellationToken ct) => throw new InvalidOperationException("posta guasta");
+    }
+
+    [Fact]
+    public async Task Se_l_invio_al_primo_amministratore_fallisce_non_resta_un_link_valido_e_il_prossimo_avvio_riprova()
+    {
+        var admin = Email("admf");
+        using (var f = Factory(new() { ["Admin:Email"] = admin }).WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IEmailSender>(new FailingSender()))))
+        {
+            using var c = f.CreateClient();
+            await Task.Delay(2000);
+        }
+        await using (var db = _pg.NewDb())
+        {
+            var uid = await db.Users.Where(u => u.NormalizedEmail == admin).Select(u => u.Id).SingleAsync();
+            Assert.False(await db.LoginTokens.AnyAsync(t => t.UserId == uid && t.Purpose == TokenPurposes.ResetPassword && t.UsedAt == null));
+        }
+        using (var g = Factory(new() { ["Admin:Email"] = admin })) { using var c2 = g.CreateClient(); await Attende(admin); }
         Assert.Single(_mail.Sent, m => m.To == admin && m.Body.Contains("/entra/nuova-password/"));
     }
 
