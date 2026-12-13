@@ -183,11 +183,14 @@ Una risposta `Limbas non risponde` o `401` = indirizzo o token sbagliati.
 
 ### 13. Copia di sicurezza ([VM])
 
-**[Mac]** `limbas-backup` copia subito database, voci, immagini di profilo e utenti dell'accesso e le porta in `~/Backup/limbas` (il server ne tiene 14 giorni). Per averla ogni notte sul server (`crontab -e`):
+**[Mac]** `limbas-backup` copia subito database, voci, immagini di profilo e utenti dell'accesso e le porta in `~/Backup/limbas`. Le copie durano **14 giorni** (l'informativa lo dice): `backup.sh` toglie quelle che li hanno compiuti a ogni copia nuova, e `limbas-backup` lo fa anche sul Mac. Senza una copia che parte da sola non si cancella niente: **il cron di ogni notte sul server serve** (`crontab -e`):
 ```
 15 3 * * * cd ~/limbas && COMPOSE_FILE=docker-compose.yml BACKUP_DIR=backups BACKUP_RSYNC=utente@altro-host:/percorso/ ./backup.sh >> ~/limbas/backup.log 2>&1
 ```
-`backup.sh` (lo copia `limbas-prepara`) fa database, voci e immagini; **gli utenti dell'accesso li aggiunge `limbas-backup`**. **La copia fuori dal server** (`BACKUP_RSYNC`, o `limbas-backup` dal tuo computer)
+La destinazione di `BACKUP_RSYNC` **non viene pulita** da `backup.sh`: se la si usa, va pulita là con lo stesso limite
+(`find /percorso -name 'limbas-*' -mtime +13 -delete`, ogni giorno).
+
+`backup.sh` (lo copiano `limbas-prepara` e, a ogni copia, `limbas-backup`) fa database, voci e immagini; **gli utenti dell'accesso li aggiunge `limbas-backup`**. **La copia fuori dal server** (`BACKUP_RSYNC`, o `limbas-backup` dal tuo computer)
 è ciò che salva da un disco perso: fare almeno questa, a mano, una volta alla settimana. Il ripristino è quello della sezione «Ripristino vero» più sotto, con `docker compose` dalla cartella `~/limbas`
 (compreso il passo che rimette lo schema al ruolo dell'API); gli utenti dell'accesso si rimettono con `docker compose exec -T -u node gate tar -C /dati -xf - < limbas-….-accesso.tar`.
 
@@ -382,7 +385,7 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
   - Per contarle: `select count(*) from limbas.proposals where "License" = 'riservata' and "Status" in ('Approved','Pending');`
 - **Posta**: con `SMTP_USE_TLS=true` si usa STARTTLS (porta 587); la porta 465 non è gestita. `false` manda in chiaro,
   password compresa: solo in locale.
-- **Log**: i contenitori tengono al massimo 5 file da 10 MB ciascuno.
+- **Log**: i contenitori tengono al massimo 5 file da 10 MB ciascuno. È un limite di spazio, non di tempo (Docker `json-file` non fa scadere per data): l'informativa dice così.
 - **Mai** `make up-social` né il profilo `social-finto`, e mai un `AUTH_MACONDO_AUTHORITY` che non sia https né `AUTH_MACONDO_BACKCHANNEL_BASE`: l'API non parte.
 
 ## Il ruolo dell'API (non è il superutente di PostgreSQL)

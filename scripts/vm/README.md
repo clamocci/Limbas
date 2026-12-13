@@ -13,4 +13,4 @@ e, per il rilascio, `LIMBAS_SSH_HOST='limbas-vm'` in `scripts/.deploy.env`. Il r
 | `limbas-rilascia` | test, immagini su GHCR, copia di sicurezza, aggiornamento della VM (opzioni di `release-develop.sh`) |
 | `limbas-stato` | contenitori, memoria, disco, risposta del sito |
 | `limbas-log [servizio] [righe]` | log in diretta (predefinito: api) |
-| `limbas-backup` | copia database, voci, immagini e utenti dell'accesso, e le porta in `~/Backup/limbas` |
+| `limbas-backup` | copia database, voci, immagini e utenti dell'accesso, e le porta in `~/Backup/limbas`; toglie le copie di 14 giorni, sul server e sul Mac |

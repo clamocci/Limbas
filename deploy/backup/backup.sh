@@ -7,7 +7,7 @@
 # Variabili (tutte facoltative):
 #   COMPOSE_FILE   file compose da usare (predefinito: quello locale)
 #   BACKUP_DIR     dove scrivere le copie (predefinito: ./backups, fuori da git)
-#   KEEP_DAYS      per quanti giorni tenerle (predefinito: 14)
+#   KEEP_DAYS      per quanti giorni tenerle (predefinito: 14); le vecchie si tolgono a ogni copia nuova
 #   BACKUP_RSYNC   se impostato (es. utente@host:/percorso/), copia lì anche il file nuovo
 set -euo pipefail
 umask 077   # cartella e file solo del proprietario, anche mentre la copia è in scrittura
@@ -57,7 +57,9 @@ else
   echo "ATTENZIONE: l'API non è in funzione, le immagini di profilo NON sono state copiate." >&2
 fi
 
-find "$BACKUP_DIR" \( -name 'limbas-*.dump' -o -name 'limbas-*.dump.partial' -o -name 'limbas-*-voci.tar' -o -name 'limbas-*-voci.tar.partial' -o -name 'limbas-*-immagini.tar' -o -name 'limbas-*-immagini.tar.partial' \) -mtime "+$KEEP_DAYS" -print -delete | sed 's/^/Tolta la vecchia: /'
+# Si tolgono le copie che hanno compiuto KEEP_DAYS giorni (l'informativa dice 14): database, voci, immagini, utenti dell'accesso e file a metà.
+# In minuti, con un'ora di margine: con un cron quotidiano la copia di 14 giorni fa se ne va oggi e non domani (`-mtime +14` ne terrebbe 15).
+find "$BACKUP_DIR" -type f \( -name 'limbas-*.dump*' -o -name 'limbas-*.tar*' \) -mmin "+$((KEEP_DAYS * 1440 - 60))" -print -delete | sed 's/^/Tolta la vecchia: /'
 
 if [ -n "${BACKUP_RSYNC:-}" ]; then
   rsync -a "$out" "$BACKUP_RSYNC"
