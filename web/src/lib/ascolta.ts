@@ -9,7 +9,11 @@ const ALTEZZE = [4, 9, 16, 22, 14, 8, 18, 24, 12, 6, 15, 21, 10, 5, 13, 19, 9, 4
 const ALTEZZE_REVISIONE = [6, 10, 16, 22, 14, 9, 18, 26, 20, 12, 7, 15, 21, 24, 13, 8, 17, 22, 11, 6, 4, 3, 3, 3];
 
 export const indirizzoVoce = (id: string) => `/api/v1/voices/${id}/audio`;
-export const durata = (secondi: number) => `0:${String(Math.max(1, Math.round(secondi))).padStart(2, '0')}`;
+export const indirizzoLettura = (id: string) => `/api/v1/culture/readings/${id}/audio`;
+const orario = (secondi: number) => `${Math.floor(secondi / 60)}:${String(secondi % 60).padStart(2, '0')}`;
+export const durata = (secondi: number) => orario(Math.max(1, Math.round(secondi)));
+/** Il contatore mentre si registra: parte da 0:00. */
+export const contatore = (secondi: number) => orario(Math.floor(secondi));
 
 export function icona(tipo: 'play' | 'pausa') {
   const s = document.createElementNS(SVG, 'svg');
@@ -60,6 +64,19 @@ export function suona(chi: HTMLElement, src: string, acceso: (si: boolean) => vo
   const fine = () => { if (corrente?.audio === audio) ferma(); };
   audio.addEventListener('ended', fine);
   audio.play().catch(() => { fine(); guasto?.(); });
+}
+
+/** «Ascolta la lettura · 1:24»: il tondo delle voci, per la registrazione di una poesia. */
+export function tastoLettura(id: string, secondi: number) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ascolta';
+  const tondo = document.createElement('span');
+  tondo.className = 'tondo';
+  tondo.append(icona('play'));
+  b.append(tondo, `Ascolta la lettura · ${durata(secondi)}`);
+  b.addEventListener('click', () => suona(b, indirizzoLettura(id), (si) => { b.classList.toggle('suona', si); tondo.replaceChildren(icona(si ? 'pausa' : 'play')); }));
+  return b;
 }
 
 /** Il tondo con il paese accanto (mockup della pagina di una parola e della storia). */

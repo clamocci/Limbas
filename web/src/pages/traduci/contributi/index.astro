@@ -46,7 +46,7 @@ import '../../../styles/traduci.css';
     let items: P[] = [];
     let filtro = 'tutte';
     type C = { id: string; kind: string; title: string; language: { code: string; name: string }; place: string | null; status: string; reason: string | null;
-      submittedAt: string; author: { name: string; place: string; born: number } | null };
+      submittedAt: string; author: { name: string; place: string; born: number } | null; reading?: { status: string; reason: string | null } | null };
     let cultura: C[] = [];
     type S = { proposalId: string; unitId: string; unitText: string; project: string; language: string; text: string; place: string | null; status: string; createdAt: string;
       voice: { id: string; status: string; seconds: number; reason: string | null } | null };
@@ -262,6 +262,8 @@ import '../../../styles/traduci.css';
         if (c.author) t.append(mk('small', undefined, ` · di ${c.author.name}, ${c.author.place}, nato nel ${c.author.born}`));
         mia.append(t);
         if ((c.status === 'rejected' || c.status === 'removed') && c.reason) mia.append(motivo(c.status === 'removed' ? 'Tolta perché: ' : 'Il curatore dice: ', c.reason));
+        // il testo è passato ma la registrazione no: si dice, col motivo
+        else if (c.reading?.reason && (c.reading.status === 'rejected' || c.reading.status === 'removed')) mia.append(motivo(c.reading.status === 'removed' ? 'Registrazione tolta perché: ' : 'La registrazione non è stata pubblicata: ', c.reading.reason));
         const stato = mk('div', 'cella-stato');
         stato.append(mk('span', 'stato ' + (STATO_CLASSE[c.status] ?? 'stato-ritirata'), STATO_TESTO[c.status] ?? c.status), mk('span', 'quando', date(c.submittedAt)));
         const azione = mk('div', 'cella-azione');

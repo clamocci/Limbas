@@ -1,33 +1,39 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Le righe «Chi parla», «Voce» e «Consenso» di un modulo: le comanda lib/registra.ts, che tiene anche la versione del testo del consenso.
-interface Props { vuota?: string; cosa?: string; scritto?: string }
-const { vuota = 'Solo insieme alla parola scritta: non si manda la voce da sola.', cosa = 'la parola', scritto = 'la parola scritta' } = Astro.props;
+interface Props { vuota?: string; cosa?: string; scritto?: string; lettura?: boolean }
+const { lettura = false, cosa = 'la parola', scritto = lettura ? 'la poesia scritta' : 'la parola scritta' } = Astro.props;
+const { vuota = lettura
+  ? 'Se vuoi, leggila tu o falla leggere a chi la sa: al massimo 3 minuti. Solo insieme al testo scritto.'
+  : 'Solo insieme alla parola scritta: non si manda la voce da sola.' } = Astro.props;
+// Le parole che cambiano fra la voce di una parola e la lettura di una poesia.
+const chi = lettura ? 'Chi legge' : 'Chi parla';
+const nome = lettura ? 'la registrazione' : 'la voce';
 ---
 <div class="riga" role="radiogroup" aria-labelledby="et-chi" id="r-chi" hidden>
-  <div class="et" id="et-chi">Chi parla</div>
+  <div class="et" id="et-chi">{chi}</div>
   <div class="ctl">
     <div class="chips">
       <label class="chip" style="--c:#6E7331"><input type="radio" name="chi" value="self" checked /><span>Io</span></label>
-      <label class="chip" style="--c:#6E7331"><input type="radio" name="chi" value="other" /><span>Un'altra persona</span></label>
+      <label class="chip" style="--c:#6E7331"><input type="radio" name="chi" value="other" /><span>{lettura ? 'Qualcun altro' : 'Un\'altra persona'}</span></label>
     </div>
     <p class="nota">Puoi registrare anche un'altra persona, per esempio un nonno, se è d'accordo.</p>
   </div>
 </div>
 
 <div class="riga" id="r-voce" role="group" aria-labelledby="et-voce">
-  <div class="et" id="et-voce">Voce <i id="voce-facoltativa">facoltativa</i></div>
+  <div class="et" id="et-voce">{lettura ? 'Lettura' : 'Voce'} <i id="voce-facoltativa">facoltativa</i></div>
   <div class="ctl">
     <div id="v-vuota">
-      <button type="button" class="contorno" id="rec-prepara"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> Registra la voce</button>
+      <button type="button" class="contorno" id="rec-prepara"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> Registra {lettura ? 'la lettura' : 'la voce'}</button>
       <p class="nota">{vuota}</p>
     </div>
     <div id="v-pronta" hidden>
       <div class="reg">
         <button type="button" class="rec" id="rec-avvia" aria-label="Registra"><span class="pallino"></span></button>
-        <div><div class="reg-t">Tocca e di' {cosa} una volta, con calma.</div><div id="barre-pronta"></div></div>
+        <div><div class="reg-t">{lettura ? 'Tocca e leggi la poesia con calma: al massimo 3 minuti.' : `Tocca e di\' ${cosa} una volta, con calma.`}</div><div id="barre-pronta"></div></div>
       </div>
-      <button type="button" class="neutro piccolo" data-togli-voce>Togli la voce</button>
+      <button type="button" class="neutro piccolo" data-togli-voce>Togli {nome}</button>
     </div>
     <div id="v-registra" hidden>
       <div class="reg">
@@ -42,7 +48,7 @@ const { vuota = 'Solo insieme alla parola scritta: non si manda la voce da sola.
       </div>
       <div class="azioni-reg">
         <button type="button" class="neutro piccolo" id="rec-rifai">Rifai</button>
-        <button type="button" class="neutro piccolo" data-togli-voce>Togli la voce</button>
+        <button type="button" class="neutro piccolo" data-togli-voce>Togli {nome}</button>
       </div>
     </div>
     <div id="v-negata" hidden>
@@ -56,16 +62,16 @@ const { vuota = 'Solo insieme alla parola scritta: non si manda la voce da sola.
   </div>
 </div>
 
-<div class="riga" id="r-consenso" role="group" aria-labelledby="et-consenso" hidden>
-  <div class="et" id="et-consenso">Consenso</div>
+<div class="riga" id="r-consenso" role="group" aria-labelledby="et-consenso-voce" hidden>
+  <div class="et" id="et-consenso-voce">Consenso</div>
   <div class="ctl">
     <div id="consenso-io"><label class="spunta"><input type="checkbox" id="c-eta" /> Ho almeno 18 anni.</label></div>
     <div id="consenso-altro" hidden>
-      <label class="spunta"><input type="checkbox" id="c-accordo" /> Chi parla è d'accordo a essere registrato e a mandare la voce a Limbas.</label>
-      <label class="spunta"><input type="checkbox" id="c-eta-altro" /> Chi parla ha almeno 18 anni.</label>
+      <label class="spunta"><input type="checkbox" id="c-accordo" /> {chi} è d'accordo a essere registrato e a mandare {nome} a Limbas.</label>
+      <label class="spunta"><input type="checkbox" id="c-eta-altro" /> {chi} ha almeno 18 anni.</label>
     </div>
-    <p class="errore" id="err-consenso" role="alert" hidden>Senza questa spunta la voce non si può mandare.</p>
+    <p class="errore" id="err-consenso-voce" role="alert" hidden>Senza questa spunta {nome} non si può mandare.</p>
     <p class="nota">Non si registrano minori.</p>
-    <p class="nota">Se un curatore la approva, la voce entra nell'archivio con licenza CC BY-SA 4.0. Se cancelli l'account la registrazione si cancella, col suo file; non possiamo però ritirare le copie che altri hanno già scaricato.</p>
+    <p class="nota">Se un curatore la approva, {nome} entra nell'archivio con licenza CC BY-SA 4.0. Se cancelli l'account la registrazione si cancella, col suo file; non possiamo però ritirare le copie che altri hanno già scaricato.</p>
   </div>
 </div>

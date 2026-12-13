@@ -37,7 +37,10 @@ import '../../../styles/cultura.css';
         fonte.style.marginTop = '16px';
         const spazio = mk('div');
         spazio.style.height = '12px';
-        return mk('section', '', testa, spazio, elencoIndovinelli(s.riddles, s.language.code, `r${i}`), fonte);
+        // le note di chi l'ha inserito
+        const note = mk('p', 'fonte-una', 'Note: ', s.note ?? '');
+        note.style.whiteSpace = 'pre-line';
+        return mk('section', '', testa, spazio, elencoIndovinelli(s.riddles, s.language.code, `r${i}`), ...(s.note ? [note] : []), fonte);
       }));
     });
   </script>

@@ -14,7 +14,7 @@ export type Fonte = { author: string; work: string; publisher: string | null; ye
 export type Riga = { text: string; translation: string };
 export type Indovinello = { question: string; italian: string; answer: string; answerItalian: string };
 export type InEvidenza = { id: string; kind: string; title: string; language: Lingua; place: string | null; when: string | null; preview: string | null; verses: string[]; moreVerses: boolean; inPeriod: boolean };
-export type Indovinelli = { id: string; title: string; language: Lingua; place: string | null; riddles: Indovinello[]; source: Fonte };
+export type Indovinelli = { id: string; title: string; language: Lingua; place: string | null; riddles: Indovinello[]; source: Fonte; note?: string | null };
 export type Curiosita = { id: string; title: string; preview: string | null; language: Lingua; place: string | null };
 export type Panoramica = { featured: InEvidenza | null; riddles: Indovinelli[]; curiosities: Curiosita[] };
 export type Pezzo = {
@@ -27,6 +27,8 @@ export type Pezzo = {
   /** Dei contributi delle persone: da dove vengono e i diritti, già scritti dal server (null per i file). */
   origin?: { kind: string; note: string | null } | null;
   rights?: { licence: string; free: boolean | null; protectedUntil: number | null; text: string } | null;
+  /** La registrazione di chi legge la poesia, se c'è ed è ascoltabile. */
+  reading?: { id: string; seconds: number } | null;
 };
 
 export const TIPO_CULTURA: Record<string, string> = { filastrocca: 'Filastrocca', canto: 'Canto', 'ninna-nanna': 'Ninna nanna', poesia: 'Poesia', indovinelli: 'Indovinelli', curiosita: 'Curiosità' };

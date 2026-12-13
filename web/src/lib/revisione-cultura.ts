@@ -7,6 +7,7 @@ import { COLORE_LINGUA, LINGUE } from './lingue';
 import { ARGOMENTI, ROTTE, TIPO_TESTO, annoDa, origineTesto } from './cultura-contributi';
 import { anni } from './cultura-sezioni';
 import { disaccordoDelServer } from './paese-lingua.ts';
+import { tastoLettura } from './ascolta';
 
 type Riga = { text: string; translation: string };
 type Omonimo = { id: string; name: string; place: string; born: number; died?: number | null; poemCount?: number; visible?: boolean };
@@ -19,6 +20,9 @@ type Dettaglio = {
   origin?: { kind: string; note: string | null } | null; rights?: { text?: string; free?: boolean | null; protectedUntil?: number | null } | null;
   status: string; reason?: string | null; mine: boolean; by: string; submittedAt: string; relation?: string | null; relationWord?: string | null;
   consentAt?: string | null; consentVersion?: string | null; showBio?: boolean; openReports?: number;
+  note?: string | null;
+  /** La registrazione di chi legge la poesia, in attesa o approvata. */
+  reading?: { id: string; seconds: number; status: string; otherSpeaker: boolean; consentAt: string; consentVersion: string } | null;
 };
 
 const params = new URLSearchParams(location.search);
@@ -124,6 +128,7 @@ function disegnaDettaglio(d: Dettaglio) {
   else for (const v of d.verses ?? []) testo.append(mk('p', '', mk('i', '', v.text), mk('span', '', v.translation)));
   sx.append(testo);
   const dati = mk('dl', 'rc-dati');
+  if (d.note) { const n = riga('Note', d.note); n.querySelector('dd')!.style.whiteSpace = 'pre-line'; dati.append(n); }
   if (d.when) dati.append(riga('Quando si diceva', d.when));
   if (d.topics?.length) dati.append(riga('Argomenti', d.topics.map((t) => t.label).join(', ')));
   dati.append(riga('Inserito da', d.mine ? `${d.by} (tu)` : d.by, ...(d.relation ? [` · ${RELAZIONE[d.relation] ?? d.relation}${d.relation === 'erede' && d.relationWord ? `, ${d.relationWord}` : ''}`] : []),
@@ -134,6 +139,53 @@ function disegnaDettaglio(d: Dettaglio) {
   if (d.openReports) dati.append(riga('Segnalazioni', `${d.openReports} ${d.openReports === 1 ? 'aperta' : 'aperte'}.`));
   if (decisa) dati.append(riga('Stato', d.status === 'approved' ? 'Già pubblicato.' : d.status === 'rejected' || d.status === 'removed' ? `Non pubblicato${d.reason ? `: ${d.reason}` : ''}.` : 'Ritirato da chi l\'ha mandato.'));
   sx.append(dati);
+
+  // --- la registrazione: si ascolta qui; se la poesia è in attesa si decide insieme al testo
+  const lett = d.reading ?? null;
+  let esitoLettura: boolean | null = null;
+  const motivoLettura = area('', 2, 500);
+  motivoLettura.id = 'rc-motivo-lettura';
+  const boxMotivoLettura = campo('Perché non si pubblica la registrazione (lo legge chi l\'ha mandata)', motivoLettura);
+  boxMotivoLettura.hidden = true;
+  const errLettura = mk('p', 'errore');
+  errLettura.setAttribute('role', 'alert');
+  errLettura.hidden = true;
+  const dettoLettura = (t: string) => { errLettura.textContent = t; errLettura.hidden = !t; if (t) errLettura.scrollIntoView({ block: 'center' }); };
+  if (lett) {
+    const blocco = mk('div', 'riquadro rc-lettura');
+    blocco.style.marginTop = '22px';
+    blocco.setAttribute('role', 'group');
+    blocco.setAttribute('aria-label', 'La registrazione');
+    blocco.append(mk('span', 'etichetta', 'La registrazione'), mk('p', '', tastoLettura(lett.id, lett.seconds)),
+      mk('p', 'piccolo', `${lett.otherSpeaker ? 'La legge un\'altra persona: chi l\'ha mandata dichiara che è d\'accordo e ha almeno 18 anni.' : 'La legge chi l\'ha mandata, che dichiara di avere almeno 18 anni.'} Consenso dato il ${dataLunga(lett.consentAt)} (testo ${lett.consentVersion}).`));
+    if (d.status === 'pending' && !d.mine) {
+      const scelte = mk('div', 'rc-unisci');
+      scelte.setAttribute('role', 'radiogroup');
+      scelte.setAttribute('aria-label', 'Pubblicare la registrazione?');
+      for (const [v, t] of [['si', 'Va bene: pubblicala con la poesia'], ['no', 'Non pubblicarla: la poesia esce senza']] as const) {
+        const r = mk('input');
+        r.type = 'radio'; r.name = 'lettura'; r.value = v;
+        r.addEventListener('change', () => { esitoLettura = v === 'si'; boxMotivoLettura.hidden = esitoLettura; dettoLettura(''); });
+        scelte.append(mk('label', '', r, t));
+      }
+      blocco.append(scelte, boxMotivoLettura, errLettura);
+    }
+    if (d.status === 'approved' && lett.status === 'approved') {
+      const perche = area('', 2, 500);
+      const conferma = mk('div', 'pannello');
+      conferma.hidden = true;
+      const si = bottone('btn btn-vuoto btn-rifiuta', 'Togli la registrazione', async () => {
+        const r = await api(`/v1/culture/readings/${lett.id}/remove`, { method: 'POST', body: { reason: perche.value.trim() } });
+        if (r.ok) { await caricaDettaglio(); fatto('La registrazione non si ascolta più. Il motivo arriva a chi l\'ha mandata.'); }
+        else dettoLettura('Non sono riuscito a toglierla: forse è già stata tolta.');
+      });
+      si.disabled = true;
+      perche.addEventListener('input', () => { si.disabled = !perche.value.trim(); });
+      conferma.append(campo('Perché la togli (lo legge chi l\'ha mandata)', perche), mk('div', 'pannello-azioni', bottone('btn btn-vuoto', 'Annulla', () => { conferma.hidden = true; }), si));
+      blocco.append(bottone('btn btn-vuoto btn-rifiuta', 'Togli la registrazione…', () => { conferma.hidden = !conferma.hidden; }), conferma, errLettura);
+    }
+    sx.append(blocco);
+  }
 
   // --- l'autore, con gli omonimi per decidere un'unione
   let unisciA = '';
@@ -194,7 +246,8 @@ function disegnaDettaglio(d: Dettaglio) {
     c.type = 'checkbox'; c.value = k; c.checked = !!d.topics?.some((t) => t.key === k);
     argomenti.append(mk('label', '', c, n));
   }
-  pannelloCorr.append(mk('p', 'piccolo', 'Cambia solo quello che non va. Il resto resta com\'era.'), campo('Titolo', titolo), campo('Paese', paese), errPaese);
+  const note = area(d.note ?? '', 4, 2000);
+  pannelloCorr.append(mk('p', 'piccolo', 'Cambia solo quello che non va. Il resto resta com\'era.'), campo('Titolo', titolo), campo('Paese', paese), errPaese, campo('Note (lascia vuoto per toglierle)', note));
   if (!d.riddles?.length) {
     pannelloCorr.append(mk('span', 'rc-campo', 'Argomenti (da uno a tre)'), argomenti);
   }
@@ -215,6 +268,7 @@ function disegnaDettaglio(d: Dettaglio) {
     const c: Record<string, unknown> = {};
     if (titolo.value.trim() !== d.title) c.title = titolo.value.trim();
     if (paese.value.trim() !== (d.place ?? '')) c.place = paese.value.trim();
+    if (note.value.trim() !== (d.note ?? '')) c.note = note.value.trim();
     const arg = [...argomenti.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value);
     if (!d.riddles?.length && arg.join() !== (d.topics ?? []).map((t) => t.key).join()) c.topics = arg;
     if (a?.isNew) {
@@ -251,6 +305,9 @@ function disegnaDettaglio(d: Dettaglio) {
       if (r.ok) { fail(''); tornaAllaCoda(); fatto(messaggio); return; }
       const e = r.data?.error;
       if (e === 'own_contribution') fail('È un tuo contributo: lo decide un altro curatore.');
+      else if (e === 'reading_undecided') dettoLettura('Ascolta la registrazione e scegli se pubblicarla.');
+      else if (e === 'reading_changed') { await caricaDettaglio(); fail('La registrazione è cambiata mentre la guardavi: ricontrolla e decidi di nuovo.'); }
+      else if (e === 'reason_required') dettoLettura('Scrivi perché non pubblichi la registrazione.');
       else if (e === 'already_decided') { fail('Qualcun altro ha già deciso su questo contributo.'); tornaAllaCoda(); }
       else if (e === 'author_exists') { errCorr.textContent = 'Con queste correzioni l\'autore coincide con uno già pubblicato: scegli di unire la poesia a lui, senza cambiare nome, paese e anno.'; errCorr.hidden = false; fail('Controlla le correzioni.'); }
       else if (e === 'author_not_editable') { errCorr.textContent = 'L\'autore è già pubblico: non si corregge da qui. Se è un doppione, unisci la poesia all\'autore giusto.'; errCorr.hidden = false; fail('Controlla le correzioni.'); }
@@ -262,8 +319,18 @@ function disegnaDettaglio(d: Dettaglio) {
       else fail('Non sono riuscito a salvare. Riprova.');
     } finally { occupato = false; }
   }
-  approva.addEventListener('click', () => void decidi(ROTTE.approva(d.id), unisciA ? { mergeInto: unisciA } : undefined, `Pubblicato «${d.title}».`));
-  okCorr.addEventListener('click', () => { errCorr.hidden = true; const c = { ...correzioni(), ...(unisciA ? { mergeInto: unisciA } : {}) }; void decidi(ROTTE.approva(d.id), Object.keys(c).length ? c : undefined, `Pubblicato «${d.title}», con le tue correzioni.`); });
+  /** Approva, con ciò che il curatore ha cambiato e la sua scelta sulla registrazione (senza scelta non si manda niente). */
+  function approvaCon(extra: Record<string, unknown>, messaggio: string) {
+    const c: Record<string, unknown> = { ...extra, ...(unisciA ? { mergeInto: unisciA } : {}) };
+    if (lett && d.status === 'pending') {
+      if (esitoLettura === null) return dettoLettura('Ascolta la registrazione e scegli se pubblicarla.');
+      if (!esitoLettura && !motivoLettura.value.trim()) { motivoLettura.focus(); return dettoLettura('Scrivi perché non pubblichi la registrazione.'); }
+      Object.assign(c, { readingId: lett.id, readingApproved: esitoLettura, ...(esitoLettura ? {} : { readingReason: motivoLettura.value.trim() }) });
+    }
+    void decidi(ROTTE.approva(d.id), Object.keys(c).length ? c : undefined, messaggio);
+  }
+  approva.addEventListener('click', () => approvaCon({}, `Pubblicato «${d.title}».`));
+  okCorr.addEventListener('click', () => { errCorr.hidden = true; approvaCon(correzioni(), `Pubblicato «${d.title}», con le tue correzioni.`); });
   okRif.addEventListener('click', () => void decidi(daTogliere ? ROTTE.togli(d.id) : ROTTE.rifiuta(d.id), { reason: motivo.value.trim() },
     daTogliere ? `«${d.title}» non è più sul sito. Il motivo arriva a chi l'ha mandato.` : `Non accettato «${d.title}». Il motivo arriva a chi l'ha mandato.`));
 

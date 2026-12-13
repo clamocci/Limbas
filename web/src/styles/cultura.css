@@ -129,6 +129,9 @@ main .cu-home p.cu-et { font-size: 11px; color: #6B655C; }
 .cu-scelta span { grid-column: 1; font-size: 15.5px; line-height: 1.55; color: #6B655C; }
 .cu-scelta i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; font-weight: 600; font-size: 20px; color: #A9522C; }
 .aggiungi .libro.autore { grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); margin-top: 0; }
+.aggiungi .paese-autore { display: flex; flex-direction: column; min-width: 0; }
+.aggiungi #lettura-mia { margin-bottom: 14px; }
+.aggiungi #lettura-mia .nota { margin: 0 0 6px; }
 .aggiungi .diritti-t { font-size: 15.5px; line-height: 1.6; color: #3A362F; margin: 14px 0 0; max-width: 560px; }
 .aggiungi .diritti-t b { font-weight: 600; color: #1C1A17; }
 .aggiungi .calcolo { font-size: 14px; line-height: 1.5; color: #3A362F; background: #EFE9DF; border-radius: 6px; padding: 10px 14px; margin: 10px 0 0; max-width: 560px; }
