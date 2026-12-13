@@ -183,7 +183,7 @@ Una risposta `Limbas non risponde` o `401` = indirizzo o token sbagliati.
 
 ### 13. Copia di sicurezza ([VM])
 
-**[Mac]** `limbas-backup` copia subito database, voci, immagini di profilo e utenti dell'accesso e le porta in `~/Backup/limbas`. Le copie durano **14 giorni** (l'informativa lo dice): `backup.sh` toglie quelle che li hanno compiuti a ogni copia nuova, e `limbas-backup` lo fa anche sul Mac. Senza una copia che parte da sola non si cancella niente: **il cron di ogni notte sul server serve** (`crontab -e`):
+**[Mac]** `limbas-backup` copia subito database, voci, immagini di profilo e utenti dell'accesso e le porta in `~/Backup/limbas`. Le copie durano **14 giorni** (l'informativa lo dice): `backup.sh` toglie quelle che li hanno compiuti a ogni copia nuova, e `limbas-backup` lo fa anche sul Mac (l'ultimo archivio di voci e di immagini resta comunque: se la copia nuova non riesce, è l'unico). Senza una copia che parte da sola non si cancella niente: **il cron di ogni notte sul server serve** (`crontab -e`):
 ```
 15 3 * * * cd ~/limbas && COMPOSE_FILE=docker-compose.yml BACKUP_DIR=backups BACKUP_RSYNC=utente@altro-host:/percorso/ ./backup.sh >> ~/limbas/backup.log 2>&1
 ```

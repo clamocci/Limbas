@@ -5,7 +5,7 @@ import { barre, durata, icona, suona, ferma as zitto } from './ascolta';
 
 export type StatoVoce = 'vuota' | 'pronta' | 'registra' | 'riascolto' | 'negata';
 export const MAX_SECONDI = 15;
-/** La versione del testo di consenso mostrato: il server rifiuta se è cambiata. Testo in bozza. */
+/** La versione del testo di consenso mostrato: il server rifiuta se è cambiata. */
 export const VERSIONE_CONSENSO = 'voce-2026-12-13';
 
 /** Perché il server non ha preso la registrazione. */

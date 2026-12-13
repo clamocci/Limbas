@@ -59,7 +59,10 @@ fi
 
 # Si tolgono le copie che hanno compiuto KEEP_DAYS giorni (l'informativa dice 14): database, voci, immagini, utenti dell'accesso e file a metà.
 # In minuti, con un'ora di margine: con un cron quotidiano la copia di 14 giorni fa se ne va oggi e non domani (`-mtime +14` ne terrebbe 15).
-find "$BACKUP_DIR" -type f \( -name 'limbas-*.dump*' -o -name 'limbas-*.tar*' \) -mmin "+$((KEEP_DAYS * 1440 - 60))" -print -delete | sed 's/^/Tolta la vecchia: /'
+# L'ultimo archivio di voci e di immagini resta comunque: se questo giro non ne ha scritto uno nuovo (API ferma), è l'unica copia di quei file.
+ultima() { ls -1 "$BACKUP_DIR"/limbas-*"$1" 2>/dev/null | sort | tail -n 1 | sed 's|.*/||' || true; }
+find "$BACKUP_DIR" -maxdepth 1 -type f \( -name 'limbas-*.dump*' -o -name 'limbas-*.tar*' \) -mmin "+$((KEEP_DAYS * 1440 - 60))" \
+  ! -name "$(ultima -voci.tar)" ! -name "$(ultima -immagini.tar)" -print -delete | sed 's/^/Tolta la vecchia: /'
 
 if [ -n "${BACKUP_RSYNC:-}" ]; then
   rsync -a "$out" "$BACKUP_RSYNC"

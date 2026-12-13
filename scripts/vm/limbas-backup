@@ -9,8 +9,11 @@ DEST="${LIMBAS_BACKUP_DIR:-$HOME/Backup/limbas}"
 mkdir -p "$DEST" && chmod 700 "$DEST"
 # Sul server va sempre lo script di copia di oggi (il rilascio porta solo il compose).
 scp -q "$REPO/deploy/backup/backup.sh" "$HOST:$DIR/backup.sh"
-vm "umask 077 && cd $DIR && mkdir -p backups && COMPOSE_FILE=docker-compose.yml BACKUP_DIR=backups bash backup.sh && f=\$(ls -1t backups/limbas-*.dump | head -1) && docker compose exec -T gate tar -C /dati -cf - . > \"\${f%.dump}-accesso.tar\" && echo \"Utenti dell'accesso copiati\""
+vm "umask 077 && cd $DIR && mkdir -p backups && COMPOSE_FILE=docker-compose.yml BACKUP_DIR=backups bash backup.sh && f=\$(ls -1t backups/limbas-*.dump | head -1) && a=\"\${f%.dump}-accesso.tar\" && docker compose exec -T gate tar -C /dati -cf - . > \"\$a.partial\" && tar -tf \"\$a.partial\" > /dev/null && mv \"\$a.partial\" \"\$a\" && echo \"Utenti dell'accesso copiati\""
 rsync -a -e ssh "$HOST:$DIR/backups/" "$DEST/"
 # Anche sul Mac: rsync tiene la data della copia, quindi l'età è quella vera.
-find "$DEST" -type f \( -name 'limbas-*.dump*' -o -name 'limbas-*.tar*' \) -mmin "+$((14 * 1440 - 60))" -delete
+# Come sul server, l'ultimo archivio di voci e di immagini resta anche se è vecchio.
+ultima() { ls -1 "$DEST"/limbas-*"$1" 2>/dev/null | sort | tail -n 1 | sed 's|.*/||' || true; }
+find "$DEST" -maxdepth 1 -type f \( -name 'limbas-*.dump*' -o -name 'limbas-*.tar*' \) -mmin "+$((14 * 1440 - 60))" \
+  ! -name "$(ultima -voci.tar)" ! -name "$(ultima -immagini.tar)" -delete
 echo "✔ Copie sul Mac: $DEST"; ls -1t "$DEST" | head -4 || true

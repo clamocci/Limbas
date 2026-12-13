@@ -16,7 +16,7 @@ namespace Limbas.Api.Endpoints;
 /// </summary>
 public static class VoiceEndpoints
 {
-    /// <summary>BOZZA da approvare: la versione del testo del consenso mostrato da web/src/pages/voce/index.astro, ripetuta in web/src/lib/registra.ts (VERSIONE_CONSENSO). Se il testo cambia, cambiano anche queste.</summary>
+    /// <summary>La versione del testo del consenso mostrato da web/src/components/RigheVoce.astro, ripetuta in web/src/lib/registra.ts (VERSIONE_CONSENSO). Se il testo cambia, cambiano anche queste.</summary>
     public const string ConsentVersion = "voce-2026-12-13";
     public const string AudioPolicy = "voice-audio";
     public const int MaxPerFormAndPlace = 3;
