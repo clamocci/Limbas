@@ -21,17 +21,20 @@ import '../../../styles/cultura.css';
       <div id="schede"></div>
       <section class="cu-autore" id="autore" hidden><div class="et">L'autore</div><div><h2><a id="autore-nome"></a></h2><p class="anni" id="autore-anni"></p><p class="chi-era" id="autore-bio" hidden></p><small id="autore-da" hidden></small><a class="cu-vai" id="autore-vai"></a></div></section>
       <dl class="dati" id="dati" style="margin-top:0;border-top:0"></dl>
+      <div id="azioni"></div>
     </div>
   </div>
 
   <script>
-    import { api } from '../../../lib/traduci';
+    import { api, initChrome } from '../../../lib/traduci';
     import { $, mk } from '../../../lib/staff';
     import { chipLingua, cita, colore, conCitazioni, idValido, licenzaELink, occhiello, type Pezzo } from '../../../lib/cultura';
     import { elencoSchede, sonoSchede } from '../../../lib/cultura-figure';
     import { anni, indirizzoAutore } from '../../../lib/cultura-sezioni';
     import { inseritoDa, origineTesto } from '../../../lib/cultura-contributi';
     import { segnalazione } from '../../../lib/cultura-segnala';
+    import { puoTogliere } from '../../../lib/permessi';
+    import { togli } from '../../../lib/togli';
 
     const id = new URLSearchParams(location.search).get('id');
 
@@ -110,6 +113,8 @@ import '../../../styles/cultura.css';
         righe.push(riga('I diritti', p.rights.text, dd));
       }
       $('dati').replaceChildren(...righe);
+      // «Segnala un problema» c'è su ogni pezzo: per i contributi sta nella riga dei diritti, per gli altri sotto.
+      if (!p.rights) segnalazione($('azioni'), p.id);
     }
 
     async function carica() {
@@ -121,6 +126,12 @@ import '../../../styles/cultura.css';
       disegna(r.data);
       $('stato').hidden = true;
       $('pagina').hidden = false;
+      const p = r.data;
+      if (puoTogliere(await initChrome(), [p.language.code])) $('azioni').append(togli({
+        tasto: 'Togli dal sito', domanda: `Togliere «${p.title}» dal sito?`,
+        scelte: [{ nome: p.title, richieste: [{ percorso: `/v1/review/culture/${encodeURIComponent(p.id)}/remove` }] }],
+        fatto: () => { location.href = '/cultura/'; },
+      }));
     }
     carica();
   </script>

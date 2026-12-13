@@ -17,18 +17,22 @@ import '../../../styles/cultura.css';
   </div>
 
   <script>
-    import { api } from '../../../lib/traduci';
+    import { api, initChrome } from '../../../lib/traduci';
+    import { segnalazione } from '../../../lib/cultura-segnala';
+    import { puoTogliere } from '../../../lib/permessi';
+    import { togli } from '../../../lib/togli';
     import { $, mk } from '../../../lib/staff';
     import { chipLingua, cita, collegamentoEsterno, elencoIndovinelli, type Panoramica } from '../../../lib/cultura';
     import { disegnaInvito, mettiConteggi } from '../../../lib/cultura-elenchi';
     import { leggiSezioni } from '../../../lib/cultura-sezioni';
 
-    api<Panoramica>('/v1/culture').then((r) => {
+    api<Panoramica>('/v1/culture').then(async (r) => {
       if (!r.ok || !r.data) { $('stato').textContent = 'Non riesco a caricare la pagina, riprova fra poco.'; return; }
       mettiConteggi(leggiSezioni(r.data).conti);
       disegnaInvito('indovinelli');
       if (!r.data.riddles.length) { $('stato').textContent = 'Ancora nessun indovinello.'; return; }
       $('stato').hidden = true;
+      const me = await initChrome();
       $('raccolte').replaceChildren(...r.data.riddles.map((s, i) => {
         const testa = mk('div', 'cu-testa', chipLingua(s.language), ...(s.place ? [mk('span', 'lng', s.place)] : []));
         testa.style.marginTop = '28px';
@@ -37,7 +41,15 @@ import '../../../styles/cultura.css';
         fonte.style.marginTop = '16px';
         const spazio = mk('div');
         spazio.style.height = '12px';
-        return mk('section', '', testa, spazio, elencoIndovinelli(s.riddles, s.language.code, `r${i}`), fonte);
+        const azioni = mk('div');
+        segnalazione(azioni, s.id);
+        const sezione = mk('section', '', testa, spazio, elencoIndovinelli(s.riddles, s.language.code, `r${i}`), fonte, azioni);
+        if (puoTogliere(me, [s.language.code])) azioni.append(togli({
+          tasto: 'Togli la raccolta', domanda: 'Togliere dal sito questa raccolta di indovinelli?',
+          scelte: [{ nome: s.title, richieste: [{ percorso: `/v1/review/culture/${encodeURIComponent(s.id)}/remove` }] }],
+          fatto: () => sezione.remove(),
+        }));
+        return sezione;
       }));
     });
   </script>

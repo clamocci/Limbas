@@ -10,6 +10,8 @@ import { LINGUE, COLORE_LINGUA } from './lingue';
 import { descriviCategoria, pezziEsempio } from './categorie';
 import { tastoVoce, lettore, durata, ferma } from './ascolta';
 import { libera, nomiFonti, rigaFonte, PERMESSO, type Credito } from './fonte';
+import { togli } from './togli';
+import { indirizzoPezzo } from './cultura';
 import { creaCampi, haCampi, righeForme, approvaTutte, approvaTutteMin, INF, type Campi, type FormaScritta, type SchedaCorso } from './corso-campi';
 import { vistaCorso } from './revisione-corso';
 import { gestoDi as gestoDiCopie, rigaUguale, spiegaUnione, spiegaChiudi, avvisoForma, testoUnisci as testoUnisciCopie, vociDelGruppo, fraseUnione, type Gesto, type VoceSostegno } from './revisione-copie';
@@ -119,7 +121,7 @@ function forme(ul: HTMLElement, approvate: Form[], dettaglio: 'scheda' | 'storia
 // ---- testa: lingue e schede -------------------------------------------------------------------------
 
 async function testa(me: Me) {
-  const r = await api<{ decidedToday: number; numbersEnabled?: boolean; languages: { code: string; pending: number; oldest: string | null; reports: number; phrases?: number }[] }>('/v1/review/summary');
+  const r = await api<{ decidedToday: number; numbersEnabled?: boolean; languages: { code: string; curator: boolean; pending: number; oldest: string | null; reports: number; cultureReports: number; phrases?: number }[] }>('/v1/review/summary');
   if (!r.ok) return;
   // «I tuoi numeri» compare solo se il server dice che i numeri per persona sono accesi e chi legge è curatore.
   $('s-numeri').hidden = r.data.numbersEnabled !== true;
@@ -129,23 +131,28 @@ async function testa(me: Me) {
   box.textContent = '';
   for (const l of mie) {
     const on = l.code === lingua;
-    const b = bottone('chip-comune', nomeLingua(l.code), () => { lingua = l.code; location.href = indirizzo(vista === 'storia' ? 'elenco' : vista); });
+    // Di una lingua che non cura, chi amministra vede solo le segnalazioni.
+    const b = bottone('chip-comune', nomeLingua(l.code), () => { lingua = l.code; location.href = indirizzo(!l.curator ? 'segnalazioni' : vista === 'storia' ? 'elenco' : vista); });
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', String(on));
     b.dataset.selected = String(on);
     b.style.setProperty('--chip-color', COLORE_LINGUA[l.code] ?? '#6B655C');
-    b.append(mk('b', '', String(l.pending)));
+    b.append(mk('b', '', String(l.curator ? l.pending : l.reports + l.cultureReports)));
     box.append(b);
   }
   const qui = mie.find((l) => l.code === lingua);
-  const pezzi = qui ? [`${qui.pending} in attesa`] : [];
+  const curo = me.curatorLanguages.includes(lingua);
+  for (const id of ['s-prossima', 's-elenco', 's-corso', 's-cultura']) $(id).hidden = !curo;
+  if (!curo) $('s-numeri').hidden = true;
+  const pezzi = qui && curo ? [`${qui.pending} in attesa`] : [];
   if (qui?.phrases) pezzi.push(`${qui.phrases} frasi e proverbi`);
   if (qui?.oldest) pezzi.push(`la più vecchia ${daQuando(giorniDa(qui.oldest))}`);
   pezzi.push(`ne hai decise ${r.data.decidedToday} oggi`);
+  const segnalate = qui ? qui.reports + qui.cultureReports : 0;
   $('conteggi').textContent = pezzi.join(' · ');
-  $('n-segnalazioni').textContent = String(qui?.reports ?? 0);
-  $('n-segnalazioni').hidden = !qui?.reports;
-  $('testa').hidden = me.curatorLanguages.length === 0;
+  $('n-segnalazioni').textContent = String(segnalate);
+  $('n-segnalazioni').hidden = !segnalate;
+  $('testa').hidden = me.curatorLanguages.length === 0 && !me.isAdmin;
 }
 
 function schede() {
@@ -1075,16 +1082,18 @@ async function caricaSegnalazioni() {
   if (r.status === 401) { entra(); return; }
   if (!r.ok) { $('v-segnalazioni').hidden = true; fail(r.status === 403 ? 'Questa pagina è per i curatori di questa lingua.' : 'Non riesco a leggere le segnalazioni. Riprova fra poco.'); return; }
   fail('');
+  const cultura = await caricaSegnalazioniCultura();
   const cercata = params.get('proposta');
   const s = segnalata = r.data.items.find((x) => x.proposalId === cercata) ?? r.data.items[0] ?? null;
   $('v-segnalazioni').hidden = !s;
-  $('finita').hidden = !!s;
+  $('finita').hidden = !!s || cultura > 0;
   if (!s) {
     $('finita-titolo').textContent = 'Nessuna segnalazione aperta.';
     $('finita-testo').textContent = 'Quando qualcuno segnala una forma o una voce di questa lingua, arriva qui.';
     const vai = $<HTMLAnchorElement>('finita-vai');
     vai.textContent = 'Torna alla prossima';
     vai.href = indirizzo('prossima');
+    vai.hidden = !me.curatorLanguages.includes(lingua);
     return;
   }
   const voceSua = !!s.recordingId;
@@ -1104,6 +1113,7 @@ async function caricaSegnalazioni() {
   const storiaLink = $<HTMLAnchorElement>('sg-storia');
   storiaLink.href = indirizzo('storia', { proposta: s.proposalId });
   storiaLink.textContent = `Storia di «${s.text}» →`;
+  storiaLink.hidden = !me.curatorLanguages.includes(lingua);        // la storia è dei curatori di quella lingua
   const n = s.items.length;
   const su = voceSua ? 'questa voce' : 'questa forma';
   $('sg-conto').textContent = n === 1 ? `1 segnalazione aperta su ${su}` : `${n} segnalazioni aperte su ${su}`;
@@ -1113,6 +1123,38 @@ async function caricaSegnalazioni() {
   $('sg-nota').textContent = (n === 1 ? '' : n === 2 ? 'Chi decide chiude entrambe. ' : 'Chi decide le chiude tutte. ') + 'Chi ha segnalato non vede il nome di chi ha proposto.';
   $('sg-azioni').hidden = false;
   $('sg-p-togli').hidden = true;
+}
+
+// Le segnalazioni su poesie, filastrocche, indovinelli e il resto di «Cultura»: una voce per pezzo, con «Lascia com'è» e «Togli».
+const MOTIVI_CULTURA: Record<string, string> = {
+  spelling: 'Errore nel testo o nella traduzione', rights: 'I diritti non tornano', offensive: 'Contenuto offensivo', other: 'Altro',
+};
+type SegnalataCultura = { id: string; title: string; kind: string; items: { reason: string; note: string | null; at: string }[] };
+
+async function caricaSegnalazioniCultura(): Promise<number> {
+  const r = await api<{ items: SegnalataCultura[] }>(`/v1/review/culture/reports?language=${encodeURIComponent(lingua)}`);
+  if (!r.ok) { fail('Non riesco a leggere le segnalazioni di Cultura. Riprova fra poco.'); }
+  const elenco = r.ok ? r.data.items : [];
+  $('v-sg-cultura').hidden = !elenco.length;
+  $('sg-cultura').replaceChildren(...elenco.map((x) => {
+    const titolo = mk('a', '', x.title);
+    titolo.href = x.kind === 'indovinelli' ? '/cultura/indovinelli/' : indirizzoPezzo(x.id);
+    const lascia = bottone('btn btn-vuoto', 'Lascia com\'è', async () => {
+      lascia.disabled = true;
+      const chiusa = await api(`/v1/review/culture/${encodeURIComponent(x.id)}/reports/close`, { method: 'POST' });
+      if (chiusa.ok || chiusa.status === 409) await prossimaSegnalazione(chiusa.ok ? `«${x.title}» resta com'è.` : 'Qualcun altro ha già chiuso la segnalazione.');
+      else { lascia.disabled = false; fail('Non sono riuscito a salvare. Riprova.'); }
+    });
+    const via = togli({
+      tasto: 'Togli dal sito…', domanda: `Togliere «${x.title}» dal sito?`,
+      scelte: [{ nome: x.title, richieste: [{ percorso: `/v1/review/culture/${encodeURIComponent(x.id)}/remove` }] }],
+      fatto: () => void prossimaSegnalazione(`«${x.title}» non è più sul sito.`),
+    });
+    return mk('li', '', mk('h2', 'sg-titolo', titolo), ...x.items.map((i) => mk('div', 'segnalazione',
+      mk('div', 'mot-t', MOTIVI_CULTURA[i.reason] ?? 'Altro', mk('span', 'q', dataCorta(i.at))),
+      mk('p', '', i.note ? `«${i.note}» — una persona` : 'Senza note — una persona'))), mk('div', 'sg-azioni', lascia, via));
+  }));
+  return elenco.length;
 }
 
 /** Dopo una decisione si passa alla segnalazione successiva. */
@@ -1242,12 +1284,18 @@ function ascoltaStoria() {
   if (!chiSono) { entra(); return; }
   me = chiSono;
   const mie = LINGUE.map((l) => l.code as string).filter((c) => me.curatorLanguages.includes(c));
-  if (!lingua) lingua = mie[0] ?? 'sdc';
-  if (!mie.length) { fail('Questa pagina è per i curatori di questa lingua.'); return; }
+  if (!mie.length && !me.isAdmin) { fail('Questa pagina è per i curatori di questa lingua.'); return; }
+  if (!lingua && !mie.length) {
+    const r = await api<{ languages: { code: string }[] }>('/v1/review/summary');
+    lingua = (r.ok && r.data.languages[0]?.code) || 'sdc';
+  }
+  lingua ||= mie[0];
+  // Chi amministra, di una lingua che non cura, vede le segnalazioni e basta.
+  if (me.isAdmin && !mie.includes(lingua) && vista !== 'segnalazioni') { location.replace(indirizzo('segnalazioni')); return; }
   if (vista === 'elenco' || vista === 'corso') $('pagina').classList.add('p-contrib');
   schede();
   await testa(me);
-  if (!mie.includes(lingua)) { fail('Questa pagina è per i curatori di questa lingua.'); return; }
+  if (!mie.includes(lingua) && !me.isAdmin) { fail('Questa pagina è per i curatori di questa lingua.'); return; }
   if (vista === 'elenco') {
     $('v-elenco').hidden = false;
     $('altre').addEventListener('click', () => caricaElenco(false));

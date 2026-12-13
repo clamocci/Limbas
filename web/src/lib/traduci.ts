@@ -34,6 +34,8 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
   } catch {
     return { ok: false, status: 0, data: null as T };      // rete assente: le pagine mostrano un messaggio
   }
+  // Dopo una decisione (o un invio che ne crea una da prendere) il numero in testata si rilegge.
+  if (res.ok && init.method !== 'GET' && (init.method || init.body !== undefined) && /^\/v1\/(review|proposals|phrases|culture|reports|units|words)\b/.test(path)) void aggiornaDaFare();
   let data: any = null;
   if (res.status !== 204) {
     try { data = await res.json(); } catch { data = null; }
@@ -156,29 +158,49 @@ export function errorMessage(code: string, source: string, translation: string, 
 // ---- intestazione: utente e menu (D14) ----------------------------------------------------------
 
 /** Cosa ricorda il browser della testata (`limbas.testata`) e cosa le serve per disegnarsi: mai l'email né altro che non si veda. */
-export type Testata = { iniziale: string; nome: string; admin: boolean; avatar: string | null; revisione: string | null };
+/** `revisione`: la lingua della scheda «Revisione» ('' per chi amministra senza essere curatore, null se non compare); `daFare`: il numero accanto. */
+export type Testata = { iniziale: string; nome: string; admin: boolean; avatar: string | null; revisione: string | null; daFare?: number };
 declare global { interface Window { limbasUtente?: (t: (Testata & { email?: string }) | null) => void } }
 
 /** L'indirizzo dell'immagine di profilo: la vede chiunque se la persona mostra il soprannome, se no solo lei. */
 export const avatarUrl = (key: string) => '/api/v1/avatars/' + encodeURIComponent(key);
 
+// L'ultima testata disegnata e il numero delle cose da fare in revisione (GET /v1/review/count).
+let disegnato: Me | null = null;
+let daFare: number | undefined;
+
+function disegnaTestata(me: Me | null): void {
+  const t: Testata | null = me ? {
+    iniziale: (me.nickname ?? me.email).charAt(0).toUpperCase(), nome: me.nickname ?? 'Il mio profilo',
+    admin: !!me.isAdmin, avatar: me.avatar ?? null, revisione: me.curatorLanguages?.[0] ?? (me.isAdmin ? '' : null), daFare,
+  } : null;
+  try {
+    if (t) localStorage.setItem('limbas.testata', JSON.stringify(t));
+    else localStorage.removeItem('limbas.testata');
+  } catch { /* memoria del browser spenta */ }
+  window.limbasUtente?.(t ? { ...t, email: me!.email } : null);
+}
+
+/** Rilegge il numero accanto a «Revisione»: all'apertura di una pagina e dopo ogni decisione. */
+export async function aggiornaDaFare(): Promise<void> {
+  if (!disegnato || (!disegnato.isAdmin && !disegnato.curatorLanguages?.length)) return;
+  const r = await api<{ total: number }>('/v1/review/count');
+  if (!r.ok || !disegnato || typeof r.data?.total !== 'number') return;
+  daFare = r.data.total;
+  disegnaTestata(disegnato);
+}
+
 /** Riscrive la testata (bottone, menu, pannello del telefono) e il ricordo per la pagina dopo. `me` null = nessuno è entrato. */
 export function paintChrome(entrato: Me | null): void {
   // Un profilo da completare non è ancora «entrato»: la testata dice «Entra», come prima del profilo.
   const me = entrato?.profileComplete ? entrato : null;
-  try {
-    if (me) {
-      const t: Testata = {
-        iniziale: (me.nickname ?? me.email).charAt(0).toUpperCase(), nome: me.nickname ?? 'Il mio profilo',
-        admin: !!me.isAdmin, avatar: me.avatar ?? null, revisione: me.curatorLanguages?.[0] ?? null,
-      };
-      localStorage.setItem('limbas.testata', JSON.stringify(t));
-    } else localStorage.removeItem('limbas.testata');
-  } catch { /* memoria del browser spenta */ }
-  window.limbasUtente?.(me ? {
-    iniziale: (me.nickname ?? me.email).charAt(0).toUpperCase(), nome: me.nickname ?? 'Il mio profilo', email: me.email,
-    admin: !!me.isAdmin, avatar: me.avatar ?? null, revisione: me.curatorLanguages?.[0] ?? null,
-  } : null);
+  if (!me) daFare = undefined;
+  else if (daFare === undefined) {
+    try { daFare = (JSON.parse(localStorage.getItem('limbas.testata') ?? 'null') as Testata | null)?.daFare; } catch { /* come sopra */ }
+  }
+  disegnato = me;
+  disegnaTestata(me);
+  void aggiornaDaFare();
 }
 
 let chrome: Promise<Me | null> | null = null;
