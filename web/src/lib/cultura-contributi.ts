@@ -117,7 +117,7 @@ export type DatiContributo = {
   tipo: Tipo; titolo: string; paese: string; lingua: string; testo: string; traduzione: string;
   quando: string; argomenti: string[]; origine: Origine | ''; origineNota: string;
   autore: DatiAutore; relazione: Relazione | ''; parola: string; consenso: boolean; nomeAutore: boolean;
-  risposta: string; rispostaTraduzione: string;
+  risposta: string; rispostaTraduzione: string; note: string;
 };
 
 export const CHI_ERA_MAX = 400;
@@ -128,6 +128,7 @@ export const PAESE_MAX = 120;
 export const QUANDO_MAX = 80;
 export const NOTA_ORIGINE_MAX = 200;
 export const RISPOSTA_MAX = 120;
+export const NOTE_MAX = 2000;
 export const NASCITA_MIN = 1000;
 /** Titoli, nomi e paesi rifiutano anche { } & e le virgolette (come i soprannomi). */
 const SEGNI_TITOLO = /[<>{}&"\p{Cc}]/u;
@@ -144,7 +145,7 @@ export function titoloDa(testo: string): string {
 
 export type Errori = Partial<Record<
   'titolo' | 'paese' | 'lingua' | 'testo' | 'traduzione' | 'quando' | 'argomenti' | 'origine' | 'origine-nota' | 'autore-nome' | 'autore-paese' | 'autore-nato' | 'autore-morto'
-  | 'chi-era' | 'relazione' | 'consenso' | 'nome-autore' | 'risposta' | 'risposta-traduzione', string>>;
+  | 'chi-era' | 'relazione' | 'consenso' | 'nome-autore' | 'risposta' | 'risposta-traduzione' | 'note', string>>;
 
 /** I campi che mancano o non vanno, uno per campo, nel testo che si mostra accanto. Vuoto = si può mandare. */
 export function controllaContributo(d: DatiContributo, annoCorrente: number): Errori {
@@ -171,6 +172,9 @@ export function controllaContributo(d: DatiContributo, annoCorrente: number): Er
     else if (d.argomenti.length > ARGOMENTI_MAX) e.argomenti = `Al massimo ${ARGOMENTI_MAX} argomenti.`;
   }
   if (d.quando.trim().length > QUANDO_MAX || (d.quando.trim() && SEGNI_TITOLO.test(d.quando))) e.quando = `Al massimo ${QUANDO_MAX} caratteri, senza i segni < > { } & ".`;
+
+  if (d.note.trim().length > NOTE_MAX) e.note = `Al massimo ${NOTE_MAX} caratteri.`;
+  else if (/[<>]/.test(d.note)) e.note = 'Non vanno i segni < >.';
 
   if (!d.origine) e.origine = 'Dicci da dove viene.';
   else if (d.origine === 'stampata' && !d.origineNota.trim()) e['origine-nota'] = 'Scrivi dove è stampata: titolo del libro o del giornale, anno.';
@@ -217,6 +221,7 @@ export function costruisciRichiesta(d: DatiContributo): Record<string, unknown> 
     when: indovinello || d.tipo === 'poesia' ? undefined : piena(d.quando),
     origin: { kind: d.origine, note: piena(d.origineNota) },
     consent: d.consenso,
+    note: piena(d.note),
   };
   if (indovinello) {
     body.riddles = [{ question: righeDi(d.testo)[0], translation: righeDi(d.traduzione)[0], answer: d.risposta.trim(), answerTranslation: d.rispostaTraduzione.trim() }];
@@ -244,7 +249,7 @@ type Campo = keyof Errori | 'invio';
 const CAMPO_DEL_SERVER: Record<string, Campo> = {
   title: 'titolo', language: 'lingua', place: 'paese', when: 'quando', topics: 'argomenti', verses: 'testo', riddles: 'testo', author: 'autore-nome',
   'newAuthor.name': 'autore-nome', 'newAuthor.place': 'autore-paese', born: 'autore-nato', died: 'autore-morto', bio: 'chi-era', bioBy: 'chi-era',
-  relation: 'relazione', relationWord: 'relazione', origin: 'origine', kind: 'invio',
+  relation: 'relazione', relationWord: 'relazione', origin: 'origine', note: 'note', kind: 'invio',
 };
 const TESTO_CAMPO: Partial<Record<Campo, string>> = {
   titolo: 'Il titolo non va: due o più caratteri, senza i segni < > { } & ".', lingua: 'Scegli una lingua dall\'elenco.', paese: 'Il paese non va: controlla.',
@@ -252,7 +257,7 @@ const TESTO_CAMPO: Partial<Record<Campo, string>> = {
   testo: 'Qualcosa non va nelle righe: controlla il testo e la traduzione, una riga in italiano per ogni riga.',
   'autore-nome': 'Il nome dell\'autore non va: controlla.', 'autore-paese': 'Il paese dell\'autore non va: controlla.', 'autore-nato': 'L\'anno di nascita non va.',
   'autore-morto': 'L\'anno di morte non va.', 'chi-era': '«Chi era» non va: al massimo 400 caratteri.', relazione: 'Scegli chi sei per l\'autore.',
-  origine: 'Dicci da dove viene (e per una stampata dove).',
+  origine: 'Dicci da dove viene (e per una stampata dove).', note: 'Le note non vanno: al massimo 2000 caratteri, senza i segni < >.',
 };
 const ERRORI_SERVER: Record<string, [campo: Campo, testo: string]> = {
   rights_required: ['relazione', 'Per questa poesia serve la dichiarazione dei diritti: scegli chi sei per l\'autore (autore, erede o permesso degli eredi).'],

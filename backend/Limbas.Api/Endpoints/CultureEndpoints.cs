@@ -22,7 +22,7 @@ public static class CultureEndpoints
     public record Pair(string Text, string Translation);
     public record Riddle(string Question, string Italian, string Answer, string AnswerItalian);
     public record Featured(string Id, string Kind, string Title, Language Language, string? Place, string? When, string? Preview, IReadOnlyList<string> Verses, bool MoreVerses, bool InPeriod);
-    public record RiddleSet(string Id, string Title, Language Language, string? Place, IReadOnlyList<Riddle> Riddles, SourceInfo Source);
+    public record RiddleSet(string Id, string Title, Language Language, string? Place, IReadOnlyList<Riddle> Riddles, SourceInfo Source, string? Note = null);
     public record CuriosityEntry(string Id, string Title, string? Preview, Language Language, string? Place);
     /// <summary>I conteggi delle quattro sezioni: lo stesso numero che dà `total` di `/items?section=…`.</summary>
     public record SectionCounts(int Filastrocche, int Indovinelli, int Poesie, int Curiosita);
@@ -42,7 +42,9 @@ public static class CultureEndpoints
     public record Detail(string Id, string Kind, string Title, Language Language, string? Place, string? When, string? Intro, string? Note,
         IReadOnlyList<Pair> Verses, IReadOnlyList<Pair> Alternative, IReadOnlyList<Pair> Words, IReadOnlyList<Figure> Figures, IReadOnlyList<Riddle> Riddles, SourceInfo Source,
         IReadOnlyList<CultureQueries.TopicRef> Topics, CultureQueries.AuthorFull? Author,
-        CultureQueries.InsertedBy? InsertedBy = null, Origin? Origin = null, Rights? Rights = null);
+        CultureQueries.InsertedBy? InsertedBy = null, Origin? Origin = null, Rights? Rights = null, ReadingRef? Reading = null);
+    /// <summary>La registrazione approvata di chi legge la poesia: c'è solo se la pubblicazione delle voci è accesa (`Voices:Publish`).</summary>
+    public record ReadingRef(Guid Id, double Seconds);
 
     public static void MapCulture(this IEndpointRouteBuilder app)
     {
@@ -58,7 +60,7 @@ public static class CultureEndpoints
 
         group.MapCultureSections();
 
-        group.MapGet("/{id}", async (string id, HttpContext ctx, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        group.MapGet("/{id}", async (string id, HttpContext ctx, LimbasDb db, TimeProvider clock, IConfiguration config, CancellationToken ct) =>
         {
             var item = await (from i in db.CultureItems.AsNoTracking()
                               join l in db.Languages.AsNoTracking() on i.LanguageCode equals l.Code
@@ -66,7 +68,11 @@ public static class CultureEndpoints
                               select new { Item = i, l.Name }).SingleOrDefaultAsync(ct);
             if (item is null) return Results.NotFound(new { error = "not_found" });
             PublicEndpoints.Cache(ctx);
-            return Results.Ok(await BuildDetail(db, item.Item, item.Name, CulturePeriod.Today(clock.GetUtcNow()).Year, ct));
+            var detail = await BuildDetail(db, item.Item, item.Name, CulturePeriod.Today(clock.GetUtcNow()).Year, ct);
+            if (VoiceEndpoints.Published(config) && await db.CultureReadings.AsNoTracking().Where(r => r.ItemId == id && r.Status == RecordingStatus.Approved)
+                    .Select(r => new { r.Id, r.DurationMs }).FirstOrDefaultAsync(ct) is { } reading)
+                detail = detail with { Reading = new ReadingRef(reading.Id, reading.DurationMs / 1000.0) };
+            return Results.Ok(detail);
         });
     }
 
@@ -143,7 +149,8 @@ public static class CultureEndpoints
         var riddleLines = (await db.CultureLines.AsNoTracking().Where(l => riddleIds.Contains(l.ItemId) && l.Role == CultureLineRoles.Riddle).ToListAsync(ct))
             .GroupBy(l => l.ItemId).ToDictionary(g => g.Key, g => g.AsEnumerable());
         var sets = riddleItems.Where(r => riddleLines.ContainsKey(r.Item.Id))
-            .Select(r => new RiddleSet(r.Item.Id, r.Item.Title, LanguageOf(r.Item.LanguageCode), r.Item.Place, Riddles(riddleLines[r.Item.Id]), SourceOf(r.Item))).ToList();
+            .Select(r => new RiddleSet(r.Item.Id, r.Item.Title, LanguageOf(r.Item.LanguageCode), r.Item.Place, Riddles(riddleLines[r.Item.Id]), SourceOf(r.Item),
+                CultureContributions.IsContribution(r.Item.SourceFile) ? r.Item.Note : null)).ToList();
 
         // Le curiosità senza testo non esistono: il caricamento non le prende, qui si controlla ancora.
         var curiosityItems = rows.Where(r => r.Item.Kind == CultureKinds.Curiosity).ToList();

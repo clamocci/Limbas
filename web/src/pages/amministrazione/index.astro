@@ -107,7 +107,7 @@ import '../../styles/numeri.css';
   <script>
     import { api, initChrome } from '../../lib/traduci';
     import { LINGUE } from '../../lib/lingue';
-    import { tastoVoce, durata } from '../../lib/ascolta';
+    import { tastoVoce, durata, tastoLettura } from '../../lib/ascolta';
     import { $, mk, bottone, nomeLingua, linguaTag, delNome, delParlato, giorni, daQuando, giorniDa, dataCorta, dataLunga, dataOra, entra } from '../../lib/staff';
 
     type Cur = { userId: string; email: string; nickname: string | null; suspended: boolean; language: string; since: string | null; invited: boolean; invitedBy: string | null };
@@ -324,18 +324,23 @@ import '../../styles/numeri.css';
 
     // ---- voci -----------------------------------------------------------------------------------------
     let pubblicate: Pubblicata[] = [];
+    type Lettura = { readingId: string; itemId: string; title: string; place: string | null; languageName: string; seconds: number; approvedAt: string };
+    let letture: Lettura[] = [];
 
     async function caricaVoci() {
       const r = await api<Pubblicata[]>('/v1/admin/voices?q=' + encodeURIComponent($<HTMLInputElement>('v-q').value));
       if (!r.ok) { fail('Non riesco a leggere le voci.'); return; }
       pubblicate = r.data;
+      const l = await api<Lettura[]>('/v1/admin/readings?q=' + encodeURIComponent($<HTMLInputElement>('v-q').value));
+      if (!l.ok) fail('Non riesco a leggere le registrazioni delle poesie.');
+      letture = l.ok ? l.data : [];
       disegnaVoci();
     }
 
     function disegnaVoci() {
       const box = $('voci');
       box.textContent = '';
-      if (!pubblicate.length) box.append(mk('p', 'piccolo', 'Nessuna voce approvata con questa ricerca.'));
+      if (!pubblicate.length && !letture.length) box.append(mk('p', 'piccolo', 'Nessuna voce approvata con questa ricerca.'));
       for (const v of pubblicate) {
         const aperta = conferma === v.recordingId;
         const nome = `la voce da ${v.place} di «${v.text}»`;
@@ -355,6 +360,21 @@ import '../../styles/numeri.css';
             await caricaVoci();
           }, () => { conferma = null; disegnaVoci(); }, true, cosa));
         }
+        box.append(riga);
+      }
+      for (const v of letture) {
+        const aperta = conferma === v.readingId;
+        const nome = `la lettura di «${v.title}»`;
+        const riga = mk('div', 'ad-riga per-g', mk('span', 'forte', `«${v.title}» (poesia letta)`),
+          azione(aperta ? '' : 'Togli', () => { conferma = v.readingId; fail(''); disegnaVoci(); }, `Togli ${nome}`),
+          mk('span', 'tel-piena', tastoLettura(v.readingId, v.seconds)),
+          mk('span', 'tel-piena grigio', [v.languageName, v.place, dataCorta(v.approvedAt)].filter(Boolean).join(' · ')));
+        if (aperta) riga.append(rigaConferma(`Togliere ${nome}?`, 'Togli', async (reason) => {
+          const r = await api(`/v1/culture/readings/${v.readingId}/remove`, { body: { reason } });
+          if (!r.ok) fail('Non sono riuscito a toglierla: forse è già stata tolta.');
+          conferma = null;
+          await caricaVoci();
+        }, () => { conferma = null; disegnaVoci(); }, true));
         box.append(riga);
       }
     }

@@ -45,17 +45,21 @@
 
 	# Tetti per il corpo delle richieste, prima di ogni inoltro (e prima della verifica del gate: nessun anonimo può far leggere megabyte).
 	# Un megabyte per tutto; le sole rotte che ricevono file hanno il loro tetto, lo stesso dell'API (BodyLimits): voci e immagine del
-	# profilo 2 MB più il modulo, il file sorgente di un progetto 8 MiB (ha il suo token).
+	# profilo 2 MB più il modulo, la lettura di una poesia 10 MB più il modulo, il file sorgente di un progetto 8 MiB (ha il suo token).
 	@fileVoce path_regexp ^/api/v1/(me/avatar|units/[^/]+/proposals/voice|words|sayings)$
+	@fileLettura path_regexp ^/api/v1/culture/contributions/[^/]+/reading$
 	@fileSorgente path_regexp ^/api/v1/projects/[A-Za-z0-9_-]+/source$
 	@corpoNormale {
-		not path_regexp ^/api/v1/(me/avatar|units/[^/]+/proposals/voice|words|sayings|projects/[A-Za-z0-9_-]+/source)$
+		not path_regexp ^/api/v1/(me/avatar|units/[^/]+/proposals/voice|words|sayings|culture/contributions/[^/]+/reading|projects/[A-Za-z0-9_-]+/source)$
 	}
 	request_body @corpoNormale {
 		max_size 1MiB
 	}
 	request_body @fileVoce {
 		max_size 2200KB
+	}
+	request_body @fileLettura {
+		max_size 10304KiB
 	}
 	request_body @fileSorgente {
 		max_size 8MiB

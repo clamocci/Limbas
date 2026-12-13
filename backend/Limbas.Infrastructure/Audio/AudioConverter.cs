@@ -17,6 +17,9 @@ public class AudioConverter(IConfiguration config, ILogger<AudioConverter> log)
 {
     public const int MaxBytes = 2 * 1024 * 1024;
     public const int MaxSeconds = 15;
+    /// <summary>La lettura di una poesia («Cultura») può durare di più: 3 minuti e 10 MB.</summary>
+    public const int ReadingMaxBytes = 10 * 1024 * 1024;
+    public const int ReadingMaxSeconds = 180;
     /// <summary>Il registratore del browser si ferma a 15 secondi, con qualche decimo di ritardo.</summary>
     private const int ToleranceMs = 500;
     private const int MinMs = 300;
@@ -34,9 +37,9 @@ public class AudioConverter(IConfiguration config, ILogger<AudioConverter> log)
         : null;
 
     /// <summary>L'audio passa dallo stream al file di lavoro senza copie intere in memoria.</summary>
-    public async Task<AudioResult> ConvertAsync(Stream input, string outputPath, CancellationToken ct)
+    public async Task<AudioResult> ConvertAsync(Stream input, string outputPath, CancellationToken ct, long maxBytes = MaxBytes, int maxSeconds = MaxSeconds)
     {
-        if (input.Length > MaxBytes) return new("too_big");
+        if (input.Length > maxBytes) return new("too_big");
         var head = new byte[12];
         var read = await input.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct);
         if (Sniff(head.AsSpan(0, read)) is not { } format) return new("unsupported_type");
@@ -54,7 +57,7 @@ public class AudioConverter(IConfiguration config, ILogger<AudioConverter> log)
             // Si legge solo quel file, con quel demuxer; si taglia poco oltre il massimo, così chi è più lungo si riconosce.
             var (code, _) = await RunAsync(config["Audio:Ffmpeg"] ?? "ffmpeg",
                 ["-hide_banner", "-loglevel", "error", "-nostdin", "-max_alloc", "67108864", "-threads", "1", "-protocol_whitelist", "file", "-f", format, "-i", source,
-                 "-map", "0:a:0", "-vn", "-t", (MaxSeconds + 1).ToString(CultureInfo.InvariantCulture), "-ac", "1", "-ar", "44100",
+                 "-map", "0:a:0", "-vn", "-t", (maxSeconds + 1).ToString(CultureInfo.InvariantCulture), "-ac", "1", "-ar", "44100",
                  "-b:a", "64k", "-map_metadata", "-1", "-f", "mp3", "-y", outputPath], ct);
             if (code != 0) return new("unreadable");
 
@@ -63,7 +66,7 @@ public class AudioConverter(IConfiguration config, ILogger<AudioConverter> log)
             if (probe != 0 || !double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)) return new("unreadable");
             var ms = (int)Math.Round(seconds * 1000);
             if (ms < MinMs) return new("too_short");
-            if (ms > MaxSeconds * 1000 + ToleranceMs) return new("too_long");
+            if (ms > maxSeconds * 1000 + ToleranceMs) return new("too_long");
             done = true;
             return new(null, ms);
         }

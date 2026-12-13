@@ -2,6 +2,7 @@
 using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure;
+using Limbas.Infrastructure.Audio;
 using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,7 @@ public static class ReviewCultureEndpoints
     public record ApproveAuthorIn(string? Name, string? Place, int? Born, bool? BornApprox, int? Died, string? Bio, string? BioBy, bool? ShowBio);
     /// <summary>Le correzioni del curatore: ciò che manca resta com'era. `MergeInto` mette la poesia su un autore già pubblico.</summary>
     public record ApproveCultureRequest(string? Title, string? Place, string? When, List<string>? Topics, List<VerseIn>? Verses, List<RiddleIn>? Riddles,
-        ApproveAuthorIn? Author, Guid? MergeInto);
+        ApproveAuthorIn? Author, Guid? MergeInto, string? Note = null, Guid? ReadingId = null, bool? ReadingApproved = null, string? ReadingReason = null);
     public record DecisionRequest(string? Reason);
 
     public static void MapReviewCulture(this IEndpointRouteBuilder app)
@@ -87,9 +88,12 @@ public static class ReviewCultureEndpoints
                 };
             }
             ctx.Response.Headers.CacheControl = "private, no-store";
+            var reading = await db.CultureReadings.AsNoTracking().Where(r => r.ItemId == id && (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved))
+                .Select(r => new { id = r.Id, seconds = r.DurationMs / 1000.0, status = r.Status.ToString().ToLower(), otherSpeaker = r.OtherSpeaker, consentAt = r.ConsentAt, consentVersion = r.ConsentVersion })
+                .FirstOrDefaultAsync(ct);
             return Results.Ok(new
             {
-                item = detail, status = item.Status, reason = item.DecisionNote, mine = item.SubmittedBy == user!.Id,
+                reading, item = detail, status = item.Status, reason = item.DecisionNote, mine = item.SubmittedBy == user!.Id,
                 by = people.TryGetValue(item.SubmittedBy ?? Guid.Empty, out var p) ? Display(p) : "una persona",
                 submittedAt = item.SubmittedAt, relation = item.AuthorRelation, relationWord = item.RelationWord,
                 consentAt = item.RightsConsentAt, consentVersion = item.RightsConsentVersion, showBio = item.ShowBio,
@@ -98,7 +102,7 @@ public static class ReviewCultureEndpoints
             });
         });
 
-        app.MapPost("/v1/review/culture/{id}/approve", async (string id, ApproveCultureRequest? req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, CancellationToken ct) =>
+        app.MapPost("/v1/review/culture/{id}/approve", async (string id, ApproveCultureRequest? req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, AudioStore store, CancellationToken ct) =>
         {
             var (user, error, peek) = await Load(id, ctx, auth, db, ct);
             if (error is not null) return error;
@@ -110,6 +114,21 @@ public static class ReviewCultureEndpoints
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.culture_items WHERE \"Id\" = {id} FOR UPDATE", ct);
             var item = await db.CultureItems.SingleAsync(i => i.Id == id, ct);
             if (item.Status != CultureStatus.Pending) return Results.Json(new { error = "already_decided" }, statusCode: 409);
+            // La registrazione si decide insieme al testo, e proprio quella che il curatore ha ascoltato.
+            var reading = await db.CultureReadings.SingleOrDefaultAsync(r => r.ItemId == id && r.Status == RecordingStatus.Pending, ct);
+            string? readingFile = null;
+            if (reading is not null)
+            {
+                if (req?.ReadingId is null || req.ReadingApproved is null) return Results.Json(new { error = "reading_undecided" }, statusCode: 409);
+                if (req.ReadingId != reading.Id) return Results.Json(new { error = "reading_changed" }, statusCode: 409);
+                var why = Reason(req.ReadingReason);
+                if (req.ReadingApproved == false && why is null) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+                reading.Status = req.ReadingApproved.Value ? RecordingStatus.Approved : RecordingStatus.Rejected;
+                reading.DecidedById = user.Id;
+                reading.DecidedAt = now;
+                if (req.ReadingApproved == false) { reading.Reason = why; readingFile = reading.FileName; reading.FileName = null; }
+            }
+            else if (req?.ReadingId is not null) return Results.Json(new { error = "reading_changed" }, statusCode: 409);
             var oldAuthor = item.AuthorId;
             var refused = await Correct(db, item, req ?? new ApproveCultureRequest(null, null, null, null, null, null, null, null), now, year, ct);
             if (refused is not null) return refused;
@@ -122,7 +141,8 @@ public static class ReviewCultureEndpoints
             // Da qui è «l'ultimo arrivato»: l'ordine dei più recenti conta dall'approvazione.
             item.LoadedAt = now;
             item.UpdatedAt = now;
-            db.Record(now, user.Id, StaffActionKinds.CultureApproved, language: item.LanguageCode, detail: Described(item));
+            db.Record(now, user.Id, StaffActionKinds.CultureApproved, language: item.LanguageCode,
+                detail: Described(item) + (reading is null ? "" : reading.Status == RecordingStatus.Approved ? ", con la registrazione" : ", senza la registrazione"));
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException e) when (e.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
             {
@@ -130,11 +150,12 @@ public static class ReviewCultureEndpoints
             }
             if (oldAuthor is { } old && old != item.AuthorId) await CultureContributionEndpoints.DropIfOrphan(db, old, ct);
             await tx.CommitAsync(ct);
+            store.Delete(readingFile);
             CultureEndpoints.Forget(cache, clock);
             return Results.NoContent();
         });
 
-        app.MapPost("/v1/review/culture/{id}/reject", async (string id, DecisionRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/v1/review/culture/{id}/reject", async (string id, DecisionRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, AudioStore store, CancellationToken ct) =>
         {
             var (user, error, peek) = await Load(id, ctx, auth, db, ct);
             if (error is not null) return error;
@@ -142,17 +163,21 @@ public static class ReviewCultureEndpoints
             if (reason is null) return Results.Json(new { error = "reason_required" }, statusCode: 400);
             if (peek!.SubmittedBy == user!.Id) return Results.Json(new { error = "own_contribution" }, statusCode: 403);
             var now = clock.GetUtcNow();
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var changed = await db.CultureItems.Where(i => i.Id == id && i.Status == CultureStatus.Pending)
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, CultureStatus.Rejected).SetProperty(i => i.Active, false).SetProperty(i => i.DecisionNote, reason)
                     .SetProperty(i => i.DecidedBy, user.Id).SetProperty(i => i.DecidedAt, now).SetProperty(i => i.UpdatedAt, now), ct);
             if (changed == 0) return Results.Json(new { error = "already_decided" }, statusCode: 409);
+            var files = await CultureReadingEndpoints.CloseAsync(db, id, RecordingStatus.Rejected, now, ct, user.Id, reason);
             db.Record(now, user.Id, StaffActionKinds.CultureRejected, language: peek.LanguageCode, detail: Described(peek), reason: reason);
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            foreach (var file in files) store.Delete(file);
             return Results.NoContent();
         });
 
         // Un elemento già pubblico che non doveva esserlo: si toglie con un motivo, chi l'ha inserito lo legge.
-        app.MapPost("/v1/review/culture/{id}/remove", async (string id, DecisionRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, CancellationToken ct) =>
+        app.MapPost("/v1/review/culture/{id}/remove", async (string id, DecisionRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, AudioStore store, CancellationToken ct) =>
         {
             var (user, error, peek) = await Load(id, ctx, auth, db, ct);
             if (error is not null) return error;
@@ -167,9 +192,11 @@ public static class ReviewCultureEndpoints
             if (changed == 0) return Results.Json(new { error = "not_approved" }, statusCode: 409);
             await db.CultureReports.Where(r => r.ItemId == id && r.ClosedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.ClosedAt, now).SetProperty(r => r.ClosedById, user!.Id).SetProperty(r => r.Outcome, "removed"), ct);
+            var files = await CultureReadingEndpoints.CloseAsync(db, id, RecordingStatus.Removed, now, ct, user!.Id, reason);
             db.Record(now, user!.Id, StaffActionKinds.CultureRemoved, language: peek.LanguageCode, detail: Described(peek), reason: reason);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
+            foreach (var file in files) store.Delete(file);
             CultureEndpoints.Forget(cache, clock);
             return Results.NoContent();
         });
@@ -212,7 +239,8 @@ public static class ReviewCultureEndpoints
             req.Topics ?? topics,
             item.Kind == CultureKinds.Riddles ? null : req.Verses ?? lines.Where(l => l.Role == CultureLineRoles.Verse).Select(l => new VerseIn(l.Text, l.Translation)).ToList(),
             item.Kind == CultureKinds.Riddles ? req.Riddles ?? lines.Where(l => l.Role == CultureLineRoles.Riddle).Select(l => new RiddleIn(l.Text, l.Translation, l.Answer, l.AnswerTranslation)).ToList() : null,
-            poem ? item.AuthorId : null, null, poem ? item.AuthorRelation : null, item.RelationWord, new OriginIn(item.OriginKind, item.OriginNote), true);
+            poem ? item.AuthorId : null, null, poem ? item.AuthorRelation : null, item.RelationWord, new OriginIn(item.OriginKind, item.OriginNote), true,
+            req.Note ?? item.Note);
         var (form, errors) = CultureContributionForm.Check(merged, year);
         if (form is null) return CultureContributionEndpoints.Invalid(errors);
         // Solo se la correzione cambia il paese: un contributo vecchio in disaccordo si può correggere in altro.
@@ -258,6 +286,7 @@ public static class ReviewCultureEndpoints
         item.Title = form.Title;
         item.Place = form.Place;
         item.When = form.When;
+        item.Note = form.Note;
         var newLines = CultureContributionForm.Lines(item.Id, form);
         item.SearchText = CultureContributionForm.SearchOf(form.Title, newLines);
         var sameLines = lines.Select(l => (l.Role, l.Position, l.Text, l.Translation, l.Answer, l.AnswerTranslation))

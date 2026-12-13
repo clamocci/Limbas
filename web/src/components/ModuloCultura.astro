@@ -3,6 +3,7 @@
 // L'involucro dei moduli di «Cultura» (poesia, filastrocca, indovinello): titolo, invito a entrare, bottoni. I campi li disegna lib/cultura-modulo.ts.
 // Testi di licenza e consenso: BOZZA da approvare.
 import Base from '../layouts/Base.astro';
+import RigheVoce from './RigheVoce.astro';
 import '../styles/voce.css';
 import '../styles/cultura.css';
 interface Props { pagina: 'poesia' | 'filastrocca' | 'indovinello'; titolo: string; sotto: string; bottone: string; nota: string }
@@ -22,6 +23,8 @@ const { pagina, titolo, sotto, bottone, nota } = Astro.props;
 
     <form id="modulo" novalidate hidden>
       <section class="modulo" id="campi"></section>
+      {/* Le righe della registrazione: lib/cultura-modulo.ts le porta fra i campi, al loro posto. */}
+      {pagina === 'poesia' && <div id="righe-lettura" hidden><RigheVoce lettura /></div>}
       <div class="invia">
         <p class="errore" id="err-invio" role="alert" hidden></p>
         <div class="bottoni">

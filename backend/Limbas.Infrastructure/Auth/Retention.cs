@@ -102,6 +102,8 @@ public static class Retention
             && i.DecidedAt != null && i.DecidedAt < limit && !db.CultureReports.Any(r => r.ItemId == i.Id));
         var authors = await rejected.Where(i => i.AuthorId != null).Select(i => i.AuthorId!.Value).Distinct().ToListAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Le letture dei testi che se ne vanno (il file è già stato tolto col rifiuto; se ci fosse ancora, la riga resta senza elemento e la toglie la pulizia).
+        await db.CultureReadings.Where(r => r.FileName == null && rejected.Any(i => i.Id == r.ItemId)).ExecuteDeleteAsync(ct);
         await rejected.ExecuteDeleteAsync(ct);
         if (authors.Count > 0)
             await db.CultureAuthors.Where(a => authors.Contains(a.Id) && !db.CultureItems.Any(i => i.AuthorId == a.Id)).ExecuteDeleteAsync(ct);

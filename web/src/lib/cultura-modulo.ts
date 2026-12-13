@@ -5,9 +5,11 @@ import { api, initChrome } from './traduci';
 import { $, mk } from './staff';
 import { errore, spegniModulo } from './modulo';
 import { campoComune, disaccordo, paeseELingua } from './comuni';
+import { tastoLettura } from './ascolta';
+import { LETTURA_NON_VA, MAX_SECONDI_LETTURA, VERSIONE_CONSENSO_LETTURA, registratore } from './registra';
 import { LINGUE } from './lingue';
 import {
-  ARGOMENTI, CHI_ERA_MAX, NOTA_ORIGINE_MAX, PAROLA_EREDE_MAX, QUANDO_MAX, RELAZIONI, ROTTE, TITOLO_MAX, annoDa, controllaContributo, costruisciRichiesta, dirittiDi,
+  ARGOMENTI, CHI_ERA_MAX, NOTA_ORIGINE_MAX, NOTE_MAX, PAROLA_EREDE_MAX, QUANDO_MAX, RELAZIONI, ROTTE, TITOLO_MAX, annoDa, controllaContributo, costruisciRichiesta, dirittiDi,
   leggiErroreServer, relazioniAmmesse, titoloDa, type DatiContributo, type Errori, type Origine, type Relazione, type Tipo,
 } from './cultura-contributi';
 
@@ -77,7 +79,7 @@ const val = (id: string) => ($(id) as HTMLInputElement | HTMLTextAreaElement).va
 // ---- il modulo ----------------------------------------------------------------------------------------------
 export async function montaModulo(pagina: PaginaModulo) {
   const params = new URLSearchParams(location.search);
-  const modifica = params.get('modifica') ?? '';
+  let modifica = params.get('modifica') ?? '';
   const campi = $('campi');
   const poesia = pagina === 'poesia';
   const indovinello = pagina === 'indovinello';
@@ -124,6 +126,9 @@ export async function montaModulo(pagina: PaginaModulo) {
     : [];
   for (const r of rRisposta) descr(r.ctl.querySelector('input')!, r.riga.id.replace('riga-', ''), false);
 
+  const rNote = riga('note', 'Note', { facoltativo: true, nota: `Spiegazioni per chi legge: parole antiche, un fatto a cui si fa riferimento, quando è stata scritta. Al massimo ${NOTE_MAX} caratteri.` }, area('note', 4, '', NOTE_MAX));
+  descr(rNote.ctl.querySelector('textarea')!, 'note');
+
   const rQuando = pagina === 'filastrocca'
     ? riga('quando', 'Quando si diceva', { facoltativo: true, nota: 'Una festa, un gioco, per far dormire i bambini… Al massimo 80 caratteri.' }, area('quando', 2, '', QUANDO_MAX))
     : null;
@@ -155,15 +160,19 @@ export async function montaModulo(pagina: PaginaModulo) {
     el('p', { class: 'diritti-t' }, 'Una poesia è di chi l\'ha scritta e, dopo di lui, dei suoi eredi, fino a ', el('b', {}, '70 anni dalla morte'), '. Per metterla qui ci serve il loro sì.'),
     el('p', { class: 'calcolo', id: 'calcolo', role: 'status' }));
   const parola = el('div', { id: 'parola-box', hidden: '' }, el('label', { class: 'et-p', for: 'parola' }, 'Chi sei per lui ', el('i', {}, 'facoltativo')), testoCampo('parola', PAROLA_EREDE_MAX, 'nipote, figlia…'));
+  const inPaeseAutore = el('input', { id: 'autore-paese', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'lista-paese-autore', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false', maxlength: '120', placeholder: 'Cerca il comune' });
+  const listaPaeseAutore = el('ul', { class: 'cerca-lista', id: 'lista-paese-autore', role: 'listbox', 'aria-label': 'Comuni per il paese dell\'autore', hidden: '' });
   if (poesia) {
     const quattro = el('div', { class: 'libro autore', role: 'group', 'aria-label': 'L\'autore' },
-      el('label', {}, 'Nome e cognome', testoCampo('autore-nome', 120)), el('label', {}, 'Paese', testoCampo('autore-paese', 120)),
+      el('label', {}, 'Nome e cognome', testoCampo('autore-nome', 120)),
+      // il paese dell'autore si cerca fra i comuni; chi è di fuori Sardegna lo scrive per intero
+      el('div', { class: 'paese-autore' }, el('label', { for: 'autore-paese' }, 'Paese'), el('div', { class: 'cerca' }, inPaeseAutore), listaPaeseAutore),
       el('label', {}, 'Nato nel', testoCampo('autore-nato', 4, '', { inputmode: 'numeric' })), el('label', {}, 'Morto nel', testoCampo('autore-morto', 4, '', { inputmode: 'numeric' })));
     ['autore-nome', 'autore-paese', 'autore-nato', 'autore-morto'].forEach((campo, i) => quattro.querySelectorAll('input')[i].setAttribute('aria-describedby', `err-${campo}`));
     gia.append(el('b', { id: 'gia-t' }, 'C\'è già un autore così'));
     rAutore = riga('autore', 'L\'autore', { gruppo: true, senzaErrore: true }, quattro,
       errEl('autore-nome'), errEl('autore-paese'), errEl('autore-nato'), errEl('autore-morto'), gia,
-      notaEl('autore', 'Autori con lo stesso nome si distinguono dal paese e dall\'anno di nascita, per questo servono. Se non sai l\'anno preciso scrivi quello più vicino e spunta «circa». Se l\'autore è vivo, lascia vuoto «Morto nel».'),
+      notaEl('autore', 'Autori con lo stesso nome si distinguono dal paese e dall\'anno di nascita, per questo servono. Il paese sceglilo dall\'elenco; se è fuori dalla Sardegna scrivilo per intero. Se non sai l\'anno preciso scrivi quello più vicino e spunta «circa». Se l\'autore è vivo, lascia vuoto «Morto nel».'),
       el('label', { class: 'circa' }, circa, ' Anno di nascita circa'));
     rChiEra = riga('chi-era', 'Chi era', { facoltativo: true, nota: `Due o tre righe, al massimo ${CHI_ERA_MAX} caratteri: cosa faceva, quando scriveva. Niente indirizzi né notizie su persone vive: lo legge il curatore.` }, area('chi-era', 3, '', CHI_ERA_MAX));
     descr(rChiEra.ctl.querySelector('textarea')!, 'chi-era');
@@ -177,8 +186,11 @@ export async function montaModulo(pagina: PaginaModulo) {
     scelte('consenso', [{ valore: 'cc', testo: `Può essere pubblicat${indovinello ? 'o' : 'a'} su Limbas con la licenza CC BY-SA 4.0`, sotto: 'Chiunque potrà leggerla, copiarla e riusarla, citando sempre chi l\'ha scritta. È la licenza di tutti i testi di Limbas.', id: 'consenso' }], 'checkbox'),
     ...(poesia ? [scelte('nome-autore', [{ valore: 'si', testo: 'Il nome dell\'autore compare con la poesia', id: 'nome-autore' }], 'checkbox'), errEl('nome-autore')] : []));
 
-  campi.replaceChildren(...([rTipo, rTitolo, rPaese, rLingua, rTesto, rTraduzione, ...rRisposta, rAutore, rChiEra, rRelazione, rQuando, rArgomenti, rOrigine, rConsenso]
-    .filter(Boolean) as { riga: HTMLElement }[]).map((r) => r.riga));
+  const righeLettura = [...(document.getElementById('righe-lettura')?.children ?? [])] as HTMLElement[];
+  const inOrdine = (...gruppo: ({ riga: HTMLElement } | null)[]) => gruppo.filter((r) => r !== null).map((r) => r!.riga);
+  campi.replaceChildren(...inOrdine(rTipo, rTitolo, rPaese, rLingua, rTesto, rTraduzione, ...rRisposta, rNote), ...righeLettura,
+    ...inOrdine(rAutore, rChiEra, rRelazione, rQuando, rArgomenti, rOrigine, rConsenso));
+  const lettura = righeLettura.length ? registratore(() => { if (document.getElementById('err-voce')) errore('err-voce', ''); }, MAX_SECONDI_LETTURA) : null;
 
   // ---- il paese e la lingua
   const radioLingua = [...document.querySelectorAll<HTMLInputElement>('input[name=lingua]')];
@@ -284,10 +296,18 @@ export async function montaModulo(pagina: PaginaModulo) {
     attesa = window.setTimeout(() => void cercaOmonimi(), 450);
   }
   for (const id of ['autore-nome', 'autore-paese', 'autore-nato']) $(id)?.addEventListener('input', perOmonimi);
+  if (poesia) campoComune({
+    input: inPaeseAutore as HTMLInputElement, lista: listaPaeseAutore, prefisso: 'comune-autore', libero: true,
+    // scegliere dall'elenco non fa scattare «input»: errore, omonimi e bozza si aggiornano da qui
+    cambiato: () => { errore('err-autore-paese', ''); inPaeseAutore.removeAttribute('aria-invalid'); perOmonimi(); bozza(); },
+    // il luogo si può scrivere anche senza elenco
+    guasto: () => {},
+  });
 
   // ---- bozza: si salva mentre si scrive, per non perdere niente se il server risponde male
   const chiaveBozza = `limbas.cultura.bozza.${pagina}`;
-  const saltaBozza = new Set(['consenso', 'nome-autore', 'gia']);
+  // il consenso si ridà ogni volta, anche quello della registrazione (che nella bozza non c'è)
+  const saltaBozza = new Set(['consenso', 'nome-autore', 'gia', 'chi', 'c-eta', 'c-accordo', 'c-eta-altro']);
   function leggiValori(): Valori {
     const v: Valori = {};
     for (const c of campi.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')) {
@@ -331,18 +351,18 @@ export async function montaModulo(pagina: PaginaModulo) {
         : { id: '', nome: '', paese: '', nato: '', circa: false, morto: '', chiEra: '' },
       relazione: scelto('relazione') as Relazione | '', parola: poesia ? val('parola') : '',
       consenso: ($('consenso') as HTMLInputElement).checked, nomeAutore: poesia ? ($('nome-autore') as HTMLInputElement).checked : true,
-      risposta: indovinello ? val('risposta') : '', rispostaTraduzione: indovinello ? val('risposta-traduzione') : '',
+      risposta: indovinello ? val('risposta') : '', rispostaTraduzione: indovinello ? val('risposta-traduzione') : '', note: val('note'),
     };
   }
-  const CAMPI_ERRORE: (keyof Errori)[] = ['titolo', 'paese', 'lingua', 'testo', 'traduzione', 'risposta', 'risposta-traduzione', 'autore-nome', 'autore-paese', 'autore-nato', 'autore-morto', 'chi-era', 'relazione', 'quando', 'argomenti', 'origine', 'origine-nota', 'consenso', 'nome-autore'];
-  const pulisci = () => { for (const c of [...CAMPI_ERRORE, 'invio']) if (document.getElementById(`err-${c}`)) errore(`err-${c}`, ''); campi.querySelectorAll('[aria-invalid]').forEach((c) => c.removeAttribute('aria-invalid')); };
+  const CAMPI_ERRORE: (keyof Errori)[] = ['titolo', 'paese', 'lingua', 'testo', 'traduzione', 'risposta', 'risposta-traduzione', 'note', 'autore-nome', 'autore-paese', 'autore-nato', 'autore-morto', 'chi-era', 'relazione', 'quando', 'argomenti', 'origine', 'origine-nota', 'consenso', 'nome-autore'];
+  const pulisci = () => { for (const c of [...CAMPI_ERRORE, 'voce', 'invio']) if (document.getElementById(`err-${c}`)) errore(`err-${c}`, ''); campi.querySelectorAll('[aria-invalid]').forEach((c) => c.removeAttribute('aria-invalid')); };
   const controllo = (campo: string) => document.getElementById(campo) ?? document.querySelector<HTMLElement>(`#riga-${campo} input, #riga-${campo} textarea`);
   function mostra(campo: string, testo: string) {
     if (!document.getElementById(`err-${campo}`)) campo = 'invio';
     errore(`err-${campo}`, testo);
     controllo(campo)?.setAttribute('aria-invalid', 'true');
   }
-  for (const id of ['titolo', 'testo', 'traduzione', 'risposta', 'risposta-traduzione', 'autore-nome', 'autore-paese', 'autore-nato', 'autore-morto', 'chi-era', 'quando', 'origine-nota'])
+  for (const id of ['titolo', 'testo', 'traduzione', 'risposta', 'risposta-traduzione', 'autore-nome', 'autore-paese', 'autore-nato', 'autore-morto', 'chi-era', 'quando', 'origine-nota', 'note'])
     document.getElementById(id)?.addEventListener('input', () => { errore(`err-${id}`, ''); document.getElementById(id)?.removeAttribute('aria-invalid'); });
   for (const n of ['argomenti', 'origine', 'consenso', 'nome-autore'])
     document.querySelectorAll(`input[name="${n}"]`).forEach((i) => i.addEventListener('change', () => errore(`err-${n}`, '')));
@@ -363,18 +383,23 @@ export async function montaModulo(pagina: PaginaModulo) {
     const comune = await campoPaese.leggi();
     if (comune === false) errs.paese = 'Scegli il paese dall\'elenco dei comuni, oppure lascia il campo vuoto.';
     else if (comune && dati.lingua) { const d = disaccordo(comune, dati.lingua); if (d) errs.lingua = d; }
+    if (lettura?.stato() === 'registra') errs.voce = 'Ferma la registrazione prima di mandare.';
+    const voce = lettura?.voce() ?? null;
+    const senzaSpunta = !!voce && !lettura!.consenso();
     const con = Object.keys(errs);
-    if (con.length) {
+    if (con.length || senzaSpunta) {
       for (const c of con) mostra(c, errs[c]);
       mostra('invio', 'Manca qualcosa: guarda i campi segnati.');
       const primo = CAMPI_ERRORE.find((c) => errs[c]);
       if (primo) controllo(primo)?.focus();
+      else if (senzaSpunta) document.querySelector<HTMLInputElement>('#r-consenso input:not(:checked)')?.focus();
       return;
     }
     const corpo = costruisciRichiesta({ ...dati, paese: comune ? comune.name : '', titolo: dati.titolo || titoloDa(dati.testo) });
     const r = modifica ? await api(ROTTE.contributo(modifica), { method: 'PUT', body: corpo }) : await api(ROTTE.invia, { body: corpo });
     if (r.ok) {
-      try { localStorage.removeItem(chiaveBozza); } catch { /* niente */ }
+      try { clearTimeout(salva); localStorage.removeItem(chiaveBozza); } catch { /* niente */ }
+      if (voce && !(await mandaLettura(modifica || (r.data as { id: string }).id, voce))) return;
       location.href = '/traduci/contributi/?mandata=cultura';
       return;
     }
@@ -385,6 +410,45 @@ export async function montaModulo(pagina: PaginaModulo) {
     if (e.campo !== 'invio') errore('err-invio', 'Non è stato mandato: guarda i campi segnati. Quello che hai scritto è ancora qui.');
     if (e.autoreId) await scegliAutoreEsistente(e.autoreId);
     controllo(e.campo)?.focus();
+  }
+
+  // ---- la registrazione: si manda dopo il testo, a parte. Se non passa, il testo è già arrivato e si riprova da qui.
+  async function mandaLettura(id: string, voce: { blob: Blob; chi: 'self' | 'other' }): Promise<boolean> {
+    const dati = new FormData();
+    dati.set('speaker', voce.chi);
+    dati.set('adult', 'true');
+    if (voce.chi === 'other') dati.set('agreed', 'true');
+    dati.set('consentVersion', VERSIONE_CONSENSO_LETTURA);
+    dati.set('audio', voce.blob, 'lettura');
+    const r = await api<{ error?: string; reason?: string }>(`${ROTTE.contributo(id)}/reading`, { method: 'PUT', body: dati });
+    if (r.ok) return true;
+    // da qui in poi il modulo corregge quello che è appena arrivato, non ne manda un altro
+    if (!modifica) {
+      modifica = id;
+      history.replaceState(null, '', `?modifica=${encodeURIComponent(id)}`);
+      $('manda').textContent = 'Salva le modifiche';
+    }
+    errore('err-voce', LETTURA_NON_VA[r.data?.reason ?? r.data?.error ?? ''] ?? (r.status === 429 ? LETTURA_NON_VA.too_many_requests : 'Non sono riuscito a mandare la registrazione: riprova fra poco.'));
+    errore('err-invio', 'La poesia è arrivata, la registrazione no. Riprova, oppure togli la registrazione e salva: resta la sola poesia.');
+    return false;
+  }
+
+  /** In modifica, la registrazione già mandata: si ascolta e si toglie (una nuova la sostituisce). */
+  function mostraLetturaMia(id: string, l: { id: string; seconds: number }) {
+    const box = el('div', { id: 'lettura-mia' });
+    const togli = el('button', { type: 'button', class: 'ritira' }, 'Togli la registrazione');
+    const si = el('button', { type: 'button', class: 'rosso' }, 'Sì, togli');
+    const no = el('button', { type: 'button', class: 'neutro piccolo' }, 'No, lasciala');
+    const conferma = el('span', { hidden: '' }, 'La tolgo? Il file si cancella. ', si, ' ', no);
+    togli.addEventListener('click', () => { togli.hidden = true; conferma.hidden = false; no.focus(); });
+    no.addEventListener('click', () => { conferma.hidden = true; togli.hidden = false; togli.focus(); });
+    si.addEventListener('click', async () => {
+      const r = await api(`${ROTTE.contributo(id)}/reading`, { method: 'DELETE' });
+      if (r.ok) { box.replaceChildren(el('p', { class: 'nota', role: 'status' }, 'Registrazione tolta.')); return; }
+      errore('err-voce', 'Non sono riuscito a toglierla: riprova fra poco.');
+    });
+    box.append(el('p', { class: 'nota' }, 'Hai già mandato una registrazione. Se ne fai un\'altra, prende il suo posto.'), tastoLettura(l.id, l.seconds), ' ', togli, conferma);
+    document.querySelector('#r-voce .ctl')!.prepend(box);
   }
 
   // ---- avvio: il modulo si vede sempre; chi non è entrato lo vede spento
@@ -434,6 +498,7 @@ export async function montaModulo(pagina: PaginaModulo) {
       v.traduzione = (q.verses ?? []).map((x: { translation: string }) => x.translation).join('\n');
     }
     if (q.when) v.quando = q.when;
+    if (q.note) v.note = q.note;
     v.tipo = q.kind ?? 'filastrocca';
     v.argomenti = q.topics ?? [];
     v.origine = q.origin?.kind ?? '';
@@ -446,6 +511,7 @@ export async function montaModulo(pagina: PaginaModulo) {
     v.relazione = q.relation ?? '';
     if (q.relationWord) v.parola = q.relationWord;
     rimettiValori(v);
+    if (q.reading && lettura) mostraLetturaMia(id, q.reading);
     if (q.authorId) await scegliAutoreEsistente(q.authorId);
     $('manda').textContent = 'Salva le modifiche';
     document.querySelectorAll<HTMLAnchorElement>('a#annulla, a#torna').forEach((a) => { a.href = '/traduci/contributi/'; });

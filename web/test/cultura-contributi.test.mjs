@@ -57,7 +57,7 @@ test('righe in coppia: stesso numero di righe, traduzione obbligatoria, righe vu
 const base = () => ({
   tipo: 'poesia', titolo: '', paese: 'Bitti', lingua: 'nuorese', testo: 'uno\ndue', traduzione: 'one\ntwo', quando: '', argomenti: ['natura'], origine: 'quaderno', origineNota: '',
   autore: { id: '', nome: '[ESEMPIO] Giuanne Esempiu', paese: 'Bitti', nato: '1921', circa: false, morto: '1998', chiEra: '' },
-  relazione: 'erede', parola: 'nipote', consenso: true, nomeAutore: true, risposta: '', rispostaTraduzione: '',
+  relazione: 'erede', parola: 'nipote', consenso: true, nomeAutore: true, risposta: '', rispostaTraduzione: '', note: '',
 });
 
 test('titolo: dalla prima riga, senza i segni che il server rifiuta e accorciato a una parola intera', () => {
@@ -149,6 +149,17 @@ test('richiesta: forma del contratto, titolo dal primo verso, niente stringhe vu
   const f = costruisciRichiesta({ ...base(), tipo: 'canto', quando: ' 31 dicembre ' });
   assert.equal(f.when, '31 dicembre');
   assert.equal('relation' in f, false);
+});
+
+test('note: facoltative, al massimo 2000 caratteri, senza < >; una nota vuota non si manda', () => {
+  assert.equal(costruisciRichiesta(base()).note, undefined);
+  const d = { ...base(), note: '  La parola «ziu» qui è un titolo di rispetto.\nSecondo rigo.  ' };
+  assert.deepEqual(controllaContributo(d, OGGI), {});
+  assert.equal(costruisciRichiesta(d).note, 'La parola «ziu» qui è un titolo di rispetto.\nSecondo rigo.');
+  assert.deepEqual(controllaContributo({ ...base(), note: 'x'.repeat(2000) }, OGGI), {});
+  assert.ok(controllaContributo({ ...base(), note: 'x'.repeat(2001) }, OGGI).note);
+  assert.ok(controllaContributo({ ...base(), note: 'a <b>' }, OGGI).note);
+  assert.equal(leggiErroreServer(422, { error: 'invalid_text', errors: ['note'] }).campo, 'note');
 });
 
 test('errori del server: codici noti accanto al campo, nomi dei campi tradotti, il resto in fondo', () => {

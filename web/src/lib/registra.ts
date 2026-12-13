@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // La registrazione della voce nella pagina di una parola (mockup 4-8): microfono, 15 secondi al massimo, riascolto.
 // L'audio resta nel browser finché non si manda; il server lo controlla e lo converte.
-import { barre, durata, icona, suona, ferma as zitto } from './ascolta';
+import { barre, contatore, durata, icona, suona, ferma as zitto } from './ascolta';
 
 export type StatoVoce = 'vuota' | 'pronta' | 'registra' | 'riascolto' | 'negata';
 export const MAX_SECONDI = 15;
 /** La versione del testo di consenso mostrato: il server rifiuta se è cambiata. */
 export const VERSIONE_CONSENSO = 'voce-2026-12-13';
+/** La lettura di una poesia («Cultura»): più lunga, con un consenso suo (lo stesso del server, `CultureReading.CurrentConsent`). */
+export const MAX_SECONDI_LETTURA = 180;
+export const VERSIONE_CONSENSO_LETTURA = 'lettura-2026-12-13';
 
 /** Perché il server non ha preso la registrazione. */
 export const AUDIO_NON_VA: Record<string, string> = {
@@ -18,11 +21,20 @@ export const AUDIO_NON_VA: Record<string, string> = {
   missing: 'Manca la registrazione: rifalla.',
 };
 
+/** Lo stesso per la lettura di una poesia. */
+export const LETTURA_NON_VA: Record<string, string> = {
+  ...AUDIO_NON_VA,
+  too_long: 'La registrazione dura più di 3 minuti: rifalla più breve.',
+  unsupported_type: 'Questo browser registra in un formato che non leggiamo: la poesia resta senza registrazione.',
+  consent_changed: 'Il testo del consenso è cambiato: ricarica la pagina.',
+  too_many_requests: 'Hai mandato molte registrazioni in poco tempo: riprova fra un po\'.',
+};
+
 const FORMATI = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export function registratore(cambiato: (stato: StatoVoce) => void) {
+export function registratore(cambiato: (stato: StatoVoce) => void, massimo = MAX_SECONDI) {
   let stato: StatoVoce = 'vuota';
   let flusso: MediaStream | null = null;
   let registra: MediaRecorder | null = null;
@@ -41,7 +53,7 @@ export function registratore(cambiato: (stato: StatoVoce) => void) {
   function disegnaConsenso() {
     $('consenso-io').hidden = chi() !== 'self';
     $('consenso-altro').hidden = chi() !== 'other';
-    $('err-consenso').hidden = true;
+    $('err-consenso-voce').hidden = true;
   }
 
   function mostra(s: StatoVoce) {
@@ -126,7 +138,7 @@ export function registratore(cambiato: (stato: StatoVoce) => void) {
     segui();
   }
 
-  /** Le barre seguono il volume; a 15 secondi si ferma da sola. */
+  /** Le barre seguono il volume; al tempo massimo si ferma da sola. */
   function segui() {
     let analisi: AnalyserNode | null = null;
     try {
@@ -143,7 +155,7 @@ export function registratore(cambiato: (stato: StatoVoce) => void) {
     $('durata-registra').textContent = '0:00';
     orologio = window.setInterval(() => {
       const passati = (performance.now() - inizio) / 1000;
-      $('durata-registra').textContent = `0:${String(Math.min(MAX_SECONDI, Math.floor(passati))).padStart(2, '0')}`;
+      $('durata-registra').textContent = contatore(Math.min(massimo, passati));
       if (analisi) {
         analisi.getByteTimeDomainData(campioni);
         let picco = 0;
@@ -156,14 +168,14 @@ export function registratore(cambiato: (stato: StatoVoce) => void) {
           b.style.background = '#A9522C';
         });
       }
-      if (passati >= MAX_SECONDI) fine();
+      if (passati >= massimo) fine();
     }, 100);
   }
 
   function fine() {
     if (!registra || registra.state === 'inactive') return;
     clearInterval(orologio);
-    secondi = Math.min(MAX_SECONDI, (performance.now() - inizio) / 1000);
+    secondi = Math.min(massimo, (performance.now() - inizio) / 1000);
     registra.stop();
   }
 
@@ -183,7 +195,7 @@ export function registratore(cambiato: (stato: StatoVoce) => void) {
   });
   document.querySelectorAll('[data-togli-voce]').forEach((b) => b.addEventListener('click', () => { togli(); $('rec-prepara').focus(); }));
   document.querySelectorAll('input[name=chi]').forEach((r) => r.addEventListener('change', disegnaConsenso));
-  document.querySelectorAll('#r-consenso input').forEach((r) => r.addEventListener('change', () => { $('err-consenso').hidden = true; }));
+  document.querySelectorAll('#r-consenso input').forEach((r) => r.addEventListener('change', () => { $('err-consenso-voce').hidden = true; }));
 
   return {
     stato: () => stato,
@@ -192,7 +204,7 @@ export function registratore(cambiato: (stato: StatoVoce) => void) {
     /** Le spunte del consenso: se ne manca una lo dice sotto. */
     consenso() {
       const manca = spunte().find((id) => !$<HTMLInputElement>(id).checked);
-      $('err-consenso').hidden = !manca;
+      $('err-consenso-voce').hidden = !manca;
       return !manca;
     },
     /** Il modulo si chiude o si riapre: via il microfono e la registrazione. */

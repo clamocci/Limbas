@@ -15,6 +15,7 @@ import '../../../styles/cultura.css';
       <h1 class="cu-tit" id="titolo"></h1>
       <div class="meta" id="meta"></div>
       <p class="cu-intro" id="intro" hidden></p>
+      <p id="lettura" hidden></p>
       <div class="cu-canto" id="canto" hidden></div>
       <p class="cu-nota-fonte" id="nota-schede" hidden>Tocca un nome per leggere tutto quello che ne dice la fonte. Dove la fonte non dice una cosa, lo scriviamo: niente è inventato.</p>
       <ul class="cu-fig" id="figure" hidden></ul>
@@ -32,6 +33,7 @@ import '../../../styles/cultura.css';
     import { anni, indirizzoAutore } from '../../../lib/cultura-sezioni';
     import { inseritoDa, origineTesto } from '../../../lib/cultura-contributi';
     import { segnalazione } from '../../../lib/cultura-segnala';
+    import { tastoLettura } from '../../../lib/ascolta';
 
     const id = new URLSearchParams(location.search).get('id');
 
@@ -48,6 +50,8 @@ import '../../../styles/cultura.css';
       // dove si torna: le poesie hanno il loro elenco, le altre l'ingresso di Cultura
       if (p.kind === 'poesia') { $<HTMLAnchorElement>('torna').href = '/cultura/poesie/'; $('torna').textContent = '← Poesie'; }
       if (p.intro) { $('intro').replaceChildren(...conCitazioni(p.intro)); $('intro').hidden = false; }
+
+      if (p.reading) { $('lettura').replaceChildren(tastoLettura(p.reading.id, p.reading.seconds)); $('lettura').hidden = false; }
 
       // i versi: il testo e la traduzione stanno riga per riga (sul telefono una sotto l'altra)
       if (p.verses.length) {
@@ -91,6 +95,8 @@ import '../../../styles/cultura.css';
         p.words.forEach((w, i) => dd.push(i ? ' · ' : '', mk('b', '', w.text), ' ' + w.translation));
         righe.push(riga('Parole', ...dd));
       }
+      // le spiegazioni scritte da chi l'ha inserita (per i file le note stanno sotto la fonte)
+      if (p.origin && p.note) { const n = riga('Note', p.note); n.querySelector('dd')!.style.whiteSpace = 'pre-line'; righe.push(n); }
       // quello che ha inserito una persona (S2): chi, da dove viene, i diritti. Per gli elementi dei file c'è la fonte con la sua pagina.
       if (p.insertedBy) righe.push(riga(p.kind === 'indovinelli' ? 'Inserito da' : 'Inserita da', inseritoDa(p.insertedBy.name, p.insertedBy.relation)));
       if (p.origin) righe.push(riga('Da dove viene', origineTesto(p.origin.kind, p.origin.note)));

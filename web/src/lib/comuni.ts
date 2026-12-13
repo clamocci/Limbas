@@ -23,8 +23,12 @@ export function campoComune(opts: {
   lingua?: string | (() => string | undefined);
   /** Si è scritto per intero (e lasciato il campo) un comune dove la lingua fissa non si parla. */
   rifiutato?: (c: Comune) => void;
+  /** Il prefisso degli id delle voci, quando nella pagina c'è più di un elenco. */
+  prefisso?: string;
+  /** Si può scrivere anche un luogo che non è nell'elenco: non si evidenzia da sola una voce che non è il nome scritto. */
+  libero?: boolean;
 }) {
-  const { input, lista } = opts;
+  const { input, lista, prefisso = 'comune' } = opts;
   let comuni: Comune[] | null = null;
   let trovati: Comune[] = [];
   let attivo = -1;
@@ -57,7 +61,7 @@ export function campoComune(opts: {
     attivo = i;
     [...lista.children].forEach((li, j) => li.setAttribute('aria-selected', String(i === j)));
     if (i < 0) input.removeAttribute('aria-activedescendant');
-    else input.setAttribute('aria-activedescendant', `comune-${i}`);
+    else input.setAttribute('aria-activedescendant', `${prefisso}-${i}`);
     lista.children[i]?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -86,14 +90,14 @@ export function campoComune(opts: {
     lista.textContent = '';
     trovati.forEach((c, i) => {
       const li = document.createElement('li');
-      li.id = `comune-${i}`;
+      li.id = `${prefisso}-${i}`;
       li.setAttribute('role', 'option');
       if (!ammesso(c)) {
         li.setAttribute('aria-disabled', 'true');
         li.classList.add('spento');
         // il motivo accompagna la voce: lo legge chi la raggiunge con le frecce
         const motivo = document.createElement('span');
-        motivo.id = `comune-${i}-motivo`;
+        motivo.id = `${prefisso}-${i}-motivo`;
         motivo.hidden = true;
         motivo.textContent = `Qui non si sceglie: ${siParla(c.name, lingueAmmesse(c))}.`;
         li.setAttribute('aria-describedby', motivo.id);
@@ -123,7 +127,7 @@ export function campoComune(opts: {
     lista.hidden = false;
     input.setAttribute('aria-expanded', 'true');
     const esatto = trovati.findIndex((c) => piega(c.name) === q && ammesso(c));
-    segna(esatto >= 0 ? esatto : trovati.findIndex(ammesso));
+    segna(esatto >= 0 ? esatto : opts.libero ? -1 : trovati.findIndex(ammesso));
   }
 
   input.addEventListener('input', () => {
