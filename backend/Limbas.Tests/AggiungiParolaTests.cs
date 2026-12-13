@@ -319,7 +319,7 @@ public class AggiungiParolaTests : IDisposable
         // la voce senza il paese non passa
         var voice = new MultipartFormDataContent().With(Italian("[ESEMPIO] " + word + "v", word));
         voice.Add(new ByteArrayContent([1, 2, 3]), "audio", "v.webm");
-        foreach (var (k, v) in new Dictionary<string, string> { ["speaker"] = "self", ["adult"] = "true", ["consentVersion"] = "voce-2026-12-07-bozza" }) voice.Add(new StringContent(v), k);
+        foreach (var (k, v) in new Dictionary<string, string> { ["speaker"] = "self", ["adult"] = "true", ["consentVersion"] = "voce-2026-12-13" }) voice.Add(new StringContent(v), k);
         var res = await a.PostAsync("/v1/words", voice);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, res.StatusCode);
         Assert.Contains("comune_required", (await J(res)).GetProperty("errors")[0].GetString());
