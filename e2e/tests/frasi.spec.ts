@@ -163,6 +163,8 @@ test('frasi e proverbi: si aggiunge, il curatore decide, si legge e si ascolta',
     await expect(nuova).toBeVisible();
     await senzaScorrimento(adm);
     await nuova.getByRole('button', { name: /Togli/ }).click();
+    await expect(nuova.getByRole('button', { name: 'Togli', exact: true })).toBeDisabled();   // senza motivo non si toglie
+    await nuova.getByLabel('Perché la togli (resta nel registro)').fill('[ESEMPIO] frase di prova');
     await nuova.getByRole('button', { name: 'Togli', exact: true }).click();
     await expect(nuova).toHaveCount(0);
 
@@ -175,7 +177,7 @@ test('frasi e proverbi: si aggiunge, il curatore decide, si legge e si ascolta',
       await post(page.context(), `/proposals/${id}/withdraw`);
     }
     const tutto = (await (await adm.context().request.get(`${BASE}/api/v1/phrases`)).json()) as { daily: { id: string; italian: string }[] };
-    for (const f of tutto.daily.filter((f) => f.italian.includes(run))) await post(adm.context(), `/phrases/daily/${f.id}/remove`);
+    for (const f of tutto.daily.filter((f) => f.italian.includes(run))) await post(adm.context(), `/phrases/daily/${f.id}/remove`, { reason: '[ESEMPIO] fine della prova' });
     const staff = await (await adm.context().request.get(`${BASE}/api/v1/admin/curators`)).json();
     for (const c of (staff.curators ?? []).filter((c: { email: string }) => c.email === curEmail))
       await post(adm.context(), `/admin/curators/${c.userId}/${c.language}/remove`, { reason: '[ESEMPIO] fine della prova' });
