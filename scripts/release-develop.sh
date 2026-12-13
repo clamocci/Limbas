@@ -169,6 +169,7 @@ if ! $DEPLOY_ONLY; then
     fi
     log "Build e push di $name"
     docker buildx build \
+      --pull \
       --platform "$PLATFORM" \
       --file "$CTX/$dockerfile" \
       "${TAGS[@]}" \
