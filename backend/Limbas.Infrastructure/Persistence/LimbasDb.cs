@@ -39,6 +39,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<CultureLine> CultureLines => Set<CultureLine>();
     public DbSet<CultureAuthor> CultureAuthors => Set<CultureAuthor>();
     public DbSet<CultureReport> CultureReports => Set<CultureReport>();
+    public DbSet<CultureReading> CultureReadings => Set<CultureReading>();
     public DbSet<CultureItemTopic> CultureItemTopics => Set<CultureItemTopic>();
     public DbSet<CultureFigure> CultureFigures => Set<CultureFigure>();
     public DbSet<CultureFigureWord> CultureFigureWords => Set<CultureFigureWord>();
@@ -388,7 +389,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.When).HasMaxLength(80);
             e.Property(x => x.Intro).HasMaxLength(4000);
             e.Property(x => x.Preview).HasMaxLength(500);
-            e.Property(x => x.Note).HasMaxLength(1000);
+            e.Property(x => x.Note).HasMaxLength(CultureContributions.ExplanationMax);
             e.Property(x => x.SourceAuthor).HasMaxLength(200);
             e.Property(x => x.SourceWork).HasMaxLength(300);
             e.Property(x => x.SourcePublisher).HasMaxLength(200);
@@ -414,6 +415,22 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasOne<User>().WithMany().HasForeignKey(x => x.DecidedBy).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<CultureAuthor>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CultureReading>(e =>
+        {
+            e.ToTable("culture_readings");
+            e.Property(x => x.ItemId).HasMaxLength(80);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ConsentVersion).HasMaxLength(40);
+            e.Property(x => x.FileName).HasMaxLength(80);
+            e.Property(x => x.Reason).HasMaxLength(500);
+            // Una sola registrazione viva (in attesa o approvata) per poesia.
+            e.HasIndex(x => x.ItemId).IsUnique().HasFilter("\"Status\" IN ('Pending','Approved')");
+            e.HasIndex(x => x.AuthorId);
+            // Un elemento cancellato lascia la riga senza elemento: la pulizia toglie il file.
+            e.HasOne<CultureItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AuthorId);
         });
 
         b.Entity<CultureReport>(e =>

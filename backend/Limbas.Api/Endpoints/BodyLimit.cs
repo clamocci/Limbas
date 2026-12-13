@@ -16,6 +16,8 @@ public static class BodyLimits
     public const long Source = 8 * 1024 * 1024;
     /// <summary>Una voce (file audio e campi del modulo).</summary>
     public const long Voice = AudioConverter.MaxBytes + 64 * 1024;
+    /// <summary>La lettura di una poesia (file audio e campi del modulo).</summary>
+    public const long Reading = AudioConverter.ReadingMaxBytes + 64 * 1024;
     /// <summary>L'immagine del profilo (file e campi del modulo).</summary>
     public const long Avatar = AvatarConverter.MaxBytes + 64 * 1024;
 

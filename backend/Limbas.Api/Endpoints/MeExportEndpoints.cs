@@ -33,7 +33,9 @@ public static class MeExportEndpoints
             var reports = await db.Reports.AsNoTracking().Where(r => r.ReporterId == user.Id).OrderBy(r => r.CreatedAt)
                 .Select(r => new { r.ProposalId, r.RecordingId, r.Reason, r.Note, r.CreatedAt }).ToListAsync(ct);
             var culture = await db.CultureItems.AsNoTracking().Where(i => i.SubmittedBy == user.Id).OrderBy(i => i.SubmittedAt)
-                .Select(i => new { i.Id, i.Kind, i.Title, i.LanguageCode, i.Place, i.Status, i.SubmittedAt }).ToListAsync(ct);
+                .Select(i => new { i.Id, i.Kind, i.Title, i.LanguageCode, i.Place, i.Note, i.Status, i.SubmittedAt }).ToListAsync(ct);
+            var readings = await db.CultureReadings.AsNoTracking().Where(r => r.AuthorId == user.Id).OrderBy(r => r.CreatedAt)
+                .Select(r => new { r.Id, r.ItemId, status = r.Status.ToString().ToLower(), r.OtherSpeaker, r.DurationMs, r.ConsentVersion, r.ConsentAt, r.Reason, r.CreatedAt, hasFile = r.FileName != null }).ToListAsync(ct);
             var cultureReports = await db.CultureReports.AsNoTracking().Where(r => r.ReporterId == user.Id).OrderBy(r => r.CreatedAt)
                 .Select(r => new { r.ItemId, r.Reason, r.Note, r.CreatedAt }).ToListAsync(ct);
             var sayings = await (from d in db.Sayings.AsNoTracking() join p in db.Proposals on d.ProposalId equals p.Id
@@ -61,6 +63,7 @@ public static class MeExportEndpoints
                 supports,
                 reports,
                 cultureContributions = culture,
+                cultureReadings = readings.Select(v => new { v.Id, v.ItemId, v.status, v.OtherSpeaker, v.DurationMs, v.ConsentVersion, v.ConsentAt, v.Reason, v.CreatedAt, audioUrl = v.hasFile ? $"/v1/culture/readings/{v.Id}/audio" : null }),
                 cultureReports,
                 sayings,
                 meanings,

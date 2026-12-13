@@ -10,7 +10,7 @@ public record OriginIn(string? Kind, string? Note);
 
 /// <summary>Il corpo di un inserimento (e di una modifica): la forma definitiva sta in `docs/Da fare/2026-12-10-cultura/contratto-sezioni.md`.</summary>
 public record ContributionRequest(string? Kind, string? Title, string? Language, string? Place, string? When, List<string>? Topics,
-    List<VerseIn>? Verses, List<RiddleIn>? Riddles, Guid? AuthorId, NewAuthorIn? NewAuthor, string? Relation, string? RelationWord, OriginIn? Origin, bool? Consent);
+    List<VerseIn>? Verses, List<RiddleIn>? Riddles, Guid? AuthorId, NewAuthorIn? NewAuthor, string? Relation, string? RelationWord, OriginIn? Origin, bool? Consent, string? Note = null);
 
 /// <summary>Il nuovo autore, già controllato e pulito.</summary>
 public sealed record AuthorSpec(string Name, string Place, int Born, bool BornApprox, int? Died, string? Bio, string? BioBy, bool ShowBio);
@@ -18,7 +18,7 @@ public sealed record AuthorSpec(string Name, string Place, int Born, bool BornAp
 /// <summary>Il contributo controllato: testi puliti, tutto nei limiti. Non ha ancora toccato il database.</summary>
 public sealed record ContributionForm(string Kind, string Title, string Language, string? Place, string? When, IReadOnlyList<string> Topics,
     IReadOnlyList<(string Text, string Translation)> Verses, IReadOnlyList<(string Question, string Translation, string Answer, string AnswerTranslation)> Riddles,
-    Guid? AuthorId, AuthorSpec? NewAuthor, string? Relation, string? RelationWord, string OriginKind, string? OriginNote, bool Consent);
+    Guid? AuthorId, AuthorSpec? NewAuthor, string? Relation, string? RelationWord, string OriginKind, string? OriginNote, bool Consent, string? Note);
 
 /// <summary>
 /// Il controllo di forma dei contributi, uguale per l'inserimento, la modifica e le correzioni del curatore. Tutti i testi sono normalizzati (NFC),
@@ -41,6 +41,18 @@ public static class CultureContributionForm
         var text = string.Join(' ', value.Normalize(System.Text.NormalizationForm.FormC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (text.Length < min || text.Length > max || text.Any(char.IsControl) || text.IndexOfAny(['<', '>']) >= 0) return null;
         return strict && text.IndexOfAny(StrictChars) >= 0 ? null : text;
+    }
+
+    /// <summary>Un testo su più righe (le «Note»): righe pulite, al massimo una riga vuota di seguito; null se è vuoto o non va (`errors`).</summary>
+    private static string? Paragraphs(string? value, int max, List<string> errors, string field)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var lines = value.Normalize(System.Text.NormalizationForm.FormC).ReplaceLineEndings("\n").Split('\n')
+            .Select(l => string.Join(' ', l.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+        var text = System.Text.RegularExpressions.Regex.Replace(string.Join('\n', lines), "\n{3,}", "\n\n").Trim('\n');
+        if (text.Length == 0) return null;
+        if (text.Length > max || text.Any(c => char.IsControl(c) && c != '\n') || text.IndexOfAny(['<', '>']) >= 0) { errors.Add(field); return null; }
+        return text;
     }
 
     private static string? Optional(string? value, int max, bool strict, List<string> errors, string field)
@@ -133,9 +145,11 @@ public static class CultureContributionForm
         var note = Optional(req.Origin?.Note, CultureOrigins.NoteMax, false, errors, "origin");
         if (originKind == CultureOrigins.Printed && note is null && !errors.Contains("origin")) errors.Add("origin");
 
+        var explanation = Paragraphs(req.Note, CultureContributions.ExplanationMax, errors, "note");
+
         if (errors.Count > 0) return (null, errors.Distinct().ToList());
         return (new ContributionForm(kind, title!, language, place, when, topics.OrderBy(CultureTopics.Order).ToList(), verses, asked, req.AuthorId, newAuthor,
-            relation, word, originKind, note, req.Consent == true), errors);
+            relation, word, originKind, note, req.Consent == true, explanation), errors);
     }
 
     /// <summary>Le righe di un contributo come si salvano (versi o indovinelli, in posizione 1, 2, 3…).</summary>

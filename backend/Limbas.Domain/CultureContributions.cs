@@ -55,6 +55,8 @@ public static class CultureContributions
     public const int ReportsPerHour = 30;
     public const int ReasonMax = 500;
     public const int NoteMax = 500;
+    /// <summary>Le «Note» di chi inserisce (spiegazioni): al massimo questi caratteri, anche su più righe.</summary>
+    public const int ExplanationMax = 2000;
 
     public static bool IsContribution(string sourceFile) => sourceFile == SourceFile;
 }
@@ -130,4 +132,32 @@ public class CultureReport
     public Guid? ClosedById { get; set; }
     /// <summary>`kept` (lasciata com'è) o `removed`.</summary>
     public string? Outcome { get; set; }
+}
+
+/// <summary>
+/// La registrazione di chi legge una poesia (facoltativa): una sola viva per poesia. Stessi stati e stesse regole delle voci delle parole,
+/// ma legata a un contributo di «Cultura». La riga resta anche quando il file è stato cancellato (`FileName` null).
+/// Se l'elemento sparisce (`ItemId` null) la pulizia toglie file e riga.
+/// </summary>
+public class CultureReading
+{
+    /// <summary>La versione del testo del consenso mostrato nel modulo (web/src/lib/registra.ts, `VERSIONE_CONSENSO_LETTURA`): cambiano insieme.</summary>
+    public const string CurrentConsent = "lettura-2026-12-13";
+    public const int MaxPerHour = 10;
+
+    public Guid Id { get; set; }
+    public string? ItemId { get; set; }
+    public Guid? AuthorId { get; set; }
+    public RecordingStatus Status { get; set; } = RecordingStatus.Pending;
+    /// <summary>Chi legge non è chi ha mandato la registrazione.</summary>
+    public bool OtherSpeaker { get; set; }
+    public string ConsentVersion { get; set; } = "";
+    public DateTimeOffset ConsentAt { get; set; }
+    public int DurationMs { get; set; }
+    public string? FileName { get; set; }
+    /// <summary>Perché è stata rifiutata o tolta: la legge chi l'ha mandata.</summary>
+    public string? Reason { get; set; }
+    public Guid? DecidedById { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }

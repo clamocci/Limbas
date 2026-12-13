@@ -265,14 +265,14 @@ public static class VoiceEndpoints
         });
     }
 
-    private static IResult Audio(string reason) => Results.Json(new { error = "invalid_audio", reason }, statusCode: 422);
+    internal static IResult Audio(string reason) => Results.Json(new { error = "invalid_audio", reason }, statusCode: 422);
 
     /// <summary>Il modulo con il file della voce, entro la misura ammessa.</summary>
-    internal static async Task<(IFormCollection?, IResult?)> ReadVoiceForm(HttpContext ctx, CancellationToken ct)
+    internal static async Task<(IFormCollection?, IResult?)> ReadVoiceForm(HttpContext ctx, CancellationToken ct, long maxBytes = AudioConverter.MaxBytes)
     {
-        if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size) size.MaxRequestBodySize = AudioConverter.MaxBytes + 64 * 1024;
+        if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size) size.MaxRequestBodySize = maxBytes + 64 * 1024;
         if (!ctx.Request.HasFormContentType) return (null, Results.BadRequest(new { error = "invalid_payload" }));
-        try { return (await ctx.Request.ReadFormAsync(new FormOptions { MultipartBodyLengthLimit = AudioConverter.MaxBytes + 64 * 1024 }, ct), null); }
+        try { return (await ctx.Request.ReadFormAsync(new FormOptions { MultipartBodyLengthLimit = maxBytes + 64 * 1024 }, ct), null); }
         catch (Exception e) when (e is InvalidDataException or BadHttpRequestException) { return (null, Audio("too_big")); }
     }
 
@@ -363,11 +363,12 @@ public static class VoiceEndpoints
     }
 
     /// <summary>Converte il file nel formato dell'archivio; il nome è quello da cancellare se poi non si salva.</summary>
-    internal static async Task<(string? Name, int DurationMs, IResult? Refused)> ConvertAsync(IFormFile file, AudioStore store, AudioConverter converter, CancellationToken ct)
+    internal static async Task<(string? Name, int DurationMs, IResult? Refused)> ConvertAsync(IFormFile file, AudioStore store, AudioConverter converter, CancellationToken ct,
+        long maxBytes = AudioConverter.MaxBytes, int maxSeconds = AudioConverter.MaxSeconds)
     {
         var name = AudioStore.NewName();
         await using var audio = file.OpenReadStream();
-        var converted = await converter.ConvertAsync(audio, store.PathOf(name), ct);
+        var converted = await converter.ConvertAsync(audio, store.PathOf(name), ct, maxBytes, maxSeconds);
         if (converted.Error == "busy") return (null, 0, new BusyResult());
         if (converted.Error is { } why) return (null, 0, Audio(why));
         return (name, converted.DurationMs, null);

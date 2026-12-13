@@ -42,6 +42,7 @@ public static class Cleanup
                     audio.Delete(r.FileName);
             }
         }
+        await ReadingsAsync(db, now, ct, audio);
         await db.Sessions.Where(s => s.ExpiresAt < now).ExecuteDeleteAsync(ct);
         await db.LoginTokens.Where(t => t.ExpiresAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
         await db.ExternalLoginStates.Where(x => x.ExpiresAt < now).ExecuteDeleteAsync(ct);
@@ -52,6 +53,29 @@ public static class Cleanup
             .ExecuteDeleteAsync(ct);
         // Dopo i file delle voci: ciò che ha passato il suo tempo di conservazione.
         await Retention.RunOnceAsync(db, now, ct);
+    }
+
+    /// <summary>
+    /// Le letture delle poesie seguono il loro testo: se non è più in attesa né pubblicato (ritirato, rifiutato, tolto) la registrazione non resta
+    /// viva; ciò che non è più vivo non tiene file; una riga rimasta senza il suo elemento (cancellato) se ne va col file. Di solito lo fa già chi
+    /// decide: questo giro copre ogni altra strada.
+    /// </summary>
+    private static async Task ReadingsAsync(LimbasDb db, DateTimeOffset now, CancellationToken ct, AudioStore? audio)
+    {
+        foreach (var (item, status) in new[] { (CultureStatus.Withdrawn, RecordingStatus.Withdrawn), (CultureStatus.Rejected, RecordingStatus.Rejected), (CultureStatus.Removed, RecordingStatus.Removed) })
+            await db.CultureReadings.Where(r => (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved)
+                    && db.CultureItems.Any(i => i.Id == r.ItemId && i.Status == item))
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, status).SetProperty(r => r.DecidedAt, now), ct);
+        if (audio is null) return;
+        var gone = await db.CultureReadings.AsNoTracking()
+            .Where(r => r.ItemId == null || (r.FileName != null && r.Status != RecordingStatus.Pending && r.Status != RecordingStatus.Approved)).ToListAsync(ct);
+        foreach (var r in gone)
+        {
+            // Prima il file: se qualcosa va storto la riga resta e si riprova al giro dopo.
+            audio.Delete(r.FileName);
+            if (r.ItemId is null) await db.CultureReadings.Where(x => x.Id == r.Id).ExecuteDeleteAsync(ct);
+            else await db.CultureReadings.Where(x => x.Id == r.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.FileName, (string?)null), ct);
+        }
     }
 }
 

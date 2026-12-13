@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Limbas.Application;
 using Limbas.Domain;
+using Limbas.Infrastructure.Audio;
 using Limbas.Infrastructure.Auth;
 using Limbas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -46,15 +47,22 @@ public static class CultureContributionEndpoints
             return refused ?? Results.NoContent();
         });
 
-        app.MapDelete("/v1/culture/contributions/{id}", async (string id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        app.MapDelete("/v1/culture/contributions/{id}", async (string id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, AudioStore store, CancellationToken ct) =>
         {
             var (user, error) = await TranslateEndpoints.CompleteUser(ctx, auth);
             if (error is not null) return error;
             var now = clock.GetUtcNow();
             // La riga si cambia solo se è ancora in attesa: una decisione arrivata nel frattempo vince.
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var changed = await db.CultureItems.Where(i => i.Id == id && i.SubmittedBy == user!.Id && i.Status == CultureStatus.Pending)
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, CultureStatus.Withdrawn).SetProperty(i => i.Active, false).SetProperty(i => i.DecidedAt, now).SetProperty(i => i.UpdatedAt, now), ct);
-            if (changed > 0) return Results.NoContent();
+            if (changed > 0)
+            {
+                var files = await CultureReadingEndpoints.CloseAsync(db, id, RecordingStatus.Withdrawn, now, ct);
+                await tx.CommitAsync(ct);
+                foreach (var file in files) store.Delete(file);
+                return Results.NoContent();
+            }
             return await db.CultureItems.AnyAsync(i => i.Id == id && i.SubmittedBy == user!.Id, ct)
                 ? Results.Json(new { error = "not_pending" }, statusCode: 409) : Results.NotFound(new { error = "not_found" });
         });
@@ -81,6 +89,10 @@ public static class CultureContributionEndpoints
                               select new { Item = i, Language = l.Name }).ToListAsync(ct);
             var authorIds = rows.Where(r => r.Item.AuthorId != null).Select(r => r.Item.AuthorId!.Value).Distinct().ToList();
             var authors = await db.CultureAuthors.AsNoTracking().Where(a => authorIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
+            var itemIds = rows.Select(r => r.Item.Id).ToList();
+            // L'ultima registrazione mandata per ogni poesia: per dire che non è stata pubblicata, e perché.
+            var readings = (await db.CultureReadings.AsNoTracking().Where(r => r.ItemId != null && itemIds.Contains(r.ItemId)).OrderBy(r => r.CreatedAt).ToListAsync(ct))
+                .GroupBy(r => r.ItemId!).ToDictionary(g => g.Key, g => g.Last());
             ctx.Response.Headers.CacheControl = "private, no-store";
             return Results.Ok(new
             {
@@ -90,6 +102,8 @@ public static class CultureContributionEndpoints
                     status = r.Item.Status, reason = r.Item.Status is CultureStatus.Rejected or CultureStatus.Removed ? r.Item.DecisionNote : null,
                     submittedAt = r.Item.SubmittedAt, decidedAt = r.Item.DecidedAt,
                     author = r.Item.AuthorId is { } a && authors.TryGetValue(a, out var au) ? new { name = au.Name, place = au.Place, born = au.BornYear } : null,
+                    reading = readings.TryGetValue(r.Item.Id, out var lettura)
+                        ? new { status = lettura.Status.ToString().ToLowerInvariant(), reason = lettura.Status is RecordingStatus.Rejected or RecordingStatus.Removed ? lettura.Reason : null } : null,
                 }),
             });
         });
@@ -182,6 +196,7 @@ public static class CultureContributionEndpoints
         item.RightsConsentVersion = CultureContributions.ConsentVersion;
         item.OriginKind = f.OriginKind;
         item.OriginNote = f.OriginNote;
+        item.Note = f.Note;
         item.ShowBio = author?.ShowBio ?? true;
         item.UpdatedAt = now;
         var lines = CultureContributionForm.Lines(item.Id, f);
@@ -275,7 +290,7 @@ public static class CultureContributionEndpoints
             newAuthor = author is not null && !visible
                 ? new { name = author.Name, place = author.Place, born = author.BornYear, bornApprox = author.BornApprox, died = author.DiedYear, bio = author.Bio, bioBy = author.BioBy, showBio = author.ShowBio }
                 : null,
-            relation = item.AuthorRelation, relationWord = item.RelationWord,
+            relation = item.AuthorRelation, relationWord = item.RelationWord, note = item.Note, reading = await CultureReadingEndpoints.OwnAsync(db, item.Id, ct),
             origin = new { kind = item.OriginKind, note = item.OriginNote }, consent = item.RightsConsentAt != null,
         };
     }
