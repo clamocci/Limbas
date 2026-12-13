@@ -448,5 +448,7 @@ public class PhraseApiTests : IDisposable
         // Rimessa: la frase torna, le traduzioni tolte con lei no.
         Assert.Equal(HttpStatusCode.Created, (await curator.PostAsJsonAsync("/v1/phrases/daily", phrase)).StatusCode);
         Assert.Equal(0, (await Get(NewClient(), "/v1/phrases")).GetProperty("daily")[0].GetProperty("forms").GetArrayLength());
+        // Senza forme vale per tutte le lingue: un curatore non la toglie, l'amministratore sì.
+        Assert.Equal(HttpStatusCode.Forbidden, (await soloCuratore.PostAsJsonAsync($"/v1/phrases/daily/{unit}/remove", motivo)).StatusCode);
     }
 }

@@ -14,6 +14,9 @@ async function propose(page: import('@playwright/test').Page, tag: string) {
   return text;
 }
 
+// Il catalogo si confronta come testo JSON: virgolette e barre della frase vanno scritte come ci stanno dentro.
+const nelJson = (t: string) => JSON.stringify(t).slice(1, -1);
+
 test('giro completo: carica, propone, il curatore approva e la frase è nel catalogo; rifiuto con motivo; annulla', async ({ browser }) => {
   const run = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);   // diverso a ogni prova e in ogni progetto
   const opt = test.info().project.use;
@@ -49,7 +52,7 @@ test('giro completo: carica, propone, il curatore approva e la frase è nel cata
   // «Annulla»: la frase torna in coda e esce dal catalogo
   await cur.getByRole('button', { name: 'Annulla', exact: true }).click();
   await expect(cur.locator('.scelta', { hasText: `${run}-ok` })).toHaveCount(1);
-  await expect.poll(async () => JSON.stringify(await (await fetch(`${API}/api/v1/catalogs/macondo/sdc/latest`)).json())).not.toContain(prima);
+  await expect.poll(async () => JSON.stringify(await (await fetch(`${API}/api/v1/catalogs/macondo/sdc/latest`)).json())).not.toContain(nelJson(prima));
 
   // correzione + «Annulla»: toglie la correzione dal catalogo (si annulla la proposta nuova, non l'originale)
   await cur.goto(`/revisione/?lingua=sdc&q=${run}-ok`);
@@ -58,9 +61,9 @@ test('giro completo: carica, propone, il curatore approva e la frase è nel cata
   await cur.locator('#correzione').fill(`${prima} corretta`);
   await cur.locator('#ok-corr').click();
   await expect(cur.locator('#fatto')).toBeVisible();
-  await expect.poll(async () => JSON.stringify(await (await fetch(`${API}/api/v1/catalogs/macondo/sdc/latest`)).json())).toContain(`${prima} corretta`);
+  await expect.poll(async () => JSON.stringify(await (await fetch(`${API}/api/v1/catalogs/macondo/sdc/latest`)).json())).toContain(nelJson(`${prima} corretta`));
   await cur.getByRole('button', { name: 'Annulla', exact: true }).click();
-  await expect.poll(async () => JSON.stringify(await (await fetch(`${API}/api/v1/catalogs/macondo/sdc/latest`)).json())).not.toContain(`${prima} corretta`);
+  await expect.poll(async () => JSON.stringify(await (await fetch(`${API}/api/v1/catalogs/macondo/sdc/latest`)).json())).not.toContain(nelJson(`${prima} corretta`));
 
   // ---- rifiuta la seconda con un motivo, che il volontario poi legge ------------------------
   await cur.goto(`/revisione/?lingua=sdc&q=${run}-no`);

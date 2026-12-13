@@ -23,7 +23,7 @@ internal sealed record ReviewTodo(List<string> Curated, Dictionary<string, int> 
         var mine = await db.Curators.Where(c => c.UserId == user.Id).Select(c => c.LanguageCode).ToListAsync(ct);
         var all = user.IsAdmin;
         var pending = await Waiting(db, mine).GroupBy(p => p.LanguageCode).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.N, ct);
-        var culture = await db.CultureItems.AsNoTracking().Where(i => mine.Contains(i.LanguageCode) && i.Status == CultureStatus.Pending)
+        var culture = await db.CultureItems.AsNoTracking().Where(i => mine.Contains(i.LanguageCode) && i.Status == CultureStatus.Pending && i.SubmittedBy != user.Id)   // i propri non li può decidere
             .GroupBy(i => i.LanguageCode).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.N, ct);
         // Una voce per bersaglio, come nell'elenco delle segnalazioni.
         var reports = (await (from r in db.Reports.AsNoTracking()

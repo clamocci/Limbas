@@ -39,7 +39,8 @@ public static class UnitRemoval
         var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id && u.Active && projects.Contains(u.ProjectId), ct);
         if (unit is null) return Results.NotFound(new { error = "not_found" });
         var live = await db.Proposals.Where(p => p.UnitId == id && (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Pending)).ToListAsync(ct);
-        if (!user.IsAdmin && live.Any(p => !mine.Contains(p.LanguageCode))) return Results.Json(new { error = "other_languages" }, statusCode: 403);
+        // Senza forme vive la parola vale per tutte le lingue: la toglie solo l'amministratore.
+        if (!user.IsAdmin && (live.Count == 0 || live.Any(p => !mine.Contains(p.LanguageCode)))) return Results.Json(new { error = "other_languages" }, statusCode: 403);
 
         var ids = live.Select(p => p.Id).ToList();
         var recordings = await db.Recordings.Where(r => ids.Contains(r.ProposalId)
