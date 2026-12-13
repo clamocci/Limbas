@@ -147,7 +147,7 @@ public static class StaffActionKinds
 }
 
 /// <summary>
-/// Registro delle azioni dello staff: solo aggiunte (il database rifiuta modifiche e cancellazioni).
+/// Registro delle azioni dello staff: solo aggiunte. Il database rifiuta le modifiche, e cancella solo le righe più vecchie di 24 mesi.
 /// Delle persone si tiene l'id, mai il nome o l'email: chi cancella l'account resta anonimo anche qui.
 /// </summary>
 public class StaffAction

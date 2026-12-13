@@ -88,7 +88,7 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.HasOne<Language>().WithMany().HasForeignKey(x => x.LanguageCode);
         });
 
-        // Nessuna chiave esterna: il registro resta anche se ciò che nomina cambia. Il divieto di modifica è un trigger (migration).
+        // Nessuna chiave esterna: il registro resta anche se ciò che nomina cambia. Il divieto di modifica (e di cancellazione delle righe recenti) è un trigger (migration).
         b.Entity<StaffAction>(e =>
         {
             e.ToTable("staff_actions");

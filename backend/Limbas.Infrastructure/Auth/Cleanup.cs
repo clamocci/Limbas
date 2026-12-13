@@ -50,6 +50,8 @@ public static class Cleanup
                 && !db.Proposals.Any(p => p.AuthorId == u.Id)
                 && !db.Curators.Any(c => c.UserId == u.Id))
             .ExecuteDeleteAsync(ct);
+        // Dopo i file delle voci: ciò che ha passato il suo tempo di conservazione.
+        await Retention.RunOnceAsync(db, now, ct);
     }
 }
 
