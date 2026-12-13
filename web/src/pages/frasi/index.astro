@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // «Frasi e proverbi»: modi di dire, proverbi e frasi di tutti i giorni. Mockup: docs/Da fare/2026-12-07-frasari/mockup.
 // Una lettura sola (GET /api/v1/phrases): schede, ricerca e filtri li fa la pagina, e stanno nell'indirizzo.
-// «Aggiungi una frase» e «Togli» li vedono solo curatori e amministratore: l'elenco delle frasi italiane è loro.
+// «Aggiungi una frase» la vede solo l'amministratore; «Togli» anche i curatori delle lingue di quella frase.
 import Base from '../../layouts/Base.astro';
 import '../../styles/frasi.css';
 ---
@@ -45,7 +45,9 @@ import '../../styles/frasi.css';
   </div>
 
   <script>
-    import { api, getMe } from '../../lib/traduci';
+    import { api, getMe, type Me } from '../../lib/traduci';
+    import { puoTogliere } from '../../lib/permessi';
+    import { togli } from '../../lib/togli';
     import { $, mk, bottone, linguaTag, nomeLingua } from '../../lib/staff';
     import { LINGUE } from '../../lib/lingue';
     import { riservato, fonteBreve, infoFonte, rigaFonteUnaOPermesso, permessoSePresente, type Credito } from '../../lib/fonte';
@@ -74,7 +76,7 @@ import '../../styles/frasi.css';
     let frasi: FraseGiorno[] = [];
     let staff = false;
     let quanti = PASSO;
-    let daTogliere: string | null = null;
+    let me: Me | null = null;
 
     const campo = $<HTMLInputElement>('q');
     const selLingua = $<HTMLSelectElement>('f-lingua');
@@ -180,32 +182,17 @@ import '../../styles/frasi.css';
         sinistra.append(mk('span', 'manca', `${dove} `, come));
         if (altre) dx.append(mk('small', '', altre === 1 ? 'in un\'altra lingua' : `in altre ${altre} lingue`));
       }
-      if (staff && stato.tipo === 'frasi') dx.append(togli(f));
+      if (stato.tipo === 'frasi' && puoTogliere(me, f.forms.map((x) => x.language))) dx.append(togliFrase(f));
       li.append(sinistra, dx);
       return li;
     }
 
-    // Togliere una frase dall'elenco: solo curatori e amministratore, sempre con conferma.
-    function togli(f: FraseGiorno) {
-      const box = mk('span', 'conferma');
-      box.dataset.frase = f.id;
-      if (daTogliere !== f.id) {
-        box.append(bottone('neutro-t', 'Togli dall\'elenco', () => { daTogliere = f.id; disegna(); fuoco(f.id, '.neutro-t'); }));
-        return box;
-      }
-      box.append('Toglierla? Le sue traduzioni non si vedranno più.',
-        bottone('rosso-t', 'Togli', async () => {
-          const r = await api(`/v1/phrases/daily/${f.id}/remove`, { method: 'POST' });
-          daTogliere = null;
-          if (r.ok) frasi = frasi.filter((x) => x.id !== f.id);
-          else $('stato').textContent = 'Non sono riuscito a toglierla. Riprova fra poco.';
-          $('stato').hidden = r.ok;
-          disegna();
-        }),
-        bottone('neutro-t', 'No', () => { daTogliere = null; disegna(); fuoco(f.id, '.neutro-t'); }));
-      return box;
-    }
-    const fuoco = (id: string, cosa: string) => document.querySelector<HTMLElement>(`[data-frase="${id}"] ${cosa}:last-of-type`)?.focus();
+    // Togliere una frase dall'elenco: l'amministratore, o il curatore delle lingue delle sue forme; sempre con motivo e conferma.
+    const togliFrase = (f: FraseGiorno) => togli({
+      tasto: 'Togli dall\'elenco', domanda: `Togliere «${f.italian}»? Le sue traduzioni non si vedranno più.`,
+      scelte: [{ nome: 'La frase', richieste: [{ percorso: `/v1/phrases/daily/${f.id}/remove` }] }],
+      fatto: () => { frasi = frasi.filter((x) => x.id !== f.id); disegna(); },
+    });
 
     // ---- pagina ----------------------------------------------------------------------------------
     function disegnaTesta() {
@@ -352,9 +339,9 @@ import '../../styles/frasi.css';
       // In ordine italiano: «È fresco?» sta fra le E, non in fondo.
       frasi = r.data.daily.sort((a, b) => a.italian.localeCompare(b.italian, 'it'));
       disegna();
-      const me = await getMe();
-      staff = !!me?.profileComplete && me.isAdmin;   // le frasi di tutti i giorni le scrive e le toglie solo chi amministra (403 not_admin)
-      if (staff) disegna();
+      me = await getMe();
+      staff = !!me?.profileComplete && me.isAdmin;   // le frasi di tutti i giorni le scrive solo chi amministra (403 not_admin)
+      if (me) disegna();
     }
     carica();
   </script>

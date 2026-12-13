@@ -37,21 +37,28 @@ public static partial class ReviewEndpoints
     public static void MapReviewMore(this IEndpointRouteBuilder app)
     {
         // Le lingue del curatore, con quante proposte aspettano e da quando.
+        // Il numero accanto a «Revisione»: proposte e contributi di Cultura in attesa, più le segnalazioni aperte.
+        app.MapGet("/v1/review/count", async (HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
+        {
+            var user = await SessionCookie.UserAsync(ctx, auth);
+            if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
+            var todo = await ReviewTodo.LoadAsync(db, user, ct);
+            ctx.Response.Headers.CacheControl = "private, no-store";
+            return Results.Ok(new { total = todo.Total });
+        });
+
         app.MapGet("/v1/review/summary", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IConfiguration config, CancellationToken ct) =>
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
-            var mine = await db.Curators.Where(c => c.UserId == user.Id).Select(c => c.LanguageCode).ToListAsync(ct);
-            var waiting = await db.Proposals.AsNoTracking()
-                .Where(p => mine.Contains(p.LanguageCode) && p.Status == ProposalStatus.Pending && db.Units.Any(u => u.Id == p.UnitId && (u.Active || u.AddedByPeople)))
-                .GroupBy(p => p.LanguageCode).Select(g => new { g.Key, Count = g.Count(), Oldest = g.Min(p => p.CreatedAt) }).ToListAsync(ct);
+            var todo = await ReviewTodo.LoadAsync(db, user, ct);
+            var mine = todo.Curated;
+            // Chi amministra vede anche le lingue non sue che hanno segnalazioni aperte.
+            var languages = mine.Concat(todo.Reports.Keys.Concat(todo.CultureReports.Keys).Where(code => !mine.Contains(code))).Distinct().ToList();
+            var oldest = await ReviewTodo.Waiting(db, mine).GroupBy(p => p.LanguageCode).Select(g => new { g.Key, Oldest = g.Min(p => p.CreatedAt) }).ToListAsync(ct);
             // Le decisioni delle ultime 24 ore con la regola unica dei «Numeri»: le annullate e gli spostamenti non contano.
             var now = clock.GetUtcNow();
             var decided = await Limbas.Api.Numbers.StaffDecisions.CountLast24HoursAsync(db, user.Id, now, ct);
-            var reported = (await (from x in db.Reports.AsNoTracking() join p in db.Proposals on x.ProposalId equals p.Id
-                                   where x.ClosedAt == null && mine.Contains(p.LanguageCode)
-                                   select new { p.LanguageCode, x.ProposalId, x.RecordingId }).Distinct().ToListAsync(ct))
-                .GroupBy(x => x.LanguageCode).ToDictionary(g => g.Key, g => g.Count());
             // Quante delle attese sono di «Frasi e proverbi».
             var phrases = (await db.Proposals.AsNoTracking()
                     .Where(p => mine.Contains(p.LanguageCode) && p.Status == ProposalStatus.Pending && db.Units.Any(u => u.Id == p.UnitId && u.Active
@@ -63,10 +70,11 @@ public static partial class ReviewEndpoints
                 decidedToday = decided,
                 // Vero solo se i numeri per persona sono accesi e chi chiede è curatore: la Revisione mostra «I tuoi numeri» solo allora.
                 numbersEnabled = mine.Count > 0 && NumbersEndpoints.ReviewerStatsEnabled(config),
-                languages = mine.Select(code =>
+                languages = languages.Select(code => new
                 {
-                    var w = waiting.FirstOrDefault(x => x.Key == code);
-                    return new { code, pending = w?.Count ?? 0, oldest = w?.Oldest, reports = reported.GetValueOrDefault(code), phrases = phrases.GetValueOrDefault(code) };
+                    code, curator = mine.Contains(code), pending = todo.Pending.GetValueOrDefault(code), oldest = oldest.FirstOrDefault(x => x.Key == code)?.Oldest,
+                    reports = todo.Reports.GetValueOrDefault(code), phrases = phrases.GetValueOrDefault(code),
+                    culture = todo.Culture.GetValueOrDefault(code), cultureReports = todo.CultureReports.GetValueOrDefault(code),
                 }),
             });
         });

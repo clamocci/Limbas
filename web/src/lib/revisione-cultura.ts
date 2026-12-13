@@ -38,9 +38,9 @@ const RELAZIONE: Record<string, string> = { autore: 'È l\'autore', erede: 'È u
 
 // ---- testa: lingue e schede ---------------------------------------------------------------------------
 async function testa() {
-  const r = await api<{ languages: { code: string; pending: number }[] }>('/v1/review/summary');
+  const r = await api<{ languages: { code: string; curator?: boolean; pending: number }[] }>('/v1/review/summary');
   const ordine = (c: string) => LINGUE.findIndex((l) => l.code === c);
-  const mie = (r.ok ? r.data.languages : me.curatorLanguages.map((code) => ({ code, pending: 0 }))).sort((a, b) => ordine(a.code) - ordine(b.code));
+  const mie = (r.ok ? r.data.languages.filter((l) => l.curator !== false) : me.curatorLanguages.map((code) => ({ code, pending: 0 }))).sort((a, b) => ordine(a.code) - ordine(b.code));
   if (!lingua || !mie.some((l) => l.code === lingua)) lingua = mie[0]?.code ?? '';
   const box = $('lingue');
   box.textContent = '';
@@ -344,6 +344,7 @@ async function avvia() {
   const io = await initChrome();
   if (!io?.profileComplete) { entra(); return; }
   me = io;
+  if (!me.curatorLanguages.length && me.isAdmin) { location.replace('/revisione/?vista=segnalazioni'); return; }
   if (!me.curatorLanguages.length) { fail('Questa pagina è per i curatori di una lingua.'); return; }
   await testa();
   if (apertoId) await caricaDettaglio(); else await caricaCoda();

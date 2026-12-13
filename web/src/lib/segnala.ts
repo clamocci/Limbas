@@ -2,6 +2,7 @@
 // La segnalazione di una forma o di una voce (components/Segnala.astro): pagina di una parola e di un modo di dire.
 import { api } from './traduci';
 import { $ } from './staff';
+import { erroreAccesso } from './errore-accesso';
 
 export type Bersaglio = { proposalId: string; recordingId: string | null; nome: string };
 
@@ -48,6 +49,8 @@ export function segnalazioni(bersagli: () => Bersaglio[], prima: () => boolean =
     const reason = document.querySelector<HTMLInputElement>('input[name=motivo]:checked')?.value;
     if (!b || !reason) return errore('Scegli che cosa segnali e perché.');
     const r = await api('/v1/reports', { body: { proposalId: b.proposalId, recordingId: b.recordingId, reason, note: $<HTMLTextAreaElement>('sg-nota').value.trim() || null } });
+    const accesso = erroreAccesso(r);
+    if (accesso) { errore(' '); $('err-segnala').replaceChildren(...accesso); return; }
     if (!r.ok) return errore(r.status === 429 ? 'Hai mandato molte segnalazioni: riprova fra un po\'.' : 'Non sono riuscito a mandarla. Riprova fra poco.');
     chiudi();
     $('segnalata').hidden = false;

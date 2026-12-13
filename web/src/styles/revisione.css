@@ -266,3 +266,8 @@ div.scelta[role='radio'] .scelta-testo, div.scelta[role='radio'] .scelta-chi { w
 .p-rev .voce-sostegno-az .link-btn[aria-pressed='true'] { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .p-rev .voce-sostegno [hidden] { display: none; }
 .p-rev .motivo-sostegno { font: inherit; font-size: 14px; min-height: 40px; max-width: 100%; }
+/* Le segnalazioni di «Cultura», sotto quelle di parole e voci. */
+.sg-cultura { list-style: none; margin: 0; padding: 0; max-width: 720px; }
+.sg-cultura > li { padding: 18px 0; border-bottom: 1px solid var(--linea); }
+.sg-cultura .sg-titolo { font-size: 20px; margin: 0; }
+.sg-cultura .sg-azioni { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 12px; }

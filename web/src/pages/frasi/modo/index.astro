@@ -34,6 +34,7 @@ import '../../../styles/frasi.css';
         <a class="agg" id="come">+ Aggiungi come si dice da te</a>
       </div>
       <div class="voce voce-dentro" id="segnala-box" hidden><Segnala apri="Segnala un errore" /></div>
+      <div id="togli-box"></div>
     </div>
   </div>
 
@@ -42,6 +43,8 @@ import '../../../styles/frasi.css';
     import { $, mk, bottone, linguaTag, entra } from '../../../lib/staff';
     import { TIPO, colore, ascolti, indirizzoDetto, type Detto, type Fonte } from '../../../lib/frasi';
     import { bersagliDi, segnalazioni } from '../../../lib/segnala';
+    import { puoTogliere } from '../../../lib/permessi';
+    import { togli, scelteForme } from '../../../lib/togli';
     import { riservato, fonteBreve, PERMESSO, permessoSePresente } from '../../../lib/fonte';
 
     type Risposta = { status: 'approved' | 'pending' | 'rejected'; reason?: string | null; saying: Detto; elsewhere: Detto[] };
@@ -146,6 +149,15 @@ import '../../../styles/frasi.css';
       $('stato').hidden = true;
       $('pagina').hidden = false;
       me = await initChrome();
+      const d = dati.saying;
+      if (dati.status === 'approved' && puoTogliere(me, [d.language])) {
+        const cosa = TIPO[d.kind].toLowerCase();
+        const [intero, ...altre] = scelteForme(d.forms);
+        $('togli-box').replaceChildren(togli({
+          tasto: 'Togli dal sito', domanda: `Togliere «${d.text}» dal sito?`, scelte: [{ ...intero, nome: `Il ${cosa}, con le voci` }, ...altre.filter((s) => s.nome.startsWith('Solo la voce'))],
+          fatto: () => { location.href = '/frasi/'; },
+        }));
+      }
     }
     carica();
   </script>

@@ -137,6 +137,7 @@ public static class StaffActionKinds
     public const string ReportsClosed = "reports_closed";
     public const string PhraseAdded = "phrase_added";
     public const string PhraseRemoved = "phrase_removed";
+    public const string WordRemoved = "word_removed";
     public const string PermissionAdded = "permission_added";
     public const string PermissionRemoved = "permission_removed";
     public const string CourseFormChosen = "course_form_chosen";

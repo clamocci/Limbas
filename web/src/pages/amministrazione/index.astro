@@ -469,6 +469,12 @@ import '../../styles/numeri.css';
         case 'form_removed': return `Ha tolto la forma ${v.detail}`;
         case 'phrase_added': return `Ha aggiunto una frase di tutti i giorni, ${v.detail}`;
         case 'phrase_removed': return `Ha tolto dall'elenco la frase ${v.detail}`;
+        case 'word_removed': return `Ha tolto la parola ${v.detail}`;
+        case 'culture_removed': return `Ha tolto da Cultura ${v.detail}`;
+        case 'culture_reports_closed': {
+          const [quante, su] = (v.detail ?? '').split('|');
+          return `Ha chiuso ${quante === '1' ? '1 segnalazione' : `${quante} segnalazioni`} di Cultura su ${su}`;
+        }
         case 'permission_added': return `Ha registrato il permesso scritto per ${v.detail}`;
         case 'permission_removed': return `Ha tolto il permesso per ${v.detail}`;
         case 'reports_closed': {

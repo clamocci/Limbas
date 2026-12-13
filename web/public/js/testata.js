@@ -10,7 +10,7 @@
         img.addEventListener('error', () => { el.className = 'utente-tondo'; el.textContent = t.iniziale; });
         el.replaceChildren(img);
       }
-      // t = { iniziale, nome, email?, admin, avatar, revisione } oppure null (nessuno è entrato)
+      // t = { iniziale, nome, email?, admin, avatar, revisione, daFare? } oppure null (nessuno è entrato)
       window.limbasUtente = function (t) {
         q('user-entra').hidden = !!t;
         document.documentElement.classList.toggle('con-utente', !!t);
@@ -35,7 +35,8 @@
         gu.dataset.apri = mio ? '1' : '0';
         if (chiuso) { gu.classList.toggle('aperto', mio); q('mp-b-utente').setAttribute('aria-expanded', String(mio)); }
         for (const a of gu.querySelectorAll('a')) { if (a.getAttribute('href') === dove) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
-        const href = t.revisione ? '/revisione/?lingua=' + encodeURIComponent(t.revisione) : null;
+        // '' = chi amministra senza essere curatore di una lingua: la scheda c'è lo stesso.
+        const href = t.revisione ? '/revisione/?lingua=' + encodeURIComponent(t.revisione) : t.revisione === '' ? '/revisione/' : null;
         for (const a of document.querySelectorAll('a[data-extra]')) if (a.dataset.extra !== href) a.remove();
         if (href) {
           for (const box of [document.querySelector('.nav-voci'), q('pannello-voci')]) {
@@ -48,6 +49,15 @@
             const ultima = box.querySelector('#progetto-box, #mp-progetto');
             if (ultima) box.insertBefore(a, ultima); else box.append(a);
           }
+        }
+        // Il numero delle cose da fare; a zero non si scrive niente.
+        for (const a of document.querySelectorAll('a[data-extra]')) {
+          if (!(t.daFare > 0)) { a.textContent = 'Revisione'; a.removeAttribute('aria-label'); continue; }
+          const n = document.createElement('b');
+          n.className = 'da-fare';
+          n.textContent = String(t.daFare);
+          a.replaceChildren('Revisione ', n);
+          a.setAttribute('aria-label', 'Revisione, ' + (t.daFare === 1 ? '1 cosa da fare' : t.daFare + ' cose da fare'));
         }
       };
       try {

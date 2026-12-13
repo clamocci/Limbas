@@ -149,7 +149,9 @@ const { tipo } = Astro.props;
     import { bersagliDi, segnalazioni } from '../lib/segnala';
     import { descriviCategoria, pezziEsempio } from '../lib/categorie';
     import { campoComune, disaccordo, disaccordoDelServer, lingueAmmesse, PAESE_DALL_ELENCO, siParla, type Comune } from '../lib/comuni';
-    import { libera, rigaFonte, fonteBreve, LICENZA, infoFonte, nonRivista, rigaFonteUnaOPermesso, permessoSePresente, type Credito } from '../lib/fonte';
+    import { libera, rigaFonte, fonteBreve, LICENZA, infoFonte, nonRivista, rigaFonteUnaOPermesso, permessoSePresente, statoRevisione, type Credito } from '../lib/fonte';
+    import { puoTogliere } from '../lib/permessi';
+    import { togli, scelteForme } from '../lib/togli';
     import { registralaTu } from '../lib/registrala';
     import { sigla } from '../lib/sigla';
     import { controllaForma, riquadro, testoInvio, voceObbligatoria, voceImpossibile, erroreGiaProposta, type Esito, type Scelta } from '../lib/forma-uguale';
@@ -309,7 +311,7 @@ const { tipo } = Astro.props;
       const righe = crediti(r).map((c) => {
         const p = el('p', 'fr-fonte-intera');
         if (ccBySa(c)) p.append(rigaFonte(c, true));
-        else p.textContent = `Fonte: ${nomi(c)} · ${licenzaDetta(c)}. ${c.reviewed ? 'Corretta da un curatore.' : 'Non ancora rivista da un curatore.'}`;
+        else p.textContent = `Fonte: ${nomi(c)} · ${licenzaDetta(c)}. ${statoRevisione(c)}`;
         return p;
       });
       const persone = scrittaDa(r);
@@ -378,6 +380,7 @@ const { tipo } = Astro.props;
             azione('fr-az', MATITA, 'Da me si dice in un altro modo', () => apri('altro', { unitId, forma: prima })),
             azione('fr-az quieto', null, 'Segnala un errore', () => segnalaForma(prima.id)),
           );
+          if (puoTogliere(me, [prima.language])) az.append(togli({ tasto: 'Togli', domanda: `Togliere «${prima.text}»?`, scelte: scelteForme(r.forme), fatto: () => location.reload() }));
           dett.append(az);
         }
         li.append(dett);
@@ -450,7 +453,9 @@ const { tipo } = Astro.props;
       for (const r of righe) {
         const f = r.forme[0];
         const credito = r.forme.map((x) => x.credit).find((c) => libera(c)) ?? null;
-        ul.append(riga(f.text, f.language, f.languageName, r.paesi, r.voci, undefined, credito, { unitId: v.unitId, forma: f }));
+        const li = riga(f.text, f.language, f.languageName, r.paesi, r.voci, undefined, credito, { unitId: v.unitId, forma: f });
+        if (puoTogliere(me, [f.language])) li.append(togli({ tasto: 'Togli', domanda: `Togliere «${f.text}»?`, scelte: scelteForme(r.forme), fatto: () => location.reload() }));
+        ul.append(li);
       }
       for (const p of attese) {
         const sua = p.voice?.status === 'pending' && p.place ? [{ id: p.voice.id, place: p.place }] : [];
@@ -496,10 +501,24 @@ const { tipo } = Astro.props;
         }
         if (frase) formeFrase(sez, v);
         else { formeParola(sez, v, voci.length === 1); tabelle(sez, v); }
+        const intera = togliTutto(v);
+        if (intera) sez.append(intera);
         box.append(sez);
       }
       const posto = box.querySelector('.fr-posto');
       if (posto) posto.replaceWith(modulo);
+    }
+
+    /** «Togli la parola» (o la frase italiana): con tutte le sue forme. */
+    function togliTutto(v: Meaning) {
+      if (!puoTogliere(me, v.forms.map((f) => f.language))) return null;
+      const cosa = frase ? 'la frase' : voci.length > 1 ? 'questo significato' : 'la parola';
+      const percorso = frase ? `/v1/phrases/daily/${v.unitId}/remove` : `/v1/units/${v.unitId}/remove`;
+      return togli({
+        tasto: `Togli ${cosa}`, domanda: `Togliere «${v.italian}» dal sito, con tutte le sue forme e le voci?`,
+        scelte: [{ nome: cosa, richieste: [{ percorso }] }],
+        fatto: () => { location.href = frase ? '/frasi/?tipo=frasi' : voci.length > 1 ? indirizzo : '/archivio/'; },
+      });
     }
 
     /** Apre o chiude una forma: se c'era un modulo dentro, si chiude. */

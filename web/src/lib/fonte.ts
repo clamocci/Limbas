@@ -9,6 +9,10 @@ export type Credito = { license: string; sources: { name: string; url: string | 
 export const LICENZA = 'CC BY-SA 4.0';
 const LICENZA_URL = 'https://creativecommons.org/licenses/by-sa/4.0/deed.it';
 
+/** Lo stato della revisione, da scrivere: il volume (licenza riservata) è già rivisto alla fonte, nessun curatore l'ha «corretto». */
+const stato = (c: Credito) => (!c.reviewed ? 'Non ancora rivista da un curatore.' : c.license === 'riservata' ? 'Rivista.' : 'Corretta da un curatore.');
+export { stato as statoRevisione };
+
 export const libera = (c: Credito | null | undefined): c is Credito => c?.license === LICENZA;
 /** «Wikizionario italiano, voce «abà» (…)» → «Wikizionario italiano». */
 const corto = (nome: string) => nome.split(',')[0];
@@ -35,7 +39,7 @@ export function rigaFonte(c: Credito, estesa = false) {
     a.title = s.name;
     riga.append(a);
   });
-  riga.append(' · ', collegamento(c.license, LICENZA_URL), ` · ${c.reviewed ? 'corretta da un curatore' : 'non ancora rivista'}`);
+  riga.append(' · ', collegamento(c.license, LICENZA_URL), ` · ${!c.reviewed ? 'non ancora rivista' : c.license === 'riservata' ? 'rivista' : 'corretta da un curatore'}`);
   return riga;
 }
 
@@ -166,7 +170,7 @@ export function infoFonte(da: Credito | Credito[], opts: { senzaPaese?: boolean;
   for (const c of crediti) {
     const licenza = c.license === LICENZA ? `Licenza ${LICENZA}.` : c.license === 'riservata' ? `Con il permesso dell’Istituto Bellieni, non CC BY-SA.` : `Licenza ${c.license}.`;
     pop.append(elemento('p', '', `${c.sources.map((s) => s.name).join('; ')}. ${licenza}${opts.senzaPaese ? ' Il paese non è indicato.' : ''}`));
-    pop.append(elemento('p', '', c.reviewed ? 'Corretta da un curatore.' : 'Non ancora rivista da un curatore.'));
+    pop.append(elemento('p', '', stato(c)));
     for (const s of c.sources) {
       if (!s.url) continue;
       const a = collegamento('Apri la pagina originale ↗', s.url);

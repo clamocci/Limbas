@@ -287,6 +287,7 @@ app.MapReviewCourse();
 app.MapCourse();
 app.MapVoices();
 app.MapCultureReadings();
+app.MapUnitRemoval();
 app.MapInvitations();
 app.MapAdmin();
 app.MapNumbers();

@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* «Togli» sulle pagine dove il contenuto si legge: il tasto rosso senza fondo, il motivo, la conferma rossa. */
+.togli { display: inline-block; max-width: 100%; text-align: left; }
+.togli.aperto { display: block; width: 100%; }
+.togli-apri { background: none; border: 0; padding: 0 4px; min-height: 44px; font: inherit; font-size: 13px; color: #A2331E; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.togli-box { border: 1px solid #DFD8CD; border-radius: 6px; padding: 14px; margin: 8px 0; max-width: 560px; font-size: 14px; line-height: 1.5; color: #1C1A17; white-space: normal; }
+.togli-box p { margin: 0 0 10px; }
+.togli-box label { display: flex; gap: 8px; align-items: baseline; margin: 0 0 6px; }
+.togli-box label.togli-motivo { display: block; margin: 10px 0 0; }
+.togli-box textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; font: inherit; border: 1px solid #CFC7BA; border-radius: 6px; background: #FCFAF5; }
+.togli-box .togli-errore { color: #A2331E; margin: 8px 0 0; }
+.togli-azioni { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.togli-azioni button { min-height: 44px; padding: 0 18px; border-radius: 6px; font: inherit; cursor: pointer; border: 1px solid #CFC7BA; background: transparent; color: #1C1A17; }
+.togli-azioni button.togli-si { background: #A2331E; border-color: #A2331E; color: #FCFAF5; }
+.togli-azioni button.togli-si[disabled] { background: #DFD8CD; border-color: #DFD8CD; color: #6B655C; cursor: not-allowed; }
