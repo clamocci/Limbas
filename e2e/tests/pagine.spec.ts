@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
 
-// Pagine senza dati dimostrativi: «Dati aperti», privacy in bozza, vecchi indirizzi.
+// Pagine senza dati dimostrativi: «Dati aperti», informativa sulla privacy, vecchi indirizzi.
 
 test('dati aperti: fonti e licenze vere, nessun file dimostrativo', async ({ page }) => {
   await page.goto('/dati-aperti/');
@@ -17,13 +17,15 @@ test('dati aperti: fonti e licenze vere, nessun file dimostrativo', async ({ pag
     expect((await page.request.get(`/fonts/${f}.txt`)).ok()).toBeTruthy();
 });
 
-test('privacy: segnata come bozza, raggiungibile dal piè di pagina, con le due età', async ({ page }) => {
+test('privacy: informativa definitiva, raggiungibile dal piè di pagina, con titolare, tempi e le due età', async ({ page }) => {
   await page.goto('/dati-aperti/');
-  await page.locator('footer').getByRole('link', { name: 'Privacy (bozza)' }).click();
-  await expect(page.getByRole('note')).toContainText('BOZZA');
-  await expect(page.locator('main')).toContainText('almeno 14 anni');
-  await expect(page.locator('main')).toContainText('almeno 18 anni');
-  await expect(page.locator('main')).toContainText('DA COMPLETARE');
+  await page.locator('footer').getByRole('link', { name: 'Privacy', exact: true }).click();
+  const main = page.locator('main');
+  await expect(main.locator('time')).toHaveAttribute('datetime', '2026-12-13');
+  for (const testo of ['Claudio Mocci', 'supporto@limbas.app', 'almeno 14 anni', 'almeno 18 anni', '24 mesi', '30 giorni', '14 giorni', '5 file da 10 MB', 'Scarica i tuoi dati', 'Garante'])
+    await expect(main).toContainText(testo);
+  for (const bozza of ['BOZZA', 'DA COMPLETARE', 'DA CONFERMARE'])
+    await expect(main).not.toContainText(bozza);
 });
 
 test('/contribuisci/ è una pagina vera, non un rinvio con la pagina bianca', async ({ page }) => {

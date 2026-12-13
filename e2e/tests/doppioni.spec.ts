@@ -204,7 +204,7 @@ test('doppioni: forma in attesa, sostegno con voce, unione con «Annulla», form
     expect(audio.status()).toBe(200);
     const ripetuto = await u3.c.request.post(`${BASE}/api/v1/proposals/${p1.id}/support/voice`, {
       headers: origin,
-      multipart: { speaker: 'self', adult: 'true', consentVersion: 'voce-2026-12-07-bozza', audio: { name: 'voce', mimeType: 'audio/mpeg', buffer: await audio.body() } },
+      multipart: { speaker: 'self', adult: 'true', consentVersion: 'voce-2026-12-13', audio: { name: 'voce', mimeType: 'audio/mpeg', buffer: await audio.body() } },
     });
     expect(ripetuto.status()).toBe(409);
     expect(((await ripetuto.json()) as { error: string }).error).toBe('already_supported');
