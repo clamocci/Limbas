@@ -123,7 +123,8 @@ public static class VoiceEndpoints
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
-            if (!await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == language, ct))
+            // Le segnalazioni le vede e le chiude anche chi amministra, per tutte le lingue.
+            if (!await Moderation.CanModerateAsync(db, user, language, ct))
                 return Results.Json(new { error = "not_a_curator" }, statusCode: 403);
             var open = await (from r in db.Reports.AsNoTracking()
                               join p in db.Proposals on r.ProposalId equals p.Id
@@ -176,7 +177,7 @@ public static class VoiceEndpoints
         // «Lascia com'è»: chiude tutte le segnalazioni aperte su quel bersaglio.
         app.MapPost("/v1/review/reports/close", async (CloseRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
-            var (user, error, proposal) = await Staff(req.ProposalId, ctx, auth, db, adminToo: false, ct);
+            var (user, error, proposal) = await Staff(req.ProposalId, ctx, auth, db, ct);
             if (error is not null) return error;
             var now = clock.GetUtcNow();
             await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -196,7 +197,7 @@ public static class VoiceEndpoints
         {
             var reason = (req.Reason ?? "").Trim();
             if (reason.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
-            var (user, error, proposal) = await Staff(id, ctx, auth, db, adminToo: true, ct);
+            var (user, error, proposal) = await Staff(id, ctx, auth, db, ct);
             if (error is not null) return error;
             var now = clock.GetUtcNow();
 
@@ -460,13 +461,13 @@ public static class VoiceEndpoints
                 && p.UnitId == unitId && p.LanguageCode == language && p.Text.ToLower() == lower), ct);
     }
 
-    private static async Task<(User?, IResult?, Proposal?)> Staff(Guid? proposalId, HttpContext ctx, AuthService auth, LimbasDb db, bool adminToo, CancellationToken ct)
+    private static async Task<(User?, IResult?, Proposal?)> Staff(Guid? proposalId, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct)
     {
         var user = await SessionCookie.UserAsync(ctx, auth);
         if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401), null);
         var p = await db.Proposals.AsNoTracking().SingleOrDefaultAsync(x => x.Id == proposalId, ct);
         if (p is null) return (null, Results.NotFound(new { error = "not_found" }), null);
-        if (!(adminToo && user.IsAdmin) && !await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == p.LanguageCode, ct))
+        if (!await Moderation.CanModerateAsync(db, user, p.LanguageCode, ct))
             return (null, Results.Json(new { error = "not_a_curator" }, statusCode: 403), null);
         return (user, null, p);
     }

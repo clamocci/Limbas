@@ -21,6 +21,6 @@ public record Credit(string License, IReadOnlyList<CreditSource> Sources, bool R
         if (license is null) return null;
         var names = (source ?? "").Split(Separator, StringSplitOptions.RemoveEmptyEntries);
         var urls = url?.Split(Separator, StringSplitOptions.RemoveEmptyEntries) ?? [];
-        return new Credit(license, names.Select((n, i) => new CreditSource(n, i < urls.Length ? urls[i] : null)).ToList(), curatorId != null);
+        return new Credit(license, names.Select((n, i) => new CreditSource(n, i < urls.Length ? urls[i] : null)).ToList(), curatorId != null || license == FormLicenses.Reserved);
     }
 }

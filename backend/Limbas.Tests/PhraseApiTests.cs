@@ -437,11 +437,16 @@ public class PhraseApiTests : IDisposable
         Assert.Equal("Al mercato", word.GetProperty("results")[0].GetProperty("category").GetString());
         Assert.Equal(long_, word.GetProperty("results")[0].GetProperty("forms")[0].GetProperty("text").GetString());
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await soloCuratore.PostAsync($"/v1/phrases/daily/{unit}/remove", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await curator.PostAsync($"/v1/phrases/daily/{unit}/remove", null)).StatusCode);
+        // La toglie un curatore solo se le forme sono tutte di lingue sue; sempre con un motivo.
+        var (altraLingua, _) = await SignIn("nuor", ["nuorese"]);
+        var motivo = new { reason = "Di prova." };
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.PostAsJsonAsync($"/v1/phrases/daily/{unit}/remove", motivo)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await altraLingua.PostAsJsonAsync($"/v1/phrases/daily/{unit}/remove", motivo)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await soloCuratore.PostAsJsonAsync($"/v1/phrases/daily/{unit}/remove", new { reason = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await soloCuratore.PostAsJsonAsync($"/v1/phrases/daily/{unit}/remove", motivo)).StatusCode);
         Assert.Equal(0, (await Get(NewClient(), "/v1/phrases")).GetProperty("daily").GetArrayLength());
-        // Rimessa: torna con le traduzioni che aveva.
+        // Rimessa: la frase torna, le traduzioni tolte con lei no.
         Assert.Equal(HttpStatusCode.Created, (await curator.PostAsJsonAsync("/v1/phrases/daily", phrase)).StatusCode);
-        Assert.Equal(1, (await Get(NewClient(), "/v1/phrases")).GetProperty("daily")[0].GetProperty("forms").GetArrayLength());
+        Assert.Equal(0, (await Get(NewClient(), "/v1/phrases")).GetProperty("daily")[0].GetProperty("forms").GetArrayLength());
     }
 }

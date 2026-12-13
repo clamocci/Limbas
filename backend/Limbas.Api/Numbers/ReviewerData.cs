@@ -26,6 +26,7 @@ public sealed class ReviewerData
         StaffActionKinds.FormCorrected, StaffActionKinds.MeaningMoved, StaffActionKinds.FormRemoved, StaffActionKinds.VoiceRemoved,
         StaffActionKinds.CourseFormChosen, StaffActionKinds.CultureApproved, StaffActionKinds.CultureRejected, StaffActionKinds.CultureRemoved,
         StaffActionKinds.ReportsClosed, StaffActionKinds.CultureReportsClosed, StaffActionKinds.PhraseAdded, StaffActionKinds.PhraseRemoved,
+        StaffActionKinds.WordRemoved,
     ];
 
     public required StaffDecisions.Loaded Decisions { get; init; }

@@ -99,7 +99,8 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
             if (have.SourceFile != w.Item.SourceFile) throw Invalid(w.Item.SourceFile, $"l'id «{w.Item.Id}» è già del file {have.SourceFile}");
             var changed = !Same(have, w.Item);
             if (changed) Copy(w.Item, have);
-            if (!have.Active) { have.Active = true; changed = true; }
+            // Spento perché sparito dal file: torna acceso. Tolto dallo staff (ha un motivo): resta tolto.
+            if (!have.Active && have.DecisionNote is null) { have.Active = true; changed = true; }
             var before = oldLines.GetValueOrDefault(have.Id) ?? [];
             var after = w.Lines.OrderBy(l => l.Role, StringComparer.Ordinal).ThenBy(l => l.Position).ToList();
             if (!before.SequenceEqual(after, LineComparer.Instance))

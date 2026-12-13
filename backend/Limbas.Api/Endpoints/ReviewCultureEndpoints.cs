@@ -45,11 +45,11 @@ public static class ReviewCultureEndpoints
 
         app.MapGet("/v1/review/culture/reports", async (string language, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
         {
-            var (_, error) = await Curator(ctx, auth, db, language, ct);
+            var (_, error) = await Curator(ctx, auth, db, language, ct, adminToo: true);
             if (error is not null) return error;
             var open = await (from r in db.CultureReports.AsNoTracking()
                               join i in db.CultureItems.AsNoTracking() on r.ItemId equals i.Id
-                              where r.ClosedAt == null && i.LanguageCode == language && i.Status == CultureStatus.Approved
+                              where r.ClosedAt == null && i.LanguageCode == language && i.Status == CultureStatus.Approved && i.Active
                               orderby r.CreatedAt
                               select new { r.ItemId, i.Title, i.Kind, r.Reason, r.Note, r.CreatedAt }).ToListAsync(ct);
             ctx.Response.Headers.CacheControl = "private, no-store";
@@ -89,7 +89,8 @@ public static class ReviewCultureEndpoints
             ctx.Response.Headers.CacheControl = "private, no-store";
             return Results.Ok(new
             {
-                item = detail, status = item.Status, reason = item.DecisionNote, mine = item.SubmittedBy == user!.Id,
+                // Un pezzo dei file tolto dallo staff resta «approved» nel database (vincolo): qui si dice com'è davvero.
+                item = detail, status = RemovedImported(item) ? CultureStatus.Removed : item.Status, reason = item.DecisionNote, mine = item.SubmittedBy == user!.Id,
                 by = people.TryGetValue(item.SubmittedBy ?? Guid.Empty, out var p) ? Display(p) : "una persona",
                 submittedAt = item.SubmittedAt, relation = item.AuthorRelation, relationWord = item.RelationWord,
                 consentAt = item.RightsConsentAt, consentVersion = item.RightsConsentVersion, showBio = item.ShowBio,
@@ -151,18 +152,20 @@ public static class ReviewCultureEndpoints
             return Results.NoContent();
         });
 
-        // Un elemento già pubblico che non doveva esserlo: si toglie con un motivo, chi l'ha inserito lo legge.
+        // Un elemento già pubblico che non doveva esserlo: si toglie con un motivo, chi l'ha inserito lo legge. Anche i pezzi dei file.
         app.MapPost("/v1/review/culture/{id}/remove", async (string id, DecisionRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, CancellationToken ct) =>
         {
-            var (user, error, peek) = await Load(id, ctx, auth, db, ct);
+            var (user, error, peek) = await Load(id, ctx, auth, db, ct, adminToo: true);
             if (error is not null) return error;
             var reason = Reason(req.Reason);
             if (reason is null) return Results.Json(new { error = "reason_required" }, statusCode: 400);
-            if (!CultureContributions.IsContribution(peek!.SourceFile)) return Results.Json(new { error = "not_a_contribution" }, statusCode: 409);
             var now = clock.GetUtcNow();
+            // Il database ammette lo stato «removed» solo per i contributi. Un pezzo dei file si spegne e tiene il motivo:
+            // è il motivo a dire al caricamento successivo di non riaccenderlo (CultureLoader).
+            var status = CultureContributions.IsContribution(peek!.SourceFile) ? CultureStatus.Removed : CultureStatus.Approved;
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            var changed = await db.CultureItems.Where(i => i.Id == id && i.Status == CultureStatus.Approved)
-                .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, CultureStatus.Removed).SetProperty(i => i.Active, false).SetProperty(i => i.DecisionNote, reason)
+            var changed = await db.CultureItems.Where(i => i.Id == id && i.Status == CultureStatus.Approved && i.Active)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, status).SetProperty(i => i.Active, false).SetProperty(i => i.DecisionNote, reason)
                     .SetProperty(i => i.DecidedBy, user!.Id).SetProperty(i => i.DecidedAt, now).SetProperty(i => i.UpdatedAt, now), ct);
             if (changed == 0) return Results.Json(new { error = "not_approved" }, statusCode: 409);
             await db.CultureReports.Where(r => r.ItemId == id && r.ClosedAt == null)
@@ -177,7 +180,7 @@ public static class ReviewCultureEndpoints
         // «Lascia com'è»: chiude tutte le segnalazioni aperte su quell'elemento.
         app.MapPost("/v1/review/culture/{id}/reports/close", async (string id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
-            var (user, error, item) = await Load(id, ctx, auth, db, ct);
+            var (user, error, item) = await Load(id, ctx, auth, db, ct, adminToo: true);
             if (error is not null) return error;
             var now = clock.GetUtcNow();
             await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -190,6 +193,8 @@ public static class ReviewCultureEndpoints
             return Results.NoContent();
         });
     }
+
+    private static bool RemovedImported(CultureItem item) => !item.Active && item.Status == CultureStatus.Approved && item.DecisionNote != null;
 
     /// <summary>Lo stesso paese, anche scritto in un altro modo («nuoro» e «Nuoro»): si confronta il nome dell'elenco, e per ciò che non è un comune il testo.</summary>
     private static bool SamePlace(string? a, string? b) =>
@@ -287,25 +292,25 @@ public static class ReviewCultureEndpoints
     private static string Display(User u) => u.ShowName && u.Nickname != null ? u.Nickname : "una persona";
 
     /// <summary>Curatore della lingua: solo chi è assegnato a quella lingua decide su di essa.</summary>
-    private static async Task<(User?, IResult?)> Curator(HttpContext ctx, AuthService auth, LimbasDb db, string language, CancellationToken ct)
+    private static async Task<(User?, IResult?)> Curator(HttpContext ctx, AuthService auth, LimbasDb db, string language, CancellationToken ct, bool adminToo = false)
     {
         var user = await SessionCookie.UserAsync(ctx, auth);
         if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401));
         if (user.ConsentAt is null || user.Nickname is null) return (null, Results.Json(new { error = "profile_incomplete" }, statusCode: 403));
-        if (!await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == language, ct))
+        if (!(adminToo && user.IsAdmin) && !await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == language, ct))
             return (null, Results.Json(new { error = "not_a_curator" }, statusCode: 403));
         return (user, null);
     }
 
-    /// <summary>L'elemento, solo se chi chiede è curatore della sua lingua (letta dall'elemento, mai dalla richiesta). Un contributo è sempre di una persona: i file non passano di qui.</summary>
-    private static async Task<(User?, IResult?, CultureItem?)> Load(string id, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct)
+    /// <summary>L'elemento, solo se chi chiede è curatore della sua lingua (letta dall'elemento, mai dalla richiesta). Con `adminToo` (leggere, togliere, chiudere le segnalazioni) va bene anche chi amministra.</summary>
+    private static async Task<(User?, IResult?, CultureItem?)> Load(string id, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct, bool adminToo = false)
     {
         var user = await SessionCookie.UserAsync(ctx, auth);
         if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401), null);
         if (user.ConsentAt is null || user.Nickname is null) return (null, Results.Json(new { error = "profile_incomplete" }, statusCode: 403), null);
         var item = await db.CultureItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id, ct);
         if (item is null) return (null, Results.NotFound(new { error = "not_found" }), null);
-        if (!await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == item.LanguageCode, ct)) return (null, Results.Json(new { error = "not_a_curator" }, statusCode: 403), null);
+        if (!(adminToo && user.IsAdmin) && !await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == item.LanguageCode, ct)) return (null, Results.Json(new { error = "not_a_curator" }, statusCode: 403), null);
         return (user, null, item);
     }
 }

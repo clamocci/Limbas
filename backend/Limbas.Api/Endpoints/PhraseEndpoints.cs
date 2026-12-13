@@ -137,18 +137,10 @@ public static class PhraseEndpoints
             return Results.Json(new { id = unit.Id }, statusCode: 201);
         });
 
-        app.MapPost("/v1/phrases/daily/{id:guid}/remove", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, CancellationToken ct) =>
-        {
-            var (user, error) = await AdminEndpoints.Admin(ctx, auth);
-            if (error is not null) return error;
-            var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id && u.ProjectId == PhraseProjects.DailyId && u.Active, ct);
-            if (unit is null) return Results.NotFound(new { error = "not_found" });
-            unit.Active = false;
-            db.Record(clock.GetUtcNow(), user!.Id, StaffActionKinds.PhraseRemoved, detail: $"«{unit.Text}»");
-            await db.SaveChangesAsync(ct);
-            PublicEndpoints.Forget(cache, clock.GetUtcNow());
-            return Results.NoContent();
-        });
+        // Togliere una frase italiana: stesse regole delle parole (UnitRemoval).
+        app.MapPost("/v1/phrases/daily/{id:guid}/remove", (Guid id, UnitRemoval.Request req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock,
+                AudioStore store, IMemoryCache cache, CancellationToken ct) =>
+            UnitRemoval.RemoveAsync(id, [PhraseProjects.DailyId], req, ctx, auth, db, clock, store, cache, ct));
 
         // I permessi scritti, uno per libro: li registra l'amministratore. Accanto, i libri per cui qualcuno aspetta.
         app.MapGet("/v1/admin/book-permissions", async (HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>

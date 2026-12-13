@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Domain;
+using Limbas.Infrastructure;
+using Limbas.Infrastructure.Audio;
+using Limbas.Infrastructure.Auth;
+using Limbas.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+
+namespace Limbas.Api.Endpoints;
+
+/// <summary>
+/// «Togli la parola» (o la frase italiana): l'unità si spegne, le sue proposte diventano «removed» con il motivo, le segnalazioni si chiudono.
+/// Le righe restano nel database e nel registro dello staff; i file delle voci si cancellano, come quando si toglie una forma.
+/// La può togliere chi amministra, o un curatore se tutte le forme approvate o in attesa sono di lingue sue.
+/// </summary>
+public static class UnitRemoval
+{
+    public record Request(string? Reason);
+
+    public static void MapUnitRemoval(this IEndpointRouteBuilder app) =>
+        app.MapPost("/v1/units/{id:guid}/remove", (Guid id, Request req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock,
+                AudioStore store, IMemoryCache cache, CancellationToken ct) =>
+            RemoveAsync(id, [PublicEndpoints.ArchiveId, WordProjects.LocalId], req, ctx, auth, db, clock, store, cache, ct));
+
+    internal static async Task<IResult> RemoveAsync(Guid id, Guid[] projects, Request req, HttpContext ctx, AuthService auth, LimbasDb db,
+        TimeProvider clock, AudioStore store, IMemoryCache cache, CancellationToken ct)
+    {
+        var user = await SessionCookie.UserAsync(ctx, auth);
+        if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
+        var reason = (req.Reason ?? "").Trim();
+        if (reason.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+        var mine = await db.Curators.Where(c => c.UserId == user.Id).Select(c => c.LanguageCode).ToListAsync(ct);
+        if (!user.IsAdmin && mine.Count == 0) return Results.Json(new { error = "not_a_curator" }, statusCode: 403);
+        var now = clock.GetUtcNow();
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.units WHERE \"Id\" = {id} FOR UPDATE", ct);
+        var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id && u.Active && projects.Contains(u.ProjectId), ct);
+        if (unit is null) return Results.NotFound(new { error = "not_found" });
+        var live = await db.Proposals.Where(p => p.UnitId == id && (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Pending)).ToListAsync(ct);
+        if (!user.IsAdmin && live.Any(p => !mine.Contains(p.LanguageCode))) return Results.Json(new { error = "other_languages" }, statusCode: 403);
+
+        var ids = live.Select(p => p.Id).ToList();
+        var recordings = await db.Recordings.Where(r => ids.Contains(r.ProposalId)
+            && (r.Status == RecordingStatus.Approved || r.Status == RecordingStatus.Pending)).ToListAsync(ct);
+        var files = recordings.Select(r => r.FileName).ToList();
+        foreach (var r in recordings)
+        {
+            r.Status = RecordingStatus.Removed;
+            r.Reason = reason;
+            r.DecidedById = user.Id;
+            r.DecidedAt = now;
+            r.FileName = null;
+        }
+        foreach (var p in live)
+        {
+            db.ProposalEvents.Add(new ProposalEvent
+                { Id = Guid.NewGuid(), ProposalId = p.Id, FromStatus = p.Status, ToStatus = ProposalStatus.Removed, ActorId = user.Id, Reason = reason, At = now });
+            p.Status = ProposalStatus.Removed;
+            p.RejectionReason = reason;
+            p.CuratorId = user.Id;
+            p.DecidedAt = now;
+        }
+        var all = db.Proposals.Where(p => p.UnitId == id).Select(p => p.Id);
+        await db.Reports.Where(r => all.Contains(r.ProposalId) && r.ClosedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.ClosedAt, now).SetProperty(r => r.ClosedById, user.Id).SetProperty(r => r.Outcome, "removed"), ct);
+
+        var phrase = unit.ProjectId == PhraseProjects.DailyId;
+        unit.Active = false;
+        if (!phrase)
+        {
+            // Senza migrazione: i caricamenti (load-words, load-course) non toccano le parole «aggiunte da una persona», quindi non la riaccendono.
+            // La priorità non è zero perché la pulizia delle proposte rifiutate cancella le unità aggiunte rimaste vuote: cancellata, il caricamento la rifarebbe.
+            unit.AddedByPeople = true;
+            unit.Priority = Math.Max(unit.Priority, 1);
+        }
+        db.Record(now, user.Id, phrase ? StaffActionKinds.PhraseRemoved : StaffActionKinds.WordRemoved, detail: $"«{unit.Text}»", reason: reason);
+        await db.SaveChangesAsync(ct);
+        await CourseChoices.PruneAsync(db, ct);
+        await tx.CommitAsync(ct);
+        foreach (var file in files) store.Delete(file);
+        PublicEndpoints.Forget(cache, now);
+        return Results.NoContent();
+    }
+}
