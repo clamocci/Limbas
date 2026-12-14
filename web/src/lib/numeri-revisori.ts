@@ -4,15 +4,15 @@
 import { mk } from './staff';
 import { api } from './traduci';
 import {
-  barrette, cifra, domandaPeriodo, dal, durata, etichetteMesi, fila, graficoBarre, graficoSettimane, griglia, haUnNome, iconaInfo, iconaSpunta, ilGiorno, lingua, maiuscola,
-  ETICHETTA_LASCIATO, meseConAnno, meseRoma, nomeVisibile, num, percento, primoNome, quandoConOra, quandoCorto, riga, sezione, sotto, variazione, ultimi,
+  cifra, domandaPeriodo, durata, etichetteMesi, fila, graficoBarre, griglia, haUnNome, iconaSpunta, ilGiorno, lingua,
+  ETICHETTA_LASCIATO, meseConAnno, meseRoma, nomeVisibile, num, percento, primoNome, quandoConOra, riga, sezione, sotto, ultimi,
   type Counted, type Letto, type Periodo, type PeriodoRisposta, type Settimana,
 } from './numeri';
 
 type LinguaPersona = { code: string; name: string; since: string };
 type Persona = { userId: string; displayName: string; left: boolean; former: boolean; suspended: boolean; languages: LinguaPersona[] };
 type DecisioniPersona = { total: number; approved: number; corrected: number; rejected: number; previousTotal: number; changePercent: number | null; medianAgeSeconds: number | null; p90AgeSeconds: number | null; previousMedianAgeSeconds: number | null };
-type Elenco = {
+export type Elenco = {
   period: PeriodoRisposta;
   summary: { decisions: Counted; activeReviewers: number; totalReviewers: number; medianAgeSeconds: { value: number | null; previous: number | null }; p90AgeSeconds: { value: number | null }; pendingNow: number; oldestPendingAt: string | null };
   attention: {
@@ -55,107 +55,7 @@ export const dettaglioValido = (d: unknown): d is Dettaglio => {
   const x = d as Partial<Dettaglio> | null;
   return !!x && typeof x === 'object' && !!x.person && typeof x.person.displayName === 'string' && !!x.decisions && !!x.other && !!x.care && !!x.changedAfter && Array.isArray(x.byMonth);
 };
-const piu = (n: number, uno: string, molti: string) => (n === 1 ? `1 ${uno}` : `${num(n)} ${molti}`);
 const esiti = (d: { approved: number; corrected: number; rejected: number }) => `${num(d.approved)} ${d.approved === 1 ? 'approvata' : 'approvate'} · ${num(d.corrected)} ${d.corrected === 1 ? 'corretta' : 'corrette'} · ${num(d.rejected)} ${d.rejected === 1 ? 'rifiutata' : 'rifiutate'}`;
-
-// ---- elenco -----------------------------------------------------------------------------------------------------------------------
-export function disegnaElenco(corpo: HTMLElement, e: Elenco, p: Periodo): void {
-  corpo.textContent = '';
-  const s = e.summary;
-  const giorniPeriodo = e.period.days;
-  corpo.append(mk('p', 'nr-intro', "Le decisioni prese da ciascuno: approvate, corrette, rifiutate, con le date. Non contiamo il tempo passato sul sito né i momenti in cui qualcuno si collega. Sono volontari: i numeri servono a distribuire il lavoro e a ringraziare, non a mettere in fila le persone. Ognuno vede i propri nella sua area."));
-
-  const cime = [
-    cifra('Decisioni', num(s.decisions.value), variazione(s.decisions, p)),
-    cifra('Revisori attivi', mk('span', '', `${s.activeReviewers} `, mk('small', '', `di ${s.totalReviewers}`)), ['almeno una decisione nel periodo']),
-    cifra('Di solito decise dopo', durata(s.medianAgeSeconds.value), s.p90AgeSeconds.value === null ? ["dall'invio"] : [`dall'invio · 9 su 10 entro ${durata(s.p90AgeSeconds.value)}`]),
-    cifra('In attesa adesso', num(s.pendingNow), [`nelle lingue con un curatore${s.oldestPendingAt ? ` · la più vecchia dal ${dal(s.oldestPendingAt)}` : ''}`]),
-  ];
-  const piccolo = cime[1].querySelector('small') as HTMLElement | null;
-  if (piccolo) { piccolo.style.fontSize = '18px'; piccolo.style.color = 'var(--grigio)'; }
-  corpo.append(fila(cime));
-
-  // ---- da guardare -------------------------------------------------------------------------------------------------------------
-  const att = e.attention;
-  const avvisi: HTMLElement[] = [];
-  for (const i of att.inactive) {
-    const quando = i.lastDecisionAt === null ? 'non ha ancora deciso' : `non decide dal ${dal(i.lastDecisionAt)}${i.daysSince !== null ? ` (${num(i.daysSince)} giorni)` : ''}`;
-    const altri = i.languages.filter((l) => l.otherActiveCurators > 0).map((l) => l.name.toLowerCase());
-    const mancano = i.languages.filter((l) => l.otherActiveCurators === 0).map((l) => l.name.toLowerCase());
-    let nota = 'Può essere una pausa: chiedi come sta prima di toccare le sue lingue.';
-    if (altri.length) nota += ` ${maiuscola(elenco(altri))} ${altri.length === 1 ? 'ha' : 'hanno'} comunque altri curatori attivi.`;
-    if (mancano.length) nota += ` ${maiuscola(elenco(mancano))}: nessun altro curatore attivo.`;
-    avvisi.push(mk('li', '', iconaInfo(), mk('span', 't', mk('b', '', nomeVisibile(i.displayName)), ` ${quando}.`, mk('small', '', nota))));
-  }
-  for (const o of att.overloaded) {
-    const chi = o.activeCuratorNames.map((c) => nomeVisibile(c.displayName));
-    const frase = o.activeCurators === 0 ? `${num(o.pending)} in attesa e nessuna persona attiva.` : `${num(o.pending)} in attesa e ${o.activeCurators === 1 ? 'una sola persona attiva' : `${num(o.activeCurators)} persone attive`}${chi.length ? `, ${elenco(chi)}` : ''}.`;
-    const nota = o.pendingOverSevenDays ? `${piu(o.pendingOverSevenDays, 'aspetta', 'aspettano')} da più di 7 giorni. Un secondo curatore attivo dividerebbe la coda.` : 'Un secondo curatore attivo dividerebbe la coda.';
-    const az = mk('a', 'az', 'Invita un curatore');
-    az.setAttribute('href', '/amministrazione/');
-    avvisi.push(mk('li', '', iconaInfo(), mk('span', 't', mk('b', '', o.name), `: ${frase}`, mk('small', '', nota)), az));
-  }
-  for (const l of e.languagesWithoutCurator) {
-    const az = mk('a', 'az', 'Invita un curatore');
-    az.setAttribute('href', '/amministrazione/');
-    avvisi.push(mk('li', '', iconaInfo(), mk('span', 't', mk('b', '', l.name), `: ${piu(l.pending, 'proposta in attesa', 'proposte in attesa')} e nessun curatore che possa decidere.`, mk('small', '', l.oldestPendingAt ? `La più vecchia è del ${dal(l.oldestPendingAt)}.` : '')), az));
-  }
-  if (avvisi.length) {
-    const sec = sezione('revisori-guardare', 'Da guardare', 'solo ciò che chiede un gesto', 'h3');
-    sec.append(mk('ul', 'nr-att', ...avvisi));
-    corpo.append(sec);
-  }
-
-  // ---- i revisori --------------------------------------------------------------------------------------------------------------
-  const sec = sezione('revisori-elenco', 'I revisori', `in ordine alfabetico · ${ultimi(p)}`, 'h3');
-  if (!e.reviewers.length) sec.append(riga('Nessun curatore ancora: quando ce ne saranno, comparirà una riga per ciascuno.'));
-  else {
-    const testa = mk('div', 'nr-riga testa', ...['PERSONA E LINGUE', 'DECISIONI', 'DI SOLITO DOPO', 'GIORNI ATTIVI', 'ULTIMA', 'IN ATTESA', '12 SETTIMANE'].map((t) => mk('span', '', t)));
-    const righe: HTMLElement[] = [];
-    const sovraccariche = new Map(att.overloaded.filter((o) => o.tooMuchWork).map((o) => [o.code, o]));
-    for (const r of e.reviewers) {
-      const pe = r.person;
-      const nome = mk('a', '', nomeVisibile(pe.displayName));
-      nome.setAttribute('href', indirizzoPersona(pe.userId, p));
-      const lgs = mk('span', 'lgs', ...pe.languages.map((l) => lingua(l.code, l.name)));
-      const chi = mk('span', 'nr-chi', nome, lgs);
-      if (pe.suspended) chi.append(mk('span', 'nr-segno', 'Sospeso'));
-      else if (pe.former) chi.append(mk('span', 'nr-segno', 'Non è più curatore'));
-      const inattivo = att.inactive.find((i) => i.userId === pe.userId);
-      if (inattivo?.daysSince != null) chi.append(mk('span', 'nr-segno', `Nessuna decisione da ${num(inattivo.daysSince)} giorni`));
-      for (const l of pe.languages) {
-        const o = sovraccariche.get(l.code);
-        if (o?.activeCuratorNames.some((c) => c.userId === pe.userId)) chi.append(mk('span', 'nr-segno', `Tanto lavoro sul ${l.name.toLowerCase()}`));
-      }
-      const d = r.decisions;
-      const nessuna = d.total === 0;
-      const riga = mk('div', 'nr-riga', chi);
-      riga.append(
-        mk('span', nessuna ? 'nr-n poco' : 'nr-n', mk('i', 'tel', 'Decisioni'), mk('b', '', num(d.total)), mk('small', '', nessuna ? 'nel periodo' : esiti(d))),
-        mk('span', nessuna ? 'poco' : '', mk('i', 'tel', 'Di solito decise dopo'), nessuna ? '—' : durata(d.medianAgeSeconds)),
-        mk('span', '', mk('i', 'tel', 'Giorni attivi'), `${num(r.activeDays)} `, mk('span', 'poco', `di ${num(giorniPeriodo)}`)),
-        mk('span', inattivo ? 'ocra' : '', mk('i', 'tel', 'Ultima decisione'), r.lastDecisionAt ? quandoCorto(r.lastDecisionAt) : '—'),
-        mk('span', '', mk('i', 'tel', 'In attesa nelle sue lingue'), pe.languages.length ? num(r.pendingInTheirLanguages) : '—'),
-        mk('span', 'nr-sp', barrette(`${nomeVisibile(pe.displayName)}: decisioni per settimana, ultime 12`, r.weeks)),
-      );
-      righe.push(riga);
-    }
-    sec.append(griglia('I revisori: decisioni, giorni attivi e coda', testa, righe));
-    sec.append(sotto("«Di solito dopo» è la mediana dell'età delle proposte quando la persona le ha decise: dipende anche da quante ne trova in coda, non è una velocità. Le barrette sono le decisioni per settimana di quella persona, ciascuna sulla sua scala: mostrano l'andamento, non servono a confrontare. «In attesa» è la coda delle sue lingue, condivisa con gli altri curatori delle stesse lingue."
-      + (e.languagesWithoutCurator.length ? ` Senza curatore: ${elenco(e.languagesWithoutCurator.map((l) => l.name.toLowerCase()))}.` : '')));
-  }
-  corpo.append(sec);
-
-  const sett = sezione('revisori-settimane', 'Tutto lo staff, per settimana', 'ultime 12 settimane', 'h3');
-  sett.append(graficoSettimane('Decisioni per settimana di tutto lo staff, ultime 12 settimane', e.staffWeeks, 'Decisioni di tutto lo staff'));
-  corpo.append(sett);
-}
-
-/** «a, b e c» */
-function elenco(voci: string[]): string {
-  if (voci.length <= 1) return voci[0] ?? '';
-  return `${voci.slice(0, -1).join(', ')} e ${voci[voci.length - 1]}`;
-}
 
 // ---- dettaglio di una persona -----------------------------------------------------------------------------------------------
 const NOME_TIPO: Record<string, string> = { words: 'Parole', phrases: 'Modi di dire e frasi', course: 'Schede del corso', culture: 'Cultura' };

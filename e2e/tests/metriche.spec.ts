@@ -94,13 +94,15 @@ test('ciò che si cerca, si apre e si sceglie arriva in «Numeri»; niente cooki
   for (let i = 0; i < 5; i++) expect((await ctx.request.get('/api/v1/m?e=visita&p=home&da=volantino')).status()).toBe(204);
   await adm.waitForTimeout(2500);
 
+  // l'ambiente delle prove conta da oggi (sarebbe il «primo giorno», senza ricerche né consultazione): si anticipa l'inizio del conteggio, il resto è vero
+  await adm.route('**/api/v1/admin/metrics/visits*', async (r) => { const v = await (await r.fetch()).json(); await r.fulfill({ json: { ...v, countingSince: '2026-09-01' } }); });
   await adm.goto('/amministrazione/?scheda=numeri&periodo=30g');
-  const riga = adm.locator('#ricerche .nm-rc', { hasText: INVENTATA });
+  const riga = adm.locator('#cercano .nz-az li', { hasText: INVENTATA });
   await expect(riga).toContainText('3 persone');
-  await expect(riga.getByRole('link', { name: 'Aggiungi alle parole da tradurre' })).toHaveAttribute('href', `/parole/aggiungi/?it=${INVENTATA}`);
-  await expect(adm.locator('#consultazione-parole')).toContainText(parola);
-  await expect(adm.locator('#consultazione-lingue')).toContainText('Sassarese');
-  await expect(adm.locator('#provenienza')).toContainText('volantino');
+  await expect(riga.getByRole('link', { name: 'Aggiungi alle parole' })).toHaveAttribute('href', `/parole/aggiungi/?it=${INVENTATA}`);
+  await expect(adm.locator('#guardano .nz-tipo', { hasText: 'Parole' }).first()).toContainText(parola);
+  await expect(adm.locator('#guardano .nz-tipo', { hasText: 'Lingue scelte' })).toContainText('Sassarese');
+  await expect(adm.locator('#arrivano')).toContainText('Volantino');
   const csv = await adm.request.get((await adm.getByRole('link', { name: 'Scarica i numeri (CSV)' }).getAttribute('href'))!);
   expect(csv.status()).toBe(200);
   expect(csv.headers()['content-type']).toContain('text/csv');
