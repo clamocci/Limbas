@@ -114,6 +114,8 @@ services:
       CADDY_TRUSTED_PROXIES: ${LIMBAS_SUBNET:-10.213.80.0/24}
       # «aperto»: il sito è pubblico (niente accesso riservato); qualunque altro valore, o niente: riservato.
       LIMBAS_ACCESSO: "${LIMBAS_ACCESSO:-riservato}"
+      # Motori di ricerca: accesa se non si dice altro, ma vale solo con il sito aperto. `LIMBAS_INDICIZZA=false` nel .env la spegne.
+      LIMBAS_INDICIZZA: "${LIMBAS_INDICIZZA:-true}"
     volumes:
       - limbas_caddy_data:/data
       - limbas_caddy_config:/config
