@@ -20,10 +20,11 @@
 # qualunque altro valore, o dietro l'accesso riservato, tutto è `noindex` e robots.txt vieta tutto. La condizione è scritta per intero in
 # ogni punto che la usa (Caddy non ha matcher riusabili fra blocchi): se cambia, cambia ovunque.
 
-# Indicizzazione spenta: la sitemap non c'è (la richiesta va al sito con un indirizzo che non esiste, quindi 404).
+# Indicizzazione spenta: le sitemap non ci sono (la richiesta va al sito con un indirizzo che non esiste, quindi 404). Quella delle parole la fa
+# l'API: si chiude anche chiedendola direttamente a `/api` (con gli asterischi: l'API accetta pure la barra finale).
 (sitemap_spenta) {
 	@sitemapSpenta {
-		path /sitemap.xml
+		path /sitemap.xml /sitemap-parole.xml* /api/sitemap-parole.xml*
 		expression `!('{$LIMBAS_INDICIZZA:false}' == 'true' && '{$LIMBAS_ACCESSO:riservato}' == 'aperto')`
 	}
 	rewrite @sitemapSpenta /sitemap-spenta
@@ -105,6 +106,7 @@
 			Disallow: /api/v1/auth/
 
 			Sitemap: https://limbas.app/sitemap.xml
+			Sitemap: https://limbas.app/sitemap-parole.xml
 			TXT 200
 	}
 	@robots path /robots.txt
@@ -167,6 +169,12 @@
 		@residuo header Cookie *limbas_lettura=*
 		header @residuo +Set-Cookie "limbas_lettura=; Path=/; Max-Age=0; SameSite=Lax; Secure"
 		import sitemap_spenta
+		# La mappa delle parole la genera l'API (a indicizzazione spenta qui non ci si arriva: l'indirizzo è già stato cambiato).
+		handle /sitemap-parole.xml {
+			reverse_proxy api:8080 {
+				import visitatore
+			}
+		}
 		handle_path /api/* {
 			reverse_proxy api:8080 {
 				import visitatore

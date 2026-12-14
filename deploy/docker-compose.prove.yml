@@ -80,9 +80,11 @@ services:
       RateLimits__FormMailPerHour: "100000"     # il tetto sulla posta dei moduli (Contatti, candidature), separato da quello dell'accesso
       RateLimits__MailPerRecipientPerHour: "1000"
       RateLimits__CuratorApplicationPerHour: "1000"     # «Diventa curatore»: 10 l'ora per IP; gli E2E ne mandano di più
+      Public__SitemapCacheSeconds: "1"     # come sopra, per /sitemap-parole.xml (in esercizio un'ora)
       Public__CacheSeconds: "1"     # la cache delle letture pubbliche (60 s) non deve far aspettare gli E2E che cambiano i dati e li rileggono
       RateLimits__ContactPerHour: "1000"     # il modulo «Scrivici» ha 5 l'ora per IP; gli E2E ne mandano di più
       RateLimits__PublicPerMinute: "100000"     # letture pubbliche: 120 al minuto per IP, e gli E2E leggono tutti dallo stesso (un 429 sulla pagina di una parola è un falso rosso)
+      RateLimits__SitemapPerMinute: "100000"     # la mappa delle parole: 30 al minuto per IP in esercizio
       Admin__Email: "admin@limbas.localhost"
       Proxy__TrustedNetworks: "10.213.79.0/24"     # come in esercizio: solo il proxy dice l'IP vero
       # Il doppio locale di Macondo è sempre acceso qui: chiavi finte, mai in produzione.

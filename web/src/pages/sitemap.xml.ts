@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// /sitemap.xml: le sole pagine pubbliche con un indirizzo fisso. Le voci (/parola/?p=…) si raggiungono dai collegamenti.
+// /sitemap.xml: le sole pagine pubbliche con un indirizzo fisso. Le parole hanno la loro, generata dall'API
+// (/sitemap-parole.xml); le altre voci si raggiungono dai collegamenti.
 // Con l'indicizzazione spenta il proxy non la fa vedere (deploy/caddy/riservato.caddy).
 import type { APIRoute } from 'astro';
 import { PUBBLICHE } from '../lib/seo.ts';

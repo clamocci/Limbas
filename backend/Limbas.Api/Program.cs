@@ -65,6 +65,13 @@ builder.Services.AddRateLimiter(o =>
         }
         return ValueTask.CompletedTask;
     };
+    o.AddPolicy(SitemapEndpoints.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ClientKey.Of(ctx),
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = int.TryParse(builder.Configuration["RateLimits:SitemapPerMinute"], out var n) ? n : 30,
+            Window = TimeSpan.FromMinutes(1),
+        }));
     o.AddPolicy(MetricsEndpoints.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ClientKey.Of(ctx),
         _ => new FixedWindowRateLimiterOptions
@@ -315,6 +322,7 @@ app.MapNumbers();
 app.MapMetrics();
 Limbas.Api.Numbers.Rome.WarnIfFallback(app.Logger);
 app.MapPublic();
+app.MapSitemap();
 app.MapContact();
 app.MapCuratorApplications();
 app.MapArchive();
