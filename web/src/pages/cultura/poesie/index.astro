@@ -15,6 +15,8 @@ import '../../../styles/cultura.css';
   </div>
   <script>
     import { avviaElenco, riempiConteggi } from '../../../lib/cultura-elenchi';
+    import { contaFiltro } from '../../../lib/metriche';
+    contaFiltro('cultura', 'sezione', 'poesie');
     avviaElenco({
       percorso: '/cultura/poesie/', fonte: { tipo: 'items', sezione: 'poesie' }, nome: ['poesia', 'poesie'], ordine: 'le ultime inserite prima',
       vuoto: 'Qui non ci sono ancora poesie.', invito: 'poesie', argomento: true,

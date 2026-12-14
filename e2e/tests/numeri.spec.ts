@@ -62,11 +62,13 @@ test('chi amministra: la scheda Numeri ha Contributi e Revisori in una pagina so
 
   // una pagina sola, a sezioni, con un indice: niente seconda barra di linguette
   const indice = adm.getByRole('navigation', { name: 'Sezioni dei numeri' });
-  await expect(indice.getByRole('link')).toHaveText(['Contributi', 'Revisori']);
   await expect(adm.getByRole('heading', { name: 'Contributi', level: 2, exact: true })).toBeVisible();
   await expect(adm.getByRole('heading', { name: 'Tempi di revisione', level: 3 })).toBeVisible();
   await expect(adm.getByRole('heading', { name: 'Revisori', level: 2, exact: true })).toBeVisible();
   await expect(adm.getByRole('heading', { name: 'I revisori', level: 3 })).toBeVisible();
+  // le sezioni delle visite compaiono solo se hanno dati: qui si guarda l'ordine di quelle sempre presenti
+  const voci = (await indice.getByRole('link').allTextContents()).filter((t) => ['Panoramica', 'Contributi', 'Revisori'].includes(t));
+  expect(voci).toEqual(['Panoramica', 'Contributi', 'Revisori']);
   await expect(adm.locator('#v-numeri .rv-schede, #v-numeri .schede')).toHaveCount(0);
 
   // la riga del curatore: in ordine alfabetico, con le tre decisioni di questo giro
@@ -231,6 +233,12 @@ const metricheVuote = (languages: object[] = []) => ({
   contributors: { active: conteggio(), new: conteggio() }, voices: { submitted: conteggio(), approved: conteggio(), rejected: conteggio(), approvedSeconds: conteggio() }, daily: [],
 });
 
+/** Nessun modulo aperto: senza, la sezione Contributi disegnerebbe l'imbuto dai dati veri dell'ambiente. */
+const moduliVuoti = () => ({
+  enabled: true, countingSince: null, period: periodoFinto,
+  opened: conteggio(), submitted: conteggio(), approved: 0, types: [], registrationFormOpened: 0,
+});
+
 test('pochi dati: contributi vuoti e una persona senza decisioni dicono la cosa giusta, senza grafici vuoti', async () => {
   const periodo = { from: '2026-12-06', to: '2026-12-12', days: 7, previousFrom: '2026-11-29', previousTo: '2026-12-05' };
   const c = (value = 0) => ({ value, previous: 0, changePercent: null });
@@ -241,12 +249,14 @@ test('pochi dati: contributi vuoti e una persona senza decisioni dicono la cosa 
     queue: { pending: 0, oldestPendingAt: null, pendingOverSevenDays: 0, oldestOverSevenDaysAt: null }, languages: [],
     contributors: { active: c(), new: c() }, voices: { submitted: c(), approved: c(), rejected: c(), approvedSeconds: c() }, daily: [],
   } }));
+  await adm.route('**/api/v1/admin/metrics/contributions*', (r) => r.fulfill({ json: moduliVuoti() }));
   await adm.setViewportSize({ width: 1440, height: 900 });
   await adm.goto('/amministrazione/?scheda=numeri&periodo=7g');
   await expect(adm.getByText(/Nel periodo scelto nessuno ha mandato un contributo/)).toBeVisible();
   await expect(adm.locator('#contributi .nm-passo')).toHaveCount(0);
   await expect(adm.getByRole('heading', { name: 'I revisori' })).toBeVisible();   // l'elenco vero resta
   await adm.unroute('**/api/v1/admin/metrics*');
+  await adm.unroute('**/api/v1/admin/metrics/contributions*');
 
   const nessuna = { total: 0, approved: 0, corrected: 0, rejected: 0, previousTotal: 0, changePercent: null, medianAgeSeconds: null, p90AgeSeconds: null, previousMedianAgeSeconds: null };
   await adm.route('**/api/v1/admin/reviewers/*', (r) => r.fulfill({ json: {
@@ -284,6 +294,7 @@ test('periodo vuoto ma con una coda arretrata: i tempi di revisione e «in attes
   await adm.route('**/api/v1/admin/metrics*', (r) => r.fulfill({ json: metricheVuote([
     { code: 'sdc', name: 'Sassarese', curators: 2, decisions: 0, medianSeconds: null, p90Seconds: null, pending: 1234, oldestPendingAt: '2026-11-20T08:00:00+00:00', pendingOverSevenDays: 12000, oldestOverSevenDaysAt: '2026-11-20T08:00:00+00:00' },
   ]) }));
+  await adm.route('**/api/v1/admin/metrics/contributions*', (r) => r.fulfill({ json: moduliVuoti() }));
   await adm.setViewportSize({ width: 1440, height: 900 });
   await adm.goto('/amministrazione/?scheda=numeri&periodo=7g');
   await expect(adm.getByText(/Nel periodo scelto nessuno ha mandato un contributo/)).toBeVisible();
@@ -293,6 +304,7 @@ test('periodo vuoto ma con una coda arretrata: i tempi di revisione e «in attes
   await expect(riga).toContainText('Sassarese');
   await expect(riga).toContainText('12.000 · dal 20 nov');
   await adm.unroute('**/api/v1/admin/metrics*');
+  await adm.unroute('**/api/v1/admin/metrics/contributions*');
 });
 
 test("un indirizzo manomesso (revisore=. o non un guid) dà un messaggio e il ritorno all'elenco, senza chiamare il server", async () => {

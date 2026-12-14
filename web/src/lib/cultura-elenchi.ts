@@ -2,6 +2,7 @@
 // «Cultura»: le righe degli elenchi, le linguette con i conteggi e il comando di un elenco con ricerca e filtri (poesie, autori, filastrocche).
 // Solo createElement e textContent: niente HTML dai dati. I filtri vivono nell'indirizzo; i valori dei menu e i conteggi li decide il server (faccette).
 import { api } from './traduci';
+import { contaFiltro } from './metriche';
 import { impostaHref } from './indirizzo-sicuro';
 import { $, mk } from './staff';
 import { NOME_BREVE } from './lingue';
@@ -181,8 +182,8 @@ export function avviaElenco(cfg: Config) {
   let attesa: number | undefined;
   $('cerca').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(attesa); cambia({ q: campo.value.trim() }); });
   campo.addEventListener('input', () => { clearTimeout(attesa); attesa = window.setTimeout(() => cambia({ q: campo.value.trim() }), 300); });
-  selLingua.addEventListener('change', () => cambia({ lingua: selLingua.value }));
-  selPaese.addEventListener('change', () => cambia({ paese: selPaese.value }));
+  selLingua.addEventListener('change', () => { contaFiltro('cultura', 'lingua', selLingua.value); cambia({ lingua: selLingua.value }); });
+  selPaese.addEventListener('change', () => { contaFiltro('cultura', 'comune', selPaese.value); cambia({ paese: selPaese.value }); });
   selArg?.addEventListener('change', () => cambia({ argomento: selArg.value }));
   $('altre').addEventListener('click', () => void carica(true));
   void carica(false);
