@@ -25,7 +25,8 @@ async function visitatore(browser: Browser, numero: number): Promise<{ ctx: Brow
 }
 
 /** Aspetta il segnale `e` mandato dalla pagina e ne ritorna i parametri. */
-const segnale = (page: Page, e: string) => page.waitForResponse((r) => r.url().includes('/api/v1/m?') && new URL(r.url()).searchParams.get('e') === e)
+// `p`: la pagina attesa, quando il segnale della pagina precedente può arrivare in ritardo.
+const segnale = (page: Page, e: string, p?: string) => page.waitForResponse((r) => r.url().includes('/api/v1/m?') && new URL(r.url()).searchParams.get('e') === e && (!p || new URL(r.url()).searchParams.get('p') === p))
   .then((r) => { expect(r.status()).toBe(204); return Object.fromEntries(new URL(r.url()).searchParams); });
 
 async function cercaNellaHome(page: Page, testo: string) {
@@ -117,7 +118,7 @@ test('il segnale passa anche per chi è dentro l\'accesso riservato in sola lett
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: /Entra/ }).click();
   await expect(page).toHaveURL(/\/parole\/$/);
-  const visita = segnale(page, 'visita');   // controlla il 204: un 403 read_only qui farebbe fallire
+  const visita = segnale(page, 'visita', 'cultura');   // controlla il 204: un 403 read_only qui farebbe fallire
   await page.goto('/cultura/');
   expect(await visita).toMatchObject({ p: 'cultura' });
 });
