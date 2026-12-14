@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Contesto di build: la radice del repository.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY backend/ backend/
 # Elenchi inclusi nell'API quando si costruisce (vedi Limbas.Application.csproj).
