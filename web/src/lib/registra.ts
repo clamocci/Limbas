@@ -2,6 +2,7 @@
 // La registrazione della voce nella pagina di una parola (mockup 4-8): microfono, 15 secondi al massimo, riascolto.
 // L'audio resta nel browser finché non si manda; il server lo controlla e lo converte.
 import { barre, contatore, durata, icona, suona, ferma as zitto } from './ascolta';
+import { contaModulo } from './metriche';
 
 export type StatoVoce = 'vuota' | 'pronta' | 'registra' | 'riascolto' | 'negata';
 export const MAX_SECONDI = 15;
@@ -131,6 +132,7 @@ export function registratore(cambiato: (stato: StatoVoce) => void, massimo = MAX
       $('rec-riascolta').focus({ preventScroll: true });
     });
     registra.start();
+    contaModulo('voce');
     inizio = performance.now();
     secondi = 0;
     mostra('registra');

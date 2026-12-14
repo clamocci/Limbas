@@ -11,6 +11,7 @@ import {
   type Comune, type Dati, type Forma, type Parola,
 } from './consulta';
 import { paginaParola } from './indirizzi';
+import { contaFiltro } from './metriche';
 import { culturaDelPaese } from './atlante-cultura';
 import { LICENZA, libera, nomiFonti, type Credito } from './fonte';
 import { api } from './traduci';
@@ -231,6 +232,9 @@ function scriviIndirizzo(nuova: boolean) {
 function vai(cambia: Partial<typeof stato>) {
   const passo = ('paese' in cambia && cambia.paese !== stato.paese) || ('lingua' in cambia && cambia.lingua !== stato.lingua);
   const nuovo = passo || ('q' in cambia && cambia.q !== stato.q);
+  // Ciò che la persona sceglie (l'indirizzo passa da leggiIndirizzo, non di qui). Togliere non conta.
+  if (cambia.lingua && cambia.lingua !== stato.lingua) contaFiltro('atlante', 'lingua', cambia.lingua);
+  if (cambia.paese && cambia.paese !== stato.paese) contaFiltro('atlante', 'comune', cambia.paese);
   Object.assign(stato, cambia);
   if (nuovo) azzeraVista();
   scriviIndirizzo(passo);

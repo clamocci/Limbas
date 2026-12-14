@@ -2,6 +2,7 @@
 // I moduli di «Cultura» (S2): poesia, filastrocca/canto/ninna nanna, indovinello. Righe piatte come «Aggiungi un proverbio»; solo createElement e textContent.
 // Le regole stanno in cultura-contributi.ts (con le prove); qui c'è solo il disegno, la bozza e l'invio.
 import { api, initChrome } from './traduci';
+import { contaModulo } from './metriche';
 import { $, mk } from './staff';
 import { errore, spegniModulo } from './modulo';
 import { campoComune, disaccordo, paeseELingua } from './comuni';
@@ -466,6 +467,7 @@ export async function montaModulo(pagina: PaginaModulo) {
     }
   }
   $('stato').hidden = true;
+  contaModulo(pagina);
 
   /** «Aggiungi una poesia di <autore>», o l'autore che il server dice esistere già: nome, paese e anni già scritti, l'autore già scelto. */
   async function scegliAutoreEsistente(id: string) {

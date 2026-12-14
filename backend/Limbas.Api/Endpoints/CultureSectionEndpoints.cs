@@ -39,12 +39,13 @@ public static class CultureSectionEndpoints
             return Results.Ok(page);
         });
 
-        group.MapGet("/authors/{id}", async (string id, HttpContext ctx, LimbasDb db, CancellationToken ct) =>
+        group.MapGet("/authors/{id}", async (string id, HttpContext ctx, LimbasDb db, Metrics.MetricsRecorder metrics, CancellationToken ct) =>
         {
             // Un id che non è un id, uno sconosciuto e un autore senza poesie visibili hanno la stessa risposta.
             var found = Guid.TryParse(id, out var guid) ? await CultureQueries.Author(db, guid, ct) : null;
             if (found is null) return Results.NotFound(new { error = "not_found" });
             PublicEndpoints.Cache(ctx);
+            metrics.View(ctx, "autore_cultura", guid.ToString());
             return Results.Ok(found);
         });
     }

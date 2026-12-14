@@ -151,6 +151,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
     import { api, checkFor, checkPhrase, errorMessage, MAX_FRASE, MAX_PAROLA, initChrome, insertAtCursor, maxLength, parts, renderRich } from '../lib/traduci';
     import { creaCampi, haCampi, mostraCasellaVerbo, righeForme, type Campi, type SchedaCorso } from '../lib/corso-campi';
     import { altreDieci, contaUna, obiettivo, PAROLE_AL_GIORNO, riallinea } from '../lib/obiettivo';
+    import { contaModulo } from '../lib/metriche';
 
     const $ = (id: string) => document.getElementById(id)!;
     const progetto = $('una').dataset.progetto!;
@@ -324,6 +325,7 @@ const inizio = parole ? '/parole/' : '/traduci/';
       disegnaScheda();
       validate();
       view('v-lavoro');
+      contaModulo(inLezione ? 'corso' : parole ? 'traduci' : 'frase');
       renderRich($('frase'), unit!.text);
       if (inLezione) {
         $('sezione').textContent = `Lezione ${scheda!.lesson} · ${scheda!.theme}`;

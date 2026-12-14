@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Api.Metrics;
 using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure.Auth;
@@ -129,7 +130,7 @@ public static class CourseEndpoints
             db.ProposalForms.AddRange(check.Forms.Select(f => new ProposalForm { ProposalId = proposal.Id, Key = f.Key, Text = f.Value }));
             await db.SaveChangesAsync(ct);
             return Results.Json(new { id = proposal.Id, warnings = check.Warnings }, statusCode: 201);
-        });
+        }).CountSubmission("parole");
     }
 
     /// <summary>Le schede delle lezioni, nell'ordine, con i campi; fuori quelle la cui unità è spenta.</summary>

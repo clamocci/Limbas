@@ -130,6 +130,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
     import { campoComune, disaccordoDelServer, paeseELingua, type Comune } from '../../../lib/comuni';
     import { descriviCategoria, pezziEsempio } from '../../../lib/categorie';
     import { $, errore, spegniModulo } from '../../../lib/modulo';
+    import { contaModulo } from '../../../lib/metriche';
 
     type Significato = { id: string; category: string; example: string | null; text?: string };
     type Parola = { text: string; meanings: Significato[] };
@@ -367,6 +368,9 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
 
     async function avvia() {
       const me = await initChrome();
+      // Dai «Numeri»: una parola italiana cercata e non trovata, da aggiungere (?it=).
+      const cercata = (new URLSearchParams(location.search).get('it') ?? '').trim().slice(0, 80);
+      if (cercata) { italiano.value = cercata; cercaItaliano(); }
       const dalla = (new URLSearchParams(location.search).get('forma') ?? '').trim().slice(0, 80);
       if (dalla) $<HTMLInputElement>('forma').value = dalla;       // dalla ricerca che non ha trovato niente (o dal ritorno dall'accesso)
       vesti();
@@ -377,6 +381,7 @@ const TIPI = [['nome', 'Nome'], ['verbo', 'Verbo'], ['aggettivo', 'Aggettivo'], 
         void campoPaese.carica();
       }
       $('stato').hidden = true;
+      contaModulo('parola');
     }
     avvia();
   </script>

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Api.Metrics;
 using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure.Audio;
@@ -79,7 +80,7 @@ public static class WordEndpoints
                 result = Results.Json(new { id = saved.Id, warnings = draft.Warnings }, statusCode: 201);
             }
             return result;
-        }).LimitBody(BodyLimits.Voice);
+        }).LimitBody(BodyLimits.Voice).CountSubmission("parola");
     }
 
     private static Guid ArchiveId => PublicEndpoints.ArchiveId;

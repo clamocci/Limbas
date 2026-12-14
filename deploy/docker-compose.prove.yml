@@ -65,6 +65,9 @@ services:
       Avatars__StoragePath: /var/limbas/avatars
       Voices__Publish: "true"
       Numbers__ReviewerStatsEnabled: "true"      # i numeri per persona dei revisori: accesi solo in prova
+      Metrics__Enabled: "true"
+      Metrics__FlushSeconds: "1"      # le prove leggono subito ciò che hanno contato
+      RateLimits__MetricsPerMinute: "100000"
       Smtp__Host: mail
       Smtp__Port: 1025
       Contact__Recipient: "${CONTACT_EMAIL:-contatti@limbas.app}"     # il modulo «Scrivici»: in prova la posta resta nella casella finta
