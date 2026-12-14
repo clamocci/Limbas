@@ -1,28 +1,40 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 version: 2
 updates:
+  # I salti di versione maggiore (.NET, Node, PostgreSQL, TypeScript...) si fanno a mano: non sono aggiornamenti di routine.
   - package-ecosystem: nuget
     directory: /backend
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /e2e
     schedule: { interval: weekly }
     open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /deploy/gate
     schedule: { interval: weekly }
     open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directories: [/backend/Limbas.Api, /web, /deploy/gate, /deploy/postgres]
     schedule: { interval: weekly }
     ignore:
-      # Un salto di versione maggiore di PostGIS/PostgreSQL non è un aggiornamento: cambia il formato dei dati (serve una migrazione dei volumi).
-      - dependency-name: "postgis/postgis"
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
