@@ -159,6 +159,7 @@ const { tipo } = Astro.props;
     import { contaModulo } from '../lib/metriche';
     import { paginaParola } from '../lib/indirizzi';
     import { sezioniSotto } from '../lib/dove-si-dice';
+    import { nonIndicizzare, presentaVoce } from '../lib/seo-pagina';
 
     type Form = { text: string; language: string; languageName: string; place: string | null; id: string; voices: { id: string; place: string }[]; credit?: Credito | null; author?: string | null };
     type Tabella = { tense: string; language: string; languageName: string; infinitive: string; forms: { key: string; label: string; text: string }[] };
@@ -979,6 +980,7 @@ const { tipo } = Astro.props;
       const da = frase ? '/v1/phrases/daily/' + encodeURIComponent(idFrase) : locale ? '/v1/word?local=' + encodeURIComponent(locale) : parola ? '/v1/word?it=' + encodeURIComponent(parola) : '';
       const r = da ? await api<{ results: Meaning[] }>(da) : null;
       if (!r || r.status === 400 || r.status === 404) {
+        nonIndicizzare();
         $('stato').textContent = frase ? 'Questa frase non c\'è più nell\'elenco.' : 'Questa parola non è nell\'archivio.';
         return;
       }
@@ -987,7 +989,10 @@ const { tipo } = Astro.props;
         return;
       }
       voci = r.data.results;
-      document.title = `${voci[0].italian} · Limbas`;
+      const lemma = voci[0].italian;
+      presentaVoce(frase ? indirizzo : paginaParola(lemma, !!locale), lemma, !voci.some((v) => v.forms.length)
+        ? `«${lemma}» nell'archivio di Limbas: per ora non c'è ancora una forma nelle lingue di Sardegna.`
+        : locale ? `«${lemma}», una parola delle lingue di Sardegna: che cosa vuol dire e come si dice.` : `Come si dice «${lemma}» nelle lingue di Sardegna: le forme raccolte su Limbas.`);
       $('lemma').textContent = voci[0].italian;
       $('lemma').hidden = false;
       // Senza registrazioni non c'è nessuna voce da segnalare: il tasto dice solo «Segnala un errore».

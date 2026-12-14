@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import Logo from '../components/Logo.astro';
 import { SEZIONI } from '../lib/cultura-sezioni';
+import { PER_VOCE, PUBBLICHE } from '../lib/seo';
 
 interface Props {
   title: string;
@@ -56,6 +57,12 @@ const corrente = (href: string) => (percorso === conBarra(href) ? 'page' : undef
 const contribAperto = active === 'contribuisci' || percorso.startsWith('/cultura/aggiungi/') || contribuisciGruppi.some((g) => g.voci.some((c) => conBarra(c.href) === percorso)) || conBarra(macondo.href) === percorso || conBarra(curatore.href) === percorso;
 const cuAperto = !contribAperto && active === 'cultura';
 const progettoAperto = !contribAperto && !cuAperto && progettoAttivo;
+// Motori di ricerca (lib/seo.ts): ciò che non è pubblico né una voce (404 compresa) è `noindex`; il `canonical` sta nell'HTML solo dove
+// l'indirizzo è uno, altrimenti lo scrive lo script della pagina.
+const pubblica = PUBBLICHE.includes(percorso);
+const nascosta = !pubblica && !PER_VOCE.includes(percorso);
+const canonico = pubblica ? new URL(percorso, Astro.site).href : undefined;
+const titoloIntero = `${title} · Limbas`;
 const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>';
 ---
 <!doctype html>
@@ -64,8 +71,21 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <title>{title} · Limbas</title>
+  <title>{titoloIntero}</title>
   <meta name="description" content={description} />
+  {nascosta && <meta name="robots" content="noindex" />}
+  {canonico && <link rel="canonical" href={canonico} />}
+  {!nascosta && <>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Limbas" />
+    <meta property="og:locale" content="it_IT" />
+    <meta property="og:title" content={titoloIntero} />
+    <meta property="og:description" content={description} />
+    {canonico && <meta property="og:url" content={canonico} />}
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={titoloIntero} />
+    <meta name="twitter:description" content={description} />
+  </>}
   <link rel="stylesheet" href="/fonts/fonts.css" />
   <!-- Accesso in sola lettura: il gate mette un cookie non segreto che serve solo a questo avviso. Il blocco vero sta nel proxy. -->
   <script is:inline src="/js/lettura-cookie.js"></script>
