@@ -12,10 +12,21 @@
 		Permissions-Policy "microphone=(self), camera=(), geolocation=()"
 		# `blob:` serve a riascoltare la registrazione prima di mandarla; gli script sono tutti file esterni, quindi niente `unsafe-inline` (gli stili in linea restano).
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-		# Il sito è riservato: nessun motore di ricerca lo indicizza (vale anche per le risposte dell'API e del gate).
-		X-Robots-Tag "noindex, nofollow"
 		-Server
 	}
+}
+
+# Motori di ricerca. Il sito si fa trovare solo se è aperto a tutti (LIMBAS_ACCESSO=aperto) E LIMBAS_INDICIZZA=true: senza la variabile, con
+# qualunque altro valore, o dietro l'accesso riservato, tutto è `noindex` e robots.txt vieta tutto. La condizione è scritta per intero in
+# ogni punto che la usa (Caddy non ha matcher riusabili fra blocchi): se cambia, cambia ovunque.
+
+# Indicizzazione spenta: la sitemap non c'è (la richiesta va al sito con un indirizzo che non esiste, quindi 404).
+(sitemap_spenta) {
+	@sitemapSpenta {
+		path /sitemap.xml
+		expression `!('{$LIMBAS_INDICIZZA:false}' == 'true' && '{$LIMBAS_ACCESSO:riservato}' == 'aperto')`
+	}
+	rewrite @sitemapSpenta /sitemap-spenta
 }
 
 # Verso l'API, il sito e il gate: l'IP del visitatore è uno solo, quello che Caddy ha stabilito.
@@ -28,6 +39,13 @@
 (sito) {
 	import sicurezza
 	encode gzip
+
+	# X-Robots-Tag: su tutto quando l'indicizzazione è spenta; accesa, resta su API, gate e pagine private (le stesse di web/src/lib/seo.ts).
+	# La 404 e le voci che non ci sono hanno il loro `noindex` nell'HTML.
+	@nonIndicizzato expression `!('{$LIMBAS_INDICIZZA:false}' == 'true' && '{$LIMBAS_ACCESSO:riservato}' == 'aperto')`
+	header @nonIndicizzato >X-Robots-Tag "noindex, nofollow"
+	@privato path /api /api/* /_accesso /_accesso/* /amministrazione /amministrazione/* /revisione /revisione/* /profilo /profilo/* /entra /entra/* /invito /invito/* /traduci/contributi /traduci/contributi/* /traduci/frase /traduci/frase/* /parole/parola /parole/parola/*
+	header @privato >X-Robots-Tag "noindex, nofollow"
 
 	# Percorsi scritti in modo anomalo: rifiutati subito, per tutti i ruoli e prima di ogni altra regola (anche del gate).
 	# Perché serve: Caddy confronta i percorsi come arrivano. `{http.request.uri.path}` è il percorso già decodificato ma NON ripulito (`..`, `.` e `//`
@@ -65,7 +83,30 @@
 		max_size 8MiB
 	}
 
-	# Visibile a tutti, anche a chi non è entrato: vieta tutto.
+	# Visibile a tutti, anche a chi non è entrato. Indicizzazione accesa: si vietano solo le pagine private; API e file che servono al browser
+	# per riempire le pagine restano leggibili (il motore esegue il JavaScript). Altrimenti: vieta tutto.
+	@robotsIndicizzato {
+		path /robots.txt
+		expression `'{$LIMBAS_INDICIZZA:false}' == 'true' && '{$LIMBAS_ACCESSO:riservato}' == 'aperto'`
+	}
+	handle @robotsIndicizzato {
+		header Content-Type "text/plain; charset=utf-8"
+		respond <<TXT
+			User-agent: *
+			Disallow: /amministrazione/
+			Disallow: /revisione/
+			Disallow: /profilo/
+			Disallow: /entra/
+			Disallow: /invito/
+			Disallow: /traduci/contributi/
+			Disallow: /traduci/frase/
+			Disallow: /parole/parola/
+			Disallow: /_accesso/
+			Disallow: /api/v1/auth/
+
+			Sitemap: https://limbas.app/sitemap.xml
+			TXT 200
+	}
 	@robots path /robots.txt
 	handle @robots {
 		header Content-Type "text/plain; charset=utf-8"
@@ -125,6 +166,7 @@
 		# (stessi attributi con cui lo scrive il gate, `cookieLettura`), così la fascia non resta a chi ora può contribuire.
 		@residuo header Cookie *limbas_lettura=*
 		header @residuo +Set-Cookie "limbas_lettura=; Path=/; Max-Age=0; SameSite=Lax; Secure"
+		import sitemap_spenta
 		handle_path /api/* {
 			reverse_proxy api:8080 {
 				import visitatore
@@ -159,6 +201,7 @@
 			# Il cookie che avvisa l'interfaccia (solo cortesia): lo scrive o lo toglie il gate, il proxy lo porta al browser.
 			@cortesia header X-Accesso-Cookie *
 			header @cortesia +Set-Cookie "{http.request.header.X-Accesso-Cookie}"
+			import sitemap_spenta
 			# Sola lettura: nessuna scrittura (ogni metodo che non sia GET, HEAD, OPTIONS) e nessun accesso con un account Limbas
 			# (tutto `/api/v1/auth/` tranne l'elenco dei provider: `<provider>/start` e il callback avviano un accesso, anche con GET).
 			# Il percorso si confronta senza distinguere maiuscole e tollera `//` e `./` fra i segmenti, che l'API non distingue.

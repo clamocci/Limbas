@@ -46,6 +46,7 @@ import '../../../styles/frasi.css';
     import { puoTogliere } from '../../../lib/permessi';
     import { togli, scelteForme } from '../../../lib/togli';
     import { riservato, fonteBreve, PERMESSO, permessoSePresente } from '../../../lib/fonte';
+    import { breve, nonIndicizzare, presentaVoce } from '../../../lib/seo-pagina';
 
     type Risposta = { status: 'approved' | 'pending' | 'rejected'; reason?: string | null; saying: Detto; elsewhere: Detto[] };
 
@@ -67,7 +68,9 @@ import '../../../styles/frasi.css';
     function disegna() {
       const d = dati.saying;
       const mia = dati.status !== 'approved';
-      document.title = `${TIPO[d.kind]} · Limbas`;
+      // Finché aspetta la vede solo chi l'ha mandata: ai motori di ricerca non va.
+      if (mia) { document.title = `${TIPO[d.kind]} · Limbas`; nonIndicizzare(); }
+      else presentaVoce(indirizzoDetto(d.id), `${breve(d.text, 60)} · ${TIPO[d.kind]}`, `${TIPO[d.kind]} delle lingue di Sardegna: «${d.text}». Vuol dire: ${d.meaning}`);
       $('tipo').textContent = TIPO[d.kind];
       $('testo').textContent = d.text;
       $('testo').classList.toggle('mia', mia);
@@ -141,7 +144,7 @@ import '../../../styles/frasi.css';
 
     async function carica() {
       const r = id ? await api<Risposta>('/v1/phrases/saying/' + encodeURIComponent(id)) : null;
-      if (!r || r.status === 404) { $('stato').textContent = 'Questo modo di dire non c\'è, o non è ancora stato pubblicato.'; return; }
+      if (!r || r.status === 404) { nonIndicizzare(); $('stato').textContent = 'Questo modo di dire non c\'è, o non è ancora stato pubblicato.'; return; }
       if (!r.ok || !r.data) { $('stato').textContent = 'Non riesco a caricare la pagina, riprova fra poco.'; return; }
       dati = r.data;
       disegna();

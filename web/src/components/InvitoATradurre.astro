@@ -12,7 +12,9 @@ const parole = progetto === 'archivio';
 // Prima che lo script legga lingua e sessione, «Inizia» porta già alla pagina giusta (lingua predefinita).
 const iniziaHref = '/entra/?next=' + encodeURIComponent(`${parole ? '/parole/parola/' : '/traduci/frase/'}?lingua=sdc`);
 ---
-<Base title={parole ? 'Traduci le parole' : 'Traduci Macondo'} active="contribuisci">
+<Base title={parole ? 'Traduci le parole' : 'Traduci Macondo'} active="contribuisci" description={parole
+  ? 'Scrivi come si dicono nella tua lingua di Sardegna le parole italiane più usate, una alla volta.'
+  : "Traduci nelle lingue di Sardegna le frasi dell'app Macondo, una alla volta."}>
   <div class="wrap p-home" id="invito" data-progetto={progetto} style="padding-top:52px;">
     <div class="griglia">
       <div>

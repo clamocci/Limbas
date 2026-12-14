@@ -9,7 +9,7 @@ import '../styles/cultura.css';
 interface Props { pagina: 'poesia' | 'filastrocca' | 'indovinello'; titolo: string; sotto: string; bottone: string; nota: string }
 const { pagina, titolo, sotto, bottone, nota } = Astro.props;
 ---
-<Base title={titolo} active="cultura">
+<Base title={titolo} active="cultura" description={`${titolo} su Limbas. ${nota}`}>
   <div class="wrap voce aggiungi" data-pagina={pagina}>
     <a class="torna" id="torna" href="/cultura/aggiungi/">← Cosa vuoi aggiungere</a>
     <h1>{titolo}</h1>

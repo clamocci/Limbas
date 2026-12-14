@@ -15,7 +15,7 @@ Come è fatto: cinque contenitori (database, API, sito, **gate** e **proxy**) pi
 Let's Encrypt e passa al `proxy`. Il `proxy` ascolta solo in HTTP dentro la rete del compose e non pubblica porte. Ogni contenitore ha un tetto di memoria e di CPU.
 Con `LIMBAS_ACCESSO=riservato` (il predefinito) **tutto il sito sta dietro una pagina «Entra»** (nome utente e password, il servizio `gate`) riservata alle persone che scegli tu: non è
 l'account di Limbas, quello resta quello con username e password. Solo tre cose sono aperte senza accesso: `PUT /api/v1/projects/<progetto>/source` (ha il suo token),
-`GET /api/v1/catalogs/…` e `GET /api/health`. Con `LIMBAS_ACCESSO=aperto` il sito è pubblico, con le stesse protezioni del proxy. Il sito resta `noindex` e `robots.txt` vieta tutto finché non si decide di farlo trovare dai motori di ricerca.
+`GET /api/v1/catalogs/…` e `GET /api/health`. Con `LIMBAS_ACCESSO=aperto` il sito è pubblico, con le stesse protezioni del proxy, e si fa trovare dai motori di ricerca (sezione «Motori di ricerca»).
 
 Dove si scrive: `[Mac]` sul tuo computer, `[VM]` collegato al server (ssh). Sul server il compose sta in `~/limbas`; `docker compose …` si lancia da lì
 (`limbas-connetti-vm` apre la sessione). Nei comandi `$GATE` è il servizio `gate`, `$API` il servizio `api`: con Compose basta `docker compose exec gate …`.
@@ -104,12 +104,25 @@ Se si ferma con `pull access denied` / `manifest unknown`: l'immagine non c'è o
 limbas-stato                                                       # [Mac] contenitori, memoria, disco, risposta del sito
 curl -s https://limbas.example/api/health                          # {"status":"ok"}  (senza accesso: è una delle tre eccezioni)
 curl -sI https://limbas.example/ | head -5                         # con l'accesso riservato: 303 e «location: /_accesso/entra?next=%2F»
-curl -s https://limbas.example/robots.txt                          # User-agent: *  Disallow: /
+curl -s https://limbas.example/robots.txt                          # riservato: «Disallow: /»; aperto: solo le pagine private e la riga «Sitemap:»
 curl -s -o /dev/null -w '%{http_code}\n' https://limbas.example/api/v1/home      # 401 con l'accesso riservato
 curl -vI https://limbas.example/ 2>&1 | grep -iE 'issuer|subject:' # certificato Let's Encrypt per il dominio
 ```
 Se il certificato non arriva: `limbas-log tls` (quasi sempre DNS o porta chiusa). `502` dal proxy: `limbas-log proxy`. `{"status":"ok"}` assente: `limbas-log api`
 (la migration del database parte da sola; per circa un minuto riprova se il database non c'è ancora).
+
+### Motori di ricerca
+
+Il proxy decide con due variabili: il sito si fa trovare **solo** con `LIMBAS_ACCESSO=aperto` **e** `LIMBAS_INDICIZZA=true`. In `docker-compose.vm.yml` la seconda è `true` se nel `.env`
+non c'è (il rilascio non tocca il `.env`); in locale e nelle prove non è impostata. Dietro l'accesso riservato non si indicizza mai.
+Questo interruttore è solo del proxy con il gate (`riservato.caddy`): la via che costruisce le immagini sul server (`docker-compose.prod.yml`, `Caddyfile.prod`) non ne ha, e lì, come prima, niente ferma i motori di ricerca.
+
+- **Accesa**: `robots.txt` vieta solo le pagine private e indica la sitemap; `/sitemap.xml` elenca le pagine con un indirizzo fisso (le voci, `/parola/?p=…` e le altre, si raggiungono dai collegamenti);
+  `X-Robots-Tag: noindex` resta su API, gate e pagine private.
+- **Spenta**: `robots.txt` vieta tutto, ogni risposta ha `X-Robots-Tag: noindex, nofollow`, la sitemap risponde 404.
+- **Spegnere**: `[Mac]` `limbas-config LIMBAS_INDICIZZA`, valore `false`, e applicare (ricrea il `proxy`). Ciò che un motore ha già preso sparisce solo quando ripassa: per toglierlo in fretta serve la richiesta di rimozione dai suoi strumenti.
+- L'indirizzo scritto in sitemap, `canonical` e `robots.txt` è `https://limbas.app` (`web/astro.config.mjs` e `deploy/caddy/riservato.caddy`): chi usa un altro dominio li cambia, o tiene l'indicizzazione spenta.
+- Una pagina nuova va in uno degli elenchi di `web/src/lib/seo.ts` (le private anche in `riservato.caddy`): lo controlla `npm test`.
 
 ### 8. Gli utenti dell'accesso ([VM])
 

@@ -28,11 +28,12 @@ import '../../../styles/cultura.css';
     import { chipLingua, colore } from '../../../lib/cultura';
     import { ERRORE_CARICAMENTO, rigaPezzo } from '../../../lib/cultura-elenchi';
     import { anni, conto, idAutoreValido, indirizzoAutore, indirizzoPoesiaDi, type AutorePagina } from '../../../lib/cultura-sezioni';
+    import { nonIndicizzare, presentaVoce } from '../../../lib/seo-pagina';
 
     const id = new URLSearchParams(location.search).get('id');
 
     function disegna(a: AutorePagina) {
-      document.title = `${a.name} · Limbas`;
+      presentaVoce(indirizzoAutore(a.id), a.name, `Le poesie di ${a.name} (${a.place}) raccolte su Limbas.`);
       $('pagina').style.setProperty('--c', colore(a.languages[0]?.code ?? ''));
       $('titolo').textContent = a.name;
       $('meta').replaceChildren(...a.languages.map(chipLingua), mk('span', '', a.place), mk('span', '', anni(a.born, a.died, a.bornApprox)));
@@ -66,7 +67,7 @@ import '../../../styles/cultura.css';
 
     async function carica() {
       const r = idAutoreValido(id) ? await api<AutorePagina>('/v1/culture/authors/' + id) : null;
-      if (!r || r.status === 404) { $('stato').textContent = 'Questa pagina non c\'è, o non è pubblicata.'; return; }
+      if (!r || r.status === 404) { nonIndicizzare(); $('stato').textContent = 'Questa pagina non c\'è, o non è pubblicata.'; return; }
       if (!r.ok || !r.data) { $('stato').textContent = ERRORE_CARICAMENTO; return; }
       disegna(r.data);
       $('stato').hidden = true;
