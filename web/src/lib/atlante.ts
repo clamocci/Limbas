@@ -710,7 +710,7 @@ function pannelloRicerca(r: ReturnType<typeof trova>) {
   const trovate = new Set([...r.parole.flatMap((x) => x.forme.map((f) => f.language)), ...r.detti.map((d) => d.language)]);
   const assenti = (stato.lingua ? [] : lingueIn(stato.provincia)).filter((l) => !trovate.has(l));
   if (assenti.length)
-    sez.append(mk('p', 'fonte-e', `Nessun risultato in ${eElenco(assenti.map(nomeLingua))}: ${assenti.length === 1 ? 'la sua zona resta chiara e il suo paese grigio' : 'la loro zona resta chiara e i loro paesi grigi'} sulla mappa.`));
+    sez.append(mk('p', 'senza-risultati', `Nessun risultato in ${eElenco(assenti.map(nomeLingua))}: ${assenti.length === 1 ? 'la sua zona resta chiara e il suo paese grigio' : 'la loro zona resta chiara e i loro paesi grigi'} sulla mappa.`));
 
   const forme = r.parole.flatMap((x) => x.forme), diDetti = r.detti.flatMap((d) => d.forms);
   const p = mk('p', 'fonte-e');

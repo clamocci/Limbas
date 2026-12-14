@@ -86,7 +86,7 @@
 .frasi .dati dt { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--grigio); padding-top: 5px; }
 .frasi .dati dd { margin: 0; font-size: 16px; line-height: 1.6; color: var(--testo); white-space: pre-line; overflow-wrap: anywhere; }
 .frasi .dati dd.ser { font-family: var(--serif); font-style: italic; font-size: 20px; line-height: 1.45; color: var(--inchiostro); }
-.frasi .dati dd small { display: block; font-size: 13px; color: var(--fonte-col, #6B655C); margin-top: 2px; }
+.frasi .dati dd small { display: block; font-size: var(--fonte-fs, 11px); color: var(--fonte-col, #6B655C); margin-top: 2px; }
 .frasi .dati dd.cita { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); }
 .frasi .dati dd.cita small { font-size: var(--fonte-fs); }
 .frasi h2.sez { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: var(--grigio); margin: 40px 0 10px; }

@@ -3,12 +3,13 @@
    Misure del mockup docs/Da fare/2026-12-09-revisione-ui (schermate 3 e 7).
    Il punto unico del carattere delle fonti (12/12/2026, docs/Da fare/2026-12-12-fonti-su-telefono): le pagine usano queste tre
    variabili e non scrivono i propri numeri. #6B655C ha contrasto 5,2:1 sul crema; il #9A9184 di prima 2,8:1 e non passava. */
-:root { --fonte-fs: 13px; --fonte-lh: 1.5; --fonte-col: #6B655C; }
-@media (max-width: 640px) { :root { --fonte-fs: 12px; --fonte-lh: 1.4; } }
+:root { --fonte-fs: 11px; --fonte-lh: 1.5; --fonte-col: #6B655C; }
+@media (max-width: 640px) { :root { --fonte-fs: 11px; --fonte-lh: 1.4; } }
 /* Una riga sola per riga di elenco: «Bellieni, p. 72». Il resto sta nella «i» e, una volta, in `.fonte-una`. */
 .fonte-breve { display: block; font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: 4px; }
 /* La citazione intera di una scheda (modo di dire, pezzo di Cultura): una volta, piccola. */
-.dati dd.cita, .dati dd.cita small, .fonte-nota, .fonte-e, .fonte-r, .nota-fonti, .fr-fonte, .fr-fonte-intera, .non-rivista { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); }
+/* `html :is(…)`: più forte delle regole di pagina sui paragrafi (`.corpo p`, `.cs p`), che altrimenti le riportavano a 15-16 px. */
+html :is(.dati dd.cita, .dati dd.cita small, .fonte-breve, .fonte-una, .fonte-nota, .fonte-e, .fonte-r, .nota-fonti, .fr-fonte, .fr-fonte-intera, .non-rivista) { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); }
 .fonte-una { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); margin: 14px 0 0; max-width: 900px; }
 .fonte-una b { font-weight: 600; color: #3A362F; }
 .fonte-una a { text-decoration: underline; text-underline-offset: 2px; }

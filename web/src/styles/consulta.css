@@ -194,7 +194,7 @@
 .atl .mappa .pt-g:hover .lab.nascosto, .atl .mappa .pt-g:focus-within .lab.nascosto { opacity: 1; }
 .atl .ling .pn small { margin-left: 8px; }
 .atl .paesi .th { grid-template-columns: minmax(0, 1fr) auto; }
-.atl .copertura .attr { display: block; margin-top: 8px; color: #9A9184; }
+.atl .copertura .attr { display: block; margin-top: 8px; font-size: var(--fonte-fs, 11px); color: var(--fonte-col, #6B655C); }
 .atl .paese .gr { margin-top: 28px; padding-bottom: 8px; border-bottom: 1px solid #1C1A17; }
 .atl .paese .vuoto-p { font-size: 15px; line-height: 1.55; color: #3A362F; margin: 12px 0 0; }
 .atl .paese .avv-r { border-top: 0; padding-top: 0; margin-top: 12px; }
@@ -234,6 +234,7 @@
 .atl .detti .az { grid-column: 2; grid-row: 1; align-self: center; text-align: right; }
 .atl .detti .lng, .atl .detti .dove { grid-column: 1; justify-self: start; }
 .atl .fonte-e { margin: 14px 0 0; max-width: 620px; }
+.atl .senza-risultati { font-size: 13px; line-height: 1.5; color: #6B655C; margin: 14px 0 0; max-width: 620px; }
 .atl .ponte-l { font-size: 14.5px; color: #3A362F; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid #E4DED4; }
 .atl .ponte-l a, .atl .vai-l { font-weight: 600; }
 .atl .ponte-l a svg, .atl .vai-l svg { vertical-align: -3px; }

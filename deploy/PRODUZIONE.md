@@ -196,6 +196,17 @@ La destinazione di `BACKUP_RSYNC` **non viene pulita** da `backup.sh`: se la si 
 
 ### 14. Aggiornare
 
+**La strada normale è la pipeline** ([`.github/workflows/rilascio.yml`](../.github/workflows/rilascio.yml)): su GitHub una pull request `develop` → `main`, e quando la si unisce
+(«Create a merge commit») partono i controlli, le immagini, la copia di sicurezza **sul server** e l'aggiornamento. `main` è ciò che è in esercizio. Gli E2E non ci sono ancora
+(caricano un file riservato che sta fuori dal repository): si lanciano dal Mac con `make e2e` prima della pull request.
+
+- **Permessi sulle immagini** (una volta): su GitHub, in ciascuno dei cinque pacchetti `limbas-*` → Package settings → «Manage Actions access» → `Limbas` con ruolo **Write**; senza, il caricamento risponde 403.
+- **Tornare indietro**: Actions → Rilascio → «Run workflow» su `main`, con lo sha intero di un rilascio precedente (`rilasci.log` sul server). Il database non torna indietro.
+- **Urgenza** con lavoro non pronto su `develop`: un ramo da `main`, pull request su `main`, poi si riporta `main` in `develop`.
+- **La copia sul Mac** non la fa la pipeline: `limbas-backup` ogni tanto.
+
+**A mano dal Mac** (se GitHub non c'è; poi si porta in `main` ciò che si è rilasciato):
+
 Prima **[Mac]** il commit, poi `limbas-rilascia`: prova il codice, costruisce solo le immagini cambiate, le carica, fa la copia di sicurezza (se `LIMBAS_BACKUP_CMD` c'è), scrive lo sha in `LIMBAS_TAG` e aggiorna il server
 (vedi «Rilascio per sha»). Con `--deploy-only` rifà solo copia e aggiornamento; `--skip-tests` salta i test; `--dry-run` mostra cosa farebbe. Le migration si applicano da sole all'avvio.
 Il compose si copia a ogni rilascio, ma il `.env` no: se un aggiornamento aggiunge una variabile obbligatoria, il rilascio si ferma con «Manca NOME» e si aggiunge con `limbas-config NOME`.

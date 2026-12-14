@@ -24,4 +24,4 @@ Per provare, usa un'installazione locale (`make up-app`): il sito vero ha person
 
 ## Versioni
 
-Si corregge solo il ramo `develop`, che è ciò che gira in esercizio.
+In esercizio gira il ramo `main`. Le correzioni si fanno su `develop` e arrivano in `main` con il rilascio.

@@ -6,10 +6,12 @@ source "$(dirname "$(readlink "$0" || echo "$0")")/_comune.sh"
 # Se la copia non riesce ci si ferma: il rilascio non parte, e sul Mac non si toglie nessuna copia vecchia.
 set -eo pipefail
 DEST="${LIMBAS_BACKUP_DIR:-$HOME/Backup/limbas}"
-mkdir -p "$DEST" && chmod 700 "$DEST"
+[ -n "${LIMBAS_BACKUP_SOLO_SERVER:-}" ] || { mkdir -p "$DEST" && chmod 700 "$DEST"; }
 # Sul server va sempre lo script di copia di oggi (il rilascio porta solo il compose).
 scp -q "$REPO/deploy/backup/backup.sh" "$HOST:$DIR/backup.sh"
 vm "umask 077 && cd $DIR && mkdir -p backups && COMPOSE_FILE=docker-compose.yml BACKUP_DIR=backups bash backup.sh && f=\$(ls -1t backups/limbas-*.dump | head -1) && a=\"\${f%.dump}-accesso.tar\" && docker compose exec -T gate tar -C /dati -cf - . > \"\$a.partial\" && tar -tf \"\$a.partial\" > /dev/null && mv \"\$a.partial\" \"\$a\" && echo \"Utenti dell'accesso copiati\""
+# La pipeline di rilascio si ferma qui: la copia resta sul server.
+[ -z "${LIMBAS_BACKUP_SOLO_SERVER:-}" ] || exit 0
 rsync -a -e ssh "$HOST:$DIR/backups/" "$DEST/"
 # Anche sul Mac: rsync tiene la data della copia, quindi l'età è quella vera.
 # Come sul server, l'ultimo archivio di voci e di immagini resta anche se è vecchio.

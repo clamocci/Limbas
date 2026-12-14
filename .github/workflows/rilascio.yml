@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Il rilascio su limbas.app: parte quando qualcosa entra in `main` (una pull request da `develop`). `main` è ciò che è in esercizio.
+# Usa lo stesso script del rilascio a mano (scripts/release-develop.sh), che resta valido dal proprio computer.
+# Tornare indietro: «Run workflow» su `main`, con lo sha di un rilascio precedente. Il database NON torna indietro.
+# Segreti, solo nell'ambiente `production` (vale solo da `main`): DEPLOY_SSH_KEY, DEPLOY_SSH_HOST, DEPLOY_SSH_USER, DEPLOY_KNOWN_HOSTS.
+name: Rilascio
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Rollback: sha intero di un commit di main già rilasciato. Vuoto: rilascia la punta di main.'
+        required: false
+
+concurrency:
+  group: rilascio
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  controlli:
+    if: ${{ !inputs.sha }}
+    uses: ./.github/workflows/ci.yml
+
+  rilascio:
+    needs: controlli
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.controlli.result == 'success' || (inputs.sha && needs.controlli.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://limbas.app
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Accesso al server
+        env:
+          CHIAVE: ${{ secrets.DEPLOY_SSH_KEY }}
+          INDIRIZZO: ${{ secrets.DEPLOY_SSH_HOST }}
+          UTENTE: ${{ secrets.DEPLOY_SSH_USER }}
+          CONOSCIUTI: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$CHIAVE" > ~/.ssh/limbas-vm
+          printf '%s\n' "$CONOSCIUTI" > ~/.ssh/known_hosts
+          printf 'Host limbas-vm\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/limbas-vm\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  ConnectTimeout 20\n' \
+            "$INDIRIZZO" "$UTENTE" > ~/.ssh/config
+          ssh -o BatchMode=yes limbas-vm true    # se il server non si raggiunge ci si ferma prima di costruire
+
+      - name: Rilascio
+        env:
+          SHA_PRECEDENTE: ${{ inputs.sha }}
+          GHCR_OWNER: ${{ github.repository_owner }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LIMBAS_SSH_HOST: limbas-vm
+          LIMBAS_BACKUP_CMD: LIMBAS_BACKUP_SOLO_SERVER=1 scripts/vm/limbas-backup
+          LIMBAS_HEALTH_URL: https://limbas.app/api/health
+        run: |
+          if [ -n "$SHA_PRECEDENTE" ]; then
+            [[ "$SHA_PRECEDENTE" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Serve lo sha intero (40 cifre)"; exit 1; }
+            git merge-base --is-ancestor "$SHA_PRECEDENTE" HEAD || { echo "::error::Quel commit non è in main"; exit 1; }
+            scripts/release-develop.sh --deploy-only --sha "$SHA_PRECEDENTE"
+          else
+            scripts/release-develop.sh --skip-tests    # i test sono il job «controlli», appena passato
+          fi
