@@ -56,7 +56,7 @@
 .frasi .el .dx { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 18px; }
 .frasi .fonte-una { margin: 12px 0 14px; }
 .frasi .el .dx .ascolta { min-height: 40px; }
-.frasi .el .dx small { font-size: 13px; color: var(--fonte-col, #6B655C); flex-basis: 100%; text-align: right; }
+.frasi .el .dx small { font-size: var(--fonte-fs, 12px); color: var(--fonte-col, #6B655C); flex-basis: 100%; text-align: right; }
 .frasi .gruppo { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: var(--grigio); margin: 30px 0 0; }
 .frasi .el .it { display: block; font-family: var(--serif); font-weight: 600; font-size: 24px; line-height: 1.2; color: var(--inchiostro); }
 .frasi .el .manca { display: block; font-size: 14px; color: var(--grigio); margin-top: 4px; }
@@ -86,7 +86,7 @@
 .frasi .dati dt { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--grigio); padding-top: 5px; }
 .frasi .dati dd { margin: 0; font-size: 16px; line-height: 1.6; color: var(--testo); white-space: pre-line; overflow-wrap: anywhere; }
 .frasi .dati dd.ser { font-family: var(--serif); font-style: italic; font-size: 20px; line-height: 1.45; color: var(--inchiostro); }
-.frasi .dati dd small { display: block; font-size: 13px; color: var(--fonte-col, #6B655C); margin-top: 2px; }
+.frasi .dati dd small { display: block; font-size: var(--fonte-fs, 12px); color: var(--fonte-col, #6B655C); margin-top: 2px; }
 .frasi .dati dd.cita { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); }
 .frasi .dati dd.cita small { font-size: var(--fonte-fs); }
 .frasi h2.sez { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 19px; color: var(--grigio); margin: 40px 0 10px; }

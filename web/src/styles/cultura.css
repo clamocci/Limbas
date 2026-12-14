@@ -100,7 +100,7 @@ main .cu-home p.cu-et { font-size: 11px; color: #6B655C; }
 .cu-figs blockquote + small { display: block; font-size: 13px; color: #9A9184; margin-top: 4px; }
 .cu-figs .parole b { font-weight: 600; color: var(--c); }
 .cu-figs .parole a { font-weight: 600; }
-.cu-nota-fonte { font-size: 14.5px; color: #6B655C; margin: 14px 0 0; max-width: 700px; }
+.cu-nota-fonte { font-size: var(--fonte-fs, 12px); color: #6B655C; margin: 14px 0 0; max-width: 700px; }
 
 @media (max-width: 860px) {
   .cu-el > li { grid-template-columns: 1fr; gap: 2px; padding: 16px 0; }
