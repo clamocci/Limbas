@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Contesto di build: la radice del repository (servono i caratteri del sito, web/public/fonts).
-FROM node:24-alpine
+FROM node:26-alpine
 WORKDIR /app
 COPY deploy/gate/package.json deploy/gate/server.mjs deploy/gate/utenti.mjs ./
 COPY deploy/gate/src src
