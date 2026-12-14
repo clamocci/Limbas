@@ -137,6 +137,42 @@ public class RevisioneSegnalazioniTests : IDisposable
     }
 
     [Fact]
+    public async Task Correggi_cambia_solo_cio_che_si_manda_chiude_le_segnalazioni_e_il_ricaricamento_non_la_disfa()
+    {
+        var id = "prova-" + _run;
+        await LoadCulture(id);
+        var persona = await SignIn("persona");
+        var curatore = await SignIn("cura", ["nuorese"]);
+        var altro = await SignIn("altro", ["sdc"]);
+        var admin = await SignIn("capo", admin: true);
+        var url = $"/v1/review/culture/{id}/correct";
+        var fix = new { lines = new[] { new { role = "verse", position = 1, translation = "[ESEMPIO] riga corretta" } } };
+
+        // Senza segnalazioni aperte non c'è niente da correggere da qui.
+        Assert.Equal(HttpStatusCode.Conflict, (await curatore.PostAsJsonAsync(url, fix)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await persona.PostAsJsonAsync($"/v1/culture/{id}/report", new { reason = "spelling" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await persona.PostAsJsonAsync(url, fix)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await altro.PostAsJsonAsync(url, fix)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync(url, fix)).StatusCode);
+
+        // Una riga che non c'è, o nessun cambiamento: non si salva e la segnalazione resta aperta.
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await curatore.PostAsJsonAsync(url, new { lines = new[] { new { role = "verse", position = 9, text = "x" } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await curatore.PostAsJsonAsync(url, new { title = "[ESEMPIO] Filastrocca" })).StatusCode);
+        Assert.Equal(1, await Total(curatore));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync(url, fix)).StatusCode);
+        Assert.Equal(0, await Total(curatore));
+        await LoadCulture(id);
+        var verse = (await Get(NewClient(), $"/v1/culture/{id}")).GetProperty("verses")[0];
+        Assert.Equal("[ESEMPIO] primo verso", verse.GetProperty("text").GetString());
+        Assert.Equal("[ESEMPIO] riga corretta", verse.GetProperty("translation").GetString());
+        await using var db = _pg.NewDb();
+        Assert.NotNull((await db.CultureItems.SingleAsync(i => i.Id == id)).CorrectedAt);
+        Assert.Equal("kept", (await db.CultureReports.SingleAsync(r => r.ItemId == id)).Outcome);
+        Assert.Equal(1, await db.StaffActions.CountAsync(a => a.Kind == StaffActionKinds.CultureCorrected && a.Detail!.Contains(id)));
+    }
+
+    [Fact]
     public async Task Togliere_una_parola_spegne_l_unita_con_le_sue_forme_e_il_caricamento_non_la_riaccende()
     {
         var word = "esempio" + new string([.. _run.Select(ch => (char)('a' + Convert.ToInt32(ch.ToString(), 16)))]);

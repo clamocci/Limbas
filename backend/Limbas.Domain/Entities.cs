@@ -145,6 +145,7 @@ public static class StaffActionKinds
     public const string CultureRejected = "culture_rejected";
     public const string CultureRemoved = "culture_removed";
     public const string CultureReportsClosed = "culture_reports_closed";
+    public const string CultureCorrected = "culture_corrected";
 }
 
 /// <summary>

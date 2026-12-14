@@ -120,6 +120,8 @@ public class CultureItem
     public DateTimeOffset? DecidedAt { get; set; }
     /// <summary>Il motivo di un rifiuto o di una rimozione: lo legge chi ha inserito.</summary>
     public string? DecisionNote { get; set; }
+    /// <summary>Quando un curatore ha corretto i testi dal sito: da allora il caricamento dei file non li riscrive.</summary>
+    public DateTimeOffset? CorrectedAt { get; set; }
     /// <summary>Solo per le poesie dei contributi: «Tu chi sei per l'autore» (<see cref="CultureRelations"/>) e la parola libera facoltativa («nipote»).</summary>
     public string? AuthorRelation { get; set; }
     public string? RelationWord { get; set; }

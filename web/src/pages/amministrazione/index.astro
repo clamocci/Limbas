@@ -472,6 +472,7 @@ import '../../styles/numeri-scheda.css';
         case 'phrase_removed': return `Ha tolto dall'elenco la frase ${v.detail}`;
         case 'word_removed': return `Ha tolto la parola ${v.detail}`;
         case 'culture_removed': return `Ha tolto da Cultura ${v.detail}`;
+        case 'culture_corrected': return `Ha corretto, dopo una segnalazione, ${v.detail}`;
         case 'culture_reports_closed': {
           const [quante, su] = (v.detail ?? '').split('|');
           return `Ha chiuso ${quante === '1' ? '1 segnalazione' : `${quante} segnalazioni`} di Cultura su ${su}`;

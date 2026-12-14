@@ -22,6 +22,9 @@ public static class ReviewCultureEndpoints
     public record ApproveCultureRequest(string? Title, string? Place, string? When, List<string>? Topics, List<VerseIn>? Verses, List<RiddleIn>? Riddles,
         ApproveAuthorIn? Author, Guid? MergeInto, string? Note = null, Guid? ReadingId = null, bool? ReadingApproved = null, string? ReadingReason = null);
     public record DecisionRequest(string? Reason);
+    /// <summary>Una riga corretta: si riconosce da ruolo e posizione. Ciò che manca resta com'era; righe non se ne aggiungono né se ne tolgono.</summary>
+    public record LineFix(string? Role, int Position, string? Text, string? Translation, string? Answer, string? AnswerTranslation);
+    public record CorrectCultureRequest(string? Title, string? Place, string? Note, List<string>? Topics, List<LineFix>? Lines);
 
     public static void MapReviewCulture(this IEndpointRouteBuilder app)
     {
@@ -96,7 +99,7 @@ public static class ReviewCultureEndpoints
                 // Un pezzo dei file tolto dallo staff resta «approved» nel database (vincolo): qui si dice com'è davvero.
                 reading, item = detail, status = RemovedImported(item) ? CultureStatus.Removed : item.Status, reason = item.DecisionNote, mine = item.SubmittedBy == user!.Id,
                 by = people.TryGetValue(item.SubmittedBy ?? Guid.Empty, out var p) ? Display(p) : "una persona",
-                submittedAt = item.SubmittedAt, relation = item.AuthorRelation, relationWord = item.RelationWord,
+                submittedAt = item.SubmittedAt, publishedAt = PublishedAt(item), relation = item.AuthorRelation, relationWord = item.RelationWord,
                 consentAt = item.RightsConsentAt, consentVersion = item.RightsConsentVersion, showBio = item.ShowBio,
                 rights = detail.Rights, author = authorView,
                 openReports = await db.CultureReports.CountAsync(r => r.ItemId == id && r.ClosedAt == null, ct),
@@ -204,6 +207,35 @@ public static class ReviewCultureEndpoints
             return Results.NoContent();
         });
 
+        // «Correggi…» di un elemento segnalato: resta sul sito, con i testi giusti, e le segnalazioni si chiudono. Come per l'approvazione,
+        // decide un curatore della lingua che non l'ha inserito. Le curiosità (schede e introduzione) si correggono nei file.
+        app.MapPost("/v1/review/culture/{id}/correct", async (string id, CorrectCultureRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, CancellationToken ct) =>
+        {
+            var (user, error, peek) = await Load(id, ctx, auth, db, ct);
+            if (error is not null) return error;
+            if (peek!.SubmittedBy == user!.Id) return Results.Json(new { error = "own_contribution" }, statusCode: 403);
+            if (peek.Kind == CultureKinds.Curiosity) return Results.Json(new { error = "not_correctable" }, statusCode: 422);
+            var now = clock.GetUtcNow();
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.culture_items WHERE \"Id\" = {id} FOR UPDATE", ct);
+            var item = await db.CultureItems.SingleAsync(i => i.Id == id, ct);
+            if (item.Status != CultureStatus.Approved || !item.Active) return Results.Json(new { error = "not_approved" }, statusCode: 409);
+            var closed = await db.CultureReports.Where(r => r.ItemId == id && r.ClosedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.ClosedAt, now).SetProperty(r => r.ClosedById, user.Id).SetProperty(r => r.Outcome, "kept"), ct);
+            if (closed == 0) return Results.Json(new { error = "already_closed" }, statusCode: 409);
+            var refused = await Fix(db, item, req, ct);
+            if (refused is not null) return refused;     // la transazione si annulla: le segnalazioni restano aperte
+
+            item.CorrectedAt = now;
+            item.UpdatedAt = now;
+            db.Record(now, user.Id, StaffActionKinds.CultureCorrected, language: item.LanguageCode, detail: Described(item));
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            CultureEndpoints.Forget(cache, clock);
+            return Results.NoContent();
+        });
+
         // «Lascia com'è»: chiude tutte le segnalazioni aperte su quell'elemento.
         app.MapPost("/v1/review/culture/{id}/reports/close", async (string id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
@@ -219,6 +251,87 @@ public static class ReviewCultureEndpoints
             await tx.CommitAsync(ct);
             return Results.NoContent();
         });
+    }
+
+    /// <summary>Da quando è sul sito: un contributo dall'approvazione, un pezzo dei file dal caricamento.</summary>
+    private static DateTimeOffset PublishedAt(CultureItem i) => CultureContributions.IsContribution(i.SourceFile) ? i.DecidedAt ?? i.LoadedAt : i.LoadedAt;
+
+    /// <summary>
+    /// Scrive le sole correzioni arrivate, controllando solo ciò che cambia: un pezzo dei file ha campi che un contributo non potrebbe avere
+    /// (righe più lunghe, altri ruoli) e non per questo non si corregge. Torna la risposta da dare se qualcosa non va.
+    /// </summary>
+    private static async Task<IResult?> Fix(LimbasDb db, CultureItem item, CorrectCultureRequest req, CancellationToken ct)
+    {
+        var contribution = CultureContributions.IsContribution(item.SourceFile);
+        var errors = new List<string>();
+        var changed = false;
+
+        if (req.Title is not null)
+        {
+            var title = CultureContributionForm.Line(req.Title, CultureContributionForm.TitleMin, contribution ? CultureContributionForm.TitleMax : 200, contribution);
+            if (title is null) errors.Add("title");
+            else if (title != item.Title) { item.Title = title; changed = true; }
+        }
+        if (req.Place is not null)
+        {
+            var place = string.IsNullOrWhiteSpace(req.Place) ? null : CultureContributionForm.Line(req.Place, 1, CultureContributionForm.PlaceMax, true);
+            if (place is null && !string.IsNullOrWhiteSpace(req.Place)) errors.Add("place");
+            else if (!SamePlace(place, item.Place))
+            {
+                if (PlaceLanguage.Mismatch(place, item.LanguageCode) is { } mismatch) return mismatch;
+                item.Place = place;
+                changed = true;
+            }
+        }
+        if (req.Note is not null)
+        {
+            var note = CultureContributionForm.Paragraphs(req.Note, contribution ? CultureContributions.ExplanationMax : 1000, errors, "note");
+            if (!errors.Contains("note") && note != item.Note) { item.Note = note; changed = true; }
+        }
+
+        var lines = await db.CultureLines.Where(l => l.ItemId == item.Id).ToListAsync(ct);
+        var lineMax = contribution ? CultureContributionForm.LineMax : 1000;
+        foreach (var fix in req.Lines ?? [])
+        {
+            var line = lines.SingleOrDefault(l => l.Role == fix.Role && l.Position == fix.Position);
+            if (line is null) { errors.Add("lines"); break; }
+            string Clean(string? value, string old, int max)
+            {
+                if (value is null) return old;
+                var text = CultureContributionForm.Line(value, 1, max, false);
+                if (text is null) errors.Add("lines");
+                return text ?? old;
+            }
+            var text = Clean(fix.Text, line.Text, lineMax);
+            var translation = Clean(fix.Translation, line.Translation, lineMax);
+            var riddle = line.Role == CultureLineRoles.Riddle;
+            var answer = riddle ? Clean(fix.Answer, line.Answer ?? "", contribution ? CultureContributionForm.AnswerMax : 500) : line.Answer;
+            var answerTranslation = riddle ? Clean(fix.AnswerTranslation, line.AnswerTranslation ?? "", contribution ? CultureContributionForm.AnswerMax : 500) : line.AnswerTranslation;
+            if ((text, translation, answer, answerTranslation) == (line.Text, line.Translation, line.Answer, line.AnswerTranslation)) continue;
+            (line.Text, line.Translation, line.Answer, line.AnswerTranslation) = (text, translation, answer, answerTranslation);
+            changed = true;
+        }
+
+        if (req.Topics is not null && CultureKinds.WithTopics.Contains(item.Kind))
+        {
+            var topics = req.Topics.Select(t => t?.Trim() ?? "").Distinct().ToList();
+            if (topics.Count is < 1 or > CultureTopics.MaxPerItem || topics.Any(t => !CultureTopics.Exists(t))) errors.Add("topics");
+            else
+            {
+                var old = await db.CultureItemTopics.Where(t => t.ItemId == item.Id).ToListAsync(ct);
+                if (!old.Select(t => t.Topic).Order().SequenceEqual(topics.Order()))
+                {
+                    db.CultureItemTopics.RemoveRange(old.Where(t => !topics.Contains(t.Topic)));
+                    db.CultureItemTopics.AddRange(topics.Where(t => old.All(o => o.Topic != t)).Select(t => new CultureItemTopic { ItemId = item.Id, Topic = t }));
+                    changed = true;
+                }
+            }
+        }
+
+        if (errors.Count > 0) return CultureContributionEndpoints.Invalid(errors.Distinct().ToList());
+        if (!changed) return Results.Json(new { error = "nothing_changed" }, statusCode: 422);
+        item.SearchText = CultureContributionForm.SearchOf(item.Title, lines.Where(l => l.Role is CultureLineRoles.Verse or CultureLineRoles.Riddle).OrderBy(l => l.Position));
+        return null;
     }
 
     private static bool RemovedImported(CultureItem item) => !item.Active && item.Status == CultureStatus.Approved && item.DecisionNote != null;

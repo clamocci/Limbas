@@ -44,7 +44,7 @@ public static class CultureContributionForm
     }
 
     /// <summary>Un testo su più righe (le «Note»): righe pulite, al massimo una riga vuota di seguito; null se è vuoto o non va (`errors`).</summary>
-    private static string? Paragraphs(string? value, int max, List<string> errors, string field)
+    public static string? Paragraphs(string? value, int max, List<string> errors, string field)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         var lines = value.Normalize(System.Text.NormalizationForm.FormC).ReplaceLineEndings("\n").Split('\n')
