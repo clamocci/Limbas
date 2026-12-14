@@ -9,7 +9,7 @@
 .fonte-breve { display: block; font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: 4px; }
 /* La citazione intera di una scheda (modo di dire, pezzo di Cultura): una volta, piccola. */
 /* `html :is(…)`: più forte delle regole di pagina sui paragrafi (`.corpo p`, `.cs p`), che altrimenti le riportavano a 15-16 px. */
-html :is(.dati dd.cita, .dati dd.cita small, .fonte-breve, .fonte-una, .fonte-nota, .fonte-e, .fonte-r, .nota-fonti, .fr-fonte, .fr-fonte-intera, .non-rivista, .cu-nota-fonte) { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); }
+html :is(.dati dd.cita, .dati dd.cita small, .fonte-breve, .fonte-una, .fonte-nota, .fonte-e, .fonte-r, .nota-fonti, .fr-fonte, .fr-fonte-intera, .non-rivista) { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); }
 .fonte-una { font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); margin: 14px 0 0; max-width: 900px; }
 .fonte-una b { font-weight: 600; color: #3A362F; }
 .fonte-una a { text-decoration: underline; text-underline-offset: 2px; }

@@ -234,6 +234,7 @@
 .atl .detti .az { grid-column: 2; grid-row: 1; align-self: center; text-align: right; }
 .atl .detti .lng, .atl .detti .dove { grid-column: 1; justify-self: start; }
 .atl .fonte-e { margin: 14px 0 0; max-width: 620px; }
+.atl .senza-risultati { font-size: 13px; line-height: 1.5; color: #6B655C; margin: 14px 0 0; max-width: 620px; }
 .atl .ponte-l { font-size: 14.5px; color: #3A362F; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid #E4DED4; }
 .atl .ponte-l a, .atl .vai-l { font-weight: 600; }
 .atl .ponte-l a svg, .atl .vai-l svg { vertical-align: -3px; }
