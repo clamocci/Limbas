@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, statSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { PUBBLICHE, PER_VOCE, PRIVATE } from '../src/lib/seo.ts';
+import { PUBBLICHE, PER_VOCE, PRIVATE, BOZZE } from '../src/lib/seo.ts';
 import { breve } from '../src/lib/seo-pagina.ts';
 
 const SITO = 'https://limbas.app';
@@ -27,8 +27,8 @@ after(() => rmSync(fuori, { recursive: true, force: true }));
 
 test('ogni pagina di src/pages sta in uno solo dei tre elenchi, e gli elenchi non hanno voci inventate', () => {
   const pagine = file(join(radice, 'src/pages'), '.astro').map((p) => percorsoDi(relative(join(radice, 'src/pages'), p))).filter((p) => p !== '/404/');
-  for (const p of pagine) assert.equal([PUBBLICHE.includes(p), PER_VOCE.includes(p), privata(p)].filter(Boolean).length, 1, p);
-  for (const p of [...PUBBLICHE, ...PER_VOCE, ...PRIVATE]) assert.ok(pagine.includes(p), `${p} non è una pagina`);
+  for (const p of pagine) assert.equal([PUBBLICHE.includes(p), PER_VOCE.includes(p), privata(p), BOZZE.includes(p)].filter(Boolean).length, 1, p);
+  for (const p of [...PUBBLICHE, ...PER_VOCE, ...PRIVATE, ...BOZZE]) assert.ok(pagine.includes(p), `${p} non è una pagina`);
 });
 
 test('la sitemap ha tutte le pagine pubbliche e nessuna privata o di una voce', () => {

@@ -9,11 +9,14 @@ export const PUBBLICHE = [
   '/', '/archivio/', '/atlante/', '/frasi/', '/frasi/aggiungi/', '/parole/', '/parole/aggiungi/', '/traduci/',
   '/cultura/', '/cultura/poesie/', '/cultura/filastrocche/', '/cultura/indovinelli/', '/cultura/curiosita/', '/cultura/autori/',
   '/cultura/aggiungi/', '/cultura/aggiungi/poesia/', '/cultura/aggiungi/filastrocca/', '/cultura/aggiungi/indovinello/',
-  '/contribuisci/', '/contribuisci/curatore/', '/regole-sassarese/', '/chi-siamo/', '/contatti/', '/dati-aperti/', '/privacy/',
+  '/contribuisci/', '/contribuisci/curatore/', '/chi-siamo/', '/contatti/', '/dati-aperti/', '/privacy/',
 ];
 
 /** Un HTML solo per tante voci (?p=, ?id=): il `canonical` lo scrive lo script quando i dati arrivano (lib/seo-pagina.ts). */
 export const PER_VOCE = ['/parola/', '/frase/', '/frasi/modo/', '/cultura/pezzo/', '/cultura/autore/'];
+
+/** Pagine ancora da scrivere: aperte a chi le visita, fuori dai motori di ricerca finché non sono finite. */
+export const BOZZE = ['/regole-sassarese/'];
 
 /** Con tutto ciò che sta sotto: mai nei motori di ricerca. */
 export const PRIVATE = [
