@@ -23,7 +23,7 @@ jobs:
       - name: Le migration coincidono con il modello
         run: |
           dotnet tool install -g dotnet-ef --version '10.*'
-          dotnet ef migrations has-pending-model-changes --no-build -c Release \
+          dotnet ef migrations has-pending-model-changes --no-build --configuration Release \
             --project backend/Limbas.Infrastructure --startup-project backend/Limbas.Api
       - run: dotnet test backend/Limbas.slnx -c Release --no-build   # Testcontainers: Docker è già sul runner
 
