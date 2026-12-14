@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -6,8 +7,11 @@ using Limbas.Api.Endpoints;
 using Limbas.Api.Metrics;
 using Limbas.Domain;
 using Limbas.Infrastructure.Auth;
+using Limbas.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -41,6 +45,9 @@ public class MetricheTests : IDisposable
     {
         foreach (var f in _factories) f.Dispose();
         using var db = _pg.NewDb();
+        var proposals = db.Proposals.Where(p => _units.Contains(p.UnitId)).Select(p => p.Id);
+        db.Recordings.Where(r => proposals.Contains(r.ProposalId)).ExecuteDelete();
+        db.Proposals.Where(p => _units.Contains(p.UnitId)).ExecuteDelete();
         db.Units.Where(u => _units.Contains(u.Id)).ExecuteDelete();
         db.Sessions.Where(x => _users.Contains(x.UserId)).ExecuteDelete();
         db.LoginTokens.Where(x => _users.Contains(x.UserId)).ExecuteDelete();
@@ -261,6 +268,52 @@ public class MetricheTests : IDisposable
         Assert.Equal(10, rows.Single(r => r.Dim1 == "altro").Count);
     }
 
+    [Fact]
+    public async Task LeImpronteInMemoriaHannoUnTettoSuTuttiITestiInsieme()
+    {
+        var recorder = new MetricsRecorder(_clock, new MetricsOptions(new ConfigurationBuilder().Build())) { MaxFingerprints = 3 };
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        DefaultHttpContext From(string ip) => new() { Connection = { RemoteIpAddress = IPAddress.Parse(ip) } };
+        for (var i = 1; i <= 5; i++)
+        {
+            recorder.Visitor(From("198.51.100." + i));
+            recorder.Term(From("198.51.100." + i), "uno" + tag, false, "", false);
+            recorder.Term(From("198.51.100." + i), "due" + tag, false, "", false);
+        }
+        await using var db = _pg.NewDb();
+        await recorder.FlushAsync(db);
+        var day = Today;
+        var rows = await db.SearchDaily.AsNoTracking().Where(s => s.Day == day && s.Term.EndsWith(tag)).ToListAsync();
+        Assert.Equal(10, rows.Sum(r => r.Count));
+        Assert.Equal(3, rows.Sum(r => r.Visitors));
+        Assert.Equal(3, (await Visitors())!.Visitors);
+
+        // Il giorno dopo le impronte di ieri si buttano e il posto si libera.
+        _clock.Now = _clock.Now.AddDays(1);
+        await recorder.FlushAsync(db);
+        recorder.Visitor(From("198.51.100.1"));
+        await recorder.FlushAsync(db);
+        Assert.Equal(1, (await Visitors())!.Visitors);
+    }
+
+    [Fact]
+    public async Task LaStessaReteIPv6ELaStessaPersonaAncheConUnAltraLingua()
+    {
+        var f = Factory();
+        var c = f.CreateClient();
+        await Signal(c, "e=visita&p=home", ip: "2001:db8:1:2::1");
+        await Signal(c, "e=visita&p=home", ip: "2001:db8:1:2:aaaa::2");
+        using (var req = new HttpRequestMessage(HttpMethod.Get, "/v1/m?e=visita&p=home"))
+        {
+            req.Headers.TryAddWithoutValidation("User-Agent", Firefox);
+            req.Headers.TryAddWithoutValidation("Accept-Language", "de-DE");
+            req.Headers.TryAddWithoutValidation("X-Forwarded-For", "2001:db8:1:2::1");
+            await c.SendAsync(req);
+        }
+        await Flush(f);
+        Assert.Equal(1, (await Visitors())!.Visitors);
+    }
+
     // ---- ricerche e soglie ------------------------------------------------------------------
 
     [Fact]
@@ -355,6 +408,14 @@ public class MetricheTests : IDisposable
         await Signal(c, "e=filtro&dove=atlante&tipo=lingua&v=sdc");
         Assert.Equal(HttpStatusCode.OK, (await Send(c, "/v1/word?it=" + word)).StatusCode);
         await Flush(f);
+        await using (var db = _pg.NewDb())
+        {
+            var unit = await db.Units.Where(u => u.Text == word).Select(u => u.Id).SingleAsync();
+            var proposal = new Proposal { Id = Guid.NewGuid(), UnitId = unit, LanguageCode = "sdc", Text = "p" + word, Origin = ProposalOrigin.Import, Status = ProposalStatus.Approved, CreatedAt = _clock.Now };
+            db.Proposals.Add(proposal);
+            db.Recordings.Add(new Recording { Id = Guid.NewGuid(), ProposalId = proposal.Id, SubmittedProposalId = proposal.Id, Status = RecordingStatus.Approved, ConsentAt = _clock.Now, CreatedAt = _clock.Now, DecidedAt = _clock.Now });
+            await db.SaveChangesAsync();
+        }
 
         var admin = await SignIn(f, admin: true);
         var bad = await admin.GetAsync("/v1/admin/metrics/visits?from=ieri&to=oggi");
@@ -381,6 +442,9 @@ public class MetricheTests : IDisposable
         Assert.Equal(["parole", "parola", "detti", "cultura", "voci"],
             contributions.GetProperty("types").EnumerateArray().Select(t => t.GetProperty("type").GetString()!).ToArray());
 
+        var rows = contributions.GetProperty("types").EnumerateArray().Sum(t => t.GetProperty("approved").GetInt32());
+        Assert.Equal((1, 1, 1), (rows, contributions.GetProperty("approved").GetInt32(), visits.GetProperty("approved").GetInt32()));
+
         var technical = await Json(admin, "/v1/admin/metrics/technical?" + Window);
         Assert.Equal(JsonValueKind.Array, technical.GetProperty("routes").ValueKind);
         Assert.Equal(JsonValueKind.Array, technical.GetProperty("rejected429").ValueKind);
@@ -388,12 +452,36 @@ public class MetricheTests : IDisposable
 
     // ---- conservazione -----------------------------------------------------------------------
 
+    private sealed class Rompi : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken ct = default) =>
+            command.CommandText.Contains("login_tokens") ? throw new InvalidOperationException("passo rotto apposta") : ValueTask.FromResult(result);
+    }
+
+    [Fact]
+    public async Task LaScadenzaDelleRicercheNonDipendeDaiPassiDiPrimaEUsaIlGiornoDiRoma()
+    {
+        // Alle 23:30 UTC a Roma è già domani: la riga di 90 giorni prima di oggi (UTC) è di 91 giorni fa.
+        var now = new DateTimeOffset(DateTimeOffset.UtcNow.Date.AddHours(23.5), TimeSpan.Zero);
+        var utc = DateOnly.FromDateTime(now.UtcDateTime);
+        var term = "rotta" + Guid.NewGuid().ToString("N")[..10];
+        await using (var db = _pg.NewDb())
+        {
+            db.SearchDaily.Add(new SearchDaily { Day = utc.AddDays(-90), Term = term, Found = false, Matched = "", Count = 1, HomeCount = 0, Visitors = 1 });
+            await db.SaveChangesAsync();
+        }
+        await using var broken = new LimbasDb(new DbContextOptionsBuilder<LimbasDb>().UseNpgsql(_pg.ConnectionString).AddInterceptors(new Rompi()).Options);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Cleanup.RunOnceAsync(broken, now, default));
+        await using var check = _pg.NewDb();
+        Assert.False(await check.SearchDaily.AnyAsync(s => s.Term == term));
+    }
+
     [Fact]
     public async Task LeRicercheRareSparisconoDopoNovantaGiorniETutteDopoVenticinqueMesi()
     {
         // L'ora vera: la pulizia tocca anche il registro dello staff, che il database lascia cancellare solo se vecchio per il suo orologio.
         var now = DateTimeOffset.UtcNow;
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var today = Limbas.Application.CulturePeriod.Today(now);
         var tag = Guid.NewGuid().ToString("N")[..10];
         SearchDaily Row(string name, DateOnly day, int visitors) =>
             new() { Day = day, Term = name + tag, Found = false, Matched = "", Count = 1, HomeCount = 0, Visitors = visitors };

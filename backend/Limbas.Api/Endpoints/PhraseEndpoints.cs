@@ -27,7 +27,13 @@ public static class PhraseEndpoints
     public record Saying(Guid Id, Guid UnitId, string Kind, string Text, string Language, string LanguageName, string Meaning, string? Literal, string? Usage,
         DateTimeOffset ApprovedAt, IReadOnlyList<PublicEndpoints.Form> Forms, IReadOnlyList<Source> Sources);
     public record Phrase(Guid Id, string Italian, string Situation, IReadOnlyList<PublicEndpoints.Form> Forms);
-    public record Everything(IReadOnlyList<Saying> Sayings, IReadOnlyList<Phrase> Daily);
+    public record Everything(IReadOnlyList<Saying> Sayings, IReadOnlyList<Phrase> Daily)
+    {
+        private (string Text, string Meaning)[]? _folded;
+        /// <summary>Testo e significato senza accenti, nell'ordine di <see cref="Sayings"/>: calcolati una volta per copia in cache.</summary>
+        internal (string Text, string Meaning)[] Folded =>
+            _folded ??= [.. Sayings.Select(s => (PublicEndpoints.Fold(s.Text), PublicEndpoints.Fold(s.Meaning)))];
+    }
     /// <summary>`Credit` c'è solo per i modi di dire importati: la pagina scrive fonte e licenza (o «proprietà riservata»).</summary>
     public record Found(Guid Id, string Kind, string Text, string Meaning, string Language, string LanguageName, string? Place, bool Voice, Credit? Credit);
 
@@ -330,10 +336,13 @@ public static class PhraseEndpoints
     }
 
     /// <summary>Per la ricerca della home: i modi di dire che contengono le parole cercate, nel testo o nel significato.</summary>
-    internal static async Task<List<Found>> SearchSayings(LimbasDb db, IMemoryCache cache, IConfiguration config, string folded, CancellationToken ct) =>
-        (await All(db, cache, config, ct)).Sayings
-            .Where(s => PublicEndpoints.Fold(s.Text).Contains(folded, StringComparison.Ordinal) || PublicEndpoints.Fold(s.Meaning).Contains(folded, StringComparison.Ordinal))
+    internal static async Task<List<Found>> SearchSayings(LimbasDb db, IMemoryCache cache, IConfiguration config, string folded, CancellationToken ct)
+    {
+        var all = await All(db, cache, config, ct);
+        return all.Sayings
+            .Where((_, i) => all.Folded[i].Text.Contains(folded, StringComparison.Ordinal) || all.Folded[i].Meaning.Contains(folded, StringComparison.Ordinal))
             .Take(PublicEndpoints.SearchMax)
             .Select(s => new Found(s.Id, s.Kind, s.Text, s.Meaning, s.Language, s.LanguageName, s.Forms[0].Place, s.Forms.Any(f => f.Voices.Count > 0), s.Forms.Select(f => f.Credit).FirstOrDefault(c => c != null)))
             .ToList();
+    }
 }

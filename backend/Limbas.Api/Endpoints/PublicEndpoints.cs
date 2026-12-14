@@ -178,10 +178,15 @@ public static class PublicEndpoints
         var index = await Cached(cache, config, IndexKey, () => BuildIndex(db, ct));
         if (index.Any(e => e.Key.Contains(fq, StringComparison.Ordinal))) return (true, "italiano");
         var languages = index.SelectMany(e => e.Spoken).Where(f => f.Text.Contains(fq, StringComparison.Ordinal)).Select(f => f.Language).ToHashSet();
-        var sayings = await PhraseEndpoints.SearchSayings(db, cache, config, fq, ct);
         if (languages.Count == 0 && index.Any(e => e.Local && e.Means.Contains(fq, StringComparison.Ordinal))) return (true, "italiano");
-        foreach (var s in sayings) if (Fold(s.Text).Contains(fq, StringComparison.Ordinal)) languages.Add(s.Language);
-        return languages.Count switch { 0 => (sayings.Count > 0, sayings.Count > 0 ? "italiano" : ""), 1 => (true, languages.First()), _ => (true, "piu") };
+        var all = await PhraseEndpoints.All(db, cache, config, ct);
+        var inMeaning = false;
+        for (var i = 0; i < all.Sayings.Count; i++)
+        {
+            if (all.Folded[i].Text.Contains(fq, StringComparison.Ordinal)) languages.Add(all.Sayings[i].Language);
+            else inMeaning |= all.Folded[i].Meaning.Contains(fq, StringComparison.Ordinal);
+        }
+        return languages.Count switch { 0 => (inMeaning, inMeaning ? "italiano" : ""), 1 => (true, languages.First()), _ => (true, "piu") };
     }
 
     /// <summary>Per un testo cercato: se oggi è una parola italiana dell'elenco, e in quali lingue ha una forma.</summary>

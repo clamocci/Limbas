@@ -67,17 +67,27 @@ public static partial class MetricsClassifier
 
     public static bool IsCampaign(string? value) => value is not null && CampaignShape().IsMatch(value);
 
-    [GeneratedRegex(@"@|http|www\.|\d{5}")]
-    private static partial Regex Personal();
+    [GeneratedRegex(@"@|http|www\.")]
+    private static partial Regex Address();
+
+    /// <summary>Il codice fiscale, anche con le lettere al posto delle cifre (omocodia); si cerca nel testo senza separatori.</summary>
+    [GeneratedRegex("[a-z]{6}[0-9lmnp-v]{2}[abcdehlmprst][0-9lmnp-v]{2}[a-z][0-9lmnp-v]{3}[a-z]")]
+    private static partial Regex TaxCode();
+
+    /// <summary>Con cinque cifre in tutto, comunque separate, può essere un telefono, un documento, un conto.</summary>
+    private const int MaxDigits = 4;
+
+    private static bool LooksPersonal(string term) =>
+        Address().IsMatch(term) || term.Count(char.IsDigit) > MaxDigits || TaxCode().IsMatch(string.Concat(term.Where(char.IsLetterOrDigit)));
 
     /// <summary>
     /// Il testo cercato com'è lecito salvarlo (minuscolo, senza accenti, uno spazio fra le parole), o null se potrebbe essere di una persona:
-    /// un indirizzo, un link, un numero lungo, una frase intera.
+    /// un indirizzo, un link, un numero lungo, un codice fiscale, una frase intera.
     /// </summary>
     public static string? CleanTerm(string? text)
     {
         var words = PublicEndpoints.Fold(text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         var term = new string(string.Join(' ', words).Where(c => !char.IsControl(c)).ToArray());
-        return term.Length is < TermMin or > TermMax || words.Length > TermMaxWords || Personal().IsMatch(term) ? null : term;
+        return term.Length is < TermMin or > TermMax || words.Length > TermMaxWords || LooksPersonal(term) ? null : term;
     }
 }

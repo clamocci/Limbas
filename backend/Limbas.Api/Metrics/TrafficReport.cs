@@ -120,7 +120,7 @@ public static class TrafficReport
 
         var searches = Compare(now, before, r => r.Metric == "ricerca");
         var notFound = now.Where(r => r.Metric == "ricerca" && r.Dim2 == "vuota").Sum(r => r.Count);
-        var approved = (await StaffDecisions.LoadAsync(db, period.Start, period.End, null, ct)).Decisions.Count(d => d.IsApproval);
+        var approved = (await ApprovedAsync(db, period, ct)).Values.Sum();
         List<(string Key, long Count)> Of(string metric) => By(now.Where(r => r.Metric == metric), r => r.Dim1);
         var sources = Of("provenienza");
         var devices = Of("dispositivo");
@@ -237,12 +237,13 @@ public static class TrafficReport
         ("cultura", ["poesia", "filastrocca", "indovinello"]), ("voci", ["voce"]),
     ];
 
-    public static async Task<Contributions> ContributionsAsync(LimbasDb db, NumbersPeriod period, Head head, CancellationToken ct)
+    /// <summary>
+    /// Le approvazioni del periodo per riga dell'imbuto: il totale è sempre la somma delle righe. Le voci si contano dalle registrazioni
+    /// (letture delle poesie comprese), quindi la decisione «voce aggiunta» non si conta anche fra i testi.
+    /// </summary>
+    private static async Task<Dictionary<string, long>> ApprovedAsync(LimbasDb db, NumbersPeriod period, CancellationToken ct)
     {
-        var now = await SumsAsync(db, period.From, period.To, ["modulo_aperto", "invio"], ct);
-        var before = await SumsAsync(db, period.PreviousFrom, period.PreviousTo, ["modulo_aperto", "invio"], ct);
-
-        var decisions = (await StaffDecisions.LoadAsync(db, period.Start, period.End, null, ct)).Decisions.Where(d => d.IsApproval).ToList();
+        var decisions = (await StaffDecisions.LoadAsync(db, period.Start, period.End, null, ct)).Decisions.Where(d => d.IsApproval && !d.VoiceAdded).ToList();
         var proposalIds = decisions.Where(d => d.ProposalId != null).Select(d => d.ProposalId!.Value).Distinct().ToList();
         var units = await (from p in db.Proposals.AsNoTracking()
                            join u in db.Units.AsNoTracking() on p.UnitId equals u.Id
@@ -256,7 +257,17 @@ public static class TrafficReport
         }
         var approved = decisions.GroupBy(RowOf).ToDictionary(g => g.Key, g => (long)g.Count());
         var (start, end) = (period.Start, period.End);
-        approved["voci"] = await db.Recordings.AsNoTracking().CountAsync(r => r.Status == RecordingStatus.Approved && r.DecidedAt >= start && r.DecidedAt < end, ct);
+        approved["voci"] = await db.Recordings.AsNoTracking().CountAsync(r => r.Status == RecordingStatus.Approved && r.DecidedAt >= start && r.DecidedAt < end, ct)
+            + await db.CultureReadings.AsNoTracking().CountAsync(r => r.Status == RecordingStatus.Approved && r.DecidedAt >= start && r.DecidedAt < end, ct);
+        return approved;
+    }
+
+    public static async Task<Contributions> ContributionsAsync(LimbasDb db, NumbersPeriod period, Head head, CancellationToken ct)
+    {
+        var now = await SumsAsync(db, period.From, period.To, ["modulo_aperto", "invio"], ct);
+        var before = await SumsAsync(db, period.PreviousFrom, period.PreviousTo, ["modulo_aperto", "invio"], ct);
+
+        var approved = await ApprovedAsync(db, period, ct);
 
         bool Opened(Sum r) => r.Metric == "modulo_aperto" && Funnel.Any(f => f.Forms.Contains(r.Dim1));
         var types = Funnel.Select(f => new FunnelRow(f.Type,
@@ -266,7 +277,7 @@ public static class TrafficReport
             now.Where(r => r.Metric == "invio" && r.Dim1 == f.Type && r.Dim2 != "ok").Sum(r => r.Count))).ToList();
 
         return new Contributions(head.Enabled, head.CountingSince, head.Period, Compare(now, before, Opened),
-            Compare(now, before, r => r.Metric == "invio" && r.Dim2 == "ok"), decisions.Count, types,
+            Compare(now, before, r => r.Metric == "invio" && r.Dim2 == "ok"), approved.Values.Sum(), types,
             now.Where(r => r.Metric == "modulo_aperto" && r.Dim1 == "registrazione").Sum(r => r.Count));
     }
 
@@ -300,7 +311,7 @@ public static class TrafficReport
     /// <summary>Virgolette dove servono; un valore che un foglio di calcolo leggerebbe come formula si scrive come testo.</summary>
     private static string Cell(string value)
     {
-        if (value.Length > 0 && "=+-@".Contains(value[0])) value = "'" + value;
+        if (value.Length > 0 && "=+-@\t\r".Contains(value[0])) value = "'" + value;
         return value.IndexOfAny([',', '"', '\n', '\r']) < 0 ? value : $"\"{value.Replace("\"", "\"\"")}\"";
     }
 }

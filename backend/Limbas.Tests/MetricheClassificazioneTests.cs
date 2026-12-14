@@ -27,6 +27,13 @@ public class MetricheClassificazioneTests
     [InlineData("https://esempio.it", null)]
     [InlineData("www.esempio.it", null)]
     [InlineData("telefono 34712345", null)]
+    [InlineData("347 123 45 67", null)]
+    [InlineData("347-12.3", null)]
+    [InlineData("chiama 3 4 7 1 2", null)]
+    [InlineData("RSSMRA85M01H501Z", null)]
+    [InlineData("rss mra 85m01 h501z", null)]
+    [InlineData("rssmraurmlmhrlmz", null)]
+    [InlineData("anno 1984", "anno 1984")]
     [InlineData("a", null)]
     [InlineData("una frase intera di troppe parole da tenere", null)]
     public void UnTestoCheSembraPersonaleNonSiTiene(string text, string? expected) => Assert.Equal(expected, MetricsClassifier.CleanTerm(text));

@@ -17,42 +17,50 @@ public static class Cleanup
 
     public static async Task RunOnceAsync(LimbasDb db, DateTimeOffset now, CancellationToken ct, AudioStore? audio = null, Images.AvatarStore? avatars = null)
     {
-        if (avatars is not null)
+        try
         {
-            // I file delle immagini senza una riga che li indichi (un invio perso per strada) si tolgono, dopo un po' di tolleranza.
-            var known = (await db.Users.AsNoTracking().Where(u => u.AvatarFile != null).Select(u => u.AvatarFile!).ToListAsync(ct)).ToHashSet();
-            foreach (var key in avatars.Orphans(known, now - RejectedVoiceGrace)) avatars.Delete(key);
-        }
-        // Una voce rimasta in attesa su una proposta ritirata o rifiutata (un passaggio saltato per un blocco) non conta più né tiene un posto: si ritira.
-        await db.Recordings.Where(r => r.Status == RecordingStatus.Pending
-                && db.Proposals.Any(p => p.Id == r.ProposalId && (p.Status == ProposalStatus.Withdrawn || p.Status == ProposalStatus.Rejected)))
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, RecordingStatus.Withdrawn).SetProperty(r => r.DecidedAt, now), ct);
-        if (audio is not null)
-        {
-            // Tutto ciò che non è più in attesa né approvato non tiene file (le righe restano).
-            var limit = now - RejectedVoiceGrace;
-            var gone = await db.Recordings.AsNoTracking().Where(r => r.FileName != null
-                && (r.Status == RecordingStatus.Withdrawn || r.Status == RecordingStatus.Removed
-                    || (r.Status == RecordingStatus.Rejected && (r.DecidedAt == null || r.DecidedAt <= limit)))).ToListAsync(ct);
-            foreach (var r in gone)
+            if (avatars is not null)
             {
-                // Solo se la riga è ancora in quello stato: un «Annulla» arrivato nel frattempo tiene il suo file.
-                if (await db.Recordings.Where(x => x.Id == r.Id && x.Status == r.Status && x.FileName == r.FileName)
-                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.FileName, (string?)null), ct) == 1)
-                    audio.Delete(r.FileName);
+                // I file delle immagini senza una riga che li indichi (un invio perso per strada) si tolgono, dopo un po' di tolleranza.
+                var known = (await db.Users.AsNoTracking().Where(u => u.AvatarFile != null).Select(u => u.AvatarFile!).ToListAsync(ct)).ToHashSet();
+                foreach (var key in avatars.Orphans(known, now - RejectedVoiceGrace)) avatars.Delete(key);
             }
+            // Una voce rimasta in attesa su una proposta ritirata o rifiutata (un passaggio saltato per un blocco) non conta più né tiene un posto: si ritira.
+            await db.Recordings.Where(r => r.Status == RecordingStatus.Pending
+                    && db.Proposals.Any(p => p.Id == r.ProposalId && (p.Status == ProposalStatus.Withdrawn || p.Status == ProposalStatus.Rejected)))
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, RecordingStatus.Withdrawn).SetProperty(r => r.DecidedAt, now), ct);
+            if (audio is not null)
+            {
+                // Tutto ciò che non è più in attesa né approvato non tiene file (le righe restano).
+                var limit = now - RejectedVoiceGrace;
+                var gone = await db.Recordings.AsNoTracking().Where(r => r.FileName != null
+                    && (r.Status == RecordingStatus.Withdrawn || r.Status == RecordingStatus.Removed
+                        || (r.Status == RecordingStatus.Rejected && (r.DecidedAt == null || r.DecidedAt <= limit)))).ToListAsync(ct);
+                foreach (var r in gone)
+                {
+                    // Solo se la riga è ancora in quello stato: un «Annulla» arrivato nel frattempo tiene il suo file.
+                    if (await db.Recordings.Where(x => x.Id == r.Id && x.Status == r.Status && x.FileName == r.FileName)
+                            .ExecuteUpdateAsync(s => s.SetProperty(x => x.FileName, (string?)null), ct) == 1)
+                        audio.Delete(r.FileName);
+                }
+            }
+            await ReadingsAsync(db, now, ct, audio);
+            await db.Sessions.Where(s => s.ExpiresAt < now).ExecuteDeleteAsync(ct);
+            await db.LoginTokens.Where(t => t.ExpiresAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
+            await db.ExternalLoginStates.Where(x => x.ExpiresAt < now).ExecuteDeleteAsync(ct);
+            // Chi si è registrato e non ha mai confermato l'indirizzo: dopo 24 ore la registrazione (indirizzo, username e password) sparisce.
+            await db.Users.Where(u => !u.IsAdmin && u.EmailConfirmedAt == null && u.CreatedAt < now.AddHours(-24)
+                    && !db.Proposals.Any(p => p.AuthorId == u.Id)
+                    && !db.Curators.Any(c => c.UserId == u.Id))
+                .ExecuteDeleteAsync(ct);
+            // Dopo i file delle voci: ciò che ha passato il suo tempo di conservazione.
+            await Retention.RunOnceAsync(db, now, ct);
         }
-        await ReadingsAsync(db, now, ct, audio);
-        await db.Sessions.Where(s => s.ExpiresAt < now).ExecuteDeleteAsync(ct);
-        await db.LoginTokens.Where(t => t.ExpiresAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
-        await db.ExternalLoginStates.Where(x => x.ExpiresAt < now).ExecuteDeleteAsync(ct);
-        // Chi si è registrato e non ha mai confermato l'indirizzo: dopo 24 ore la registrazione (indirizzo, username e password) sparisce.
-        await db.Users.Where(u => !u.IsAdmin && u.EmailConfirmedAt == null && u.CreatedAt < now.AddHours(-24)
-                && !db.Proposals.Any(p => p.AuthorId == u.Id)
-                && !db.Curators.Any(c => c.UserId == u.Id))
-            .ExecuteDeleteAsync(ct);
-        // Dopo i file delle voci: ciò che ha passato il suo tempo di conservazione.
-        await Retention.RunOnceAsync(db, now, ct);
+        finally
+        {
+            // La scadenza dei testi cercati è una promessa dell'informativa: si fa anche se un passo di prima non è riuscito.
+            await Retention.SearchTermsAsync(db, now, ct);
+        }
     }
 
     /// <summary>

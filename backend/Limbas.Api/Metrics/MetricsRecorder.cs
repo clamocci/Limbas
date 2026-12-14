@@ -35,7 +35,10 @@ public sealed class MetricsRecorder(TimeProvider clock, MetricsOptions options)
     public const int MaxKeysPerMetric = 5000;
     /// <summary>Testi cercati diversi tenuti in un giorno: oltre, la ricerca si conta senza il testo.</summary>
     public const int MaxTermsPerDay = 5000;
-    private const int MaxFingerprints = 200_000;
+    /// <summary>Impronte tenute in memoria in tutto, per i visitatori e (a parte) per i testi cercati: oltre, non se ne aggiungono.</summary>
+    public int MaxFingerprints { get; init; } = 200_000;
+    /// <summary>Giorni tenuti in memoria quando il database non risponde: oltre, il più vecchio si perde.</summary>
+    private const int MaxDays = 3;
     private const int MaxDimension = 80;
 
     private sealed class Day
@@ -55,9 +58,27 @@ public sealed class MetricsRecorder(TimeProvider clock, MetricsOptions options)
     private Dictionary<(DateOnly Day, string Metric, string Dim1, string Dim2), int> _counts = [];
     private Dictionary<(DateOnly Day, string Term, bool Found, string Matched), (int Count, int Home)> _searches = [];
 
+    private int _siteFingerprints, _termFingerprints;
+
     private DateOnly Today => Rome.Today(clock);
 
-    private Day State(DateOnly day) => _days.TryGetValue(day, out var s) ? s : _days[day] = new Day();
+    private Day State(DateOnly day)
+    {
+        if (_days.TryGetValue(day, out var s)) return s;
+        while (_days.Count >= MaxDays) Drop(_days.Keys.Min(), pending: true);
+        return _days[day] = new Day();
+    }
+
+    /// <summary>Butta codice e impronte di un giorno (e, se non si riescono a scrivere, anche i suoi conteggi).</summary>
+    private void Drop(DateOnly day, bool pending = false)
+    {
+        if (!_days.Remove(day, out var state)) return;
+        _siteFingerprints -= state.Site.Count;
+        _termFingerprints -= state.Terms.Values.Sum(t => t.Count);
+        if (!pending) return;
+        foreach (var key in _counts.Keys.Where(k => k.Day == day).ToList()) _counts.Remove(key);
+        foreach (var key in _searches.Keys.Where(k => k.Day == day).ToList()) _searches.Remove(key);
+    }
 
     private static string Cut(string s) => s.Length <= MaxDimension ? s : s[..MaxDimension];
 
@@ -88,11 +109,10 @@ public sealed class MetricsRecorder(TimeProvider clock, MetricsOptions options)
         if (!IsRobot(ctx)) Count(metric, dim1, dim2);
     }
 
+    /// <summary>Solo indirizzo (di un IPv6 la rete /64, che è di una persona o di una casa) e nome del browser: è ciò che dice l'informativa.</summary>
     private static ulong Fingerprint(Day day, HttpContext ctx)
     {
-        var ip = ctx.Connection.RemoteIpAddress;
-        if (ip is { IsIPv4MappedToIPv6: true }) ip = ip.MapToIPv4();
-        var text = $"{ip}|{ctx.Request.Headers.UserAgent}|{ctx.Request.Headers.AcceptLanguage}";
+        var text = $"{ClientKey.Of(ctx)}|{ctx.Request.Headers.UserAgent}";
         return BitConverter.ToUInt64(HMACSHA256.HashData(day.Salt, Encoding.UTF8.GetBytes(text)), 0);
     }
 
@@ -104,7 +124,7 @@ public sealed class MetricsRecorder(TimeProvider clock, MetricsOptions options)
         lock (_gate)
         {
             var state = State(today);
-            if (state.Site.Count < MaxFingerprints) state.Site.Add(Fingerprint(state, ctx));
+            if (_siteFingerprints < MaxFingerprints && state.Site.Add(Fingerprint(state, ctx))) _siteFingerprints++;
         }
     }
 
@@ -121,7 +141,7 @@ public sealed class MetricsRecorder(TimeProvider clock, MetricsOptions options)
                 if (state.Terms.Count >= MaxTermsPerDay) return;
                 who = state.Terms[term] = [];
             }
-            if (who.Count < MaxFingerprints) who.Add(Fingerprint(state, ctx));
+            if (_termFingerprints < MaxFingerprints && who.Add(Fingerprint(state, ctx))) _termFingerprints++;
             var key = (today, term, found, matched);
             var (count, fromHome) = _searches.GetValueOrDefault(key);
             _searches[key] = (count + 1, fromHome + (home ? 1 : 0));
@@ -199,7 +219,7 @@ public sealed class MetricsRecorder(TimeProvider clock, MetricsOptions options)
             // Finito il giorno, codice e impronte si buttano.
             lock (_gate)
                 foreach (var date in _days.Keys.Where(d => d < today && !_counts.Keys.Any(k => k.Day == d) && !_searches.Keys.Any(k => k.Day == d)).ToList())
-                    _days.Remove(date);
+                    Drop(date);
         }
         finally { _writing.Release(); }
     }
