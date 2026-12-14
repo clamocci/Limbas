@@ -113,10 +113,19 @@ export const visitePrimoGiorno = () => ({
   devices: [{ device: 'telefono', count: 48, share: 80 }, { device: 'computer', count: 12, share: 20 }], browserLanguages: [], shares: [],
 });
 
-/** Mette le risposte finte al posto di quelle del server: lo stato pieno, o (`primoGiorno`) quello di chi ha appena cominciato a contare. */
-export async function conNumeriFinti(page: Page, primoGiorno = false): Promise<void> {
+/** Il primo giorno senza ricerche, senza consultazione e senza richieste da giudicare: le tre domande che dipendono da quei dati non compaiono. */
+const senzaDati: [string, () => object][] = [
+  ['searches', () => ({ ...ricercheRisposta(), total: conta(0), found: 0, notFound: 0, notFoundTerms: [], foundTerms: [], otherNotFoundSearches: 0, daily: [] })],
+  ['consultation', () => ({ ...consultazione(), sections: [] })],
+  ['technical', () => ({ ...tecnica(), main: [] })],
+];
+
+/** Mette le risposte finte al posto di quelle del server: lo stato pieno, o (`primoGiorno`) quello di chi ha appena cominciato a contare;
+ *  con `conDati` il primo giorno ha già ricerche, consultazione e richieste (compaiono subito, senza aspettare sette giorni). */
+export async function conNumeriFinti(page: Page, primoGiorno = false, conDati = false): Promise<void> {
   const rotte: [string, () => object][] = [
-    ['visits', primoGiorno ? visitePrimoGiorno : visite], ['searches', ricercheRisposta], ['consultation', consultazione], ['contributions', moduli], ['technical', tecnica], ['archive', archivio],
+    ['visits', primoGiorno ? visitePrimoGiorno : visite], ['contributions', moduli], ['archive', archivio],
+    ...(primoGiorno && !conDati ? senzaDati : [['searches', ricercheRisposta], ['consultation', consultazione], ['technical', tecnica]] as [string, () => object][]),
   ];
   for (const [nome, corpo] of rotte) await page.route(`**/api/v1/admin/metrics/${nome}*`, (r) => r.fulfill({ json: corpo() }));
   await page.route(/\/api\/v1\/admin\/metrics(\?.*)?$/, (r) => r.fulfill({ json: metriche() }));

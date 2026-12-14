@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// La scheda «Numeri» dell'Amministrazione (mockup-v2/b3.html): una pagina sola, otto domande una dopo l'altra con un indice in cima.
+// La scheda «Numeri» dell'Amministrazione (mockup-v2/b3.html): una pagina sola, nove domande una dopo l'altra con un indice in cima.
 // Il periodo è uno per tutta la scheda e sta nell'indirizzo (`periodo=7g|30g|12m`); il dettaglio di una persona sta dentro «Revisori»
 // (`revisore=<id>`). Il primo giorno (meno di sette giorni di conteggio) le domande senza dati non compaiono. Una lettura che fallisce
 // spegne solo la sua domanda.
@@ -7,7 +7,8 @@ import { entra, mk } from './staff';
 import { barraPeriodo, domandaPeriodo, intervallo, nomeVisibile, oggiRoma, periodoValido, riga, PERIODI, type Letto, type Periodo } from './numeri';
 import { leggiMetriche, leggiNumeri, pochiDati, type Archivio, type Consultazione, type Metriche, type Moduli, type Ricerche, type Tecnica, type Visite } from './numeri-dati';
 import { archivioVoce, arrivanoVoce, contributiVoce, guardanoVoce, iscrittiVoce, persone, piede, ricercheVoce, sezioneGuasta, sitoVoce, type Contesto, type Voce } from './numeri-scheda';
-import { dettaglioValido, disegnaDettaglio, disegnaElenco, idPersonaValido, leggiDettaglio, leggiElenco, PERIODO_DETTAGLIO } from './numeri-revisori';
+import { dettaglioValido, disegnaDettaglio, idPersonaValido, leggiDettaglio, leggiElenco, PERIODO_DETTAGLIO } from './numeri-revisori';
+import { revisoriVoce } from './numeri-revisori-voce';
 
 const SPENTE = 'Le statistiche per persona sono spente: si accendono dopo aver avvisato i curatori.';
 const NON_LEGGO = 'Non riesco a leggere questi numeri. Riprova fra poco.';
@@ -89,39 +90,31 @@ export async function avviaNumeri(radice: HTMLElement, fail: (m: string) => void
     const c: Contesto = { p: periodo, oggi, from, to, csv: `/api/v1/admin/metrics.csv?from=${from}&to=${to}`, pochiDati: primo, since: visite.ok ? visite.dati.countingSince : null };
     const revisoriAperti = revisori.ok;
     const voci: Voce[] = [];
-    const aggiungi = (v: Voce | null) => { if (v) voci.push(v); };
-    const guasto = (id: string, titolo: string) => voci.push(sezioneGuasta(id, titolo));
-    try {
-      if (visite.ok) aggiungi(persone(visite.dati, c, ricerche.ok ? ricerche.dati.minVisitors : 3)); else guasto('persone', 'Persone');
-      if (!primo) {
-        if (visite.ok && consultazione.ok) { if (consultazione.dati.sections.some((s) => s.count > 0)) aggiungi(guardanoVoce(consultazione.dati, visite.dati, c)); } else guasto('guardano', 'Cosa guardano');
-        if (ricerche.ok) { if (ricerche.dati.total.value > 0) aggiungi(ricercheVoce(ricerche.dati, c)); } else guasto('cercano', 'Ricerche');
-      }
-      if (archivio.ok) aggiungi(archivioVoce(archivio.dati, metriche.ok ? metriche.dati : null, c)); else guasto('archivio', 'Archivio');
-      if (metriche.ok) {
-        const mod = !primo && moduli.ok && moduli.dati.opened && Array.isArray(moduli.dati.types) ? moduli.dati : null;
-        aggiungi(contributiVoce(metriche.dati, mod, c));
-        aggiungi(iscrittiVoce(metriche.dati, c, revisoriAperti));
-      } else { guasto('contributi', 'Contributi e revisione'); guasto('iscritti', 'Iscritti e curatori'); }
-      if (visite.ok) aggiungi(arrivanoVoce(visite.dati, c)); else guasto('arrivano', 'Da dove arrivano');
-      if (!primo && tecnica.ok && Array.isArray(tecnica.dati.main)) aggiungi(sitoVoce(tecnica.dati));
-    } catch { voci.length = 0; guasto('errore', 'Numeri'); }
+    // Ogni domanda si costruisce da sé: una risposta più vecchia del previsto (campi nuovi assenti) spegne solo la sua.
+    const prova = (id: string, titolo: string, f: () => Voce | null) => {
+      try { const v = f(); if (v) voci.push(v); } catch { voci.push(sezioneGuasta(id, titolo)); }
+    };
+    prova('persone', 'Persone', () => (visite.ok ? persone(visite.dati, c, ricerche.ok ? ricerche.dati.minVisitors : 3) : sezioneGuasta('persone', 'Persone')));
+    // Cosa guardano, Ricerche e Il sito compaiono appena hanno dati, anche il primo giorno; senza dati restano nello stato «da qui in poi».
+    prova('guardano', 'Cosa guardano', () => (visite.ok && consultazione.ok
+      ? (consultazione.dati.sections.some((s) => s.count > 0) ? guardanoVoce(consultazione.dati, visite.dati) : null) : sezioneGuasta('guardano', 'Cosa guardano')));
+    prova('cercano', 'Ricerche', () => (ricerche.ok ? (ricerche.dati.total.value > 0 ? ricercheVoce(ricerche.dati, c) : null) : sezioneGuasta('cercano', 'Ricerche')));
+    prova('archivio', 'Archivio', () => (archivio.ok ? archivioVoce(archivio.dati, metriche.ok ? metriche.dati : null, c) : sezioneGuasta('archivio', 'Archivio')));
+    prova('contributi', 'Contributi e revisione', () => {
+      if (!metriche.ok) return sezioneGuasta('contributi', 'Contributi e revisione');
+      const mod = !primo && moduli.ok && moduli.dati.opened && Array.isArray(moduli.dati.types) ? moduli.dati : null;
+      return contributiVoce(metriche.dati, mod, c, revisoriAperti);
+    });
+    prova('iscritti', 'Iscritti e curatori', () => (metriche.ok ? iscrittiVoce(metriche.dati, c, revisoriAperti) : sezioneGuasta('iscritti', 'Iscritti e curatori')));
+    prova('arrivano', 'Da dove arrivano', () => (visite.ok ? arrivanoVoce(visite.dati, c) : sezioneGuasta('arrivano', 'Da dove arrivano')));
+    prova('sito', 'Il sito', () => (tecnica.ok && Array.isArray(tecnica.dati.main) ? sitoVoce(tecnica.dati) : null));
+    if (revisori.ok) prova('revisori', 'Revisori', () => revisoriVoce(revisori.dati, periodo));
 
     corpo.textContent = '';
-    const sezioni = voci.map((v, i) => v.dom(i + 1, i === 0));
+    const sezioni = voci.map((v, i) => { try { return v.dom(i + 1, i === 0); } catch { return sezioneGuasta(v.id, v.titolo).dom(i + 1, i === 0); } });
     const indice = voci.map((v, i) => [v.id, v.titolo, i + 1] as [string, string, number]);
     corpo.append(...sezioni);
     if (visite.ok && !visite.dati.enabled) corpo.prepend(mk('p', 'nz-nota nz-sopra', 'Il conteggio è spento: si vede solo quello che è stato contato prima.'));
-    if (revisori.ok) {
-      const g = mk('section', 'nm-gruppo');
-      g.id = 'revisori';
-      const h = mk('h2', 'nm-gruppo-t', 'Revisori');
-      const cr = mk('div', '');
-      g.append(h, cr);
-      try { disegnaElenco(cr, revisori.dati, periodo); } catch { cr.append(riga(NON_LEGGO)); }
-      corpo.append(g);
-      indice.push(['revisori', 'Revisori', voci.length + 1]);
-    }
     if (!revisori.ok && revisori.stato === 404 && revisori.errore === 'not_enabled') corpo.append(mk('p', 'nm-nota-spenta', SPENTE));
     corpo.append(piede(c.csv));
     radice.firstElementChild!.replaceWith(barraNuova(periodo, aggiorna, indice));

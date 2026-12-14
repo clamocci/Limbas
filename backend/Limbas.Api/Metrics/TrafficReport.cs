@@ -105,7 +105,7 @@ public static class TrafficReport
     private static Counted Compare(List<Sum> now, List<Sum> before, Func<Sum, bool> which) =>
         new(now.Where(which).Sum(r => r.Count), before.Where(which).Sum(r => r.Count));
 
-    public static async Task<Visits> VisitsAsync(LimbasDb db, NumbersPeriod period, Head head, CancellationToken ct)
+    public static async Task<Visits> VisitsAsync(LimbasDb db, NumbersPeriod period, Head head, DateOnly today, CancellationToken ct)
     {
         string[] metrics = ["visita", "ricerca", "provenienza", "campagna", "dispositivo", "lingua_browser", "condividi", "invio", "filtro_comune", "ascolto", .. CardMetrics];
         var now = await SumsAsync(db, period.From, period.To, metrics, ct);
@@ -119,11 +119,14 @@ public static class TrafficReport
         for (var d = period.From; d <= period.To; d = d.AddDays(1))
             daily.Add(new DayPoint(PeriodDto.Day(d), visitsByDay.GetValueOrDefault(d), visitors.GetValueOrDefault(d)?.Visitors ?? 0, visitors.GetValueOrDefault(d)?.Restarted ?? false));
 
-        // La media è sui giorni in cui si contava, non su quelli di prima.
-        var counted = head.CountingSince is { } since ? daily.Where(d => string.CompareOrdinal(d.Day, since) >= 0).ToList() : [];
+        // La media è sui giorni interi in cui si contava, non su quelli di prima né su oggi, che è a metà: il confronto col periodo prima toglie
+        // lo stesso giorno (l'ultimo) anche da lì, così le due finestre sono della stessa lunghezza e allineate.
+        var trim = period.To >= today;
+        var lastDay = PeriodDto.Day(trim ? period.To.AddDays(-1) : period.To);
+        var counted = head.CountingSince is { } since ? daily.Where(d => string.CompareOrdinal(d.Day, since) >= 0 && string.CompareOrdinal(d.Day, lastDay) <= 0).ToList() : [];
         var best = counted.OrderByDescending(d => d.Visitors).ThenBy(d => d.Day, StringComparer.Ordinal).FirstOrDefault();
         var perDay = new VisitorsPerDay(counted.Count == 0 ? 0 : (long)Math.Round(counted.Average(d => d.Visitors), MidpointRounding.AwayFromZero),
-            best?.Visitors ?? 0, best is { Visitors: > 0 } ? best.Day : null, await PreviousAverageAsync(db, period, head, ct));
+            best?.Visitors ?? 0, best is { Visitors: > 0 } ? best.Day : null, await PreviousAverageAsync(db, period, head, trim, ct));
 
         var searches = Compare(now, before, r => r.Metric == "ricerca");
         var notFound = now.Where(r => r.Metric == "ricerca" && r.Dim2 == "vuota").Sum(r => r.Count);
@@ -145,14 +148,15 @@ public static class TrafficReport
     }
 
     /// <summary>Le persone al giorno del periodo prima, sui soli giorni in cui si contava (aggregato dal database).</summary>
-    private static async Task<long> PreviousAverageAsync(LimbasDb db, NumbersPeriod period, Head head, CancellationToken ct)
+    private static async Task<long> PreviousAverageAsync(LimbasDb db, NumbersPeriod period, Head head, bool trimLastDay, CancellationToken ct)
     {
         var first = head.CountingSince is { } since && DateOnly.TryParseExact(since, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
             ? (d > period.PreviousFrom ? d : period.PreviousFrom) : (DateOnly?)null;
-        if (first is not { } from || from > period.PreviousTo) return 0;
+        var to = trimLastDay ? period.PreviousTo.AddDays(-1) : period.PreviousTo;
+        if (first is not { } from || from > to) return 0;
         var sum = await db.MetricDailyVisitors.AsNoTracking()
-            .Where(v => v.Day >= from && v.Day <= period.PreviousTo && v.Scope == MetricsRecorder.SiteScope).SumAsync(v => (long?)v.Visitors, ct) ?? 0;
-        var days = period.PreviousTo.DayNumber - from.DayNumber + 1;
+            .Where(v => v.Day >= from && v.Day <= to && v.Scope == MetricsRecorder.SiteScope).SumAsync(v => (long?)v.Visitors, ct) ?? 0;
+        var days = to.DayNumber - from.DayNumber + 1;
         return (long)Math.Round(sum / (double)days, MidpointRounding.AwayFromZero);
     }
 

@@ -37,7 +37,10 @@ public static class ArchiveReport
             .Where(p => p.Status == ProposalStatus.Approved && db.Units.Any(u => u.Id == p.UnitId && u.Active && projects.Contains(u.ProjectId)));
         IQueryable<Proposal> Waiting(params Guid[] projects) => db.Proposals.AsNoTracking()
             .Where(p => p.Status == ProposalStatus.Pending && db.Units.Any(u => u.Id == p.UnitId && u.Active && projects.Contains(u.ProjectId)));
-        IQueryable<Proposal> New(IQueryable<Proposal> approved) => approved.Where(p => p.Origin == ProposalOrigin.User && p.DecidedAt >= start && p.DecidedAt < end);
+        // «Da una persona» si decide sulla radice della catena delle correzioni: la correzione di una forma caricata dalle fonti resta un caricamento
+        // (e porta la data della decisione dell'originale, non una sua).
+        IQueryable<Proposal> New(IQueryable<Proposal> approved) => approved.Where(p => p.Origin == ProposalOrigin.User && p.DecidedAt >= start && p.DecidedAt < end
+            && (p.OriginalProposalId == null || db.Proposals.Any(o => o.Id == p.OriginalProposalId && o.Origin == ProposalOrigin.User)));
         async Task<Row> Project(string type, params Guid[] projects)
         {
             var all = Approved(projects);
@@ -45,11 +48,16 @@ public static class ArchiveReport
                 await New(all).CountAsync(ct), await Waiting(projects).CountAsync(ct));
         }
 
-        // Le parole italiane aggiunte da persone: nuove nel giorno della prima forma approvata (prima non esistono per il pubblico).
-        var wordsAdded = await db.Proposals.AsNoTracking()
-            .Where(p => p.Status == ProposalStatus.Approved && p.Origin == ProposalOrigin.User && p.DecidedAt != null
-                        && db.Units.Any(u => u.Id == p.UnitId && u.ProjectId == PublicEndpoints.ArchiveId && u.AddedByPeople && u.Active))
-            .GroupBy(p => p.UnitId).Select(g => g.Min(p => p.DecidedAt!.Value)).Where(at => at >= start && at < end).ToListAsync(ct);
+        // Le parole italiane aggiunte da persone: nuove nel giorno della prima forma approvata, fra tutte quelle mai approvate (anche se poi sostituite o
+        // corrette): così una parola non «rinasce» in un periodo successivo. Prima non esistono per il pubblico.
+        IQueryable<Proposal> OnPersonWords(IQueryable<Proposal> q) => q.Where(p => p.Origin == ProposalOrigin.User
+            && db.Units.Any(u => u.Id == p.UnitId && u.ProjectId == PublicEndpoints.ArchiveId && u.AddedByPeople && u.Active));
+        var approvedByEvent = await (from e in db.ProposalEvents.AsNoTracking().Where(e => e.ToStatus == ProposalStatus.Approved)
+                                     join p in OnPersonWords(db.Proposals.AsNoTracking()) on e.ProposalId equals p.Id
+                                     group e by p.UnitId into g select new { Unit = g.Key, At = g.Min(e => e.At) }).ToListAsync(ct);
+        var approvedByDate = await OnPersonWords(db.Proposals.AsNoTracking().Where(p => p.Status == ProposalStatus.Approved && p.DecidedAt != null))
+            .GroupBy(p => p.UnitId).Select(g => new { Unit = g.Key, At = g.Min(p => p.DecidedAt!.Value) }).ToListAsync(ct);
+        var wordsAdded = approvedByEvent.Concat(approvedByDate).GroupBy(x => x.Unit).Select(g => g.Min(x => x.At)).Where(at => at >= start && at < end).ToList();
         var wordsRow = new Row(Words, await db.Units.AsNoTracking().CountAsync(u => u.ProjectId == PublicEndpoints.ArchiveId && u.Active, ct), null, wordsAdded.Count,
             await db.Proposals.AsNoTracking().Where(p => p.Status == ProposalStatus.Pending
                 && db.Units.Any(u => u.Id == p.UnitId && u.ProjectId == PublicEndpoints.ArchiveId && u.AddedByPeople && !u.Active)).Select(p => p.UnitId).Distinct().CountAsync(ct));
@@ -65,9 +73,11 @@ public static class ArchiveReport
                 await items.CountAsync(i => i.Active && i.Status == CultureStatus.Approved && i.SubmittedBy != null && i.DecidedAt >= start && i.DecidedAt < end, ct),
                 await items.CountAsync(i => i.Status == CultureStatus.Pending, ct));
         }
+        // Un autore è nuovo nel giorno della sua prima voce approvata (dal 1° approvata, non da quando è stato creato), se ha almeno una voce mandata da una persona.
         var visibleAuthors = db.CultureAuthors.AsNoTracking().Where(a => db.CultureItems.Any(i => i.AuthorId == a.Id && i.Active && i.Status == CultureStatus.Approved));
-        var newAuthors = await visibleAuthors.Where(a => a.CreatedAt >= start && a.CreatedAt < end
-            && db.CultureItems.Any(i => i.AuthorId == a.Id && i.Active && i.Status == CultureStatus.Approved && i.SubmittedBy != null)).Select(a => a.CreatedAt).ToListAsync(ct);
+        var newAuthors = (await db.CultureItems.AsNoTracking().Where(i => i.AuthorId != null && i.Active && i.Status == CultureStatus.Approved && i.DecidedAt != null)
+                .GroupBy(i => i.AuthorId!.Value).Select(g => new { First = g.Min(i => i.DecidedAt!.Value), Contributed = g.Any(i => i.SubmittedBy != null) }).ToListAsync(ct))
+            .Where(a => a.Contributed && a.First >= start && a.First < end).Select(a => a.First).ToList();
 
         var rows = new List<Row>
         {

@@ -58,6 +58,7 @@ public class NumeriCompletiTests : IDisposable
         _factory.Dispose();
         using var db = _pg.NewDb();
         var proposals = db.Proposals.Where(p => p.LanguageCode == _lang || _units.Contains(p.UnitId)).Select(p => p.Id);
+        db.ProposalEvents.Where(e => proposals.Contains(e.ProposalId)).ExecuteDelete();
         db.Recordings.Where(r => proposals.Contains(r.ProposalId)).ExecuteDelete();
         db.Proposals.Where(p => p.LanguageCode == _lang || _units.Contains(p.UnitId)).ExecuteDelete();
         db.Units.Where(u => _units.Contains(u.Id)).ExecuteDelete();
@@ -115,13 +116,20 @@ public class NumeriCompletiTests : IDisposable
         return id;
     }
 
-    private async Task<Guid> Proposal(Guid unit, DateTimeOffset created, ProposalStatus status, DateTimeOffset? decided = null, ProposalOrigin origin = ProposalOrigin.User, string? lang = null)
+    private async Task<Guid> Proposal(Guid unit, DateTimeOffset created, ProposalStatus status, DateTimeOffset? decided = null, ProposalOrigin origin = ProposalOrigin.User, string? lang = null, Guid? original = null)
     {
         var id = Guid.NewGuid();
         await using var db = _pg.NewDb();
-        db.Proposals.Add(new Proposal { Id = id, UnitId = unit, LanguageCode = lang ?? _lang, Text = "t" + id.ToString("N")[..10], Origin = origin, Status = status, CreatedAt = created, DecidedAt = decided });
+        db.Proposals.Add(new Proposal { Id = id, UnitId = unit, LanguageCode = lang ?? _lang, Text = "t" + id.ToString("N")[..10], Origin = origin, Status = status, CreatedAt = created, DecidedAt = decided, OriginalProposalId = original });
         await db.SaveChangesAsync();
         return id;
+    }
+
+    private async Task Event(Guid proposal, ProposalStatus? from, ProposalStatus to, DateTimeOffset at)
+    {
+        await using var db = _pg.NewDb();
+        db.ProposalEvents.Add(new ProposalEvent { Id = Guid.NewGuid(), ProposalId = proposal, FromStatus = from, ToStatus = to, At = at });
+        await db.SaveChangesAsync();
     }
 
     private async Task<string> Item(string kind, string status, DateTimeOffset? decided = null, bool contributed = true, Guid? author = null)
@@ -187,11 +195,11 @@ public class NumeriCompletiTests : IDisposable
         var perDay = visits.GetProperty("visitorsPerDay");
         Assert.Equal(400, perDay.GetProperty("average").GetInt64());
         // Contando dall'inizio dei giorni di questo test e dagli eventuali giorni di altri anni: il confronto vale solo sui giorni del periodo prima
-        // in cui si contava, quindi i giorni 2–5 giugno non fanno scendere la media. 100+200+300 su tre giorni (6, 7, 8) = 200, e solo se `countingSince` cade il 6.
+        // in cui si contava, quindi i giorni 2–5 giugno non fanno scendere la media. 100+200 su due giorni (6 e 7; l'8 salta con oggi) = 150, e solo se `countingSince` cade il 6.
         var since = visits.GetProperty("countingSince").GetString()!;
         var previous = perDay.GetProperty("previousAverage").GetInt64();
-        if (string.CompareOrdinal(since, $"{_y}-06-06") >= 0) Assert.Equal(200, previous);
-        else Assert.True(previous is > 0 and <= 200);
+        if (string.CompareOrdinal(since, $"{_y}-06-06") >= 0) Assert.Equal(150, previous); // 6 e 7 giugno: l'8 è l'ultimo giorno del periodo prima e salta con oggi
+        else Assert.True(previous is > 0 and <= 150);
 
         // Un periodo senza giorni prima contati non ha il confronto.
         var old = await J(await admin.GetAsync($"/v1/admin/metrics/visits?from={_y - 1}-06-09&to={_y - 1}-06-15"));
@@ -365,7 +373,8 @@ public class NumeriCompletiTests : IDisposable
         long Group(string d, string g) => daily[$"{_y}-06-{d}"].GetProperty(g).GetInt64();
         Assert.Equal((1L, 2L, 1L), (Group("13", "forms"), Group("14", "forms"), Group("15", "forms")));
         Assert.Equal((2L, 0L), (Group("14", "phrases"), Group("15", "phrases")));
-        Assert.Equal((2L, 4L), (Group("14", "culture"), Group("15", "culture")));
+        // L'autore conta nel giorno del suo primo pezzo approvato (15), non in quello in cui è stato creato (14).
+        Assert.Equal((1L, 5L), (Group("14", "culture"), Group("15", "culture")));
         Assert.Equal(12, daily.Values.Sum(x => x.GetProperty("forms").GetInt64() + x.GetProperty("phrases").GetInt64() + x.GetProperty("culture").GetInt64()));
 
         // Per lingua: solo le approvate nel periodo, una riga per lingua, senza nomi di persona.
@@ -399,6 +408,121 @@ public class NumeriCompletiTests : IDisposable
         Assert.Equal([baseline, baseline + 1, baseline, baseline + 1, baseline, baseline, baseline], pending);
         Assert.Equal(metrics.GetProperty("queue").GetProperty("pending").GetInt64(), pending[^1]);
         Assert.True(baseline >= 2);
+    }
+
+    [Fact]
+    public async Task LaCodaContaChiEraInAttesaAncheSeOraELaPortataViaEIgnoraLeCorrezioniNateGiaDecise()
+    {
+        var admin = await SignIn(admin: true);
+        var unit = await Unit();
+        var start = new DateTimeOffset(_y, 6, 9, 0, 0, 0, TimeSpan.FromHours(2)).ToUniversalTime();
+        async Task<long[]> Pending() => (await J(await admin.GetAsync("/v1/admin/metrics?" + Window))).GetProperty("queueHistory").EnumerateArray().Select(h => h.GetProperty("pending").GetInt64()).ToArray();
+        var before = await Pending();
+
+        // Ritirata, sostituita e tolta: erano in coda, l'uscita è il primo evento da «in attesa» (senza DecidedAt).
+        var withdrawn = await Proposal(unit, start.AddDays(1).AddHours(9), ProposalStatus.Withdrawn);   // arriva il 10, esce il 12
+        await Event(withdrawn, ProposalStatus.Pending, ProposalStatus.Withdrawn, start.AddDays(3).AddHours(9));
+        var superseded = await Proposal(unit, start.AddDays(1).AddHours(9), ProposalStatus.Superseded); // arriva il 10, esce l'11
+        await Event(superseded, ProposalStatus.Pending, ProposalStatus.Superseded, start.AddDays(2).AddHours(9));
+        var removed = await Proposal(unit, start.AddDays(2).AddHours(9), ProposalStatus.Removed);       // arriva l'11, esce il 14
+        await Event(removed, ProposalStatus.Pending, ProposalStatus.Removed, start.AddDays(5).AddHours(9));
+        // Una correzione di una forma già approvata nasce già decisa (DecidedAt ereditato, prima della nascita): non è mai stata in coda.
+        var old = await Proposal(unit, start.AddDays(-20), ProposalStatus.Superseded, start.AddDays(-10));
+        await Proposal(unit, start.AddDays(2).AddHours(9), ProposalStatus.Approved, start.AddDays(-10), original: old);
+
+        var after = await Pending();
+        var delta = after.Zip(before, (a, b) => a - b).ToArray();
+        // Giorni 9..15: +2 il 10, -1 l'11 (+1 l'arrivo della terza), -1 il 12, poi la terza esce il 14.
+        Assert.Equal([0L, 2L, 2L, 1L, 1L, 0L, 0L], delta);
+    }
+
+    [Fact]
+    public async Task IlTempoDiUnaLinguaConUnCuratoreSoloNonEsceSeLeStatisticheDiPersonaSonoSpente()
+    {
+        var admin = await SignIn(admin: true);
+        var curator = await User(Now.AddDays(-300));
+        await using (var db = _pg.NewDb()) { db.Curators.Add(new Curator { UserId = curator, LanguageCode = _lang, CreatedAt = Now.AddDays(-100) }); await db.SaveChangesAsync(); }
+        var unit = await Unit();
+        await Proposal(unit, Now.AddDays(-3), ProposalStatus.Approved, Now.AddDays(-2));
+        var row = (await J(await admin.GetAsync("/v1/admin/metrics?" + Window))).GetProperty("languages").EnumerateArray().Single(x => x.GetProperty("code").GetString() == _lang);
+        Assert.Equal(1, row.GetProperty("curators").GetInt32());
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("medianSeconds").ValueKind);
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("p90Seconds").ValueKind);
+    }
+
+    [Fact]
+    public async Task UnCuratoreConUnaRigaSenzaDataNonEDiventatoCuratoreNelPeriodo()
+    {
+        var admin = await SignIn(admin: true);
+        var before = await J(await admin.GetAsync("/v1/admin/metrics?" + Window));
+        var other = "c" + Guid.NewGuid().ToString("N")[..10];
+        await using (var db = _pg.NewDb()) { db.Languages.Add(new Language { Code = other, Name = "Altra " + other }); await db.SaveChangesAsync(); }
+        try
+        {
+            var person = await User(Now.AddDays(-300));
+            await using (var db = _pg.NewDb())
+            {
+                db.Curators.AddRange(new Curator { UserId = person, LanguageCode = _lang, CreatedAt = Now.AddDays(-2) }, new Curator { UserId = person, LanguageCode = other, CreatedAt = null });
+                await db.SaveChangesAsync();
+            }
+            var after = await J(await admin.GetAsync("/v1/admin/metrics?" + Window));
+            long Num(JsonElement r, string b) => r.GetProperty("curators").GetProperty(b).GetInt64();
+            Assert.Equal(1, Num(after, "total") - Num(before, "total"));
+            Assert.Equal(0, Num(after, "new") - Num(before, "new"));
+        }
+        finally
+        {
+            await using var db = _pg.NewDb();
+            await db.Curators.Where(c => c.LanguageCode == other).ExecuteDeleteAsync();
+            await db.Languages.Where(l => l.Code == other).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task LArchivioNonContaCorrezioniDiCaricamentiParoleRinateEAutoriDiVecchiPezzi()
+    {
+        var admin = await SignIn(admin: true);
+        var before = await J(await admin.GetAsync("/v1/admin/metrics/archive?" + Window));
+        var day = new DateTimeOffset(_y, 6, 12, 10, 0, 0, TimeSpan.Zero);
+        var outside = day.AddDays(-30);
+        // Una forma caricata da un file e poi corretta da una persona: la correzione non è «nuova da una persona».
+        var unit = await Unit();
+        var root = await Proposal(unit, outside, ProposalStatus.Superseded, outside, ProposalOrigin.Import);
+        await Proposal(unit, day, ProposalStatus.Approved, outside, original: root);
+        // Una parola già approvata prima del periodo, poi sostituita da una correzione approvata dentro: non rinasce.
+        var added = await Unit(byPeople: true);
+        var first = await Proposal(added, outside, ProposalStatus.Superseded, outside);
+        await Event(first, ProposalStatus.Pending, ProposalStatus.Approved, outside);
+        await Proposal(added, day, ProposalStatus.Approved, day, original: first);
+        // Un autore creato nel periodo ma il cui primo pezzo approvato è di prima: non è un autore nuovo.
+        var author = Guid.NewGuid();
+        _authors.Add(author);
+        await using (var db = _pg.NewDb())
+        {
+            db.CultureAuthors.Add(new CultureAuthor { Id = author, Name = "Autore " + author, Place = "Sassari", BornYear = 1900, NameKey = "a" + author.ToString("N"), PlaceKey = "sassari", CreatedAt = day, UpdatedAt = day });
+            await db.SaveChangesAsync();
+        }
+        await Item(CultureKinds.Poem, CultureStatus.Approved, outside, author: author);
+
+        var after = await J(await admin.GetAsync("/v1/admin/metrics/archive?" + Window));
+        long New(JsonElement r, string t) => r.GetProperty("rows").EnumerateArray().Single(x => x.GetProperty("type").GetString() == t).GetProperty("new").GetInt64();
+        Assert.Equal(0, New(after, "forms") - New(before, "forms") - 1); // solo la correzione della parola aggiunta (di una persona) è una forma nuova
+        Assert.Equal(0, New(after, "words") - New(before, "words"));
+        Assert.Equal(0, New(after, "authors") - New(before, "authors"));
+    }
+
+    [Fact]
+    public async Task LaMediaDelleVisiteNonContaOggiENeiDuePeriodiLeFinestreSonoDiGiorniInteri()
+    {
+        var admin = await SignIn(admin: true);
+        await Metric(Today.AddDays(-13), "visita", "home");
+        for (var i = 1; i <= 6; i++) await Visitors(Today.AddDays(-i), 400);
+        await Visitors(Today, 50);                       // mezza giornata: non entra
+        for (var i = 8; i <= 13; i++) await Visitors(Today.AddDays(-i), 100);
+        await Visitors(Today.AddDays(-7), 9000);         // l'ultimo giorno del periodo prima: salta con oggi
+        var perDay = (await J(await admin.GetAsync("/v1/admin/metrics/visits?" + Window))).GetProperty("visitorsPerDay");
+        Assert.Equal(400, perDay.GetProperty("average").GetInt64());
+        Assert.Equal(100, perDay.GetProperty("previousAverage").GetInt64());
     }
 
     [Fact]

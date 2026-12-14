@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   proporzione, suDieci, colonne, notaColonne, andamentoCoda, personeAlGiorno, primoGiornoPersone, guardano, cercano, archivioTesti, contributiTesti,
-  attesaPerLingua, iscrittiAFine, iscrittiTesti, provenienze, arrivanoTesti, sitoTesti, sommaPerColonna, giornoConSettimana, segnalazioni,
+  attesaPerLingua, iscrittiAFine, iscrittiTesti, provenienze, arrivanoTesti, sitoTesti, sommaPerColonna, giornoConSettimana, segnalazioni, lingueDaiDati,
 } from '../src/lib/numeri-testi.ts';
 
 const visite = (extra = {}) => ({
@@ -155,4 +155,21 @@ test('segnalazioni: forma breve e forma piena', () => {
   const m = { reports: { opened: { value: 9 }, closed: { value: 8 }, closedKept: { value: 5 }, closedRemoved: { value: 3 }, openNow: 4 } };
   assert.deepEqual(segnalazioni(m, true), { sotto: '4 ancora aperte', valore: '9 nuove' });
   assert.equal(segnalazioni(m, false).sotto, '8 chiuse: 5 lasciate, 3 forme tolte · 4 ancora aperte');
+});
+
+test('le lingue vengono dai dati: l\'ordine fisso solo per ordinare, le altre in fondo per nome', () => {
+  const r = lingueDaiDati([{ code: 'zzz', name: 'Zeta' }, { code: 'sro', name: 'Campidanese' }], [{ code: 'sdc', name: 'Logudorese' }, { code: 'aaa', name: 'Alfa' }, { code: 'sro', name: 'Campidanese' }], null);
+  assert.deepEqual(r.map((x) => x.code), ['sdc', 'sro', 'aaa', 'zzz']);
+  assert.deepEqual(lingueDaiDati(undefined, null), []);
+});
+
+test('con le statistiche per persona spente il tempo di una lingua con un curatore solo non si vede', () => {
+  const l = (code, medianSeconds, curators) => ({ code, name: code, medianSeconds, curators });
+  const m = { languages: [l('a', 7200, 1), l('b', 3600, 3)], reviewTime: { median: { value: 3600 } } };
+  const spente = attesaPerLingua(m, false);
+  assert.equal(spente.find((x) => x.code === 'a').secondi, null);
+  assert.equal(spente.find((x) => x.code === 'a').lenta, false);
+  assert.equal(spente.find((x) => x.code === 'b').secondi, 3600);
+  assert.equal(attesaPerLingua(m, true).find((x) => x.code === 'a').secondi, 7200);
+  assert.deepEqual(attesaPerLingua({ reviewTime: { median: { value: null } } }), []);
 });

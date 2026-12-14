@@ -38,7 +38,7 @@ public static class MetricsEndpoints
             return Results.NoContent();
         }).RequireRateLimiting(Policy);
 
-        Read(app, "visits", (ctx, db, _, _, period, head, ct) => TrafficReport.VisitsAsync(db, period, head, ct));
+        Read(app, "visits", (ctx, db, _, _, period, head, ct) => TrafficReport.VisitsAsync(db, period, head, Rome.Today(ctx.RequestServices.GetRequiredService<TimeProvider>()), ct));
         Read(app, "searches", (ctx, db, cache, config, period, head, ct) =>
             TrafficReport.SearchesAsync(db, cache, config, period, head, ctx.RequestServices.GetRequiredService<MetricsOptions>().SearchMinVisitors, ct));
         Read(app, "consultation", (_, db, cache, config, period, head, ct) => TrafficReport.ConsultationAsync(db, cache, config, period, head, ct));

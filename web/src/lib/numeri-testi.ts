@@ -143,8 +143,15 @@ export function archivioTesti(a: Archivio, p: Periodo): { titolo: string; sotto:
   return { titolo, sotto: `Contano quelle approvate nel periodo, non i caricamenti dalle fonti.${dettaglio}` };
 }
 
-/** Le lingue come nell'elenco del mockup: l'ordine fisso, non per numero. */
+/** Le lingue note vengono nell'ordine dell'elenco del mockup (non per numero); quelle che i dati portano e qui non sono scritte vanno in fondo, per nome. Solo un ordine: l'elenco viene dai dati. */
 export const ORDINE_LINGUE = ['sdc', 'src', 'sro', 'sdn', 'nuorese', 'algherese', 'tabarchino'];
+export const ordineLingua = (code: string): number => { const i = ORDINE_LINGUE.indexOf(code); return i < 0 ? ORDINE_LINGUE.length : i; };
+/** I codici delle lingue che i dati portano (senza doppioni), nell'ordine di `ordineLingua`. */
+export function lingueDaiDati(...gruppi: ({ code: string; name?: string }[] | null | undefined)[]): { code: string; name: string | null }[] {
+  const viste = new Map<string, string | null>();
+  for (const g of gruppi) for (const l of g ?? []) if (!viste.has(l.code) || (viste.get(l.code) === null && l.name)) viste.set(l.code, l.name ?? null);
+  return [...viste].map(([code, name]) => ({ code, name })).sort((a, b) => ordineLingua(a.code) - ordineLingua(b.code) || (a.name ?? a.code).localeCompare(b.name ?? b.code, 'it'));
+}
 export const curatori = (n: number) => (n === 0 ? 'nessun curatore' : n === 1 ? '1 curatore' : `${n} curatori`);
 
 // ---- 5. contributi -------------------------------------------------------------------------------------------------------------
@@ -224,9 +231,10 @@ export function andamentoCoda(valori: number[], p: Periodo): string {
 /** Il tipo di modulo come lo chiama la pagina. */
 export const NOME_MODULO: Record<string, string> = { parole: 'Traduci le parole', parola: 'Aggiungi una parola', detti: 'Proverbi e modi di dire', cultura: 'Cultura', voci: 'Voci' };
 
-/** Le lingue per attesa: le più veloci prima, chi non ha deciso niente in fondo. La più lenta si segna solo se aspetta almeno il doppio della media di tutte. */
-export function attesaPerLingua(m: Metriche): { code: string; nome: string; secondi: number | null; curatori: number; lenta: boolean }[] {
-  const righe = m.languages.map((l) => ({ code: l.code, nome: l.name, secondi: l.medianSeconds, curatori: l.curators, lenta: false }));
+/** Le lingue per attesa: le più veloci prima, chi non ha deciso niente in fondo. La più lenta si segna solo se aspetta almeno il doppio della media di tutte.
+ *  Con le statistiche per persona spente il tempo di una lingua con un curatore solo non si mostra: sarebbe il ritmo di una persona. */
+export function attesaPerLingua(m: Metriche, perPersona = true): { code: string; nome: string; secondi: number | null; curatori: number; lenta: boolean }[] {
+  const righe = (m.languages ?? []).map((l) => ({ code: l.code, nome: l.name, secondi: !perPersona && l.curators === 1 ? null : l.medianSeconds, curatori: l.curators, lenta: false }));
   righe.sort((a, b) => (a.secondi === null ? 1 : 0) - (b.secondi === null ? 1 : 0) || (a.secondi ?? 0) - (b.secondi ?? 0) || a.nome.localeCompare(b.nome, 'it'));
   const ultima = [...righe].reverse().find((r) => r.secondi !== null);
   const generale = m.reviewTime.median.value;

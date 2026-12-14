@@ -14,13 +14,13 @@ public static class NumbersEndpoints
 {
     public static void MapNumbers(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/v1/admin/metrics", async (string? from, string? to, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/v1/admin/metrics", async (string? from, string? to, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IConfiguration config, CancellationToken ct) =>
         {
             var (_, error) = await AdminEndpoints.Admin(ctx, auth);
             if (error is not null) return error;
             var (period, bad) = NumbersPeriod.Parse(from, to, clock);
             if (period is null) return Results.Json(new { error = bad }, statusCode: 400);
-            return NoStore(ctx, await MetricsReport.BuildAsync(db, period, clock, ct));
+            return NoStore(ctx, await MetricsReport.BuildAsync(db, period, clock, ct, ReviewerStatsEnabled(config)));
         });
 
         app.MapGet("/v1/admin/reviewers", async (string? from, string? to, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IConfiguration config, CancellationToken ct) =>

@@ -11,7 +11,7 @@ import {
 } from './numeri-grafici';
 import {
   andamentoCoda, archivioTesti, arrivanoTesti, attesaPerLingua, cercano, codaAttesa, colonne, contributiTesti, curatori, estremoDestro, giornoLungo,
-  guardano, iscrittiAFine, iscrittiTesti, LINGUE_BROWSER, NOME_CAMPAGNA, notaColonne, ORDINE_LINGUE, PAGINE, paroleSaltate, personeAlGiorno, primoGiornoPersone, provenienze,
+  guardano, iscrittiAFine, iscrittiTesti, LINGUE_BROWSER, lingueDaiDati, NOME_CAMPAGNA, notaColonne, PAGINE, paroleSaltate, personeAlGiorno, primoGiornoPersone, provenienze,
   RIGHE_ARCHIVIO, SEZIONI_SITO, segnalazioni, sitoTesti, sommaPerColonna, type Colonna,
 } from './numeri-testi.ts';
 import type { Periodo } from './numeri-formati.ts';
@@ -52,7 +52,7 @@ export function persone(v: Visite, c: Contesto, minVisitatori: number): Voce {
         : sommaPerColonna(cols, giorno);
       const visite = v.visits.value;
       const condivisioni = v.shares.reduce((s, x) => s + x.count, 0);
-      const ascolti = v.cardsByType.find((x) => x.type === 'ascolti')?.count ?? 0;
+      const ascolti = (v.cardsByType ?? []).find((x) => x.type === 'ascolti')?.count ?? 0;
       return dominio(n, id, domanda, grande(t.grande, t.etichetta), frase(t.sotto), [
         colonneSemplici(valori, v.visitorsPerDay.average, cols.map((k, i) => `${k.etichetta}: ${num(valori[i]!)}`)),
         assi(c.p === '12m' ? `${meseLungo(da.slice(0, 7))} ${da.slice(0, 4)}` : giornoLungo(da), estremoDestro(c.to, c.oggi)),
@@ -65,8 +65,8 @@ export function persone(v: Visite, c: Contesto, minVisitatori: number): Voce {
 
 // ---- 2. cosa guardano -------------------------------------------------------------------------------------------------------------
 const tipi = (cons: Consultazione, v: Visite) => {
-  const carte = (k: string) => v.cardsByType.find((x) => x.type === k)?.count ?? 0;
-  const cultura = (s: string) => (cons.cultureBySection.find((x) => x.section === s)?.items ?? []).map((i) => ({ nome: i.title, n: i.count }));
+  const carte = (k: string) => (v.cardsByType ?? []).find((x) => x.type === k)?.count ?? 0;
+  const cultura = (s: string) => ((cons.cultureBySection ?? []).find((x) => x.section === s)?.items ?? []).map((i) => ({ nome: i.title, n: i.count }));
   const lingua = (code: string) => NOME_LINGUA[code] ?? code;
   return [
     { titolo: 'Parole', testata: `${num(carte('parole'))} aperte`, righe: cons.words.map((x) => ({ nome: x.text, n: x.count, grassetto: true })) },
@@ -83,7 +83,7 @@ const tipi = (cons: Consultazione, v: Visite) => {
     { titolo: 'Pagine del sito', testata: `${num(v.visits.value)} visite`, righe: v.pages.map((x) => ({ nome: PAGINE[x.page] ?? x.page, n: x.count })) },
   ] as { titolo: string; testata: string; righe: { nome: string; sotto?: string; n: number; grassetto?: boolean }[] }[];
 };
-export function guardanoVoce(cons: Consultazione, v: Visite, c: Contesto): Voce {
+export function guardanoVoce(cons: Consultazione, v: Visite): Voce {
   const id = 'guardano';
   return {
     id, titolo: 'Cosa guardano',
@@ -92,11 +92,10 @@ export function guardanoVoce(cons: Consultazione, v: Visite, c: Contesto): Voce 
       const ordine = ['parole', 'frasi', 'atlante', 'cultura'];
       const voci = ordine.map((k) => cons.sections.find((s) => s.section === k)).filter((s) => !!s && s.count > 0).map((s) => ({ nome: SEZIONI_SITO[s!.section]!.nome, c: SEZIONI_SITO[s!.section]!.colore, quota: s!.share, testo: `${Math.round(s!.share)}%` }));
       const griglia = mk('div', 'nz-tipi', ...tipi(cons, v).filter((x) => x.righe.length > 0).map((x) => mk('div', 'nz-tipo',
-        mk('div', 'nz-tt', mk('h3', '', ancora('nz-csv', x.titolo, c.csv)), mk('span', 'nz-num', x.testata)),
+        mk('div', 'nz-tt', mk('h3', '', x.titolo), mk('span', 'nz-num', x.testata)),
         elencoBarre(x.righe.slice(0, 3)))));
       return dominio(n, id, 'Cosa guardano?', [t.titolo], [t.sotto], [
         ...barraUnica(voci), griglia,
-        nota('Gli elenchi interi, fino a 20 voci per tipo, sono nel file CSV e si aprono toccando il nome del tipo.', 'nz-dopo'),
       ], primo);
     },
   };
@@ -154,8 +153,8 @@ export function archivioVoce(a: Archivio, m: Metriche | null, c: Contesto): Voce
           nota(c.p === '12m' ? 'Cose nuove approvate ogni mese. Il giorno di un caricamento dalle fonti non si conta qui.' : 'Cose nuove approvate ogni giorno. Il giorno di un caricamento dalle fonti non si conta qui.', 'nz-sotto')),
         blocco(tabella(['Che cosa', 'In tutto', 'Nuove nel periodo', 'In attesa adesso'], righe)),
       ];
-      const lingue = ORDINE_LINGUE.map((code) => ({ code, nome: m?.languages.find((l) => l.code === code)?.name ?? NOME_LINGUA[code] ?? code, ap: a.formsByLanguage.find((l) => l.code === code)?.approved ?? 0, l: m?.languages.find((l) => l.code === code) }));
-      if (a.formsByLanguage.length > 0 || m) {
+      const lingue = lingueDaiDati(a.formsByLanguage, m?.languages).map(({ code, name }) => ({ code, nome: name ?? NOME_LINGUA[code] ?? code, ap: a.formsByLanguage?.find((l) => l.code === code)?.approved ?? 0, l: m?.languages?.find((l) => l.code === code) }));
+      if (lingue.length > 0) {
         const max = Math.max(1, ...lingue.map((l) => l.ap));
         corpo.push(blocco(h3('Forme approvate per lingua, nel periodo'), barreOrizzontali(lingue.map((l) => ({
           nome: l.nome,
@@ -170,7 +169,7 @@ export function archivioVoce(a: Archivio, m: Metriche | null, c: Contesto): Voce
 
 // ---- 5. contributi e revisione ---------------------------------------------------------------------------------------------------
 const NOME_TIPO: Record<string, string> = { parole: 'Traduci le parole', parola: 'Aggiungi una parola', detti: 'Proverbi e modi di dire', cultura: 'Cultura', voci: 'Voci' };
-export function contributiVoce(m: Metriche, mod: Moduli | null, c: Contesto): Voce {
+export function contributiVoce(m: Metriche, mod: Moduli | null, c: Contesto, perPersona: boolean): Voce {
   const id = 'contributi';
   return {
     id, titolo: 'Contributi e revisione',
@@ -183,13 +182,13 @@ export function contributiVoce(m: Metriche, mod: Moduli | null, c: Contesto): Vo
         : mk('div', 'nz-passi', mk('span', '', mk('b', 'nz-num', num(inviati)), 'inviati'), mk('span', 'nz-fr', '→'), mk('span', '', mk('b', 'nz-num', num(approvati)), 'approvati'));
       const cols = colonne(c.from, c.to, c.p);
       const ins = sommaPerColonna(cols, mappa(m.daily, (d) => d.submissions)), app = sommaPerColonna(cols, mappa(m.daily, (d) => d.approvals));
-      const coda = cols.map((k) => { const h = [...m.queueHistory].reverse().find((q) => q.day <= k.a); return h ? h.pending : (m.queueHistory[0]?.pending ?? 0); });
+      const coda = cols.map((k) => { const h = [...(m.queueHistory ?? [])].reverse().find((q) => q.day <= k.a); return h ? h.pending : (m.queueHistory?.[0]?.pending ?? 0); });
       const corpo: Node[] = [passi];
       const conDati = [...ins, ...app, ...coda].some((x) => x > 0);
       const grafico = mk('div', 'nz-blocco', legenda([{ nome: 'inviati', c: INCHIOSTRO }, { nome: 'approvati', c: TERRA }, { nome: `in attesa, a fine ${c.p === '7g' ? 'giorno' : c.p === '12m' ? 'mese' : 'settimana'}`, c: '#1C1A17', linea: true }]),
-        colonneCoppie(cols.map((k, i) => ({ a: ins[i]!, b: app[i]!, titolo: `${k.etichetta}: ${num(ins[i]!)} inviati, ${num(app[i]!)} approvati, ${num(coda[i]!)} in attesa` })), m.queueHistory.length ? coda : [], [INCHIOSTRO, TERRA]),
+        colonneCoppie(cols.map((k, i) => ({ a: ins[i]!, b: app[i]!, titolo: `${k.etichetta}: ${num(ins[i]!)} inviati, ${num(app[i]!)} approvati, ${num(coda[i]!)} in attesa` })), m.queueHistory?.length ? coda : [], [INCHIOSTRO, TERRA]),
         assiColonne(cols.map((k) => k.etichetta)),
-        nota([[notaColonne(cols, c.p), m.queueHistory.length ? andamentoCoda(coda, c.p) : ''].filter(Boolean).join(' ')], 'nz-sotto'));
+        nota([[notaColonne(cols, c.p), m.queueHistory?.length ? andamentoCoda(coda, c.p) : ''].filter(Boolean).join(' ')], 'nz-sotto'));
       grafico.style.marginTop = '30px';
       if (conDati) corpo.push(grafico);   // niente grafico vuoto
       if (mod && mod.types.length) {
@@ -199,7 +198,7 @@ export function contributiVoce(m: Metriche, mod: Moduli | null, c: Contesto): Vo
           { celle: ['In tutto', num(somma('opened')), num(somma('submitted')), num(somma('approved'))], totale: true },
         ])));
       }
-      const attese = attesaPerLingua(m);
+      const attese = attesaPerLingua(m, perPersona);
       if (attese.length) {
         const max = Math.max(1, ...attese.map((r) => r.secondi ?? 0));
         corpo.push(blocco(h3('Di solito decise dopo, per lingua'), barreOrizzontali(attese.map((r) => ({
