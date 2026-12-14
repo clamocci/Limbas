@@ -230,14 +230,13 @@ test('doppio clic su «Condividi come immagine»: una finestra sola', async ({ p
   await expect(page.getByRole('dialog')).toHaveCount(1);
 });
 
-test('home: la fonte riservata sta sotto la vetrina, e «Partecipa» non ha «Aggiungi una parola»', async ({ page }) => {
+test('home: la fonte riservata sta sotto la vetrina', async ({ page }) => {
   const forms = [{ text: 'fazzu', language: 'sdc', languageName: 'Sassarese', place: null, id: 'f1', voices: [], credit: RISERVATA }];
   await page.route('**/api/v1/home', (r) => r.fulfill({ json: { ...HOME, featured: { italian: 'falso', category: 'aggettivo', forms },
     latest: [{ italian: 'falso', text: 'fazzu', language: 'sdc', languageName: 'Sassarese', place: null, approvedAt: '2026-12-07T10:00:00Z', credit: RISERVATA }] } }));
   await page.goto('/');
   await expect(page.locator('#nota-vetrina .fonte-r')).toContainText('standard ortografico del sassarese, pagina 13 · con il permesso dell’Istituto Bellieni, non CC BY-SA');
   await expect(page.locator('#nota-ultime .fonte-r')).toContainText('con il permesso');
-  await expect(page.locator('main').getByText('Aggiungi una parola')).toHaveCount(0);       // nella pagina; il menu «Contribuisci» ce l'ha
   await expect(page.locator('.attr-mappa')).toContainText('ISTAT (via openpolis), CC BY 4.0');
   await expect(page.locator('footer')).toContainText('Testi CC BY-SA 4.0 · Software AGPL');
 });

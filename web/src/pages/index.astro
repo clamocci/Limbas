@@ -7,6 +7,7 @@ import Base from '../layouts/Base.astro';
 import { SARDEGNA_PATH } from '../lib/sardegna-path.ts';
 import { projectSardegna } from '../lib/sardegna-projection.ts';
 import { COLORE_LINGUA, NOME_BREVE, NOME_LINGUA } from '../lib/lingue.ts';
+import { gruppi } from '../lib/contribuisci';
 import '../styles/cultura.css';
 
 // Scena della mappa: le stesse misure del mockup.
@@ -152,9 +153,20 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     <section aria-labelledby="pt">
       <h2 class="wk" id="pt">Partecipa</h2>
       <div class="fai">
-        <a href="/frasi/aggiungi/"><b>Aggiungi un proverbio</b><span>O un modo di dire del tuo paese, con la voce di chi lo dice.</span></a>
-        <a href="/entra/" data-solo-anonimo><b>Entra</b><span>Con username e password; ti registri una volta sola, confermando l'email.</span></a>
+        {gruppi.map((g, i) => (
+          <div>
+            <h3>{g.nome}</h3>
+            {g.azioni.map((a) => <a href={a.href}><b>{a.titolo}</b><span>{a.testo}</span></a>)}
+            {i === gruppi.length - 1 && (
+              <>
+                <h3 class="poi">Controlla le proposte</h3>
+                <a href="/contribuisci/curatore/"><b>Diventa curatore</b><span>Se conosci bene una lingua di Sardegna e sai scriverla, aiutaci a controllare quello che arriva.</span></a>
+              </>
+            )}
+          </div>
+        ))}
       </div>
+      <p class="fai-entra" data-solo-anonimo>La prima volta ti registri con email, username e password, e confermi l'email una volta sola. <a href="/entra/">Entra</a></p>
     </section>
   </div>
 
@@ -239,9 +251,13 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     .voci li { border-bottom: 1px solid var(--linea); } .voci a { width: 100%; box-sizing: border-box; display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; min-height: 54px; padding: 13px 0; color: var(--inchiostro); } .voci a:hover { color: var(--inchiostro); } .voci a:hover b, .lemma a:hover, .trovate .ti a:hover b { text-decoration: underline; text-underline-offset: 4px; } .lemma a, .lemma a:hover { color: var(--inchiostro); }
     .voci b { font-family: var(--serif); font-weight: 600; font-size: 21px; } .voci em { font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--c); }
     .voci span { margin-left: auto; font-size: 14.5px; color: var(--grigio); text-align: right; }
-    .fai { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); } .fai a { display: block; padding: 2px 28px 4px; border-left: 1px solid var(--linea); } .fai a:first-child { border-left: 0; padding-left: 0; } .fai a:last-child { padding-right: 0; }
-    .fai a[hidden] { display: none; }
+    .fai { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0 48px; }
+    .fai h3 { font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-weight: 400; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--grigio); margin: 0; padding-bottom: 8px; }
+    .fai h3.poi { margin-top: 26px; }
+    .fai a { display: block; padding: 13px 0; border-top: 1px solid var(--linea); }
     .fai b { display: block; font-size: 17px; font-weight: 600; color: var(--terra); } .fai span { display: block; font-size: 15px; line-height: 1.5; color: var(--grigio); margin-top: 3px; }
+    .corpo p.fai-entra { font-size: 14.5px; color: var(--grigio); margin-top: 22px; }
+    .corpo p.fai-entra[hidden] { display: none; }
     /* --- classifica --- */
     .clas { margin: 72px 0; }
     /* senza classifica «Ultime parole» prende la riga intera, su due colonne */
@@ -289,7 +305,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       .apre .cerca { order: 1; width: 100%; margin-top: 22px; } .apre .esiti { order: 2; } .apre .scena { order: 3; width: 100%; } .apre .lettere { order: 4; }
       .cerca input { font-size: 19px; padding: 0 14px; height: 56px; }
       .corpo { padding-top: 52px; padding-bottom: 56px; } .due, .vetrine { grid-template-columns: minmax(0,1fr); gap: 48px; }
-      .fai { grid-template-columns: minmax(0,1fr); } .fai a, .fai a:first-child, .fai a:last-child { padding: 0 0 18px; margin-bottom: 18px; border-left: 0; border-bottom: 1px solid var(--linea); } .fai a:last-child { border: 0; margin: 0; padding: 0; }
+      .fai { grid-template-columns: minmax(0,1fr); gap: 28px; }
       .clas { margin: 52px 0; }
       /* telefono: i nomi accanto ai punti della mappa e niente griglia sotto */
       .scena > .lng { display: none !important; }
@@ -307,8 +323,6 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       /* cinque ultime parole, «Partecipa» senza descrizioni */
       .voci li:nth-child(n+6) { display: none; }
       .fai span { display: none; }
-      .fai a, .fai a:first-child, .fai a:last-child { padding: 0 0 12px; margin-bottom: 12px; }
-      .fai a:last-child { margin: 0; padding: 0 0 4px; }
     }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>

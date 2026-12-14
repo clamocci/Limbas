@@ -50,10 +50,10 @@ test('home: si carica dal server, con mappa, ricerca e Partecipa', async ({ page
   await expect(page.getByRole('searchbox', { name: 'Cerca una parola in italiano' })).toBeVisible();
   // vetrina o invito: una delle due, mai tutte e due
   await expect(page.locator('#vetrina:visible, #vetrina-vuota:visible')).toHaveCount(1);
-  // la home non parla di Macondo
-  await expect(page.locator('main')).not.toContainText('Macondo');
   const partecipa = page.locator('section', { has: page.getByRole('heading', { name: 'Partecipa' }) });
-  for (const href of ['/frasi/aggiungi/', '/entra/']) await expect(partecipa.locator(`a[href="${href}"]`)).toBeVisible();
+  for (const href of ['/parole/', '/parole/aggiungi/', '/frasi/aggiungi/', '/cultura/aggiungi/poesia/', '/cultura/aggiungi/filastrocca/',
+    '/cultura/aggiungi/indovinello/', '/traduci/', '/contribuisci/curatore/', '/entra/'])
+    await expect(partecipa.locator(`a[href="${href}"]`)).toBeVisible();
   // niente fascia «Dimostrazione» sulla home
   await expect(page.getByText(/Dimostrazione \(F0\)/)).toHaveCount(0);
 });
