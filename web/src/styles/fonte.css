@@ -3,8 +3,8 @@
    Misure del mockup docs/Da fare/2026-12-09-revisione-ui (schermate 3 e 7).
    Il punto unico del carattere delle fonti (12/12/2026, docs/Da fare/2026-12-12-fonti-su-telefono): le pagine usano queste tre
    variabili e non scrivono i propri numeri. #6B655C ha contrasto 5,2:1 sul crema; il #9A9184 di prima 2,8:1 e non passava. */
-:root { --fonte-fs: 12px; --fonte-lh: 1.5; --fonte-col: #6B655C; }
-@media (max-width: 640px) { :root { --fonte-fs: 11.5px; --fonte-lh: 1.4; } }
+:root { --fonte-fs: 11px; --fonte-lh: 1.5; --fonte-col: #6B655C; }
+@media (max-width: 640px) { :root { --fonte-fs: 11px; --fonte-lh: 1.4; } }
 /* Una riga sola per riga di elenco: «Bellieni, p. 72». Il resto sta nella «i» e, una volta, in `.fonte-una`. */
 .fonte-breve { display: block; font-size: var(--fonte-fs); line-height: var(--fonte-lh); color: var(--fonte-col); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: 4px; }
 /* La citazione intera di una scheda (modo di dire, pezzo di Cultura): una volta, piccola. */

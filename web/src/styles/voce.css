@@ -20,7 +20,7 @@
 .voce section ul.righe > li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 14px 0; border-bottom: 1px solid #DFD8CD; min-height: 67px; }
 .voce section ul.righe > li > b { font-family: var(--serif); font-weight: 600; font-size: 26px; color: var(--c); overflow-wrap: anywhere; min-width: 0; }
 .voce .paesi { font-size: 14px; color: #3A362F; margin-left: 10px; }
-.voce .credito { flex-basis: 100%; font-size: var(--fonte-fs, 12px); line-height: 1.5; color: #6B655C; overflow-wrap: anywhere; }
+.voce .credito { flex-basis: 100%; font-size: var(--fonte-fs, 11px); line-height: 1.5; color: #6B655C; overflow-wrap: anywhere; }
 .voce .credito a { text-decoration: underline; text-underline-offset: 2px; }
 .voce .dx { margin-left: auto; display: flex; align-items: center; }
 .voce .lng { display: inline-flex; align-items: center; gap: 7px; font-size: 14.5px; color: #3A362F; white-space: nowrap; }
@@ -247,7 +247,7 @@
 .voce .dd-tipo { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #9A9184; }
 .voce .dd-testo b { font-family: var(--mono); font-weight: 400; font-size: 17px; color: #1B7055; overflow-wrap: anywhere; }
 .voce .dd-testo i { font-family: var(--serif); font-size: 16px; color: #3A362F; }
-.voce .attr-dove { font-size: var(--fonte-fs, 12px); color: var(--fonte-col, #6B655C); }
+.voce .attr-dove { font-size: var(--fonte-fs, 11px); color: var(--fonte-col, #6B655C); }
 .voce .dd-dx { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .voce .dd-tutte { display: inline-block; margin-top: 14px; font-weight: 600; }
 .voce form.spento .riga, .voce form.spento .nota { opacity: .62; }

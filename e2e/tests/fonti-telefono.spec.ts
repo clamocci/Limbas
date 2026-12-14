@@ -25,7 +25,7 @@ test('elenco Frasi: la fonte di ogni riga sta su una riga sola, nel grigio leggi
     const s = getComputedStyle(e);
     return { fs: parseFloat(s.fontSize), h: e.getBoundingClientRect().height, colore: s.color };
   });
-  expect(m.fs).toBe(11.5);
+  expect(m.fs).toBe(11);
   expect(m.h).toBeLessThanOrEqual(m.fs * 1.5);
   expect(m.colore).toBe('rgb(107, 101, 92)');
   expect(await quanteVolte(page, PERMESSO)).toBe(1);

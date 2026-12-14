@@ -194,7 +194,7 @@
 .atl .mappa .pt-g:hover .lab.nascosto, .atl .mappa .pt-g:focus-within .lab.nascosto { opacity: 1; }
 .atl .ling .pn small { margin-left: 8px; }
 .atl .paesi .th { grid-template-columns: minmax(0, 1fr) auto; }
-.atl .copertura .attr { display: block; margin-top: 8px; font-size: var(--fonte-fs, 12px); color: var(--fonte-col, #6B655C); }
+.atl .copertura .attr { display: block; margin-top: 8px; font-size: var(--fonte-fs, 11px); color: var(--fonte-col, #6B655C); }
 .atl .paese .gr { margin-top: 28px; padding-bottom: 8px; border-bottom: 1px solid #1C1A17; }
 .atl .paese .vuoto-p { font-size: 15px; line-height: 1.55; color: #3A362F; margin: 12px 0 0; }
 .atl .paese .avv-r { border-top: 0; padding-top: 0; margin-top: 12px; }
