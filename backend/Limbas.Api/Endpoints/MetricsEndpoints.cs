@@ -45,6 +45,17 @@ public static class MetricsEndpoints
         Read(app, "contributions", (_, db, _, _, period, head, ct) => TrafficReport.ContributionsAsync(db, period, head, ct));
         Read(app, "technical", (_, db, _, _, period, head, ct) => TrafficReport.TechnicalAsync(db, period, head, ct));
 
+        // Cosa cresce nell'archivio: viene dal database, non dalle visite, quindi non dipende dall'interruttore del conteggio.
+        app.MapGet("/v1/admin/metrics/archive", async (string? from, string? to, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var (_, error) = await AdminEndpoints.Admin(ctx, auth);
+            if (error is not null) return error;
+            var (period, bad) = NumbersPeriod.Parse(from, to, clock);
+            if (period is null) return Results.Json(new { error = bad }, statusCode: 400);
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await ArchiveReport.BuildAsync(db, period, ct));
+        });
+
         app.MapGet("/v1/admin/metrics.csv", async (string? from, string? to, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
             var (_, error) = await AdminEndpoints.Admin(ctx, auth);

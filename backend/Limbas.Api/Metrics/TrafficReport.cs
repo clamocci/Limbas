@@ -22,6 +22,9 @@ public static class TrafficReport
     public const int TopNotFound = 50;
     public const int TopFound = 20;
     public const int TopRoutes = 20;
+    public const int TopPerSection = 5;
+    /// <summary>Le rotte che la scheda «Il sito» mostra sempre: i modelli registrati dal middleware.</summary>
+    public static readonly string[] MainRoutes = ["/v1/search", "/v1/word", "/v1/voices/{id:guid}/audio"];
 
     private static readonly string[] CardMetrics = ["scheda_parola", "scheda_modo", "scheda_frase", "pezzo_cultura", "autore_cultura"];
 
@@ -33,17 +36,19 @@ public static class TrafficReport
     public sealed record LanguageShare(string Language, long Count, double Share);
     public sealed record KindCount(string Type, long Count);
     public sealed record DayPoint(string Day, long Visits, long Visitors, bool Restarted);
-    public sealed record VisitorsPerDay(long Average, long Max, string? MaxDay);
+    /// <summary><paramref name="PreviousAverage"/>: le persone al giorno del periodo di pari lunghezza prima (0 se allora non si contava).</summary>
+    public sealed record VisitorsPerDay(long Average, long Max, string? MaxDay, long PreviousAverage);
     public sealed record Visits(bool Enabled, string? CountingSince, PeriodDto Period,
         [property: System.Text.Json.Serialization.JsonPropertyName("visits")] Counted Total, VisitorsPerDay VisitorsPerDay, Counted Searches,
-        double SearchesNotFoundShare, Counted CardsOpened, Counted Submitted, long Approved, List<DayPoint> Daily, List<PageCount> Pages,
+        double SearchesNotFoundShare, Counted CardsOpened, List<KindCount> CardsByType, Counted Submitted, long Approved, List<DayPoint> Daily, List<PageCount> Pages,
         List<SourceCount> Sources, List<NameCount> Campaigns, List<DeviceCount> Devices, List<LanguageShare> BrowserLanguages, List<KindCount> Shares);
 
     public sealed record NotFoundTerm(string Term, long Visitors, long Searches, string MostlyFrom, bool Listed);
     public sealed record FoundTerm(string Term, long Visitors, long Searches, string[] Languages);
     public sealed record MatchedCount(string Matched, long Count);
+    public sealed record SearchDay(string Day, long Searches, long NotFound);
     public sealed record Searches(bool Enabled, string? CountingSince, PeriodDto Period, int MinVisitors, Counted Total, long Found, long NotFound,
-        List<NotFoundTerm> NotFoundTerms, long OtherNotFoundSearches, List<FoundTerm> FoundTerms, List<MatchedCount> ByMatched);
+        List<NotFoundTerm> NotFoundTerms, long OtherNotFoundSearches, List<FoundTerm> FoundTerms, List<MatchedCount> ByMatched, List<SearchDay> Daily);
 
     public sealed record SectionCount(string Section, long Count, double Share);
     public sealed record WordCount(string Text, bool Local, long Count, string[] Languages);
@@ -55,8 +60,9 @@ public static class TrafficReport
     public sealed record OtherPlaces(int Places, long Count);
     public sealed record ListenLanguage(string Code, long Count, List<NameCount> Places);
     public sealed record Listens(long Total, List<ListenLanguage> ByLanguage);
+    public sealed record SectionTop(string Section, List<CultureCount> Items);
     public sealed record Consultation(bool Enabled, string? CountingSince, PeriodDto Period, List<SectionCount> Sections, List<WordCount> Words,
-        List<SayingCount> Sayings, List<DailyCount> Daily, List<CultureCount> Culture, List<AuthorCount> Authors, List<CodeCount> Languages,
+        List<SayingCount> Sayings, List<DailyCount> Daily, List<CultureCount> Culture, List<SectionTop> CultureBySection, List<AuthorCount> Authors, List<CodeCount> Languages,
         List<NameCount> Places, OtherPlaces OtherPlaces, Listens Listens);
 
     public sealed record FunnelRow(string Type, long Opened, long Submitted, long Approved, long Failed);
@@ -65,7 +71,8 @@ public static class TrafficReport
 
     public sealed record Rejected(string Policy, long Count);
     public sealed record RouteRow(string Route, long Requests, long Errors4xx, long Errors5xx, long Slow);
-    public sealed record Technical(bool Enabled, string? CountingSince, PeriodDto Period, List<Rejected> Rejected429, List<RouteRow> Routes);
+    /// <summary>`Main`: le tre rotte che si leggono di continuo (ricerca, scheda di una parola, ascolto), sempre presenti anche senza errori.</summary>
+    public sealed record Technical(bool Enabled, string? CountingSince, PeriodDto Period, List<Rejected> Rejected429, List<RouteRow> Routes, List<RouteRow> Main);
 
     public static async Task<Head> HeadAsync(LimbasDb db, NumbersPeriod period, bool enabled, CancellationToken ct)
     {
@@ -100,7 +107,7 @@ public static class TrafficReport
 
     public static async Task<Visits> VisitsAsync(LimbasDb db, NumbersPeriod period, Head head, CancellationToken ct)
     {
-        string[] metrics = ["visita", "ricerca", "provenienza", "campagna", "dispositivo", "lingua_browser", "condividi", "invio", .. CardMetrics];
+        string[] metrics = ["visita", "ricerca", "provenienza", "campagna", "dispositivo", "lingua_browser", "condividi", "invio", "filtro_comune", "ascolto", .. CardMetrics];
         var now = await SumsAsync(db, period.From, period.To, metrics, ct);
         var before = await SumsAsync(db, period.PreviousFrom, period.PreviousTo, ["visita", "ricerca", "invio", .. CardMetrics], ct);
 
@@ -116,7 +123,7 @@ public static class TrafficReport
         var counted = head.CountingSince is { } since ? daily.Where(d => string.CompareOrdinal(d.Day, since) >= 0).ToList() : [];
         var best = counted.OrderByDescending(d => d.Visitors).ThenBy(d => d.Day, StringComparer.Ordinal).FirstOrDefault();
         var perDay = new VisitorsPerDay(counted.Count == 0 ? 0 : (long)Math.Round(counted.Average(d => d.Visitors), MidpointRounding.AwayFromZero),
-            best?.Visitors ?? 0, best is { Visitors: > 0 } ? best.Day : null);
+            best?.Visitors ?? 0, best is { Visitors: > 0 } ? best.Day : null, await PreviousAverageAsync(db, period, head, ct));
 
         var searches = Compare(now, before, r => r.Metric == "ricerca");
         var notFound = now.Where(r => r.Metric == "ricerca" && r.Dim2 == "vuota").Sum(r => r.Count);
@@ -127,7 +134,7 @@ public static class TrafficReport
         var languages = Folded(Of("lingua_browser"), MetricsClassifier.Other);
 
         return new Visits(head.Enabled, head.CountingSince, head.Period, Compare(now, before, r => r.Metric == "visita"), perDay, searches,
-            Share(notFound, searches.Value), Compare(now, before, r => CardMetrics.Contains(r.Metric)),
+            Share(notFound, searches.Value), Compare(now, before, r => CardMetrics.Contains(r.Metric)), await CardsByTypeAsync(db, period, now, ct),
             Compare(now, before, r => r.Metric == "invio" && r.Dim2 == "ok"), approved, daily,
             Of("visita").Select(x => new PageCount(x.Key, x.Count)).ToList(),
             sources.Select(x => new SourceCount(x.Key, x.Count, Share(x.Count, sources.Sum(y => y.Count)))).ToList(),
@@ -135,6 +142,37 @@ public static class TrafficReport
             devices.Select(x => new DeviceCount(x.Key, x.Count, Share(x.Count, devices.Sum(y => y.Count)))).ToList(),
             languages.Select(x => new LanguageShare(x.Key, x.Count, Share(x.Count, languages.Sum(y => y.Count)))).ToList(),
             Of("condividi").Select(x => new KindCount(x.Key, x.Count)).ToList());
+    }
+
+    /// <summary>Le persone al giorno del periodo prima, sui soli giorni in cui si contava (aggregato dal database).</summary>
+    private static async Task<long> PreviousAverageAsync(LimbasDb db, NumbersPeriod period, Head head, CancellationToken ct)
+    {
+        var first = head.CountingSince is { } since && DateOnly.TryParseExact(since, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? (d > period.PreviousFrom ? d : period.PreviousFrom) : (DateOnly?)null;
+        if (first is not { } from || from > period.PreviousTo) return 0;
+        var sum = await db.MetricDailyVisitors.AsNoTracking()
+            .Where(v => v.Day >= from && v.Day <= period.PreviousTo && v.Scope == MetricsRecorder.SiteScope).SumAsync(v => (long?)v.Visitors, ct) ?? 0;
+        var days = period.PreviousTo.DayNumber - from.DayNumber + 1;
+        return (long)Math.Round(sum / (double)days, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>
+    /// Quante volte è stato aperto ciascun tipo di scheda. Parole, modi di dire e frasi vengono dalle misure della scheda; i pezzi di Cultura si dividono per tipo
+    /// (la riga porta il tipo); autori, paesi dell'Atlante (filtro per comune) e ascolti dalle loro misure.
+    /// </summary>
+    private static async Task<List<KindCount>> CardsByTypeAsync(LimbasDb db, NumbersPeriod period, List<Sum> now, CancellationToken ct)
+    {
+        long Of(string metric) => now.Where(r => r.Metric == metric).Sum(r => r.Count);
+        var byKind = await db.MetricDaily.AsNoTracking().Where(m => m.Day >= period.From && m.Day <= period.To && m.Metric == "pezzo_cultura")
+            .GroupBy(m => m.Dim2).Select(g => new { Kind = g.Key, Count = g.Sum(m => (long)m.Count) }).ToListAsync(ct);
+        long Section(string section) => byKind.Where(k => CultureSections.KindsOf(section)!.Contains(k.Kind)).Sum(k => k.Count);
+        return
+        [
+            new("parole", Of("scheda_parola")), new("modi", Of("scheda_modo")), new("frasi", Of("scheda_frase")),
+            new("poesie", Section(CultureSections.Poems)), new("filastrocche", Section(CultureSections.Rhymes)),
+            new("indovinelli", Section(CultureSections.Riddles)), new("curiosita", Section(CultureSections.Curiosities)),
+            new("autori", Of("autore_cultura")), new("paesi", now.Where(r => r.Metric == "filtro_comune").Sum(r => r.Count)), new("ascolti", Of("ascolto")),
+        ];
     }
 
     public static async Task<Searches> SearchesAsync(LimbasDb db, IMemoryCache cache, IConfiguration config, NumbersPeriod period, Head head, int min, CancellationToken ct)
@@ -159,7 +197,19 @@ public static class TrafficReport
             missing, Math.Max(0, notFound - missing.Sum(t => t.Searches)),
             Terms(true, TopFound).Select(t => new FoundTerm(t.Term, t.Visitors, t.Searches, lookup(t.Term).Languages)).ToList(),
             rows.Where(r => r.Found).GroupBy(r => r.Matched).Select(g => new MatchedCount(g.Key, g.Sum(r => (long)r.Count)))
-                .OrderByDescending(m => m.Count).ThenBy(m => m.Matched, StringComparer.Ordinal).ToList());
+                .OrderByDescending(m => m.Count).ThenBy(m => m.Matched, StringComparer.Ordinal).ToList(),
+            await SearchDaysAsync(db, period, ct));
+    }
+
+    /// <summary>Ricerche e ricerche senza risultato per ogni giorno del periodo (zeri compresi), dalle misure giornaliere.</summary>
+    private static async Task<List<SearchDay>> SearchDaysAsync(LimbasDb db, NumbersPeriod period, CancellationToken ct)
+    {
+        var rows = await db.MetricDaily.AsNoTracking().Where(m => m.Day >= period.From && m.Day <= period.To && m.Metric == "ricerca")
+            .GroupBy(m => new { m.Day, m.Dim2 }).Select(g => new { g.Key.Day, g.Key.Dim2, Count = g.Sum(m => (long)m.Count) }).ToListAsync(ct);
+        var days = new List<SearchDay>();
+        for (var d = period.From; d <= period.To; d = d.AddDays(1))
+            days.Add(new SearchDay(PeriodDto.Day(d), rows.Where(r => r.Day == d).Sum(r => r.Count), rows.Where(r => r.Day == d && r.Dim2 == "vuota").Sum(r => r.Count)));
+        return days;
     }
 
     public static async Task<Consultation> ConsultationAsync(LimbasDb db, IMemoryCache cache, IConfiguration config, NumbersPeriod period, Head head, CancellationToken ct)
@@ -207,6 +257,20 @@ public static class TrafficReport
             .Select(i => new { i.Id, i.Title, i.Kind }).ToDictionaryAsync(i => i.Id, ct);
         var culture = pieceRows.Where(r => pieces.ContainsKey(r.Dim1)).Take(Top).Select(r => new CultureCount(r.Dim1, pieces[r.Dim1].Title, pieces[r.Dim1].Kind, r.Count)).ToList();
 
+        var cultureBySection = new List<SectionTop>();
+        foreach (var section in CultureSections.All)
+        {
+            var kinds = CultureSections.KindsOf(section)!;
+            var top = await (from m in db.MetricDaily.AsNoTracking()
+                             where m.Day >= period.From && m.Day <= period.To && m.Metric == "pezzo_cultura"
+                             join i in db.CultureItems.AsNoTracking() on m.Dim1 equals i.Id
+                             where i.Active && i.Status == CultureStatus.Approved && kinds.Contains(i.Kind)
+                             group m by new { i.Id, i.Title, i.Kind } into g
+                             orderby g.Sum(x => (long)x.Count) descending, g.Key.Id
+                             select new CultureCount(g.Key.Id, g.Key.Title, g.Key.Kind, g.Sum(x => (long)x.Count))).Take(TopPerSection).ToListAsync(ct);
+            cultureBySection.Add(new SectionTop(section, top));
+        }
+
         var authors = new List<AuthorCount>();
         foreach (var (id, count) in Ids("autore_cultura").Take(Top * 2))
             if (authors.Count < Top && await CultureQueries.Author(db, id, ct) is { } a) authors.Add(new AuthorCount(id, a.Name, count));
@@ -225,7 +289,7 @@ public static class TrafficReport
             By(Rows("ascolto").Where(r => r.Dim1 == l.Key && r.Dim2 != ""), r => r.Dim2).Take(Top).Select(p => new NameCount(p.Key, p.Count)).ToList())).ToList();
 
         return new Consultation(head.Enabled, head.CountingSince, head.Period,
-            sections.Select(s => new SectionCount(s.Section, s.Count, Share(s.Count, sectionTotal))).ToList(), words, sayings, daily, culture, authors, languages,
+            sections.Select(s => new SectionCount(s.Section, s.Count, Share(s.Count, sectionTotal))).ToList(), words, sayings, daily, culture, cultureBySection, authors, languages,
             places.Take(Top).Select(p => new NameCount(p.Key, p.Count)).ToList(), new OtherPlaces(others.Count, others.Sum(p => p.Count)),
             new Listens(listens.Sum(l => l.Count), listens));
     }
@@ -284,25 +348,42 @@ public static class TrafficReport
     public static async Task<Technical> TechnicalAsync(LimbasDb db, NumbersPeriod period, Head head, CancellationToken ct)
     {
         var now = await SumsAsync(db, period.From, period.To, ["429", "api"], ct);
-        var routes = now.Where(r => r.Metric == "api").GroupBy(r => r.Dim1).Select(g =>
+        var all = now.Where(r => r.Metric == "api").GroupBy(r => r.Dim1).Select(g =>
         {
             long Of(Func<string, bool> f) => g.Where(r => f(r.Dim2)).Sum(r => r.Count);
             return new RouteRow(g.Key, g.Sum(r => r.Count), Of(d => d.StartsWith("4", StringComparison.Ordinal)),
                 Of(d => d.StartsWith("5xx", StringComparison.Ordinal)), Of(d => d.EndsWith("/ge1s", StringComparison.Ordinal)));
-        }).Where(r => r.Errors4xx + r.Errors5xx + r.Slow > 0)
+        }).ToList();
+        var main = MainRoutes.Select(m => all.FirstOrDefault(r => r.Route == m) ?? new RouteRow(m, 0, 0, 0, 0)).ToList();
+        var routes = all.Where(r => r.Errors4xx + r.Errors5xx + r.Slow > 0)
             .OrderByDescending(r => r.Errors5xx).ThenByDescending(r => r.Slow).ThenByDescending(r => r.Errors4xx).ThenBy(r => r.Route, StringComparer.Ordinal)
             .Take(TopRoutes).ToList();
         return new Technical(head.Enabled, head.CountingSince, head.Period,
-            By(now.Where(r => r.Metric == "429"), r => r.Dim1).Select(x => new Rejected(x.Key, x.Count)).ToList(), routes);
+            By(now.Where(r => r.Metric == "429"), r => r.Dim1).Select(x => new Rejected(x.Key, x.Count)).ToList(), routes, main);
     }
 
-    /// <summary>I totali per giorno (mai i testi cercati).</summary>
+    /// <summary>
+    /// I totali per giorno (mai i testi cercati): le misure delle visite, e in più le persone al giorno, le cose nuove dell'archivio nei tre gruppi
+    /// e le proposte in attesa a fine giornata. Ogni riga è `giorno,misura,dettaglio1,dettaglio2,conteggio`.
+    /// </summary>
     public static async Task<string> CsvAsync(LimbasDb db, NumbersPeriod period, CancellationToken ct)
     {
         var rows = await db.MetricDaily.AsNoTracking().Where(m => m.Day >= period.From && m.Day <= period.To)
             .OrderBy(m => m.Day).ThenBy(m => m.Metric).ThenBy(m => m.Dim1).ThenBy(m => m.Dim2).ToListAsync(ct);
+        var lines = rows.Select(r => (r.Day, r.Metric, r.Dim1, r.Dim2, Count: (long)r.Count)).ToList();
+        lines.AddRange((await db.MetricDailyVisitors.AsNoTracking().Where(v => v.Day >= period.From && v.Day <= period.To && v.Scope == MetricsRecorder.SiteScope).ToListAsync(ct))
+            .Select(v => (v.Day, "persone", "", "", (long)v.Visitors)));
+        foreach (var d in (await ArchiveReport.BuildAsync(db, period, ct)).Daily)
+        {
+            var day = DateOnly.ParseExact(d.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            lines.Add((day, "archivio_nuovi", "forme_e_parole", "", d.Forms));
+            lines.Add((day, "archivio_nuovi", "frasi_proverbi_corso", "", d.Phrases));
+            lines.Add((day, "archivio_nuovi", "cultura_e_voci", "", d.Culture));
+        }
+        foreach (var q in await MetricsReport.QueueHistoryAsync(db, period, ct))
+            lines.Add((DateOnly.ParseExact(q.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture), "coda_in_attesa", "", "", q.Pending));
         var csv = new StringBuilder("giorno,misura,dettaglio1,dettaglio2,conteggio\r\n");
-        foreach (var r in rows)
+        foreach (var r in lines.OrderBy(l => l.Day).ThenBy(l => l.Metric, StringComparer.Ordinal).ThenBy(l => l.Dim1, StringComparer.Ordinal).ThenBy(l => l.Dim2, StringComparer.Ordinal))
             csv.Append(PeriodDto.Day(r.Day)).Append(',').Append(Cell(r.Metric)).Append(',').Append(Cell(r.Dim1)).Append(',').Append(Cell(r.Dim2)).Append(',')
                 .Append(r.Count.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
         return csv.ToString();

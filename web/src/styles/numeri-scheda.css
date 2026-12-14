@@ -1,0 +1,141 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* La scheda «Numeri» ridisegnata (mockup-v2/b3.html): stesse regole del mockup, classi `nz-` sotto `.numeri`. Le note stanno a 11px. */
+.numeri .nz-nota{font-size:11px}
+.nz-num{font-variant-numeric:tabular-nums}
+.numeri .nz-nota{font-size:11px;line-height:1.5;color:var(--grigio-chiaro)}
+/* solo mockup */
+.numeri .nz-gr{position:relative}
+.numeri .nz-gr .nz-col{display:flex;align-items:flex-end;gap:4px;height:150px;border-bottom:1px solid var(--inchiostro);position:relative}
+.numeri .nz-gr .nz-col>span{flex:1;display:flex;flex-direction:column-reverse;height:100%;justify-content:flex-start}
+.numeri .nz-gr .nz-col>span i{display:block;width:100%}
+.numeri .nz-gr .nz-col>span i:last-child{border-radius:2px 2px 0 0}
+.numeri .nz-gr .nz-assi{display:flex;justify-content:space-between;font-size:11px;color:var(--grigio-chiaro);margin-top:6px}
+.numeri .nz-gr .nz-assi.nz-sett{justify-content:space-around}
+.numeri .nz-gr .nz-assi.nz-sett span{flex:1;text-align:center}
+.numeri .nz-legg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12.5px;color:var(--testo);margin:0 0 10px;padding:0;list-style:none}
+.numeri .nz-legg li{display:flex;align-items:center;gap:6px}.numeri .nz-legg li::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--c)}
+.numeri .nz-legg li.nz-ln::before{height:2px;border-radius:0}
+.numeri .nz-gr svg.nz-linea{position:absolute;left:0;top:0;width:100%;height:150px;overflow:visible;pointer-events:none}
+.numeri .nz-gr .nz-pt{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--carta);border:1.5px solid var(--inchiostro);transform:translate(-50%,50%)}
+.numeri .nz-gr .nz-pl{position:absolute;font-weight:400;transform:translate(-50%,-100%);font-size:11px;color:var(--inchiostro);white-space:nowrap;margin-top:-8px}
+/* coppie affiancate */
+.numeri .nz-gr .nz-col.nz-cp>span{flex-direction:row;align-items:flex-end;gap:3px;padding:0 12px}
+.numeri .nz-gr .nz-col.nz-cp>span{justify-content:center}.numeri .nz-gr .nz-col.nz-cp>span i{flex:none;width:42%;max-width:44px;border-radius:2px 2px 0 0}
+/* barre orizzontali */
+.numeri .nz-bo{list-style:none;margin:0;padding:0}
+.numeri .nz-bo li{display:grid;grid-template-columns:minmax(130px,200px) minmax(0,1fr) 72px;gap:16px;align-items:center;padding:8px 0;border-bottom:1px solid var(--linea-chiara)}
+.numeri .nz-bo li .nz-t{font-size:14.5px}.numeri .nz-bo li .nz-t small{display:block;font-size:11px;color:var(--grigio-chiaro)}
+.numeri .nz-bo li .nz-b{height:10px;background:var(--linea-chiara);border-radius:2px}
+.numeri .nz-bo li .nz-b i{display:block;height:100%;background:var(--inchiostro);opacity:.82;border-radius:2px}
+.numeri .nz-bo li .nz-b i.nz-acc{background:var(--terra);opacity:1}
+.numeri .nz-bo li .nz-q{text-align:right;font-variant-numeric:tabular-nums}
+.numeri .nz-bo li .nz-q .nz-ocra{color:var(--ocra)}
+/* barrette dentro gli elenchi per tipo */
+.numeri .nz-el.nz-bb li{grid-template-columns:minmax(0,1fr) 40px 40px;gap:10px;align-items:center}
+.numeri .nz-el.nz-bb li .nz-m{height:4px;background:var(--linea-chiara);border-radius:2px}
+.numeri .nz-el.nz-bb li .nz-m i{display:block;height:100%;background:var(--terra);border-radius:2px}
+@media (max-width:640px){
+.numeri .nz-gr .nz-col{height:120px;gap:2px}.numeri .nz-gr svg.nz-linea{height:120px}
+.numeri .nz-bo li{grid-template-columns:minmax(0,1fr) 64px;gap:4px 12px}
+.numeri .nz-bo li .nz-b{grid-column:1/-1;grid-row:2}
+}
+.numeri .nz-barra{display:flex;justify-content:space-between;align-items:center;gap:14px 24px;flex-wrap:wrap;margin-top:28px}
+.numeri .nz-indice{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:13.5px;color:var(--grigio)}
+.numeri .nz-indice a{white-space:nowrap;border-bottom:1px solid transparent}
+.numeri .nz-indice a:hover{color:var(--inchiostro);border-bottom-color:var(--terra)}
+.numeri .nz-indice b{font-family:var(--mono);font-weight:400;font-size:11px;color:var(--grigio-chiaro);margin-right:4px}
+.numeri .nz-dom{display:grid;grid-template-columns:minmax(240px,300px) minmax(0,1fr);gap:12px 64px;padding:36px 0 40px;border-bottom:1px solid var(--linea);scroll-margin-top:90px}
+.numeri .nz-dom.nz-primo{border-top:1px solid var(--inchiostro);margin-top:20px}
+.numeri .nz-chi .nz-k{font-family:var(--serif);font-size:15px;font-style:italic;color:var(--grigio);margin:0 0 10px}
+.numeri .nz-chi .nz-k b{font-family:var(--mono);font-style:normal;font-weight:400;font-size:11px;color:var(--grigio-chiaro);margin-right:6px}
+.numeri .nz-chi .nz-r{font-family:var(--serif);font-weight:600;font-size:26px;line-height:1.2;margin:0}
+.numeri .nz-chi .nz-r .nz-big{display:block;font-size:76px;line-height:1;margin-bottom:6px}
+.numeri .nz-chi .nz-s{margin:10px 0 0;font-size:14px;color:var(--testo)}
+.numeri .nz-su{color:var(--verde);font-weight:600}.numeri .nz-giu{color:var(--ocra);font-weight:600}
+.numeri .nz-h3{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--grigio-chiaro);margin:0 0 8px;font-weight:400}
+.numeri .nz-blocco+.nz-blocco,.numeri .nz-cifre+.nz-blocco,.numeri .nz-passi+.nz-blocco{margin-top:34px}
+/* grafico */
+.numeri .nz-colonne{display:flex;align-items:flex-end;gap:5px;height:170px;border-bottom:1px solid var(--inchiostro);position:relative}
+.numeri .nz-colonne i{flex:1;background:var(--inchiostro);opacity:.82;border-radius:2px 2px 0 0}
+.numeri .nz-colonne i.nz-top{background:var(--terra);opacity:1}
+.numeri .nz-media{position:absolute;left:0;right:0;border-top:1px dashed var(--terra);font-size:11px;color:var(--terra-scura)}
+.numeri .nz-media span{position:absolute;left:0;top:-17px}
+.numeri .nz-assi{display:flex;justify-content:space-between;font-size:11px;color:var(--grigio-chiaro);margin-top:6px}
+/* cifre in fila, piatte */
+.numeri .nz-cifre{display:flex;flex-wrap:wrap;gap:14px 44px;margin-top:22px}
+.numeri .nz-cifre div{font-size:13.5px;color:var(--grigio)}
+.numeri .nz-cifre b{display:block;font-family:var(--serif);font-weight:600;font-size:28px;color:var(--inchiostro);line-height:1.1}
+/* elenchi */
+.numeri .nz-el{list-style:none;margin:0;padding:0}
+.numeri .nz-el li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--linea-chiara)}
+.numeri .nz-el li .nz-t b{font-family:var(--serif);font-weight:600;font-size:17px}
+.numeri .nz-el li .nz-t small{display:block;font-size:12px;color:var(--grigio)}
+.numeri .nz-el li .nz-q{text-align:right}
+.numeri .nz-el.nz-az li{grid-template-columns:minmax(0,1fr) auto auto}
+.numeri .nz-el.nz-az li .nz-p{color:var(--grigio);font-size:13.5px;text-align:right}
+.numeri a.nz-agg{font-size:13px;color:var(--verde);white-space:nowrap;text-decoration:underline;text-underline-offset:3px;text-align:right}
+/* le più viste per tipo: una griglia di elenchi corti, senza riquadri */
+.numeri .nz-tipi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 40px;margin-top:30px}
+.numeri .nz-tipo .nz-tt{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--inchiostro);padding-bottom:6px}
+.numeri .nz-tipo .nz-tt h3{margin:0;font-family:var(--serif);font-size:18px;font-weight:600}
+.numeri .nz-tipo .nz-tt span{font-size:12.5px;color:var(--grigio)}
+.numeri .nz-tipo .nz-el li{padding:7px 0}
+.numeri .nz-tipo .nz-el li .nz-t{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.numeri .nz-tipo .nz-el li .nz-t small{display:inline;margin-left:6px}
+/* barra unica */
+.numeri .nz-una{display:flex;height:14px;border-radius:2px;overflow:hidden;gap:2px}
+.numeri .nz-leg{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 28px;font-size:13.5px;color:var(--testo)}
+.numeri .nz-leg li{display:flex;gap:8px;align-items:baseline}.numeri .nz-leg li::before{content:"";width:9px;height:9px;border-radius:2px;background:var(--c);flex:none;transform:translateY(1px)}
+.numeri .nz-leg b{font-variant-numeric:tabular-nums;margin-left:auto;padding-left:8px}
+.numeri .nz-leg.nz-l2{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* tabelle piatte */
+.numeri .nz-tab{width:100%;border-collapse:collapse;font-size:14.5px}
+.numeri .nz-tab th{font-family:var(--mono);font-weight:400;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--grigio-chiaro);text-align:right;padding:0 0 8px 12px;border-bottom:1px solid var(--inchiostro);white-space:nowrap}
+.numeri .nz-tab th:first-child,.numeri .nz-tab td:first-child{text-align:left;padding-left:0}
+.numeri .nz-tab td{padding:9px 0 9px 12px;border-bottom:1px solid var(--linea-chiara);text-align:right;font-variant-numeric:tabular-nums}
+.numeri .nz-tab td:first-child small{display:block;font-size:11px;color:var(--grigio-chiaro)}
+.numeri .nz-tab td .nz-piu{color:var(--verde)}
+.numeri .nz-tab td .nz-ocra{color:var(--ocra)}
+.numeri .nz-tab tr.nz-tot td{border-bottom:0;border-top:1px solid var(--inchiostro);font-weight:600}
+.numeri .nz-tab .nz-mobile{display:none}
+/* passaggi */
+.numeri .nz-passi{display:flex;align-items:baseline;gap:10px 22px;flex-wrap:wrap;font-size:15px;color:var(--testo)}
+.numeri .nz-passi b{font-family:var(--serif);font-size:36px;font-weight:600;color:var(--inchiostro);margin-right:6px}
+.numeri .nz-passi .nz-fr{color:var(--grigio-chiaro)}
+.numeri .nz-due{display:grid;grid-template-columns:1fr 1fr;gap:30px 48px}
+.numeri .nz-dopo{margin-top:10px}
+.numeri .nz-fondo{margin-top:26px;display:flex;gap:8px 24px;flex-wrap:wrap}
+.numeri .nz-vuoto{font-size:15px;color:var(--testo);margin:0;max-width:680px}
+.numeri .nz-vuoto+.nz-vuoto{margin-top:12px}
+.numeri .nz-vuoto b{color:var(--inchiostro)}
+.numeri code{font-family:var(--mono);font-size:13px;background:var(--carta-scura);padding:1px 5px;border-radius:4px}
+@media (max-width:1100px){.numeri .nz-tipi{grid-template-columns:repeat(2,minmax(0,1fr))}.numeri .nz-leg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.numeri .nz-dom{grid-template-columns:minmax(0,1fr);gap:20px;padding:30px 0}}
+@media (max-width:640px){
+.numeri .nz-barra .nz-periodo{width:100%}.numeri .nz-barra .nz-periodo button{flex:1;padding:0 6px}
+.numeri .nz-indice{flex:1 1 100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;margin-right:-20px;padding-bottom:4px;scrollbar-width:none}
+.numeri .nz-chi .nz-r{font-size:22px}.numeri .nz-chi .nz-r .nz-big{font-size:64px}
+.numeri .nz-colonne{height:130px;gap:2px}
+.numeri .nz-tipi{grid-template-columns:minmax(0,1fr);gap:26px}
+.numeri .nz-leg,.numeri .nz-leg.nz-l2{grid-template-columns:minmax(0,1fr)}
+.numeri .nz-due{grid-template-columns:minmax(0,1fr)}
+.numeri .nz-passi{flex-direction:column;gap:2px}.numeri .nz-passi .nz-fr{display:none}.numeri .nz-passi b{font-size:30px}
+.numeri .nz-cifre{gap:14px 28px}.numeri .nz-cifre b{font-size:24px}
+.numeri .nz-tab .nz-nasc{display:none}
+.numeri .nz-tab{font-size:14px}.numeri .nz-tab th{white-space:normal;vertical-align:bottom;padding-left:8px}.numeri .nz-tab td{padding-left:8px}
+.numeri .nz-el.nz-az li{grid-template-columns:minmax(0,1fr) auto}.numeri .nz-el.nz-az li .nz-p{grid-column:1;grid-row:2;text-align:left;margin-top:-4px}.numeri .nz-el.nz-az li .nz-agg{grid-row:1/3;align-self:center}
+}
+.numeri .nz-nota a{color:var(--terra);text-decoration:underline;text-underline-offset:2px}
+.numeri .nz-nota.nz-sotto{margin-top:8px}
+.numeri .nz-nota.nz-sopra{margin-top:12px}
+.numeri .nz-fondo a.nz-nota{color:var(--grigio-chiaro);text-decoration:underline;text-underline-offset:2px}
+.numeri .nz-csv{color:inherit;text-decoration:none}
+.numeri .nz-csv:hover{text-decoration:underline;text-underline-offset:3px}
+.numeri .nz-fatto{font-size:13px;color:var(--grigio)}
+.numeri .nz-indice a,.numeri .nz-dom a:not(.nz-agg){color:inherit}
+.numeri .nz-primo-vuoto{margin:28px 0 0}
+.numeri .nz-assi.nz-sett span{min-width:0;overflow-wrap:anywhere;padding:0 1px}
+.numeri .nz-gr .nz-col>span{min-width:0}
+@media (max-width:640px){.numeri .nz-gr .nz-col.nz-cp>span{padding:0 1px;gap:1px}}
+.numeri .nz-dom{line-height:1.5}.numeri .nz-tab,.numeri .nz-el,.numeri .nz-bo{line-height:1.5}
+.numeri .nz-dom{font-size:15px}

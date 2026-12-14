@@ -28,9 +28,15 @@ public static class MetricsReport
     public sealed record SkippedWord(string Text, string Language, string LanguageName, long People);
     public sealed record Skipped(Counted Total, List<SkippedWord> Top);
     public sealed record DayRow(string Day, long Registrations, long Confirmations, long Submissions, long Approvals, long Rejections);
+    /// <summary>Le proposte in attesa alla fine di un giorno (ricostruite da invio e decisione).</summary>
+    public sealed record QueuePoint(string Day, long Pending);
+    public sealed record Accounts(long Total);
+    public sealed record LanguageWithout(string Code, string Name, long Pending);
+    /// <summary>Solo numeri aggregati: chi cura più lingue si conta una volta sola, e non c'è nessun nome.</summary>
+    public sealed record CuratorStats(long Total, long Active, long New, long OpenInvitations, long LanguagesCovered, long LanguagesTotal, List<LanguageWithout> WithoutCurator);
     public sealed record Result(PeriodDto Period, DateTimeOffset GeneratedAt, Counted Registrations, Counted Confirmations, Submissions Submissions,
         Approvals Decisions, ReviewTime ReviewTime, Queue Queue, List<LanguageRow> Languages, Contributors Contributors, Voices Voices, Reports Reports,
-        Skipped SkippedWords, List<DayRow> Daily);
+        Skipped SkippedWords, List<DayRow> Daily, List<QueuePoint> QueueHistory, Accounts Users, CuratorStats Curators);
 
     public static async Task<Result> BuildAsync(LimbasDb db, NumbersPeriod period, TimeProvider clock, CancellationToken ct)
     {
@@ -152,6 +158,8 @@ public static class MetricsReport
             daily.Add(new DayRow(PeriodDto.Day(d), dReg.GetValueOrDefault(d), dConf.GetValueOrDefault(d), dSub.GetValueOrDefault(d), dApp.GetValueOrDefault(d), dRej.GetValueOrDefault(d)));
 
         var total = QueueOf(pendingRows.Select(p => p.CreatedAt));
+        var activeDeciders = now_.Select(d => d.ActorId).ToHashSet();
+        var curatorStats = await CuratorStatsAsync(db, period, now, languages, pendingRows.Select(p => p.LanguageCode).ToList(), activeDeciders, ct);
         return new Result(PeriodDto.Of(period), now, Count(created), Count(confirmed),
             new Submissions(Count(submitted.Select(s => s.At)), ByType(submitted)),
             new Approvals(Count(approvals.Select(a => a.At)), Count(approvals.Where(a => a.Outcome == DecisionOutcomes.Corrected).Select(a => a.At)),
@@ -162,7 +170,49 @@ public static class MetricsReport
                 Count(decidedVoices.Where(v => v.Status == RecordingStatus.Rejected).Select(v => v.At)), new Counted(Seconds(period.Contains), Seconds(period.ContainsPrevious))),
             new Reports(Count(allReports.Select(r => r.CreatedAt)), Count(closed.Select(r => r.ClosedAt!.Value)),
                 Count(closed.Where(r => r.Outcome == "kept").Select(r => r.ClosedAt!.Value)), Count(closed.Where(r => r.Outcome == "removed").Select(r => r.ClosedAt!.Value)), openNow, CloseTime()),
-            new Skipped(Count(skipRows.Select(s => s.SkippedAt)), top), daily);
+            new Skipped(Count(skipRows.Select(s => s.SkippedAt)), top), daily, await QueueHistoryAsync(db, period, ct),
+            new Accounts(await db.Users.AsNoTracking().CountAsync(ct)), curatorStats);
+    }
+
+    /// <summary>Una proposta conta in coda finché non è decisa; quelle ritirate senza decisione non hanno mai fatto parte della coda.</summary>
+    private static IQueryable<Proposal> QueueCandidates(LimbasDb db) => db.Proposals.AsNoTracking()
+        .Where(p => (p.Status == ProposalStatus.Pending || p.DecidedAt != null) && db.Units.Any(u => u.Id == p.UnitId && (u.Active || u.AddedByPeople)));
+
+    /// <summary>
+    /// Le proposte in attesa alla fine di ogni giorno del periodo: quelle arrivate fino a quel giorno meno quelle già decise. Il punto di partenza è
+    /// contato dal database, poi si sommano i movimenti dei soli giorni del periodo.
+    /// </summary>
+    internal static async Task<List<QueuePoint>> QueueHistoryAsync(LimbasDb db, NumbersPeriod period, CancellationToken ct)
+    {
+        var (start, end) = (period.Start, period.End);
+        var baseline = await QueueCandidates(db).CountAsync(p => p.CreatedAt < start, ct) - await QueueCandidates(db).CountAsync(p => p.DecidedAt != null && p.DecidedAt < start, ct);
+        // I giorni sono quelli di Roma, raggruppati dal database: i caricamenti dalle fonti portano migliaia di righe in un giorno.
+        var arrived = await DayCounts.ByDayAsync(QueueCandidates(db).Where(p => p.CreatedAt >= start && p.CreatedAt < end).Select(p => p.CreatedAt), Rome.DayOf, ct);
+        var decided = await DayCounts.ByDayAsync(QueueCandidates(db).Where(p => p.DecidedAt >= start && p.DecidedAt < end).Select(p => p.DecidedAt!.Value), Rome.DayOf, ct);
+        var points = new List<QueuePoint>();
+        var pending = (long)baseline;
+        for (var d = period.From; d <= period.To; d = d.AddDays(1))
+        {
+            pending += arrived.GetValueOrDefault(d) - decided.GetValueOrDefault(d);
+            points.Add(new QueuePoint(PeriodDto.Day(d), Math.Max(0, pending)));
+        }
+        return points;
+    }
+
+    private static async Task<CuratorStats> CuratorStatsAsync(LimbasDb db, NumbersPeriod period, DateTimeOffset now, List<Language> languages,
+        List<string> pendingLanguages, HashSet<Guid> deciders, CancellationToken ct)
+    {
+        // Una riga per persona e lingua: qui si conta ciascuna persona una volta sola.
+        var rows = await (from c in db.Curators.AsNoTracking() join u in db.Users.AsNoTracking() on c.UserId equals u.Id
+                          where !u.IsSuspended select new { c.UserId, c.LanguageCode, c.CreatedAt }).ToListAsync(ct);
+        var people = rows.Select(r => r.UserId).ToHashSet();
+        var firsts = rows.Where(r => r.CreatedAt != null).GroupBy(r => r.UserId).Select(g => g.Min(r => r.CreatedAt!.Value)).ToList();
+        var covered = rows.Select(r => r.LanguageCode).ToHashSet();
+        var open = await db.CuratorInvitations.AsNoTracking().CountAsync(i => i.AcceptedAt == null && i.WithdrawnAt == null && i.ExpiresAt > now, ct);
+        var without = languages.Where(l => !covered.Contains(l.Code))
+            .Select(l => new LanguageWithout(l.Code, l.Name, pendingLanguages.Count(c => c == l.Code))).ToList();
+        return new CuratorStats(people.Count, people.Count(deciders.Contains), firsts.Count(period.Contains), open, covered.Count(c => languages.Any(l => l.Code == c)),
+            languages.Count, without);
     }
 
     /// <summary>Il giorno del primo contributo di ciascuno (proposte, voci, Cultura), da sempre.</summary>
