@@ -92,7 +92,8 @@
 .numeri .nz-tab{width:100%;border-collapse:collapse;font-size:14.5px}
 .numeri .nz-tab th{font-family:var(--mono);font-weight:400;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--grigio-chiaro);text-align:right;padding:0 0 8px 12px;border-bottom:1px solid var(--inchiostro);white-space:nowrap}
 .numeri .nz-tab th:first-child,.numeri .nz-tab td:first-child{text-align:left;padding-left:0}
-.numeri .nz-tab td{padding:9px 0 9px 12px;border-bottom:1px solid var(--linea-chiara);text-align:right;font-variant-numeric:tabular-nums}
+.numeri .nz-tab td{padding:9px 0 9px 12px;border-bottom:1px solid var(--linea-chiara);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.numeri .nz-tab td:first-child{white-space:normal}
 .numeri .nz-tab td:first-child small{display:block;font-size:11px;color:var(--grigio-chiaro)}
 .numeri .nz-tab td .nz-piu{color:var(--verde)}
 .numeri .nz-tab td .nz-ocra{color:var(--ocra)}
