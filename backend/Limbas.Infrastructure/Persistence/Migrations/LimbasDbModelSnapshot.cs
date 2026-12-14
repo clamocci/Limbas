@@ -18,7 +18,7 @@ namespace Limbas.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("limbas")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -947,6 +947,51 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.ToTable("login_tokens", "limbas");
                 });
 
+            modelBuilder.Entity("Limbas.Domain.MetricDaily", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Metric")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Dim1")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Dim2")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day", "Metric", "Dim1", "Dim2");
+
+                    b.ToTable("metric_daily", "limbas");
+                });
+
+            modelBuilder.Entity("Limbas.Domain.MetricDailyVisitors", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Scope")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<bool>("Restarted")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Visitors")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day", "Scope");
+
+                    b.ToTable("metric_daily_visitors", "limbas");
+                });
+
             modelBuilder.Entity("Limbas.Domain.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1651,6 +1696,36 @@ namespace Limbas.Infrastructure.Persistence.Migrations
                     b.HasKey("ProposalId");
 
                     b.ToTable("saying_details", "limbas");
+                });
+
+            modelBuilder.Entity("Limbas.Domain.SearchDaily", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Term")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<bool>("Found")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Matched")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HomeCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Visitors")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day", "Term", "Found", "Matched");
+
+                    b.ToTable("search_daily", "limbas");
                 });
 
             modelBuilder.Entity("Limbas.Domain.Session", b =>

@@ -31,6 +31,19 @@ public static class Retention
         // e una sola riga troppo giovane farebbe rifiutare tutta la cancellazione.
         var log = limit.AddDays(-1);
         await db.StaffActions.Where(a => a.At < log).ExecuteDeleteAsync(ct);
+        await SearchTermsAsync(db, now, ct);
+    }
+
+    /// <summary>Un testo cercato da meno di tre persone in un giorno resta 90 giorni; gli altri 25 mesi.</summary>
+    public const int RareSearchDays = 90;
+    public const int SearchMonths = 25;
+    public const int RareSearchVisitors = 3;
+
+    private static async Task SearchTermsAsync(LimbasDb db, DateTimeOffset now, CancellationToken ct)
+    {
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var (rare, old) = (today.AddDays(-RareSearchDays), today.AddMonths(-SearchMonths));
+        await db.SearchDaily.Where(s => s.Day < old || (s.Day < rare && s.Visitors < RareSearchVisitors)).ExecuteDeleteAsync(ct);
     }
 
     /// <summary>

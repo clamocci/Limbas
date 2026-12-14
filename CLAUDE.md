@@ -11,6 +11,7 @@ Per cos'è il progetto e come provarlo: [README.md](README.md). Per le regole di
 - **Licenze**: i file di codice portano `SPDX-License-Identifier: AGPL-3.0-or-later` in testa; dati e testi sono coperti da `REUSE.toml` (CC BY-SA 4.0 e le eccezioni). Nomi e loghi sono esclusi (`LICENSES/LicenseRef-Marchi.txt`).
 <!-- REUSE-IgnoreEnd -->
 - **Commit**: firmati (`git commit -s`), in italiano, nel formato `tipo(ambito): cosa e perché`.
+- **Statistiche**: contatore interno (`backend/Limbas.Api/Metrics/`), nessun servizio esterno e niente nel browser. Mai un indirizzo IP, un'impronta o la stringa del browser in tabelle o log; le dimensioni vengono da elenchi chiusi e il testo di una ricerca si mostra solo sopra la soglia di visitatori. Le soglie le applica il server.
 - **Database**: lo schema è `limbas`; le migration (EF Core) partono all'avvio dell'API. L'API entra con il ruolo `limbas_app`, **non superutente**; l'amministratore (`POSTGRES_USER`) serve solo a estensioni, copie e `psql`.
   Dopo un ripristino da copia si rilancia `deploy/postgres/init/ruoli.psql` (`make ruoli` in locale). `make reset` cancella database e registrazioni: non usarlo senza chiedere.
 - **Prove**: `dotnet test backend/Limbas.slnx`, `cd web && npm test && npm run build`, `node --test deploy/gate/test/*.test.mjs`. Gli E2E (`make e2e`) girano **solo** sull'ambiente delle prove (`deploy/docker-compose.prove.yml`, database `limbas_prove`),
