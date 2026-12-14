@@ -19,6 +19,8 @@ import '../../../styles/cultura.css';
   </div>
   <script>
     import { avviaFilastrocche, riempiConteggi } from '../../../lib/cultura-elenchi';
+    import { contaFiltro } from '../../../lib/metriche';
+    contaFiltro('cultura', 'sezione', 'filastrocche');
     avviaFilastrocche('/cultura/filastrocche/', [['', 'Tutte'], ['filastrocca', 'Filastrocche'], ['canto', 'Canti'], ['ninna-nanna', 'Ninne nanne']]);
     void riempiConteggi();
   </script>

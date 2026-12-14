@@ -2,6 +2,7 @@
 // Archivio = tutte le parole: ricerca, lettere, filtri con i conteggi. Mockup: docs/Da fare/2026-12-07-atlante-dati-veri/.
 // La voce non c'è ancora: niente colonna «Voci», niente filtro «Voce», niente bottoni per ascoltare.
 import { api } from './traduci';
+import { contaFiltro, contaRicerche } from './metriche';
 import {
   $, GUASTO, LINGUE, a, alfabetico, apriFoglio, bloccoFoglio, bottone, bottoneFiltri, campoCerca, caricaDati, etichette, formaSigla, icona,
   intestazioneFoglio, mk, nomeLingua, notaFonti, paginaParola, aggiungiParola, numero, pal, pastiglia, perLingua, piega, quanti, segna, senzaRisultati, sigla, tendina, tenendoIlFuoco,
@@ -212,7 +213,13 @@ function gruppiSenzaForme(): Node[] {
   return out;
 }
 
+const ricerche = contaRicerche('archivio');
+// I filtri che si contano (la provincia no).
+const CONTATI = [['lingue', 'lingua'], ['paesi', 'comune'], ['categorie', 'categoria']] as const;
+
+/** Passa di qui solo ciò che sceglie la persona (dall'indirizzo si scrive `filtri` direttamente): si contano i valori aggiunti. */
 function cambia(x: Partial<Filtri>) {
+  for (const [elenco, tipo] of CONTATI) for (const v of x[elenco] ?? []) if (!filtri[elenco].includes(v)) contaFiltro('archivio', tipo, v);
   clearTimeout(attesa);
   Object.assign(filtri, x);
   mostrate = PAGINA;
@@ -222,7 +229,7 @@ function cambia(x: Partial<Filtri>) {
 
 const inverti = (lista: string[], v: string) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
 let campo: ReturnType<typeof campoCerca>;
-const azzera = () => { campo.imposta(''); cercaPaese = ''; cambia(nessuno()); };
+const azzera = () => { ricerche.scrive(); campo.imposta(''); cercaPaese = ''; cambia(nessuno()); };
 
 // ---- filtri a sinistra -----------------------------------------------------------------------
 
@@ -312,7 +319,7 @@ function disegnaFoglio() {
 
 function attivi(): (Etichetta & { senza: Partial<Filtri> })[] {
   const chip = (testo: string, senza: Partial<Filtri>, lingua?: string) =>
-    ({ testo, lingua, senza, togli: () => { if ('q' in senza) campo.imposta(''); cambia(senza); } });
+    ({ testo, lingua, senza, togli: () => { if ('q' in senza) { ricerche.scrive(); campo.imposta(''); } cambia(senza); } });
   return [
     ...(filtri.q.trim() ? [chip(`«${filtri.q.trim()}»`, { q: '' })] : []),
     ...(filtri.lettera ? [chip(`Lettera ${filtri.lettera}`, { lettera: '' })] : []),
@@ -452,8 +459,10 @@ export async function avviaArchivio() {
   campo = campoCerca({
     etichetta: 'Cerca una parola, in italiano o in sardo', segnaposto: telefono.matches ? 'In italiano o in sardo' : 'Cerca una parola, in italiano o in sardo',
     // Il testo vale subito, il ridisegno aspetta una breve pausa fra i tasti.
-    valore: filtri.q, scritto: (t) => { filtri.q = t; clearTimeout(attesa); attesa = window.setTimeout(() => cambia({}), 120); },
+    valore: filtri.q, scritto: (t) => { filtri.q = t; ricerche.fermo(t); clearTimeout(attesa); attesa = window.setTimeout(() => cambia({}), 120); },
   });
+  campo.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ricerche.adesso(campo.input.value); });
+  $('risultati').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a.lem, a.agg')) ricerche.adesso(filtri.q); });
   $('cerca').replaceChildren(campo.box);
   $('lettere').replaceChildren(...LETTERE.map((c) => {
     const b = segna(bottone('', c, () => cambia({ lettera: filtri.lettera === c ? '' : c })), 'lettera:' + c);

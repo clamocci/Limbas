@@ -54,6 +54,7 @@ import '../../styles/frasi.css';
     import { registralaTu } from '../../lib/registrala';
     import { sigla } from '../../lib/sigla';
     import { tastoVoce } from '../../lib/ascolta';
+    import { contaFiltro } from '../../lib/metriche';
     import {
       TIPO, SITUAZIONI, colore, indirizzoDetto, indirizzoFrase, piega, voci, paesi,
       type Detto, type Forma, type FraseGiorno,
@@ -289,8 +290,8 @@ import '../../styles/frasi.css';
     }
     $('cerca').addEventListener('submit', (e) => { e.preventDefault(); cambia({ q: campo.value }); });
     campo.addEventListener('input', () => cambia({ q: campo.value }));
-    selLingua.addEventListener('change', () => cambia({ lingua: selLingua.value }));
-    selPaese.addEventListener('change', () => cambia({ paese: selPaese.value }));
+    selLingua.addEventListener('change', () => { contaFiltro('frasi', 'lingua', selLingua.value); cambia({ lingua: selLingua.value }); });
+    selPaese.addEventListener('change', () => { contaFiltro('frasi', 'comune', selPaese.value); cambia({ paese: selPaese.value }); });
     $('x-lingua').addEventListener('click', () => { cambia({ lingua: '' }); selLingua.focus(); });
     $('x-paese').addEventListener('click', () => { cambia({ paese: '' }); selPaese.focus(); });
     $('f-voce').addEventListener('change', () => cambia({ voce: $<HTMLInputElement>('f-voce').checked }));

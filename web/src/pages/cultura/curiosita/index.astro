@@ -20,6 +20,8 @@ import '../../../styles/cultura.css';
     import { ERRORE_CARICAMENTO, riempiConteggi, rigaCuriosita } from '../../../lib/cultura-elenchi';
     import { conto, queryElenco, FILTRI_VUOTI, type RispostaItems } from '../../../lib/cultura-sezioni';
     import { indirizzoPezzo } from '../../../lib/cultura';
+    import { contaFiltro } from '../../../lib/metriche';
+    contaFiltro('cultura', 'sezione', 'curiosita');
 
     api<RispostaItems>(queryElenco('curiosita', FILTRI_VUOTI, 0, 50)).then((r) => {
       if (!r.ok || !r.data) { $('stato').textContent = ERRORE_CARICAMENTO; return; }

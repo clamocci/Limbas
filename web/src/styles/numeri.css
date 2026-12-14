@@ -302,3 +302,25 @@
   .nm-barra:has(> .nm-indice) { position: static; }
   .nm-gruppo-t { font-size: 26px; margin-top: 48px; }
 }
+
+/* ---- visite, ricerche, consultazione, provenienza (contratto-fasi1-2.md) ---- */
+.numeri a.nm-agg { color: var(--ok); }
+.numeri a.nm-agg:hover { color: #fff; text-decoration: none; }
+.numeri .nm-evid { margin-top: 36px; }
+.numeri .nm-graf-t h3 { font-family: var(--serif); font-size: 22px; font-weight: 600; margin: 0; }
+.numeri .nm-come h3 { font-family: var(--serif); font-size: 22px; font-weight: 600; margin: 0 0 10px; }
+.numeri .nm-come a { text-decoration: underline; }
+.nm-tipi.quattro { grid-template-columns: minmax(0, 1fr) 110px 110px 110px; }
+.nm-tec { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 90px); gap: 4px 20px; align-items: center; min-height: 46px; padding: 8px 0; border-bottom: 1px solid var(--linea-chiara); font-size: 14.5px; }
+.nm-tec.testa { min-height: 0; padding: 14px 0 8px; font-size: 12px; color: var(--grigio); font-family: var(--mono); letter-spacing: .04em; }
+.nm-tec span { overflow-wrap: anywhere; }
+.nm-tec span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.nm-tec i.tel { display: none; font-style: normal; }
+@media (max-width: 760px) {
+  .nm-tipi.quattro { grid-template-columns: minmax(0, 1fr) 52px 52px 66px; }
+  .nm-tec { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 10px; padding: 12px 0; }
+  .nm-tec.testa { display: none; }
+  .nm-tec span:first-child { grid-column: 1 / -1; }
+  .nm-tec span:not(:first-child) { text-align: left; font-size: 13px; color: var(--grigio); }
+  .nm-tec i.tel { display: inline; }
+}

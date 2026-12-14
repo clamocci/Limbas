@@ -25,6 +25,8 @@ import '../../../styles/cultura.css';
     import { chipLingua, cita, collegamentoEsterno, elencoIndovinelli, type Panoramica } from '../../../lib/cultura';
     import { disegnaInvito, mettiConteggi } from '../../../lib/cultura-elenchi';
     import { leggiSezioni } from '../../../lib/cultura-sezioni';
+    import { contaFiltro } from '../../../lib/metriche';
+    contaFiltro('cultura', 'sezione', 'indovinelli');
 
     api<Panoramica>('/v1/culture').then(async (r) => {
       if (!r.ok || !r.data) { $('stato').textContent = 'Non riesco a caricare la pagina, riprova fra poco.'; return; }

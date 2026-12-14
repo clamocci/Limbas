@@ -7,8 +7,10 @@ interface Props {
   title: string;
   active?: 'parole' | 'frasi' | 'cultura' | 'atlante' | 'chi-siamo' | 'contatti' | 'contribuisci' | '';
   description?: string;
+  /** Solo per la 404, che dall'indirizzo non si riconosce (lib/metriche.ts). */
+  pagina?: '404';
 }
-const { title, active = '', description = 'Archivio e servizio di traduzione delle cinque lingue di Sardegna.' } = Astro.props;
+const { title, active = '', pagina, description = 'Archivio e servizio di traduzione delle cinque lingue di Sardegna.' } = Astro.props;
 
 // Voci per leggere (Parole, Frasi e proverbi, Atlante, Cultura) e un menu per contribuire (mockup 01 e 02 della revisione della UI). «Parole» sta ancora su /archivio/.
 const navItems = [
@@ -57,7 +59,7 @@ const progettoAperto = !contribAperto && !cuAperto && progettoAttivo;
 const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>';
 ---
 <!doctype html>
-<html lang="it">
+<html lang="it" data-pagina={pagina}>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -378,6 +380,8 @@ const chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
   </main>
   <script>
     import { initChrome } from '../lib/traduci';
+    import { contaVisita } from '../lib/metriche';
+    contaVisita();
     initChrome();
   </script>
 

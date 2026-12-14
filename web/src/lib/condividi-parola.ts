@@ -6,6 +6,7 @@
 import '../styles/condividi.css';
 import { COLORE_LINGUA, NOME_LINGUA, SIGLA_LINGUA } from './lingue';
 import { LICENZA, nomiFonti, type Credito } from './fonte';
+import { conDaCondivisione, contaCondivisione } from './metriche';
 
 export const LARGHEZZA = 1080;
 export const ALTEZZA = 1350;
@@ -169,7 +170,8 @@ export async function apriCondividi(d: DatiImmagine, link: string, da: HTMLEleme
   try { return await costruisci(d, link, da); } finally { inApertura = false; }
 }
 
-async function costruisci(d: DatiImmagine, link: string, da: HTMLElement) {
+async function costruisci(d: DatiImmagine, indirizzoPagina: string, da: HTMLElement) {
+  const link = conDaCondivisione(indirizzoPagina);
   const dialogo = mk('dialog', 'cond-dialogo');
   dialogo.setAttribute('aria-labelledby', 'cond-t');
   const corpo = mk('div', 'cond-corpo');
@@ -195,6 +197,7 @@ async function costruisci(d: DatiImmagine, link: string, da: HTMLElement) {
     b.type = 'button';
     b.dataset.gesto = 'condividi';
     b.addEventListener('click', async () => {
+      contaCondivisione('immagine');
       try { await navigator.share({ files: [file], title: `${d.parola} · Limbas`, url: link }); }
       catch (e) { if ((e as Error).name !== 'AbortError') stato.textContent = 'Non sono riuscito ad aprire la condivisione: scarica l\'immagine.'; }
     });
@@ -208,6 +211,7 @@ async function costruisci(d: DatiImmagine, link: string, da: HTMLElement) {
     a.href = URL.createObjectURL(blob);
     a.download = file.name;
     a.click();
+    contaCondivisione('immagine');
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     stato.textContent = 'Immagine scaricata.';
   });
@@ -215,6 +219,7 @@ async function costruisci(d: DatiImmagine, link: string, da: HTMLElement) {
   copia.type = 'button';
   copia.dataset.gesto = 'copia';
   copia.addEventListener('click', async () => {
+    contaCondivisione('link');
     try { await navigator.clipboard.writeText(link); stato.textContent = 'Link copiato.'; }
     catch { stato.textContent = 'Non sono riuscito a copiare il link.'; }
   });

@@ -333,6 +333,7 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     import { paginaParola, aggiungiParola } from '../lib/indirizzi';
     import { tastoVoce } from '../lib/ascolta';
     import { apriCondividi } from '../lib/condividi-parola';
+    import { contaRicerche } from '../lib/metriche';
     import { libera, notaFonti, rigaFonte, fonteBreve, permessoSePresente, PERMESSO, type Credito } from '../lib/fonte';
     import { indirizzoPezzo, occhiello, type Panoramica } from '../lib/cultura';
 
@@ -475,13 +476,17 @@ const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
       cerca('q=' + encodeURIComponent(q), null, q);
     }
     let attesa: number | undefined;
-    form.addEventListener('submit', (ev) => { ev.preventDefault(); clearTimeout(attesa); cercaTesto(); });
-    input.addEventListener('input', () => { clearTimeout(attesa); attesa = window.setTimeout(cercaTesto, 350); });
+    const ricerche = contaRicerche('home');
+    form.addEventListener('submit', (ev) => { ev.preventDefault(); clearTimeout(attesa); cercaTesto(); ricerche.adesso(input.value); });
+    input.addEventListener('input', () => { clearTimeout(attesa); attesa = window.setTimeout(cercaTesto, 350); ricerche.fermo(input.value); });
+    // Aprire un risultato conta la ricerca subito, senza aspettare.
+    for (const id of ['trovate', 'detti']) $(id).addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) ricerche.adesso(input.value); });
     for (const b of lettere) {
       b.addEventListener('click', async () => {
         const c = b.dataset.lettera!;
         clearTimeout(attesa);
         input.value = '';
+        ricerche.scrive();
         segna(c);
         await cerca('letter=' + c, c, '');
         esiti.scrollIntoView({ block: 'nearest' });

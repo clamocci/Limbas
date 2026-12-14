@@ -53,6 +53,9 @@ import '../../styles/contatti.css';
 
 <script>
   import { api } from '../../lib/traduci';
+  import { contaModulo } from '../../lib/metriche';
+
+  contaModulo('contatti');
 
   const form = document.getElementById('cs-form') as HTMLFormElement;
   const invia = document.getElementById('cs-invia') as HTMLButtonElement;

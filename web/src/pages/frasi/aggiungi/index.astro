@@ -144,6 +144,7 @@ const COPIARE = [
     import { api, checkPhrase, initChrome, MAX_FRASE } from '../../../lib/traduci';
     import { $ } from '../../../lib/staff';
     import { errore, spegniModulo } from '../../../lib/modulo';
+    import { contaModulo } from '../../../lib/metriche';
     import { registratore, AUDIO_NON_VA, VERSIONE_CONSENSO } from '../../../lib/registra';
     import { campoComune, disaccordoDelServer, paeseELingua, type Comune } from '../../../lib/comuni';
     import { indirizzoDetto, type Detto } from '../../../lib/frasi';
@@ -288,6 +289,7 @@ const COPIARE = [
         if (new URLSearchParams(location.search).has('registra')) $<HTMLButtonElement>('rec-prepara').click();
       }
       $('stato').hidden = true;
+      contaModulo('modo');
     }
     avvia();
   </script>

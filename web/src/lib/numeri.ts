@@ -36,7 +36,7 @@ export type PeriodoRisposta = { from: string; to: string; days: number; previous
 export type Settimana = { start: string; decisions: number };
 
 // ---- formati -----------------------------------------------------------------------------------------------------------------
-const NUMERO = new Intl.NumberFormat('it-IT');
+const NUMERO = new Intl.NumberFormat('it-IT', { useGrouping: 'always' });   // «6.210», come nei mockup
 export const num = (n: number) => NUMERO.format(n);
 /** «11 ore», «3 giorni»: le durate arrivano in secondi interi. */
 export function durata(sec: number | null | undefined): string {
