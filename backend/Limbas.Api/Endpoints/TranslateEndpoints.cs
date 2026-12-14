@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Api.Metrics;
 using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure.Audio;
@@ -197,7 +198,7 @@ public static class TranslateEndpoints
             await db.SaveChangesAsync(ct);
             reservations.Release(id, draft.Language, user.Id);
             return Results.Json(new { id = proposal.Id, warnings = draft.Warnings }, statusCode: 201);
-        });
+        }).CountSubmission("parole");
 
         app.MapPost("/v1/units/{id:guid}/skip", async (Guid id, SkipRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, UnitReservations reservations, CancellationToken ct) =>
         {

@@ -60,7 +60,7 @@ public static class CultureEndpoints
 
         group.MapCultureSections();
 
-        group.MapGet("/{id}", async (string id, HttpContext ctx, LimbasDb db, TimeProvider clock, IConfiguration config, CancellationToken ct) =>
+        group.MapGet("/{id}", async (string id, HttpContext ctx, LimbasDb db, TimeProvider clock, IConfiguration config, Metrics.MetricsRecorder metrics, CancellationToken ct) =>
         {
             var item = await (from i in db.CultureItems.AsNoTracking()
                               join l in db.Languages.AsNoTracking() on i.LanguageCode equals l.Code
@@ -68,6 +68,7 @@ public static class CultureEndpoints
                               select new { Item = i, l.Name }).SingleOrDefaultAsync(ct);
             if (item is null) return Results.NotFound(new { error = "not_found" });
             PublicEndpoints.Cache(ctx);
+            metrics.View(ctx, "pezzo_cultura", item.Item.Id, item.Item.Kind);
             var detail = await BuildDetail(db, item.Item, item.Name, CulturePeriod.Today(clock.GetUtcNow()).Year, ct);
             if (VoiceEndpoints.Published(config) && await db.CultureReadings.AsNoTracking().Where(r => r.ItemId == id && r.Status == RecordingStatus.Approved)
                     .Select(r => new { r.Id, r.DurationMs }).FirstOrDefaultAsync(ct) is { } reading)

@@ -44,6 +44,9 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
     public DbSet<CultureFigure> CultureFigures => Set<CultureFigure>();
     public DbSet<CultureFigureWord> CultureFigureWords => Set<CultureFigureWord>();
     public DbSet<CourseChoice> CourseChoices => Set<CourseChoice>();
+    public DbSet<MetricDaily> MetricDaily => Set<MetricDaily>();
+    public DbSet<MetricDailyVisitors> MetricDailyVisitors => Set<MetricDailyVisitors>();
+    public DbSet<SearchDaily> SearchDaily => Set<SearchDaily>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -517,6 +520,30 @@ public class LimbasDb(DbContextOptions<LimbasDb> options) : DbContext(options)
             e.Property(x => x.Answer).HasMaxLength(500);
             e.Property(x => x.AnswerTranslation).HasMaxLength(500);
             e.HasOne<CultureItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<MetricDaily>(e =>
+        {
+            e.ToTable("metric_daily");
+            e.HasKey(x => new { x.Day, x.Metric, x.Dim1, x.Dim2 });
+            e.Property(x => x.Metric).HasMaxLength(40);
+            e.Property(x => x.Dim1).HasMaxLength(80);
+            e.Property(x => x.Dim2).HasMaxLength(80);
+        });
+
+        b.Entity<MetricDailyVisitors>(e =>
+        {
+            e.ToTable("metric_daily_visitors");
+            e.HasKey(x => new { x.Day, x.Scope });
+            e.Property(x => x.Scope).HasMaxLength(40);
+        });
+
+        b.Entity<SearchDaily>(e =>
+        {
+            e.ToTable("search_daily");
+            e.HasKey(x => new { x.Day, x.Term, x.Found, x.Matched });
+            e.Property(x => x.Term).HasMaxLength(60);
+            e.Property(x => x.Matched).HasMaxLength(LanguageCodeLength);
         });
 
         b.Entity<Skip>(e =>

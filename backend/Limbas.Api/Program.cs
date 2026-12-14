@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Limbas.Api;
 using Limbas.Api.Endpoints;
+using Limbas.Api.Metrics;
 using System.Threading.RateLimiting;
 using Limbas.Infrastructure;
 using Limbas.Infrastructure.Auth;
@@ -18,6 +19,10 @@ builder.Services.AddSingleton<UnitReservations>();
 builder.Services.AddSingleton<AvatarUploadLimit>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MailBudget>();
+// Le statistiche anonime: conteggi in memoria, scritti ogni `Metrics:FlushSeconds`.
+builder.Services.AddSingleton<MetricsOptions>();
+builder.Services.AddSingleton<MetricsRecorder>();
+builder.Services.AddHostedService<MetricsFlushService>();
 
 // Dietro Caddy: l'IP vero e lo schema arrivano dalle intestazioni X-Forwarded-*.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -46,12 +51,27 @@ builder.Services.AddRateLimiter(o =>
     // L'avvio dell'accesso social è una navigazione del browser: oltre il limite si torna alla pagina di accesso, non a un 429 nudo.
     o.OnRejected = (ctx, _) =>
     {
-        if (ctx.HttpContext.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName == SocialEndpoints.StartPolicy)
+        var policy = ctx.HttpContext.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName;
+        ctx.HttpContext.RequestServices.GetRequiredService<MetricsRecorder>().Count("429", policy ?? "");
+        // Il segnale delle statistiche risponde sempre 204.
+        if (policy == MetricsEndpoints.Policy)
+        {
+            ctx.HttpContext.Response.StatusCode = StatusCodes.Status204NoContent;
+            ctx.HttpContext.Response.Headers.CacheControl = "no-store";
+        }
+        if (policy == SocialEndpoints.StartPolicy)
         {
             ctx.HttpContext.Response.Redirect((ctx.HttpContext.RequestServices.GetRequiredService<IConfiguration>()["Web:BaseUrl"] ?? "http://limbas.localhost").TrimEnd('/') + "/entra/?errore=troppi_tentativi");
         }
         return ValueTask.CompletedTask;
     };
+    o.AddPolicy(MetricsEndpoints.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ClientKey.Of(ctx),
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = int.TryParse(builder.Configuration["RateLimits:MetricsPerMinute"], out var n) ? n : 60,
+            Window = TimeSpan.FromMinutes(1),
+        }));
     // Home e ricerca pubbliche: anonime, un limite per IP ampio (la cache di 60 s ne assorbe gran parte).
     o.AddPolicy(PublicEndpoints.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ClientKey.Of(ctx),
@@ -110,6 +130,7 @@ var allowReserved = !app.Environment.IsProduction() || app.Configuration.GetValu
 _ = app.Services.GetRequiredService<SocialConfig>();    // configurazione dell'accesso con Macondo: se non è ammessa, l'avvio fallisce qui
 app.UseForwardedHeaders();
 app.UseRateLimiter();
+app.UseMiddleware<MetricsMiddleware>();
 app.UseMiddleware<BodyLimitMiddleware>();
 app.UseMiddleware<OriginCheckMiddleware>();
 
@@ -291,6 +312,7 @@ app.MapUnitRemoval();
 app.MapInvitations();
 app.MapAdmin();
 app.MapNumbers();
+app.MapMetrics();
 Limbas.Api.Numbers.Rome.WarnIfFallback(app.Logger);
 app.MapPublic();
 app.MapContact();

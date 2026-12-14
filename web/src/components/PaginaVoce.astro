@@ -156,6 +156,7 @@ const { tipo } = Astro.props;
     import { sigla } from '../lib/sigla';
     import { controllaForma, riquadro, testoInvio, voceObbligatoria, voceImpossibile, erroreGiaProposta, type Esito, type Scelta } from '../lib/forma-uguale';
     import { apriCondividi } from '../lib/condividi-parola';
+    import { contaModulo } from '../lib/metriche';
     import { paginaParola } from '../lib/indirizzi';
     import { sezioniSotto } from '../lib/dove-si-dice';
 
@@ -597,6 +598,7 @@ const { tipo } = Astro.props;
       preparaModulo();
       bloccaModulo(!dentro, ritorno);
       mostra('modulo');
+      contaModulo(document.querySelector<HTMLElement>('.voce')!.dataset.tipo === 'frase' ? 'frase' : 'traduci');
       elenco();                                   // con «anche» il modulo entra nella forma aperta
       if (dentro) void campoPaese.carica();
       $('modulo-t').focus({ preventScroll: true });

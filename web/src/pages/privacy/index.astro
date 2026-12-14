@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Informativa sul trattamento dei dati. Ogni frase descrive ciò che fa il codice (AuthService, SocialLoginService, AuthEndpoints,
 // MeExportEndpoints, VoiceEndpoints, ContactEndpoints, CuratorApplicationEndpoints, Cleanup e Retention, StaffLog, deploy/gate,
-// deploy/backup e i compose): se uno di questi cambia, cambiano anche questa pagina e la data qui sotto.
+// deploy/backup, le statistiche di visite e ricerche e i compose): se uno di questi cambia, cambiano anche questa pagina e la data qui sotto.
 import Base from '../../layouts/Base.astro';
 import '../../styles/traduci.css';
 ---
@@ -10,7 +10,7 @@ import '../../styles/traduci.css';
   <div class="wrap stretta privacy" style="padding-top:52px;">
     <div class="occhiello">Privacy</div>
     <h1 class="titolo">Quali dati teniamo di te</h1>
-    <p class="aggiornata">Ultimo aggiornamento: <time datetime="2026-12-13">13 dicembre 2026</time></p>
+    <p class="aggiornata">Ultimo aggiornamento: <time datetime="2026-12-14">14 dicembre 2026</time></p>
     <p class="intro">Per leggere il sito non serve un account. I dati qui sotto riguardano soprattutto chi entra per tradurre, aggiungere parole, frasi, testi e voci, segnalare o curare una lingua, e chi ci scrive.</p>
 
     <h2 class="titolo-2">Chi è il titolare</h2>
@@ -20,16 +20,23 @@ import '../../styles/traduci.css';
     <ul>
       <li><b>Per darti il servizio che chiedi</b> (esecuzione del servizio): l'account e l'accesso, le email dell'account, le proposte di parole, frasi, testi di Cultura e forme che mandi, con la loro revisione, e la risposta quando ci scrivi o ti candidi come curatore.</li>
       <li><b>Con il tuo consenso</b>: la registrazione e la pubblicazione della voce, e il soprannome (con l'immagine) mostrato in pubblico. Puoi revocarlo quando vuoi: quello che è stato fatto prima resta valido.</li>
-      <li><b>Per un nostro legittimo interesse</b>: tenere il sito sicuro (limiti di frequenza, blocco dei tentativi con password sbagliate, log tecnici, copie di sicurezza), moderare quello che viene pubblicato (segnalazioni, sospensioni, registro dello staff), invitare chi può curare una lingua, annotare i permessi per copiare da un libro e raccontare l'autore di una poesia.</li>
+      <li><b>Per un nostro legittimo interesse</b>: tenere il sito sicuro (limiti di frequenza, blocco dei tentativi con password sbagliate, log tecnici, copie di sicurezza), moderare quello che viene pubblicato (segnalazioni, sospensioni, registro dello staff), invitare chi può curare una lingua, annotare i permessi per copiare da un libro e raccontare l'autore di una poesia, e contare in forma anonima come si usa l'archivio (vedi «Statistiche delle visite»).</li>
     </ul>
     <p>Per avere un account servono un indirizzo email e, per scrivere, almeno 14 anni e un soprannome. Tutto il resto è facoltativo. Non facciamo pubblicità né profilazione.</p>
 
     <h2 class="titolo-2">Se leggi soltanto</h2>
     <ul>
       <li>Non usiamo cookie di pubblicità né di statistica, e le pagine non caricano caratteri, mappe o statistiche da altri siti.</li>
+      <li>Contiamo le visite e le ricerche sul nostro server, in forma anonima (vedi qui sotto).</li>
       <li>Il server usa il tuo indirizzo IP, in memoria, per limitare il numero di richieste. L'indirizzo può finire anche nei log tecnici del server (vedi «Per quanto tempo»).</li>
       <li>Finché il sito è ad accesso riservato, per entrare servono un nome utente e una password dati da chi lo gestisce: ne teniamo il nome e un'impronta della password, e nei log restano l'indirizzo IP e l'esito di ogni tentativo, con il nome quando l'accesso riesce.</li>
     </ul>
+
+    <h2 class="titolo-2">Statistiche delle visite</h2>
+    <p>Contiamo quante volte si aprono le pagine, le parole, le frasi e i testi, quante volte si ascolta una voce, che cosa si cerca (anche le parole che non troviamo, per aggiungerle), quali filtri si scelgono, quali moduli si aprono e quanti invii vanno a buon fine, che cosa si condivide, da quale tipo di sito si arriva (mai quale), se da telefono, tablet o computer, e la lingua del browser. Lo facciamo sul nostro server, <b>senza cookie, senza salvare niente nel tuo browser e senza servizi di altri</b>. Se un link ha in fondo il nome di una campagna (<code>?da=</code>, per esempio su un volantino), contiamo anche quello.</p>
+    <p>Il tuo indirizzo IP e il nome del tuo browser servono un istante, per non contarti due volte nello stesso giorno: li mescoliamo con un codice casuale che cambia ogni giorno e non viene mai salvato, e poi li dimentichiamo. Le statistiche non scrivono l'indirizzo IP da nessuna parte. Conserviamo totali per giorno, senza indirizzi né identificativi: di una ricerca teniamo il testo e quante volte è stata fatta, non chi l'ha fatta.</p>
+    <p>I numeri li vede solo chi amministra il sito; una parola cercata compare solo se nello stesso giorno l'hanno cercata almeno 3 persone diverse, e negli altri casi resta un conteggio. Le ricerche fatte in un giorno da meno di 3 persone si cancellano dopo 90 giorni, le altre dopo 25 mesi. I totali per giorno, senza testi cercati, restano.</p>
+    <p>Base giuridica: il nostro legittimo interesse a capire come si usa l'archivio per migliorarlo. Non serve il tuo consenso, perché è uno strumento di statistica anonima equiparato ai cookie tecnici (Garante privacy, linee guida del 10 giugno 2021, §7.2). Puoi opporti scrivendo a <a href="mailto:supporto@limbas.app">supporto@limbas.app</a>.</p>
 
     <h2 class="titolo-2">Account e accesso</h2>
     <ul>
@@ -50,6 +57,7 @@ import '../../styles/traduci.css';
       <li><b>Testi di Cultura</b> (poesie, filastrocche, canti, indovinelli): il testo e la traduzione, da dove viene, chi sei per l'autore, il consenso con versione e data e, per le poesie, ciò che scrivi dell'autore (nome, paese, anni, chi era e chi lo racconta). Se la poesia è pubblicata, nome, paese e anni dell'autore si vedono con lei, e «chi era» solo se lo permetti: di altre persone scrivi solo quello che puoi far sapere.</li>
       <li><b>Le note</b> facoltative che aggiungi a un testo di Cultura per spiegarlo: si pubblicano con il testo.</li>
       <li><b>La loro storia</b>: chi ha deciso, quando, con quale esito e con quale motivo.</li>
+      <li><b>Le statistiche dei contributi</b> (quante proposte, quante approvate, in quanto tempo) si calcolano dai dati che già teniamo per far funzionare il sito, e si mostrano come totali a chi amministra; per i numeri di chi cura una lingua vedi «Curatori e inviti».</li>
       <li><b>I sostegni</b> alle proposte altrui e le frasi o parole che hai <b>saltato</b>, per non riproportele subito.</li>
       <li>Ciò che viene approvato diventa pubblico, con il paese se l'hai indicato. Parole, frasi e testi che aggiungi all'archivio e a Cultura hanno licenza CC BY-SA 4.0. Le <b>frasi approvate per Macondo</b> sono di pubblico dominio (CC0): restano utilizzabili da chiunque. Le copie che altri hanno già scaricato non si possono ritirare.</li>
     </ul>
@@ -102,6 +110,7 @@ import '../../styles/traduci.css';
       <li><b>Proposte e testi di Cultura rifiutati</b>: si cancellano 24 mesi dopo la decisione, con le loro voci. Restano solo se sono ancora legati a qualcosa che rimane (per esempio a una forma approvata o a una segnalazione aperta).</li>
       <li><b>Proposte ritirate, unite ad altre o tolte</b> dall'archivio e <b>testi di Cultura ritirati</b>: restano nella storia, senza scadenza.</li>
       <li><b>Segnalazioni chiuse</b>: 24 mesi dalla chiusura. <b>Registro dello staff</b>: 24 mesi. <b>Inviti non accettati</b>: 30 giorni. Gli inviti accettati restano.</li>
+      <li><b>Statistiche delle visite</b>: le ricerche di meno di 3 persone in un giorno 90 giorni, le altre 25 mesi; i totali per giorno restano.</li>
       <li><b>Log tecnici del server</b>: non hanno una scadenza a giorni. Ogni servizio tiene al massimo 5 file da 10 MB: quando sono pieni, i più vecchi vengono sovrascritti. Vi possono comparire indirizzi IP ed errori; negli errori di invio e di accesso l'applicazione non scrive la tua email.</li>
       <li><b>Copie di sicurezza</b> (database, voci, immagini e accessi riservati): 14 giorni. Sul server la copia e la pulizia sono quotidiane. Sul computer del titolare le copie più vecchie di 14 giorni si cancellano quando si fa la copia successiva, quindi lì possono restare più a lungo. Se la copia nuova delle voci o delle immagini non riesce, resta l'ultima buona. Ciò che cancelli resta nelle copie finché non vengono cancellate.</li>
     </ul>

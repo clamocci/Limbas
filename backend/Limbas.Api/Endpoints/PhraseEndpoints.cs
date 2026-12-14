@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Api.Metrics;
 using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure;
@@ -26,7 +27,13 @@ public static class PhraseEndpoints
     public record Saying(Guid Id, Guid UnitId, string Kind, string Text, string Language, string LanguageName, string Meaning, string? Literal, string? Usage,
         DateTimeOffset ApprovedAt, IReadOnlyList<PublicEndpoints.Form> Forms, IReadOnlyList<Source> Sources);
     public record Phrase(Guid Id, string Italian, string Situation, IReadOnlyList<PublicEndpoints.Form> Forms);
-    public record Everything(IReadOnlyList<Saying> Sayings, IReadOnlyList<Phrase> Daily);
+    public record Everything(IReadOnlyList<Saying> Sayings, IReadOnlyList<Phrase> Daily)
+    {
+        private (string Text, string Meaning)[]? _folded;
+        /// <summary>Testo e significato senza accenti, nell'ordine di <see cref="Sayings"/>: calcolati una volta per copia in cache.</summary>
+        internal (string Text, string Meaning)[] Folded =>
+            _folded ??= [.. Sayings.Select(s => (PublicEndpoints.Fold(s.Text), PublicEndpoints.Fold(s.Meaning)))];
+    }
     /// <summary>`Credit` c'è solo per i modi di dire importati: la pagina scrive fonte e licenza (o «proprietà riservata»).</summary>
     public record Found(Guid Id, string Kind, string Text, string Meaning, string Language, string LanguageName, string? Place, bool Voice, Credit? Credit);
 
@@ -46,12 +53,14 @@ public static class PhraseEndpoints
         });
 
         // La pagina di un modo di dire: approvato per tutti; in attesa o rifiutato solo per chi l'ha mandato.
-        read.MapGet("/saying/{id:guid}", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, IMemoryCache cache, IConfiguration config, CancellationToken ct) =>
+        read.MapGet("/saying/{id:guid}", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, IMemoryCache cache, IConfiguration config,
+            Metrics.MetricsRecorder metrics, CancellationToken ct) =>
         {
             var all = await All(db, cache, config, ct);
             if (all.Sayings.FirstOrDefault(s => s.Forms.Any(f => f.Id == id)) is { } found)
             {
                 PublicEndpoints.Cache(ctx);
+                metrics.View(ctx, "scheda_modo", found.Id.ToString());
                 return Results.Ok(new { status = "approved", saying = found, elsewhere = all.Sayings.Where(s => s.UnitId == found.UnitId && s.Id != found.Id) });
             }
 
@@ -78,11 +87,12 @@ public static class PhraseEndpoints
         });
 
         // Una frase di tutti i giorni, con la stessa forma di /v1/word: la pagina è quella della parola.
-        read.MapGet("/daily/{id:guid}", async (Guid id, HttpContext ctx, LimbasDb db, IMemoryCache cache, IConfiguration config, CancellationToken ct) =>
+        read.MapGet("/daily/{id:guid}", async (Guid id, HttpContext ctx, LimbasDb db, IMemoryCache cache, IConfiguration config, Metrics.MetricsRecorder metrics, CancellationToken ct) =>
         {
             var phrase = (await All(db, cache, config, ct)).Daily.FirstOrDefault(p => p.Id == id);
             if (phrase is null) return Results.NotFound(new { error = "unknown_word" });
             PublicEndpoints.Cache(ctx);
+            metrics.View(ctx, "scheda_frase", phrase.Id.ToString());
             return Results.Ok(new { results = new[] { new PublicEndpoints.Meaning(phrase.Id, phrase.Italian, phrase.Situation, null, phrase.Forms) } });
         });
 
@@ -114,7 +124,7 @@ public static class PhraseEndpoints
             Also(saved);
             await db.SaveChangesAsync(ct);
             return Results.Json(new { id = saved.Id, warnings = draft!.Warnings }, statusCode: 201);
-        }).LimitBody(BodyLimits.Voice);
+        }).LimitBody(BodyLimits.Voice).CountSubmission("detti");
 
         // L'elenco e le situazioni delle frasi di tutti i giorni valgono per tutte le lingue: le scrive solo l'amministratore (un curatore ne spegnerebbe per tutti).
         app.MapPost("/v1/phrases/daily", async (PhraseRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, CancellationToken ct) =>
@@ -279,7 +289,7 @@ public static class PhraseEndpoints
 
     private static Source SourceOf(SayingDetail d, string? place) => new(d.Source, place, d.BookTitle, d.BookAuthor, d.BookPage);
 
-    private static Task<Everything> All(LimbasDb db, IMemoryCache cache, IConfiguration config, CancellationToken ct) =>
+    internal static Task<Everything> All(LimbasDb db, IMemoryCache cache, IConfiguration config, CancellationToken ct) =>
         PublicEndpoints.Cached(cache, config, CacheKey, () => Load(db, VoiceEndpoints.Published(config), ct));
 
     private static async Task<Everything> Load(LimbasDb db, bool publishVoices, CancellationToken ct)
@@ -326,10 +336,13 @@ public static class PhraseEndpoints
     }
 
     /// <summary>Per la ricerca della home: i modi di dire che contengono le parole cercate, nel testo o nel significato.</summary>
-    internal static async Task<List<Found>> SearchSayings(LimbasDb db, IMemoryCache cache, IConfiguration config, string folded, CancellationToken ct) =>
-        (await All(db, cache, config, ct)).Sayings
-            .Where(s => PublicEndpoints.Fold(s.Text).Contains(folded, StringComparison.Ordinal) || PublicEndpoints.Fold(s.Meaning).Contains(folded, StringComparison.Ordinal))
+    internal static async Task<List<Found>> SearchSayings(LimbasDb db, IMemoryCache cache, IConfiguration config, string folded, CancellationToken ct)
+    {
+        var all = await All(db, cache, config, ct);
+        return all.Sayings
+            .Where((_, i) => all.Folded[i].Text.Contains(folded, StringComparison.Ordinal) || all.Folded[i].Meaning.Contains(folded, StringComparison.Ordinal))
             .Take(PublicEndpoints.SearchMax)
             .Select(s => new Found(s.Id, s.Kind, s.Text, s.Meaning, s.Language, s.LanguageName, s.Forms[0].Place, s.Forms.Any(f => f.Voices.Count > 0), s.Forms.Select(f => f.Credit).FirstOrDefault(c => c != null)))
             .ToList();
+    }
 }

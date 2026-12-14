@@ -125,6 +125,7 @@ import '../../styles/traduci.css';
 
   <script>
     import { api, getMe, initChrome, safeNext } from '../../lib/traduci';
+    import { contaModulo } from '../../lib/metriche';
     import { messaggio, passwordProblema, usernameValido } from '../../lib/credenziali';
 
     const $ = (id: string) => document.getElementById(id)!;
@@ -158,6 +159,7 @@ import '../../styles/traduci.css';
       $('tab-registrati').setAttribute('aria-selected', String(reg)); $('tab-registrati').tabIndex = reg ? 0 : -1;
       $('p-entra').hidden = reg;
       $('p-registrati').hidden = !reg;
+      if (reg) contaModulo('registrazione');
       $('acc-occhiello').textContent = reg ? 'Registrati' : 'Entra';
       $('acc-titolo').textContent = reg ? 'Crea il tuo account' : 'Entra in Limbas';
       $('intro-acc').textContent = reg

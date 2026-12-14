@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Api.Metrics;
 using Limbas.Domain;
 using Limbas.Infrastructure;
 using Limbas.Infrastructure.Audio;
@@ -47,17 +48,17 @@ public static class VoiceEndpoints
                 null, db, clock, store, converter, ct);
             reservations.Release(id, form!["language"].ToString(), user!.Id);
             return saved;
-        }).LimitBody(BodyLimits.Voice);
+        }).LimitBody(BodyLimits.Voice).CountSubmission("voci");
 
         // Una voce non si manda da sola: quando c'è già una forma da sostenere, la voce è il sostegno.
         app.MapPost("/v1/proposals/{id:guid}/support/voice", (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock,
             AudioStore store, AudioConverter converter, VoiceUploadLimit uploads, CancellationToken ct) =>
-            SupportWithVoice(id, ctx, auth, db, clock, store, converter, uploads, ct)).LimitBody(BodyLimits.Voice);
+            SupportWithVoice(id, ctx, auth, db, clock, store, converter, uploads, ct)).LimitBody(BodyLimits.Voice).CountSubmission("voci");
 
         // Una voce approvata si ascolta liberamente solo se la pubblicazione è accesa; altrimenti, e finché aspetta,
         // la sentono solo chi l'ha mandata, i curatori della sua lingua e l'amministratore.
         app.MapGet("/v1/voices/{id:guid}/audio", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock,
-            AudioStore store, IConfiguration config, CancellationToken ct) =>
+            AudioStore store, IConfiguration config, Metrics.MetricsRecorder metrics, CancellationToken ct) =>
         {
             var found = await (from r in db.Recordings.AsNoTracking()
                                join p in db.Proposals on r.ProposalId equals p.Id
@@ -88,6 +89,10 @@ public static class VoiceEndpoints
             if (stream is null) return Results.NotFound(new { error = "not_found" });
             ctx.Response.Headers.CacheControl = open ? "public, max-age=60" : "private, no-store";
             ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            // Si conta quando la voce parte dall'inizio, non a ogni pezzo (`bytes=0-1` è la sola domanda di prova di Safari).
+            var range = ctx.Request.Headers.Range.ToString();
+            if (open && (range.Length == 0 || (range.StartsWith("bytes=0-", StringComparison.Ordinal) && range != "bytes=0-1")))
+                metrics.View(ctx, "ascolto", found!.Proposal.LanguageCode, recording.Place);
             return Results.File(stream, "audio/mpeg", enableRangeProcessing: true);
         }).RequireRateLimiting(AudioPolicy);
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Api.Metrics;
 using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure.Audio;
@@ -30,7 +31,7 @@ public static class CultureContributionEndpoints
             if (form is null) return Invalid(errors);
             var (item, refused) = await Save(db, user!, form, null, now, CultureContributionForm.Year(clock), ct);
             return refused ?? Results.Json(new { id = item!.Id, status = item.Status }, statusCode: 201);
-        });
+        }).CountSubmission("cultura");
 
         app.MapPut("/v1/culture/contributions/{id}", async (string id, ContributionRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {

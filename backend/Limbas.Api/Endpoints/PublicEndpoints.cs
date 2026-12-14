@@ -67,7 +67,11 @@ public static class PublicEndpoints
     public record HomeResponse(Entry? Featured, Showcase? Phrase, IReadOnlyList<Latest> Latest, object Leaderboard, IReadOnlyList<Heard> Heard);
 
     /// <summary>Un'unità attiva dell'archivio per la ricerca: italiano e forme approvate già normalizzati con <see cref="Fold"/>.</summary>
-    private sealed record IndexEntry(Guid Id, string Key, string[] Forms, bool Local = false, string Means = "");
+    private sealed record IndexEntry(Guid Id, string Key, string[] Forms, bool Local = false, string Means = "")
+    {
+        /// <summary>Le stesse forme con la loro lingua (per le statistiche delle ricerche).</summary>
+        public (string Text, string Language)[] Spoken { get; init; } = [];
+    }
 
     /// <summary>0 uguale esatto (italiano o forma); 1 inizia così e ha forme; 2 inizia così; 3 lo contiene e ha forme; 4 lo contiene.</summary>
     private static int SearchRank(IndexEntry e, string fq)
@@ -130,9 +134,9 @@ public static class PublicEndpoints
 
         // La pagina di una parola: tutte le sue categorie, ciascuna con le forme approvate (anche nessuna).
         // `local` al posto di `it`: una parola che in italiano non ha una parola uguale (progetto `locali`). Due indirizzi, mai ambigui.
-        group.MapGet("/word", async (string? it, string? local, HttpContext ctx, LimbasDb db, IConfiguration config, CancellationToken ct) =>
+        group.MapGet("/word", async (string? it, string? local, HttpContext ctx, LimbasDb db, IConfiguration config, Metrics.MetricsRecorder metrics, CancellationToken ct) =>
         {
-            if (!string.IsNullOrWhiteSpace(local)) return await LocalWord(local, ctx, db, config, ct);
+            if (!string.IsNullOrWhiteSpace(local)) return await LocalWord(local, ctx, db, config, metrics, ct);
             var word = TextRules.Normalize(it?.Trim() ?? "");
             if (word.Length == 0 || word.Length > QueryMax) return Invalid();
             var archiveId = await ProjectId(db, ArchiveSlug, ct);
@@ -140,6 +144,7 @@ public static class PublicEndpoints
                 .OrderBy(u => u.Context).Select(u => u.Id).ToListAsync(ct);
             if (ids.Count == 0) return Results.NotFound(new { error = "unknown_word" });
             Cache(ctx);
+            metrics.View(ctx, "scheda_parola", word, "it");
             var entries = await Entries(db, ids, VoiceEndpoints.Published(config), ct, withAuthors: true);
             var tables = await VerbTables(db, ids, ct);
             return Results.Ok(new
@@ -164,8 +169,40 @@ public static class PublicEndpoints
         });
     }
 
+    /// <summary>
+    /// Che cosa trova una ricerca (`q` già senza accenti), con la regola di `/search`: `italiano` se la trova nelle parole italiane (o nel
+    /// significato di un modo di dire), altrimenti la lingua delle forme che la contengono, `piu` se sono più d'una; vuoto se non trova niente.
+    /// </summary>
+    internal static async Task<(bool Found, string Matched)> Classify(LimbasDb db, IMemoryCache cache, IConfiguration config, string fq, CancellationToken ct)
+    {
+        var index = await Cached(cache, config, IndexKey, () => BuildIndex(db, ct));
+        if (index.Any(e => e.Key.Contains(fq, StringComparison.Ordinal))) return (true, "italiano");
+        var languages = index.SelectMany(e => e.Spoken).Where(f => f.Text.Contains(fq, StringComparison.Ordinal)).Select(f => f.Language).ToHashSet();
+        if (languages.Count == 0 && index.Any(e => e.Local && e.Means.Contains(fq, StringComparison.Ordinal))) return (true, "italiano");
+        var all = await PhraseEndpoints.All(db, cache, config, ct);
+        var inMeaning = false;
+        for (var i = 0; i < all.Sayings.Count; i++)
+        {
+            if (all.Folded[i].Text.Contains(fq, StringComparison.Ordinal)) languages.Add(all.Sayings[i].Language);
+            else inMeaning |= all.Folded[i].Meaning.Contains(fq, StringComparison.Ordinal);
+        }
+        return languages.Count switch { 0 => (inMeaning, inMeaning ? "italiano" : ""), 1 => (true, languages.First()), _ => (true, "piu") };
+    }
+
+    /// <summary>Per un testo cercato: se oggi è una parola italiana dell'elenco, e in quali lingue ha una forma.</summary>
+    internal static async Task<Func<string, (bool Listed, string[] Languages)>> TermLookup(LimbasDb db, IMemoryCache cache, IConfiguration config, CancellationToken ct)
+    {
+        var index = await Cached(cache, config, IndexKey, () => BuildIndex(db, ct));
+        return term =>
+        {
+            var mine = index.Where(e => e.Key == term || e.Forms.Contains(term)).ToList();
+            var spoken = mine.SelectMany(e => e.Spoken).Select(f => f.Language).ToHashSet();
+            return (mine.Any(e => e.Key == term), Metrics.MetricsClassifier.Languages.Where(spoken.Contains).ToArray());
+        };
+    }
+
     /// <summary>La pagina di una parola locale: tutte le sue categorie, ciascuna con le forme approvate. Una parola spenta (nessuna forma approvata) non c'è.</summary>
-    private static async Task<IResult> LocalWord(string local, HttpContext ctx, LimbasDb db, IConfiguration config, CancellationToken ct)
+    private static async Task<IResult> LocalWord(string local, HttpContext ctx, LimbasDb db, IConfiguration config, Metrics.MetricsRecorder metrics, CancellationToken ct)
     {
         var word = TextRules.Normalize(local.Trim()).ToLowerInvariant();
         if (word.Length == 0 || word.Length > QueryMax) return Invalid();
@@ -173,6 +210,7 @@ public static class PublicEndpoints
             .OrderBy(u => u.Context).Select(u => u.Id).ToListAsync(ct);
         if (ids.Count == 0) return Results.NotFound(new { error = "unknown_word" });
         Cache(ctx);
+        metrics.View(ctx, "scheda_parola", word, "locale");
         var entries = await Entries(db, ids, VoiceEndpoints.Published(config), ct, withAuthors: true);
         return Results.Ok(new { results = entries.Select((e, i) => new Meaning(ids[i], e.Italian, e.Category, null, e.Forms) { Local = true, Means = e.Means }) });
     }
@@ -354,15 +392,16 @@ public static class PublicEndpoints
         var forms = (await (from p in db.Proposals.AsNoTracking()
                             join u in db.Units on p.UnitId equals u.Id
                             where (u.ProjectId == archiveId || u.ProjectId == localId) && u.Active && p.Status == ProposalStatus.Approved
-                            select new { p.UnitId, p.Text }).ToListAsync(ct))
-            .ToLookup(f => f.UnitId, f => Fold(f.Text));
+                            select new { p.UnitId, p.Text, p.LanguageCode }).ToListAsync(ct))
+            .ToLookup(f => f.UnitId, f => (Text: Fold(f.Text), Language: f.LanguageCode));
         var means = (await (from p in db.Proposals.AsNoTracking()
                             join d in db.WordDetails on p.Id equals d.ProposalId
                             join u in db.Units on p.UnitId equals u.Id
                             where u.ProjectId == localId && u.Active && p.Status == ProposalStatus.Approved
                             select new { p.UnitId, d.Meaning }).ToListAsync(ct))
             .GroupBy(x => x.UnitId).ToDictionary(g => g.Key, g => Fold(string.Join(' ', g.Select(x => x.Meaning))));
-        return units.Select(u => new IndexEntry(u.Id, Fold(u.Text), forms[u.Id].Distinct().ToArray(), u.ProjectId == localId, means.GetValueOrDefault(u.Id, ""))).ToList();
+        return units.Select(u => new IndexEntry(u.Id, Fold(u.Text), forms[u.Id].Select(f => f.Text).Distinct().ToArray(), u.ProjectId == localId, means.GetValueOrDefault(u.Id, ""))
+            { Spoken = forms[u.Id].ToArray() }).ToList();
     }
 
     /// <summary>Le unità nell'ordine dato, ciascuna con tutte le sue forme approvate (anche nessuna).</summary>

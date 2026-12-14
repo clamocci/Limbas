@@ -399,6 +399,10 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
 - **Log**: i contenitori tengono al massimo 5 file da 10 MB ciascuno. È un limite di spazio, non di tempo (Docker `json-file` non fa scadere per data): l'informativa dice così.
 - **Mai** `make up-social` né il profilo `social-finto`, e mai un `AUTH_MACONDO_AUTHORITY` che non sia https né `AUTH_MACONDO_BACKCHANNEL_BASE`: l'API non parte.
 
+### Statistiche di visite e ricerche
+
+Sono accese se non si dice altro. `METRICS_ENABLED=false` nel `.env` e `docker compose up -d` le spengono: il segnale del sito risponde lo stesso, ma non si conta niente. Non serve un altro servizio; le tabelle le crea la migration all'avvio e la copia di sicurezza le comprende. Un server con il compose copiato a mano deve avere la riga `Metrics__Enabled` nel servizio dell'API.
+
 ## Il ruolo dell'API (non è il superutente di PostgreSQL)
 
 Due ruoli, con compiti diversi (`deploy/postgres/init/ruoli.psql`, eseguito da `02-ruoli.sh` alla creazione del volume):

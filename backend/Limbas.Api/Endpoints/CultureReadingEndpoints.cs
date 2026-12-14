@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Api.Metrics;
 using Limbas.Domain;
 using Limbas.Infrastructure;
 using Limbas.Infrastructure.Audio;
@@ -74,7 +75,7 @@ public static class CultureReadingEndpoints
             {
                 if (!saved) store.Delete(name);
             }
-        }).LimitBody(BodyLimits.Reading);
+        }).LimitBody(BodyLimits.Reading).CountSubmission("voci");
 
         // Chi l'ha mandata la toglie, finché la poesia è in revisione.
         app.MapDelete("/v1/culture/contributions/{id}/reading", async (string id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, AudioStore store, CancellationToken ct) =>
