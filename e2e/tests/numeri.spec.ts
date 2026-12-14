@@ -2,6 +2,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { ADMIN, BASE } from '../ambiente';
 import { invitaCuratore, signIn, signUp, uniqueEmail } from '../helpers';
+import { conNumeriFinti, metriche, ORA_FINTA, visite } from '../helpers/numeri-finti';
 
 // «Numeri» (Amministrazione) e «I tuoi numeri» (Revisione) sul SERVER VERO dell'ambiente delle prove, dove le statistiche per persona sono accese.
 // Dati inventati: un volontario manda tre proposte, il curatore ne approva una, ne approva una correggendola e ne rifiuta una con un motivo.
@@ -62,44 +63,37 @@ test('chi amministra: la scheda Numeri ha Contributi e Revisori in una pagina so
 
   // una pagina sola, a sezioni, con un indice: niente seconda barra di linguette
   const indice = adm.getByRole('navigation', { name: 'Sezioni dei numeri' });
-  await expect(adm.getByRole('heading', { name: 'Contributi', level: 2, exact: true })).toBeVisible();
-  await expect(adm.getByRole('heading', { name: 'Tempi di revisione', level: 3 })).toBeVisible();
-  await expect(adm.getByRole('heading', { name: 'Revisori', level: 2, exact: true })).toBeVisible();
-  await expect(adm.getByRole('heading', { name: 'I revisori', level: 3 })).toBeVisible();
-  // le sezioni delle visite compaiono solo se hanno dati: qui si guarda l'ordine di quelle sempre presenti
-  const voci = (await indice.getByRole('link').allTextContents()).filter((t) => ['Panoramica', 'Contributi', 'Revisori'].includes(t));
-  expect(voci).toEqual(['Panoramica', 'Contributi', 'Revisori']);
+  await expect(adm.locator('#contributi')).toBeVisible();
+  await expect(adm.locator('#revisori')).toBeVisible();
+  await expect(adm.locator('#revisori')).toContainText('I revisori, in ordine alfabetico');
+  // le domande che non hanno dati non compaiono (l'ambiente delle prove conta da oggi: è il «primo giorno»): qui si guarda l'ordine di quelle sempre presenti
+  const voci = (await indice.getByRole('link').allTextContents()).map((t) => t.replace(/^\d+/, '')).filter((t) => ['Persone', 'Archivio', 'Contributi e revisione', 'Iscritti e curatori', 'Revisori'].includes(t));
+  expect(voci).toEqual(['Persone', 'Archivio', 'Contributi e revisione', 'Iscritti e curatori', 'Revisori']);
   await expect(adm.locator('#v-numeri .rv-schede, #v-numeri .schede')).toHaveCount(0);
 
   // la riga del curatore: in ordine alfabetico, con le tre decisioni di questo giro
-  const riga = adm.locator('.nr-riga', { hasText: NOME_CURATORE });
+  const riga = adm.locator('#revisori li', { hasText: NOME_CURATORE });
   await expect(riga).toBeVisible();
   await expect(riga).toContainText('Sassarese');
-  await expect(riga.locator('.nr-n b')).toHaveText('3');
+  await expect(riga.locator('.nz-q')).toHaveText('3');
   await expect(riga).toContainText('1 approvata · 1 corretta · 1 rifiutata');
   // nessuna classifica: la stessa regola del server (chi ha lasciato lo staff in fondo, gli altri in ordine alfabetico), sui dati veri dell'elenco
   const elenco = await (await adm.request.get('/api/v1/admin/reviewers')).json() as { reviewers: { person: { displayName: string; left: boolean } }[] };
   const attesi = elenco.reviewers.map((r) => r.person).sort((a, b) => Number(a.left) - Number(b.left) || a.displayName.localeCompare(b.displayName, 'it', { sensitivity: 'base' })).map((p) => p.displayName.toLowerCase());
-  const mostrati = await adm.locator('.nr-riga:not(.testa) .nr-chi a').allInnerTexts();
+  const mostrati = await adm.locator('#revisori .nz-t b a').allInnerTexts();
   expect(mostrati.map((n) => n.toLowerCase())).toEqual(attesi);
   expect(mostrati).toContain(NOME_CURATORE);
-  // le intestazioni di colonna sono lette dagli screen reader
-  // (sul telefono l'intestazione sparisce e ogni cella porta la sua etichetta)
-  if ((adm.viewportSize()?.width ?? 0) > 760) await expect(adm.getByRole('columnheader', { name: 'DECISIONI' }).first()).toBeVisible();
-  await expect(adm.getByRole('table', { name: /I revisori/ })).toBeVisible();
-
   // il periodo sta nell'indirizzo
   await adm.getByRole('button', { name: '7 giorni' }).click();
   await expect(adm).toHaveURL(/periodo=7g/);
   await expect(adm.getByRole('button', { name: '7 giorni' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(adm.locator('.nr-riga', { hasText: NOME_CURATORE })).toBeVisible();
+  await expect(adm.locator('#revisori li', { hasText: NOME_CURATORE })).toBeVisible();
   await adm.getByRole('button', { name: '12 mesi' }).click();
   await expect(adm).toHaveURL(/periodo=12m/);
-  await expect(adm.locator('#revisori-elenco-t + span, #revisori-elenco .ad-sez-t span')).toContainText('ultimi 12 mesi');
 
   // il dettaglio di una persona sta dentro «Revisori»: si apre sempre su 12 mesi, qualunque sia il periodo dell'elenco, e si torna all'elenco com'era
   await adm.getByRole('button', { name: '7 giorni' }).click();
-  await adm.locator('.nr-riga', { hasText: NOME_CURATORE }).getByRole('link', { name: NOME_CURATORE }).click();
+  await adm.locator('#revisori li', { hasText: NOME_CURATORE }).getByRole('link', { name: NOME_CURATORE }).click();
   await expect(adm).toHaveURL(/revisore=/);
   await expect(adm).toHaveURL(/periodo=12m/);
   await expect(adm.getByRole('button', { name: '12 mesi' })).toHaveAttribute('aria-pressed', 'true');
@@ -119,7 +113,7 @@ test('chi amministra: la scheda Numeri ha Contributi e Revisori in una pagina so
   await expect(adm).not.toHaveURL(/revisore=/);
   await expect(adm).toHaveURL(/periodo=7g/);                         // il periodo dell'elenco, non quello del dettaglio
   await expect(adm.getByRole('button', { name: '7 giorni' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(adm.locator('.nr-riga', { hasText: NOME_CURATORE })).toBeVisible();
+  await expect(adm.locator('#revisori li', { hasText: NOME_CURATORE })).toBeVisible();
 });
 
 test('Lingue e curatori: il nome di un curatore è un link che apre i suoi numeri', async () => {
@@ -136,9 +130,9 @@ test('a 1440 e a 390 nessuno scorrimento orizzontale: elenco e dettaglio', async
   for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await adm.setViewportSize({ width: w, height: h });
     await adm.goto('/amministrazione/?scheda=numeri&periodo=30g');
-    await expect(adm.locator('.nr-riga', { hasText: NOME_CURATORE })).toBeVisible();
+    await expect(adm.locator('#revisori li', { hasText: NOME_CURATORE })).toBeVisible();
     expect(await senzaScorrimento(adm), `elenco a ${w}`).toBe(true);
-    await adm.locator('.nr-riga', { hasText: NOME_CURATORE }).getByRole('link', { name: NOME_CURATORE }).click();
+    await adm.locator('#revisori li', { hasText: NOME_CURATORE }).getByRole('link', { name: NOME_CURATORE }).click();
     await expect(adm.getByRole('heading', { name: 'Con quanta cura' })).toBeVisible();
     expect(await senzaScorrimento(adm), `dettaglio a ${w}`).toBe(true);
   }
@@ -201,9 +195,9 @@ test('con le statistiche per persona spente: una riga chiara, niente Revisori e 
   const spento = { status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not_enabled' }) };
   await adm.route('**/api/v1/admin/reviewers**', (r) => r.fulfill(spento));
   await adm.goto('/amministrazione/?scheda=numeri');
-  await expect(adm.getByRole('heading', { name: 'Contributi', level: 2, exact: true })).toBeVisible();
+  await expect(adm.locator('#contributi')).toBeVisible();
   await expect(adm.getByText('Le statistiche per persona sono spente: si accendono dopo aver avvisato i curatori.')).toBeVisible();
-  await expect(adm.getByRole('heading', { name: 'Revisori', level: 2, exact: true })).toBeHidden();
+  await expect(adm.locator('#revisori')).toHaveCount(0);
   await expect(adm.getByRole('navigation', { name: 'Sezioni dei numeri' }).getByRole('link', { name: 'Revisori' })).toBeHidden();
   await adm.goto('/amministrazione/?scheda=numeri&revisore=00000000-0000-0000-0000-000000000001');
   await expect(adm.getByText('Le statistiche per persona sono spente: si accendono dopo aver avvisato i curatori.')).toBeVisible();
@@ -231,6 +225,9 @@ const metricheVuote = (languages: object[] = []) => ({
   reviewTime: { median: { value: null, previous: null }, p90: { value: null, previous: null } },
   queue: { pending: 0, oldestPendingAt: null, pendingOverSevenDays: 0, oldestOverSevenDaysAt: null }, languages,
   contributors: { active: conteggio(), new: conteggio() }, voices: { submitted: conteggio(), approved: conteggio(), rejected: conteggio(), approvedSeconds: conteggio() }, daily: [],
+  reports: { opened: conteggio(), closed: conteggio(), closedKept: conteggio(), closedRemoved: conteggio(), openNow: 0 },
+  skippedWords: { total: conteggio(), top: [] }, queueHistory: [], users: { total: 0 },
+  curators: { total: 0, active: 0, new: 0, openInvitations: 0, languagesCovered: 0, languagesTotal: 7, withoutCurator: [] },
 });
 
 /** Nessun modulo aperto: senza, la sezione Contributi disegnerebbe l'imbuto dai dati veri dell'ambiente. */
@@ -248,13 +245,15 @@ test('pochi dati: contributi vuoti e una persona senza decisioni dicono la cosa 
     reviewTime: { median: { value: null, previous: null }, p90: { value: null, previous: null } },
     queue: { pending: 0, oldestPendingAt: null, pendingOverSevenDays: 0, oldestOverSevenDaysAt: null }, languages: [],
     contributors: { active: c(), new: c() }, voices: { submitted: c(), approved: c(), rejected: c(), approvedSeconds: c() }, daily: [],
+    reports: { opened: c(), closed: c(), closedKept: c(), closedRemoved: c(), openNow: 0 }, skippedWords: { total: c(), top: [] }, queueHistory: [], users: { total: 0 },
+    curators: { total: 0, active: 0, new: 0, openInvitations: 0, languagesCovered: 0, languagesTotal: 7, withoutCurator: [] },
   } }));
   await adm.route('**/api/v1/admin/metrics/contributions*', (r) => r.fulfill({ json: moduliVuoti() }));
   await adm.setViewportSize({ width: 1440, height: 900 });
   await adm.goto('/amministrazione/?scheda=numeri&periodo=7g');
-  await expect(adm.getByText(/Nel periodo scelto nessuno ha mandato un contributo/)).toBeVisible();
-  await expect(adm.locator('#contributi .nm-passo')).toHaveCount(0);
-  await expect(adm.getByRole('heading', { name: 'I revisori' })).toBeVisible();   // l'elenco vero resta
+  await expect(adm.locator('#contributi')).toContainText('0 contributi inviati, 0 approvati');
+  await expect(adm.locator('#contributi .nz-gr')).toHaveCount(0);                 // niente grafico vuoto
+  await expect(adm.locator('#revisori')).toContainText('I revisori, in ordine alfabetico');   // l'elenco vero resta
   await adm.unroute('**/api/v1/admin/metrics*');
   await adm.unroute('**/api/v1/admin/metrics/contributions*');
 
@@ -290,19 +289,17 @@ test('pochi dati: contributi vuoti e una persona senza decisioni dicono la cosa 
   await cur.unroute('**/api/v1/review/me/numbers*');
 });
 
-test('periodo vuoto ma con una coda arretrata: i tempi di revisione e «in attesa da più di 7 giorni» restano', async () => {
-  await adm.route('**/api/v1/admin/metrics*', (r) => r.fulfill({ json: metricheVuote([
-    { code: 'sdc', name: 'Sassarese', curators: 2, decisions: 0, medianSeconds: null, p90Seconds: null, pending: 1234, oldestPendingAt: '2026-11-20T08:00:00+00:00', pendingOverSevenDays: 12000, oldestOverSevenDaysAt: '2026-11-20T08:00:00+00:00' },
-  ]) }));
+test('periodo vuoto ma con una coda arretrata: «in attesa adesso» e «da più di 7 giorni» restano', async () => {
+  const lingua = { code: 'sdc', name: 'Sassarese', curators: 2, decisions: 0, medianSeconds: null, p90Seconds: null, pending: 1234, oldestPendingAt: '2026-11-20T08:00:00+00:00', pendingOverSevenDays: 12000, oldestOverSevenDaysAt: '2026-11-20T08:00:00+00:00' };
+  const coda = { pending: 1234, oldestPendingAt: '2026-11-20T08:00:00+00:00', pendingOverSevenDays: 12000, oldestOverSevenDaysAt: '2026-11-20T08:00:00+00:00' };
+  await adm.route('**/api/v1/admin/metrics*', (r) => r.fulfill({ json: { ...metricheVuote([lingua]), queue: coda } }));
   await adm.route('**/api/v1/admin/metrics/contributions*', (r) => r.fulfill({ json: moduliVuoti() }));
   await adm.setViewportSize({ width: 1440, height: 900 });
   await adm.goto('/amministrazione/?scheda=numeri&periodo=7g');
-  await expect(adm.getByText(/Nel periodo scelto nessuno ha mandato un contributo/)).toBeVisible();
-  await expect(adm.locator('#contributi .nm-passo')).toHaveCount(0);
-  await expect(adm.getByRole('heading', { name: 'Tempi di revisione', level: 3 })).toBeVisible();
-  const riga = adm.locator('#contributi .nm-rev:not(.testa)');
-  await expect(riga).toContainText('Sassarese');
-  await expect(riga).toContainText('12.000 · dal 20 nov');
+  await expect(adm.locator('#contributi')).toContainText('0 contributi inviati, 0 approvati');
+  const riga = adm.locator('#contributi .nz-el li', { hasText: 'In attesa adesso' });
+  await expect(riga).toContainText('12.000 da più di 7 giorni, la più vecchia dal 20 novembre');
+  await expect(riga.locator('.nz-q')).toHaveText('1.234');
   await adm.unroute('**/api/v1/admin/metrics*');
   await adm.unroute('**/api/v1/admin/metrics/contributions*');
 });
@@ -328,11 +325,11 @@ test('un 403 a metà pagina ferma tutto (niente selettore, niente «Carico…»)
   let ferma = false;
   await adm.route('**/api/v1/admin/metrics*', (r) => ferma ? r.fulfill({ status: 403, json: { error: 'not_admin' } }) : r.continue());
   await adm.goto('/amministrazione/?scheda=numeri&periodo=30g');
-  await expect(adm.getByRole('heading', { name: 'I revisori', level: 3 })).toBeVisible();
+  await expect(adm.locator('#revisori')).toContainText('I revisori, in ordine alfabetico');
   ferma = true;
   await adm.getByRole('button', { name: '7 giorni' }).click();
   await expect(adm.locator('#errore')).toHaveText('Questa pagina è solo per chi amministra.');
-  await expect(adm.locator('.nm-periodo')).toHaveCount(0);
+  await expect(adm.locator('.nz-periodo')).toHaveCount(0);
   await expect(adm.getByText('Carico…')).toHaveCount(0);
   await adm.unroute('**/api/v1/admin/metrics*');
 
@@ -340,8 +337,8 @@ test('un 403 a metà pagina ferma tutto (niente selettore, niente «Carico…»)
   await adm.route('**/api/v1/admin/metrics*', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<html></html>' }));
   await adm.goto('/amministrazione/?scheda=numeri&periodo=30g');
   await expect(adm.locator('#contributi')).toContainText('Non riesco a leggere questi numeri.');
-  await expect(adm.getByRole('heading', { name: 'I revisori', level: 3 })).toBeVisible();
-  await expect(adm.locator('.nr-riga', { hasText: NOME_CURATORE })).toBeVisible();
+  await expect(adm.locator('#revisori')).toContainText('I revisori, in ordine alfabetico');
+  await expect(adm.locator('#revisori li', { hasText: NOME_CURATORE })).toBeVisible();
   await adm.unroute('**/api/v1/admin/metrics*');
 
   // un 404 not_enabled delle metriche (che non sono per persona) non vale «statistiche spente»
@@ -389,4 +386,175 @@ test("dettaglio con 13 mesi e una persona senza nome: l'anno dove serve, niente 
   await expect(adm.locator('#revisore-altro')).toContainText('12.345');
   expect(await adm.locator('#v-numeri').innerText()).not.toMatch(/da lei|collegata|collegato/);
   await adm.unroute('**/api/v1/admin/reviewers/*');
+});
+
+// ---- la scheda come nel mockup-v2/b3.html -------------------------------------------------------------------------------------------
+// Stato pieno con risposte simulate (i numeri del mockup: l'ambiente delle prove conta da oggi), primo giorno con quelle simulate e con il server vero.
+// NUMERI_SCATTI=<cartella> salva gli scatti di confronto (solo Chromium headless di Playwright).
+const SCATTI = process.env.NUMERI_SCATTI;
+const grandezze = [[1440, 900], [390, 844]] as const;
+const dentroLaPagina = async (page: Page, w: number) => {
+  const largo = await page.evaluate(() => [...document.querySelectorAll('#v-numeri *')].filter((e) => !e.closest('.nz-indice') && e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 4).map((e) => `${e.tagName}.${e.className}<${e.parentElement?.className}>${(e.textContent ?? "").slice(0, 20)}`));
+  expect(await senzaScorrimento(page), `nessuno scorrimento orizzontale a ${w}: ${largo.join(' | ')} sw=${await page.evaluate(() => document.documentElement.scrollWidth)}`).toBe(true);
+  // le note stanno a 11px
+  const note = await page.locator('#v-numeri .nz-nota').evaluateAll((els) => els.map((e) => getComputedStyle(e).fontSize));
+  expect(note.length).toBeGreaterThan(0);
+  for (const f of note) expect(f).toBe('11px');
+};
+const scatta = async (page: Page, nome: string) => {
+  if (!SCATTI) return;
+  await page.screenshot({ path: `${SCATTI}/${nome}.png`, fullPage: true });
+  await page.addStyleTag({ content: 'header, .testa { position: static !important }' });
+  for (const el of await page.locator('#v-numeri section.nz-dom').all()) await el.screenshot({ path: `${SCATTI}/${nome}-${await el.getAttribute('id')}.png` });
+};
+
+test('stato pieno: le domande del mockup, con i loro numeri, a 1440 e a 390', async () => {
+  await adm.clock.setFixedTime(ORA_FINTA);
+  await conNumeriFinti(adm);
+  for (const [w, h] of grandezze) {
+    await adm.setViewportSize({ width: w, height: h });
+    await adm.goto('/amministrazione/?scheda=numeri&periodo=30g');
+    const numeri = adm.locator('#v-numeri');
+    await expect(numeri.locator('#persone')).toBeVisible();
+    // l'indice e l'ordine delle domande
+    const indice = (await numeri.getByRole('navigation', { name: 'Sezioni dei numeri' }).getByRole('link').allTextContents());
+    expect(indice.slice(0, 8)).toEqual(['1Persone', '2Cosa guardano', '3Ricerche', '4Archivio', '5Contributi e revisione', '6Iscritti e curatori', '7Da dove arrivano', '8Il sito']);
+    // 1
+    await expect(numeri.locator('#persone .nz-big')).toHaveText('412');
+    await expect(numeri.locator('#persone')).toContainText('Nei 30 giorni prima erano 368: 12 su 100 in più. Il giorno con più persone è stato giovedì 3 dicembre: 1.185.');
+    await expect(numeri.locator('#persone .nz-media')).toContainText('media 412');
+    await expect(numeri.locator('#persone .nz-colonne i.nz-top')).toHaveCount(1);
+    await expect(numeri.locator('#persone .nz-cifre')).toContainText('20.086visite');
+    await expect(numeri.locator('#persone .nz-cifre')).toContainText('1.480voci ascoltate');
+    // 2
+    await expect(numeri.locator('#guardano .nz-r')).toHaveText('Soprattutto le parole');
+    await expect(numeri.locator('#guardano .nz-s')).toContainText('Metà delle pagine viste sono parole.');
+    await expect(numeri.locator('#guardano .nz-tipo')).toHaveCount(12);
+    await expect(numeri.locator('#guardano .nz-tipo', { hasText: 'Parole' }).first()).toContainText('5.210 aperte');
+    await expect(numeri.locator('#guardano .nz-tipo', { hasText: 'Pagine del sito' })).toContainText('Scheda di una parola');
+    // 3
+    await expect(numeri.locator('#cercano .nz-r')).toHaveText('14 ricerche su 100 non trovano niente');
+    await expect(numeri.locator('#cercano .nz-az li')).toHaveCount(5);
+    await expect(numeri.locator('#cercano .nz-az li').first().getByRole('link', { name: 'Aggiungi alle parole' })).toHaveAttribute('href', '/parole/aggiungi/?it=ciabatte');
+    await expect(numeri.locator('#cercano .nz-cifre')).toContainText('66%trovate in italiano');
+    await expect(numeri.locator('#cercano')).toContainText('almeno 3 persone diverse');
+    // 4
+    await expect(numeri.locator('#archivio .nz-r')).toHaveText('304 cose nuove in 30 giorni');
+    await expect(numeri.locator('#archivio .nz-tab tbody tr')).toHaveCount(12);
+    await expect(numeri.locator('#archivio .nz-tab tbody tr', { hasText: 'Forme nelle sette lingue' })).toContainText('+180');
+    await expect(numeri.locator('#archivio .nz-bo li')).toHaveCount(7);
+    await expect(numeri.locator('#archivio .nz-bo li', { hasText: 'Sardo nuorese' })).toContainText('nessun curatore · 31 in attesa');
+    // 5
+    await expect(numeri.locator('#contributi .nz-r')).toHaveText('318 contributi inviati, 241 approvati');
+    await expect(numeri.locator('#contributi .nz-passi')).toContainText('1.240moduli aperti');
+    await expect(numeri.locator('#contributi .nz-tab tbody tr.nz-tot')).toContainText('1.240');
+    await expect(numeri.locator('#contributi .nz-bo li .nz-acc')).toHaveCount(1);                 // solo la lingua più lenta
+    await expect(numeri.locator('#contributi .nz-el li', { hasText: 'Segnalazioni' })).toContainText('8 chiuse: 5 lasciate, 3 forme tolte · 4 ancora aperte');
+    await expect(numeri.locator('#contributi .nz-el li', { hasText: 'In attesa adesso' })).toContainText('69 da più di 7 giorni, la più vecchia dal 18 novembre');
+    // 6
+    await expect(numeri.locator('#iscritti .nz-r')).toHaveText('71 nuove iscritte');
+    await expect(numeri.locator('#iscritti .nz-cifre')).toContainText('1.284iscritti in tutto');
+    await expect(numeri.locator('#iscritti .nz-el li', { hasText: 'Lingue senza curatore' })).toContainText('sardo nuorese: 31 proposte aspettano');
+    // 7
+    await expect(numeri.locator('#arrivano .nz-r')).toHaveText('Quasi 4 su 10 vengono da soli');
+    await expect(numeri.locator('#arrivano .nz-una i')).toHaveCount(6);
+    await expect(numeri.locator('#arrivano')).toContainText('Link condivisi (WhatsApp, volantini…)');
+    await expect(numeri.locator('#arrivano')).toContainText('Volantino di Cagliari');
+    // 8
+    await expect(numeri.locator('#sito .nz-r')).toContainText('Sì: 1 errore ogni');
+    await expect(numeri.locator('#sito .nz-el li')).toHaveCount(3);
+    await expect(numeri.locator('#sito')).toContainText('3 richieste fermate perché troppo frequenti.');
+    // il piede
+    await expect(numeri.getByRole('link', { name: 'Scarica i numeri (CSV)' })).toHaveAttribute('href', /\/api\/v1\/admin\/metrics\.csv\?from=2026-11-15&to=2026-12-14/);
+    await dentroLaPagina(adm, w);
+    await scatta(adm, `pieno-${w}`);
+    // i periodi cambiano il titolo e le colonne
+    await adm.getByRole('button', { name: '7 giorni' }).click();
+    await expect(numeri.locator('#persone .nz-colonne i')).toHaveCount(7);
+    await adm.getByRole('button', { name: '12 mesi' }).click();
+    await expect(numeri.locator('#persone .nz-colonne i')).toHaveCount(4);   // si disegna solo da quando si conta (1 settembre)
+    await dentroLaPagina(adm, w);
+    await adm.getByRole('button', { name: '30 giorni' }).click();
+  }
+  await adm.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('primo giorno (risposte simulate): solo le domande che hanno dati, a 1440 e a 390', async () => {
+  await adm.clock.setFixedTime(ORA_FINTA);
+  await conNumeriFinti(adm, true);
+  for (const [w, h] of grandezze) {
+    await adm.setViewportSize({ width: w, height: h });
+    await adm.goto('/amministrazione/?scheda=numeri&periodo=30g');
+    const numeri = adm.locator('#v-numeri');
+    await expect(numeri.locator('#persone')).toBeVisible();
+    const indice = await numeri.getByRole('navigation', { name: 'Sezioni dei numeri' }).getByRole('link').allTextContents();
+    expect(indice.slice(0, 5)).toEqual(['1Persone', '2Archivio', '3Contributi e revisione', '4Iscritti e curatori', '5Da dove arrivano']);
+    for (const nascosta of ['guardano', 'cercano', 'sito']) await expect(numeri.locator(`#${nascosta}`)).toHaveCount(0);
+    await expect(numeri.locator('#persone .nz-big')).toHaveText('37');
+    await expect(numeri.locator('#persone')).toContainText('oggi, finora');
+    await expect(numeri.locator('#persone')).toContainText('Contiamo le visite da stamattina, 14 dicembre.');
+    await expect(numeri.locator('#persone')).toContainText('Da qui in poi i numeri delle visite crescono da soli');
+    await expect(numeri.locator('#persone')).toContainText('?da=whatsapp');
+    await expect(numeri.locator('#persone .nz-colonne')).toHaveCount(0);
+    await expect(numeri.locator('#archivio .nz-s')).toHaveText('Questi numeri vengono dall’archivio, non dalle visite: ci sono già tutti.');
+    await expect(numeri.locator('#contributi .nz-s')).toContainText('Quanti moduli si aprono lo contiamo da oggi.');
+    await expect(numeri.locator('#contributi .nz-passi span')).toHaveCount(3);                    // inviati → approvati
+    await expect(numeri.locator('#contributi .nz-tab')).toHaveCount(0);
+    await expect(numeri.locator('#iscritti .nz-cifre')).toContainText('12curatori');
+    await expect(numeri.locator('#iscritti .nz-el')).toHaveCount(0);
+    await expect(numeri.locator('#arrivano .nz-r')).toHaveText('Quasi tutti dal link di WhatsApp');
+    await expect(numeri.locator('#arrivano .nz-s')).toHaveText('8 su 10 dal telefono.');
+    await expect(numeri.locator('#arrivano .nz-leg li')).toHaveText(['Link condivisi (WhatsApp)78%', 'Scrivono l\'indirizzo22%']);
+    await dentroLaPagina(adm, w);
+    await scatta(adm, `primo-${w}`);
+  }
+  await adm.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('primo giorno con dati: Cosa guardano, Ricerche e Il sito compaiono subito, senza aspettare sette giorni', async () => {
+  await adm.clock.setFixedTime(ORA_FINTA);
+  await conNumeriFinti(adm, true, true);
+  await adm.setViewportSize({ width: 1440, height: 900 });
+  await adm.goto('/amministrazione/?scheda=numeri&periodo=30g');
+  const numeri = adm.locator('#v-numeri');
+  await expect(numeri.locator('#persone')).toContainText('oggi, finora');            // il primo giorno resta per ciò che non ha dati
+  for (const id of ['guardano', 'cercano', 'sito']) await expect(numeri.locator(`#${id}`)).toBeVisible();
+  // niente promessa di elenchi nel CSV: il nome del tipo non è un link e la nota non c'è
+  await expect(numeri.locator('#guardano .nz-tipo h3 a')).toHaveCount(0);
+  await expect(numeri.locator('#guardano')).not.toContainText('file CSV');
+  await expect(numeri.getByText('Non riesco a leggere questi numeri.')).toHaveCount(0);
+  await adm.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('una risposta più vecchia del previsto (campi nuovi assenti) spegne solo la sua domanda', async () => {
+  await adm.clock.setFixedTime(ORA_FINTA);
+  await conNumeriFinti(adm);
+  const { queueHistory, curators, ...metricheVecchie } = metriche();
+  const { cardsByType, ...visiteVecchie } = visite();
+  void queueHistory; void curators; void cardsByType;
+  await adm.route(/\/api\/v1\/admin\/metrics(\?.*)?$/, (r) => r.fulfill({ json: metricheVecchie }));
+  await adm.route('**/api/v1/admin/metrics/visits*', (r) => r.fulfill({ json: visiteVecchie }));
+  await adm.goto('/amministrazione/?scheda=numeri&periodo=30g');
+  const numeri = adm.locator('#v-numeri');
+  await expect(numeri.locator('#archivio')).toBeVisible();
+  await expect(numeri.locator('#arrivano')).toBeVisible();
+  await expect(numeri.locator('#sito')).toBeVisible();
+  await adm.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('primo giorno sul server vero: le domande con dati, nessun errore', async () => {
+  for (const [w, h] of grandezze) {
+    await adm.setViewportSize({ width: w, height: h });
+    await adm.goto('/amministrazione/?scheda=numeri&periodo=30g');
+    const numeri = adm.locator('#v-numeri');
+    await expect(numeri.locator('#persone')).toBeVisible();
+    await expect(numeri.locator('#persone')).toContainText('Contiamo le visite');
+    // Cosa guardano, Ricerche e Il sito ci sono solo se il server ha già qualcosa da dire: qui dipende da ciò che hanno fatto gli altri test, quindi si guarda solo che non siano guasti
+    await expect(numeri.getByText('Non riesco a leggere questi numeri.')).toHaveCount(0);
+    await expect(numeri.locator('#archivio .nz-tab tbody tr')).toHaveCount(12);
+    await expect(numeri.locator('#iscritti')).toContainText('iscritti in tutto');
+    await expect(numeri.getByRole('link', { name: 'Scarica i numeri (CSV)' })).toBeVisible();
+    await dentroLaPagina(adm, w);
+    await scatta(adm, `reale-${w}`);
+  }
 });
