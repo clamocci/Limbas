@@ -1,5 +1,5 @@
 {
-  "_nota": "Poesie e canti sardi trascritti da Wikisource (wikisource.org, edizione in sardo) di autori morti da più di 70 anni o anonimi antichi. Il testo sardo si copia com'è sulla pagina (grafia, accenti, apostrofi, punteggiatura); le traduzioni italiane sono del progetto Limbas e vanno riviste da chi conosce la lingua. Solo gli elementi con verificato: true si caricano.",
+  "_nota": "Poesie sarde trascritte da Wikisource (wikisource.org, edizione in sardo) di autori morti da più di 70 anni. Il testo sardo si copia com'è sulla pagina (grafia, accenti, apostrofi, punteggiatura); le traduzioni italiane sono del progetto Limbas e vanno riviste da chi conosce la lingua.",
   "elementi": [
     {
       "id": "nanneddu-meu-mereu",
@@ -29,7 +29,7 @@
           "il mondo è così,"
         ],
         [
-          "a ''sicut erat''",
+          "a sicut erat",
           "a «sicut erat» (com'era prima)"
         ],
         [
@@ -58,7 +58,7 @@
         ],
         [
           "cascant che cane,",
-          "cadono come cani,"
+          "sbadigliano come cani,"
         ],
         [
           "gridende forte",
@@ -406,7 +406,7 @@
         ],
         [
           "Ma non bi torrant",
-          "Ma non ritornino"
+          "Ma non torneranno"
         ],
         [
           "a sos antigos",
@@ -541,7 +541,7 @@
           "il mondo è così,"
         ],
         [
-          "a ''sicut erat''",
+          "a sicut erat",
           "com'era prima"
         ],
         [
@@ -549,7 +549,7 @@
           "non torna mai."
         ]
       ],
-      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Anno indicato da Wikisource: circa 1895. Tolti due numeri di nota del wiki attaccati a «fillossera» e «rapio rapis». Le 33 quartine qui sono di seguito, senza stacco. Incerti: strofa 5 («Terra c'a fangu»), 6 («tinzas», «chi non distruint»), 8 («Uda», «tremene», lasciato com'è), 13-14 («Milesu», «de sa bussa»), 20, 24 («braga»), 26-27 («Pretant a Roma», «intulzu»).",
+      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Wikisource non cita nessuna edizione e dà «circa 1895»; la raccolta Poesias uscì nel 1899. Le strofe 26-28 hanno l'aria di una fonte diversa e non sono state confrontate con «Poesias». Il collegamento punta alla pagina di Wikisource, non a un originale. Modifiche al testo: tolti i numeri di nota del wiki attaccati a «fillossera» e «rapio rapis» e gli apostrofi doppi del corsivo di «sicut erat». Incerti: strofe 5, 6 («tinzas»; v. 23 «chi non distruint»: forse si legge «nos distruint», «ci distruggono»), 8 («Uda», «tremene»), 13-14, 20, 24 («braga»), 26-27.",
       "fonte": {
         "autore": "Peppino Mereu",
         "opera": "Wikisource in sardo (wikisource.org)",
@@ -597,7 +597,7 @@
           "l'avrebbero recintato pure"
         ]
       ],
-      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. La quartina è «attribuita» a Murenu (così anche Wikipedia in italiano). Wikisource indica «19th century» e cita l'edizione del 1979 a cura di Fernando Pilia; per questo l'anno della fonte è quello dell'edizione. Incerto: «a s'afferra afferra» (reso «in fretta, arraffando»).",
+      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. La quartina è «attribuita» a Murenu (così anche Wikipedia in italiano). Wikisource indica «19th century» e cita l'edizione del 1979 a cura di Fernando Pilia: l'anno della fonte è quello dell'edizione. Il collegamento punta alla pagina di Wikisource, non a un originale. Incerto: «a s'afferra afferra» (reso «in fretta, arraffando»).",
       "fonte": {
         "autore": "Melchiorre Murenu",
         "opera": "Melchiorre Murenu, «Tutte le poesie: le più popolari composizioni del cantore cieco di Macomer», a cura di Fernando Pilia, Cagliari, 1979",
@@ -1102,7 +1102,7 @@
         ],
         [
           "Siat murru o siat baju,",
-          "sia moro o sia baio,"
+          "sia grigio o sia baio,"
         ],
         [
           "Est bonu pro guvernare.",
@@ -2062,7 +2062,7 @@
         ],
         [
           "Sardos mios, ischidade",
-          "miei Sardi, sappiate"
+          "miei Sardi, svegliatevi"
         ],
         [
           "E sighide custa ghia.",
@@ -2133,12 +2133,12 @@
           "bisogna ventilare (spulare il grano)."
         ]
       ],
-      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Anno del testo: 1794, edizione citata da Wikisource: Mannu, Bianco, Cheratzu (a cura di), Sassari, Condaghes, 1991. 47 strofe di otto versi, qui di seguito senza stacco. Incerti: strofe 3 («s'arrempellat appuradu»), 5 («bendissione» reso «vendita»), 7 e 9 («pobiddas» reso «padrone»), 18, 20 («braghetta», allusivo), 25 («Giompid a iscurigare»), 26 («in su paris»), 33 («Mai ch'esserent istados»), 41 («basseri»), 42 («Si accas'andas»), 43 («pro fagher su quarteri»).",
+      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Composto nel 1794; l'anno della fonte è quello dell'edizione citata da Wikisource (Bianco e Cheratzu, Condaghes, 1991). Il collegamento punta alla pagina di Wikisource, non a un originale. 47 strofe di otto versi, qui di seguito senza stacco. Al v. 268 («Pro issos sint sos onores») «sint» è probabilmente un refuso del wiki per «fint»: il testo sardo resta com'è. Incerti: strofe 3, 5 («bendissione»), 7 e 9 («pobiddas»), 18, 20 («braghetta»), 25, 26 («in su paris»), 33, 41 («basseri»), 42, 43.",
       "fonte": {
         "autore": "Francesco Ignazio Mannu",
         "opera": "Su patriottu sardu a sos feudatarios, a cura di P. A. Bianco e F. Cheratzu, Sassari, Condaghes, 1991 (edizione citata da Wikisource)",
         "editore": "Condaghes",
-        "anno": 1794,
+        "anno": 1991,
         "pagina": "Su patriottu sardu a sos feudatarios",
         "immagine": "https://wikisource.org/wiki/Su_patriottu_sardu_a_sos_feudatarios",
         "licenza": "pubblico dominio",
@@ -2391,7 +2391,7 @@
           "conceda del Re!"
         ]
       ],
-      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Anno indicato da Wikisource: anni 1830 (1830 è un'approssimazione). È un inno al Re del Regno di Sardegna: va letto come testo storico. Il ritornello «Cunservet Deus su Re…» è ripetuto come nella pagina. Incerti: v. 5-8 («chi manchet… non apas suspetu»), 10 («Unu o omni chentu»), 40-43 («Sa forza qui mirabile / Là fuit»), 45-48 («Facherat operare»). Lingua letteraria con forme latineggianti.",
+      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Wikisource non cita nessuna edizione e dà solo «1830s»: l'anno 1830 è l'inizio di quel decennio, scelto perché il campo vuole un anno. Il collegamento punta alla pagina di Wikisource, non a un originale. È un inno al Re del Regno di Sardegna: va letto come testo storico. Il ritornello è ripetuto come nella pagina. Incerti: v. 5-8, 10, 40-43, 45-48. Lingua letteraria con forme latineggianti.",
       "fonte": {
         "autore": "Vittorio Angius",
         "opera": "Wikisource in sardo (wikisource.org)",
@@ -2519,7 +2519,7 @@
           "in Paradiso."
         ]
       ],
-      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Anno indicato da Wikisource: 1725. Le strofe sono sei quartine, qui di seguito senza stacco. Nessun verso particolarmente dubbio; «diciosa» è reso «felice».",
+      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Wikisource non cita nessuna edizione; l'anno 1725 è quello che dà la pagina. Il collegamento punta alla pagina di Wikisource, non a un originale. Le strofe sono sei quartine, qui di seguito senza stacco. «diciosa» è reso «felice».",
       "fonte": {
         "autore": "Bonaventura Licheri",
         "opera": "Wikisource in sardo (wikisource.org)",
@@ -2584,7 +2584,7 @@
         ],
         [
           "No mi nedas chi beneitta",
-          "Non dirmi che benedetta"
+          "Non ditemi che benedetta"
         ],
         [
           "intro ‘ e sas feminas sia",
@@ -2647,7 +2647,7 @@
           "se non Madre di dolore."
         ]
       ],
-      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Wikisource indica «18th century» (1700 è un'approssimazione per l'anno); Wikipedia in italiano cita questo testo fra le opere di Licheri. La pagina del wiki ha, dopo la terza strofa, un brano di una rivista che non è del poema: escluso. Le tre strofe qui sono quelle della pagina, la terza (e forse il testo intero) potrebbe essere incompleta. Incerto: «Sende mortu cun rigores», «a chie apo dadu sa titta».",
+      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Wikisource non cita nessuna edizione e dà solo «18th century»: l'anno 1700 è il primo del secolo, scelto perché il campo vuole un anno. Il titolo originale è «Sende mortu cun rigores» (dal Settenariu pro sa Chida Santa di Licheri) e il testo di Wikisource viene da un articolo moderno di rivista, di cui la pagina conserva anche un brano estraneo, escluso qui. Il collegamento punta alla pagina di Wikisource, non a un originale. Le tre strofe sono quelle della pagina e il testo potrebbe essere incompleto. Incerti: v. 1, «a chie apo dadu sa titta».",
       "fonte": {
         "autore": "Bonaventura Licheri",
         "opera": "Wikisource in sardo (wikisource.org)",
@@ -2656,294 +2656,6 @@
         "immagine": "https://wikisource.org/wiki/No_mi_giamedas_Maria",
         "licenza": "pubblico dominio",
         "copia": "https://wikisource.org/wiki/No_mi_giamedas_Maria"
-      },
-      "verificato": true
-    },
-    {
-      "id": "non-podende-sufrire-lo-frasso",
-      "tipo": "poesia",
-      "titolo": "Non podende sufrire su tormentu",
-      "lingua": "src",
-      "paese": "Alghero",
-      "quando": "1573",
-      "autore": {
-        "nome": "Antonio Lo Frasso",
-        "paese": "Alghero",
-        "nato": 1540,
-        "natoCirca": true,
-        "chiEra": "Militare e letterato sardo di Alghero, autore de «Los diez libros de Fortuna de Amor» (Barcellona, 1573), opera citata da Cervantes nel Don Chisciotte.",
-        "raccontatoDa": "Wikipedia in italiano (it.wikipedia.org), CC BY-SA 4.0"
-      },
-      "argomenti": [
-        "amore"
-      ],
-      "versi": [
-        [
-          "Non podende sufrire su tormentu",
-          "Non potendo sopportare il tormento"
-        ],
-        [
-          "de su fogu ardente innamorosu.",
-          "del fuoco ardente d'amore,"
-        ],
-        [
-          "videndemi foras de sentimentu",
-          "vedendomi fuori di senno"
-        ],
-        [
-          "et sensa una hora de riposu,",
-          "e senza un'ora di riposo,"
-        ],
-        [
-          "pensende istare liberu e contentu",
-          "pensando di stare libero e contento"
-        ],
-        [
-          "m'agato pius aflitu e congoixosu,",
-          "mi trovo più afflitto e angosciato,"
-        ],
-        [
-          "in essermi de te Señora apartadu,",
-          "essendomi da te, Signora, allontanato,"
-        ],
-        [
-          "mudende ateru quelu, ateru istadu",
-          "cambiando altro cielo, altro stato."
-        ],
-        [
-          "No mi valet vider ystrañas cosas,",
-          "Non mi giova vedere cose strane,"
-        ],
-        [
-          "No mi valet vider tanta nobleza,",
-          "non mi giova vedere tanta nobiltà,"
-        ],
-        [
-          "No mi valet vider damas presciosas,",
-          "non mi giova vedere dame preziose,"
-        ],
-        [
-          "No mi valet vider tanta riqueza.",
-          "non mi giova vedere tanta ricchezza."
-        ],
-        [
-          "Antis si vido femina graciosas,",
-          "Anzi, se vedo donne graziose,"
-        ],
-        [
-          "in me sentu sa fiama pius inceza,",
-          "sento in me la fiamma più accesa,"
-        ],
-        [
-          "in su coro pro hue in custu dia,",
-          "nel cuore per dove in questo giorno,"
-        ],
-        [
-          "animu ancor mudare mi crehia.",
-          "credevo ancora di cambiare animo."
-        ],
-        [
-          "Sa vida fato de modu et sorte,",
-          "La vita faccio di modo e sorte"
-        ],
-        [
-          "qui no poto sufrire s'aspra pena,",
-          "che non posso sopportare l'aspra pena,"
-        ],
-        [
-          "megius si como esser pro me sa morte,",
-          "meglio se ora fosse per me la morte"
-        ],
-        [
-          "qui istare tantu tempus in cadena,",
-          "che stare tanto tempo in catene,"
-        ],
-        [
-          "s'istremu dolore mi est tantu forte,",
-          "l'estremo dolore mi è tanto forte"
-        ],
-        [
-          "qui mi siccat su sanben de ogni vena,",
-          "che mi secca il sangue di ogni vena,"
-        ],
-        [
-          "vivende in dolu tristu atribuladu",
-          "vivendo in lutto triste e tribolato"
-        ],
-        [
-          "et passende su mare ampiu turbadu.",
-          "e passando il mare ampio e turbato."
-        ],
-        [
-          "Passadu apo su mare in custa terra,",
-          "Ho passato il mare in questa terra,"
-        ],
-        [
-          "hue m'agato hora presente,",
-          "dove mi trovo ora,"
-        ],
-        [
-          "pensamentu e disigiu mi dat gherra,",
-          "pensiero e desiderio mi muovono guerra,"
-        ],
-        [
-          "qui cantu vidu inoghe m'est niente,",
-          "poiché quanto vedo qui mi è niente,"
-        ],
-        [
-          "crudele fogu de ausencia m'afferra',",
-          "crudele fuoco d'assenza mi afferra,"
-        ],
-        [
-          "qui m'incita' torrare prestamente,",
-          "che m'incita a tornare prestamente"
-        ],
-        [
-          "hue est sa qui amo fussi in qualchi dia,",
-          "dove è colei che amo, fosse un giorno,"
-        ],
-        [
-          "passare s'aspra pena qui sentia.",
-          "a passare l'aspra pena che sentivo."
-        ],
-        [
-          "Non poto dia e note reposare",
-          "Non posso giorno e notte riposare"
-        ],
-        [
-          "qui ya m'agato mortu in d'ogni hora",
-          "perché già mi trovo morto in ogni ora"
-        ],
-        [
-          "et torrende in me vengio a pensare",
-          "e tornando in me vengo a pensare"
-        ],
-        [
-          "qui tota sa culpa tenes señora,",
-          "che tutta la colpa l'hai tu, signora,"
-        ],
-        [
-          "podendemi su male remediare",
-          "potendomi il male rimediare"
-        ],
-        [
-          "crudelissima ti vido anchora",
-          "crudelissima ti vedo ancora"
-        ],
-        [
-          "ti lassei po istare discansadu",
-          "ti lasciai per stare riposato"
-        ],
-        [
-          "et da su fogu meda separadu",
-          "e dal fuoco molto separato."
-        ],
-        [
-          "Separare non poto dae su choro",
-          "Non posso separare dal cuore"
-        ],
-        [
-          "sa belesa chi tenes inmortale",
-          "la bellezza immortale che hai"
-        ],
-        [
-          "iscrita in me cun literas de oro",
-          "scritta in me con lettere d'oro,"
-        ],
-        [
-          "qu'in s'anima istas pura e legale,",
-          "perché nell'anima stai pura e leale,"
-        ],
-        [
-          "ateru bene in su mundu no imploro",
-          "altro bene al mondo non imploro"
-        ],
-        [
-          "si no su visu tou angelicale",
-          "se non il tuo viso angelico"
-        ],
-        [
-          "vistu qui podes tue in custu dia",
-          "visto che puoi tu in questo giorno"
-        ],
-        [
-          "separare de me sa fiama mia.",
-          "separare da me la mia fiamma."
-        ],
-        [
-          "Impossibile est qui inoghe istende",
-          "È impossibile che, stando qui,"
-        ],
-        [
-          "non perdet s'isperansia de vitoria,",
-          "non perda la speranza di vittoria,"
-        ],
-        [
-          "ancu qui giertu in presencia torrende",
-          "anche se, certo, tornando in presenza"
-        ],
-        [
-          "sa vista tua m'at como esser gloria",
-          "la tua vista mi sarebbe ora gloria"
-        ],
-        [
-          "ya qui cun sa Fortuna contrestende,",
-          "poiché, contrastando con la Fortuna,"
-        ],
-        [
-          "mi leesi sentimentu e memoria",
-          "mi tolsi sentimento e memoria"
-        ],
-        [
-          "tale qui mi consumat vivo fogu",
-          "tale che mi consuma vivo fuoco"
-        ],
-        [
-          "ma de atesu e de probe in ogni logu.",
-          "ma da lontano e da vicino in ogni luogo."
-        ],
-        [
-          "Non poto istare si no atribuladu",
-          "Non posso stare se non tribolato"
-        ],
-        [
-          "videndemi in tantas passiones",
-          "vedendomi in tante passioni"
-        ],
-        [
-          "qui mi dat Venus pro ser condemnadu",
-          "che mi dà Venere per essere condannato"
-        ],
-        [
-          "morire pro sas bellas perficiones,",
-          "a morire per le belle perfezioni"
-        ],
-        [
-          "de cudda qui mi tenet cativadu",
-          "di colei che mi tiene prigioniero"
-        ],
-        [
-          "in sas cadenas fortes de aficiones,",
-          "nelle forti catene d'affezione,"
-        ],
-        [
-          "tantu qui como giertu in custu logu",
-          "tanto che ora, certo, in questo luogo"
-        ],
-        [
-          "vivo e abruxu in amorosu fogu.",
-          "vivo e brucio in amoroso fuoco."
-        ]
-      ],
-      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Anno del testo: 1573 (Barcellona, pp. 240-241, come cita Wikisource). Anno di nascita dell'autore: Wikipedia in italiano dice 1540; qui è segnato «circa» perché non l'ho trovato in una seconda fonte, e la data di morte non è indicata. Grafia cinquecentesca con forme castigliane. Incerti: strofa 2 v. 7 («pro hue in custu dia»), 3 v. 1 («fato de modu et sorte»), 4 v. 7-8, 7 («de atesu e de probe»).",
-      "fonte": {
-        "autore": "Antonio Lo Frasso",
-        "opera": "Los diez libros de Fortuna d'Amor, Barcellona, 1573, pp. 240-241 (come citato da Wikisource); in Patrizia Serra (a cura di), Questioni di letteratura sarda, Milano, 2012",
-        "anno": 1573,
-        "pagina": "Non podende sufrire su tormentu",
-        "immagine": "https://wikisource.org/wiki/Non_podende_sufrire_su_tormentu",
-        "licenza": "pubblico dominio",
-        "copia": "https://wikisource.org/wiki/Non_podende_sufrire_su_tormentu"
       },
       "verificato": true
     }

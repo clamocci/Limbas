@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  INVITI, indirizzoPoesiaDi, SEZIONI, TIPI_FILASTROCCA, anni, citaBreve, conSpaziInsecabili, conto, dovePiuFonte, idAutoreValido,
+  INVITI, indirizzoPoesiaDi, SEZIONI, TIPI_FILASTROCCA, anni, citaBreve, conSpaziInsecabili, conto, paginaDi, dovePiuFonte, idAutoreValido,
   indirizzoEsternoValido, indirizzoFiltri, invitoDi, leggiFiltri, leggiSezioni, menuUtile, queryAutori, queryElenco, FILTRI_VUOTI,
 } from '../src/lib/cultura-sezioni.ts';
 
@@ -63,6 +63,9 @@ test('testi: conto, paese e fonte, spazi dei passi citati', () => {
   assert.equal(dovePiuFonte(null, 'Quaderno'), 'Quaderno');
   assert.equal(conSpaziInsecabili('è « Bobboi », sole !'), 'è « Bobboi », sole !');
   assert.equal(citaBreve('Grazia Deledda', 1894, '89'), 'Deledda, 1894, pagina 89');
+  assert.equal(paginaDi('56-58'), 'pagine 56 e 58');
+  assert.equal(paginaDi('Nanneddu meu'), '«Nanneddu meu»');
+  assert.equal(citaBreve('Peppino Mereu', 1895, 'Nanneddu meu'), 'Mereu, 1895, «Nanneddu meu»');
 });
 
 test('indirizzi: id di autore e collegamenti esterni', () => {

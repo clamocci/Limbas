@@ -125,8 +125,10 @@ export const dovePiuFonte = (place: string | null | undefined, fonte: string) =>
 export const conSpaziInsecabili = (t: string) => t.replace(/« /g, '« ').replace(/ »/g, ' »').replace(/ ([!?;:])/g, ' $1');
 
 export const cognomeDi = (nome: string) => nome.trim().split(/\s+/).pop() ?? nome;
+/** «pagina 90», «pagine 56 e 58»; il nome di una pagina web («Nanneddu meu») sta fra virgolette, senza «pagina». */
+export const paginaDi = (p: string) => (/^\d+\s*-\s*\d+$/.test(p) ? `pagine ${p.split('-').map((x) => x.trim()).join(' e ')}` : /^\d/.test(p) ? `pagina ${p}` : `«${p}»`);
 /** «Deledda, 1894, pagina 89». */
-export const citaBreve = (autore: string, anno: number, pagina: string) => `${cognomeDi(autore)}, ${anno}, pagina ${pagina}`;
+export const citaBreve = (autore: string, anno: number, pagina: string) => `${cognomeDi(autore)}, ${anno}, ${paginaDi(pagina)}`;
 
 export const FONTE_TACE = 'La fonte non lo dice.';
 

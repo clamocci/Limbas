@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Limbas.Application;
+using Limbas.Api.Endpoints;
 using Limbas.Domain;
 using Limbas.Infrastructure.Macondo;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -406,7 +407,7 @@ public class CulturaTests : IDisposable
         Assert.NotNull(dir);
         var r = await Load(Path.Combine(dir!, "data", "cultura", "wikisource-sardu-pubblico-dominio.json"));
         Assert.Empty(r.Ignored);
-        Assert.Equal(7, r.Added);
+        Assert.Equal(6, r.Added);
         var d = await J(await Client().GetAsync("/v1/culture/tancas-serradas-murenu"));
         Assert.Equal("Tancas serradas a muru", d.GetProperty("verses")[0].GetProperty("text").GetString());
         Assert.Equal(4, d.GetProperty("verses").GetArrayLength());
@@ -414,5 +415,11 @@ public class CulturaTests : IDisposable
         var item = await db.CultureItems.AsNoTracking().SingleAsync(i => i.Id == "tancas-serradas-murenu");
         Assert.Equal("https://wikisource.org/wiki/Tancas_serradas_a_muru", item.SourceImageUrl);
         Assert.Equal(CultureKinds.PublicDomain, item.License);
+        Assert.Equal("«Tancas serradas a muru»", CultureQueries.PageLabel(item.SourcePage));
+        Assert.Equal("p. 90", CultureQueries.PageLabel("90"));
+        // niente resti del wiki nei versi sardi
+        var lines = await db.CultureLines.AsNoTracking().Where(l => l.ItemId.EndsWith("-mereu") || l.ItemId.EndsWith("-mannu") || l.ItemId.EndsWith("-angius") || l.ItemId.EndsWith("-licheri") || l.ItemId.EndsWith("-murenu")).ToListAsync();
+        Assert.NotEmpty(lines);
+        Assert.All(lines, l => { foreach (var bad in new[] { "\'\'", "[[", "{{", "<" }) Assert.DoesNotContain(bad, l.Text); });
     }
 }

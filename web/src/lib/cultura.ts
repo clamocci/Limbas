@@ -62,7 +62,7 @@ export function collegamentoEsterno(testo: string, href: string) {
   return a;
 }
 
-const paginaDi = (p: string) => (/^\d+\s*-\s*\d+$/.test(p) ? `pagine ${p.split('-').map((x) => x.trim()).join(' e ')}` : `pagina ${p}`);
+import { paginaDi } from './cultura-sezioni';
 const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** «Grazia Deledda, «Tradizioni popolari di Nuoro in Sardegna», 1894, pagina 90.» */
