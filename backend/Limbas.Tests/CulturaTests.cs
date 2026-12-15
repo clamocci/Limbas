@@ -397,4 +397,22 @@ public class CulturaTests : IDisposable
         Assert.Equal(12, d.GetProperty("verses").GetArrayLength());
         Assert.Equal(3, (await Overview("2026-12-31T10:00:00Z")).GetProperty("riddles")[0].GetProperty("riddles").GetArrayLength());
     }
+
+    [Fact]
+    public async Task The_wikisource_poems_load_without_ignored_pieces_and_keep_the_text_and_the_source()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !Directory.Exists(Path.Combine(dir, "data", "cultura"))) dir = Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        var r = await Load(Path.Combine(dir!, "data", "cultura", "wikisource-sardu-pubblico-dominio.json"));
+        Assert.Empty(r.Ignored);
+        Assert.Equal(7, r.Added);
+        var d = await J(await Client().GetAsync("/v1/culture/tancas-serradas-murenu"));
+        Assert.Equal("Tancas serradas a muru", d.GetProperty("verses")[0].GetProperty("text").GetString());
+        Assert.Equal(4, d.GetProperty("verses").GetArrayLength());
+        await using var db = _pg.NewDb();
+        var item = await db.CultureItems.AsNoTracking().SingleAsync(i => i.Id == "tancas-serradas-murenu");
+        Assert.Equal("https://wikisource.org/wiki/Tancas_serradas_a_muru", item.SourceImageUrl);
+        Assert.Equal(CultureKinds.PublicDomain, item.License);
+    }
 }
