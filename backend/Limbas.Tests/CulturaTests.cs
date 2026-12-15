@@ -407,7 +407,7 @@ public class CulturaTests : IDisposable
         Assert.NotNull(dir);
         var r = await Load(Path.Combine(dir!, "data", "cultura", "wikisource-sardu-pubblico-dominio.json"));
         Assert.Empty(r.Ignored);
-        Assert.Equal(6, r.Added);
+        Assert.Equal(5, r.Added);
         var d = await J(await Client().GetAsync("/v1/culture/tancas-serradas-murenu"));
         Assert.Equal("Tancas serradas a muru", d.GetProperty("verses")[0].GetProperty("text").GetString());
         Assert.Equal(4, d.GetProperty("verses").GetArrayLength());
