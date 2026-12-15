@@ -279,7 +279,7 @@ public static class PublicEndpoints
     private static string HomeKey(DateTimeOffset now) => $"public:home:{now.UtcDateTime:yyyy-MM-dd}";
 
     /// <summary>Dopo una rimozione le pagine pubbliche si rifanno subito (nel browser resta al massimo un minuto).</summary>
-    internal static void Forget(IMemoryCache cache, DateTimeOffset now)
+    public static void Forget(IMemoryCache cache, DateTimeOffset now)
     {
         Interlocked.Increment(ref _catalogGeneration);
         cache.Remove(IndexKey);

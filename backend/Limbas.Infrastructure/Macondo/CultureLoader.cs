@@ -70,6 +70,10 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var loadedFiles = files.Select(Path.GetFileName).ToHashSet();
         var ids = wanted.Select(w => w.Item.Id).ToList();
+        // Le righe si bloccano prima di leggerle: una correzione dal sito salvata mentre si carica non deve essere riscritta.
+        var lockIds = ids.ToArray();
+        var lockFiles = loadedFiles.ToArray();
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.culture_items WHERE \"Id\" = ANY({lockIds}) OR \"SourceFile\" = ANY({lockFiles}) ORDER BY \"Id\" FOR UPDATE", ct);
         var existing = await db.CultureItems.Where(i => ids.Contains(i.Id) || loadedFiles.Contains(i.SourceFile)).ToDictionaryAsync(i => i.Id, ct);
         var oldLines = (await db.CultureLines.AsNoTracking().Where(l => existing.Keys.Contains(l.ItemId)).ToListAsync(ct))
             .GroupBy(l => l.ItemId).ToDictionary(g => g.Key, g => g.OrderBy(l => l.Role, StringComparer.Ordinal).ThenBy(l => l.Position).ToList());
@@ -97,6 +101,12 @@ public partial class CultureLoader(LimbasDb db, TimeProvider clock)
                 continue;
             }
             if (have.SourceFile != w.Item.SourceFile) throw Invalid(w.Item.SourceFile, $"l'id «{w.Item.Id}» è già del file {have.SourceFile}");
+            // Corretto da un curatore dal sito: il testo del file non lo riscrive. Torna acceso se era sparito dal file.
+            if (have.CorrectedAt is not null)
+            {
+                if (!have.Active && have.DecisionNote is null) { have.Active = true; have.UpdatedAt = now; updated++; } else unchanged++;
+                continue;
+            }
             var changed = !Same(have, w.Item);
             if (changed) Copy(w.Item, have);
             // Spento perché sparito dal file: torna acceso. Tolto dallo staff (ha un motivo): resta tolto.

@@ -24,7 +24,7 @@ public sealed class ReviewerData
     public static readonly string[] WorkKinds =
     [
         StaffActionKinds.FormCorrected, StaffActionKinds.MeaningMoved, StaffActionKinds.FormRemoved, StaffActionKinds.VoiceRemoved,
-        StaffActionKinds.CourseFormChosen, StaffActionKinds.CultureApproved, StaffActionKinds.CultureRejected, StaffActionKinds.CultureRemoved,
+        StaffActionKinds.CourseFormChosen, StaffActionKinds.CultureApproved, StaffActionKinds.CultureRejected, StaffActionKinds.CultureRemoved, StaffActionKinds.CultureCorrected,
         StaffActionKinds.ReportsClosed, StaffActionKinds.CultureReportsClosed, StaffActionKinds.PhraseAdded, StaffActionKinds.PhraseRemoved,
         StaffActionKinds.WordRemoved,
     ];

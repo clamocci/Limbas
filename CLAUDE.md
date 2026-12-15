@@ -19,3 +19,5 @@ Per cos'è il progetto e come provarlo: [README.md](README.md). Per le regole di
 - **Rilascio**: `scripts/release-develop.sh` (o `limbas-rilascia`) fa i test prima di costruire; non si salta (`--skip-tests`) per rilasciare. Il server esegue l'immagine di uno **sha** preciso (`LIMBAS_TAG`), mai un tag mobile
   (`deploy/PRODUZIONE.md`, «Rilascio per sha»). Il token con cui si carica su GHCR ha il solo permesso `write:packages` e sta solo sul computer di chi rilascia.
 - **Sito dietro l'accesso riservato** (`deploy/gate`, `LIMBAS_ACCESSO=riservato`) o aperto (`aperto`): le protezioni del proxy valgono in entrambi i casi.
+- **Motori di ricerca**: gli elenchi di ciò che si fa trovare vanno tenuti aggiornati. Una pagina nuova si classifica in `web/src/lib/seo.ts` (pubblica, per voce, privata o bozza; se privata anche in `deploy/caddy/riservato.caddy`), e un test lo controlla.
+  Le parole le elenca il server (`/sitemap-parole.xml`); un tipo di contenuto nuovo con un indirizzo per voce va aggiunto lì apposta.

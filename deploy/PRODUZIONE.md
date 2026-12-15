@@ -117,11 +117,14 @@ Il proxy decide con due variabili: il sito si fa trovare **solo** con `LIMBAS_AC
 non c'è (il rilascio non tocca il `.env`); in locale e nelle prove non è impostata. Dietro l'accesso riservato non si indicizza mai.
 Questo interruttore è solo del proxy con il gate (`riservato.caddy`): la via che costruisce le immagini sul server (`docker-compose.prod.yml`, `Caddyfile.prod`) non ne ha, e lì, come prima, niente ferma i motori di ricerca.
 
-- **Accesa**: `robots.txt` vieta solo le pagine private e indica la sitemap; `/sitemap.xml` elenca le pagine con un indirizzo fisso (le voci, `/parola/?p=…` e le altre, si raggiungono dai collegamenti);
-  `X-Robots-Tag: noindex` resta su API, gate e pagine private.
-- **Spenta**: `robots.txt` vieta tutto, ogni risposta ha `X-Robots-Tag: noindex, nofollow`, la sitemap risponde 404.
+- **Accesa**: `robots.txt` vieta solo le pagine private e indica le due sitemap; `X-Robots-Tag: noindex` resta su API, gate e pagine private.
+  - `/sitemap.xml` (dal sito) elenca le pagine con un indirizzo fisso.
+  - `/sitemap-parole.xml` (dall'API, attraverso il proxy) elenca le pagine delle parole (`/parola/?p=…` e `?s=…`) che hanno almeno una forma approvata, con lo stesso indirizzo del loro `canonical`.
+    Si tiene in memoria un'ora (una parola appena approvata o tolta di solito la rifà subito), non ha il tetto delle letture pubbliche e non dice `lastmod`. Oltre 50.000 indirizzi diventa da sola un indice (`?pagina=1`, `?pagina=2`…).
+  - Le altre voci (frasi, modi di dire, «Cultura») si raggiungono dai collegamenti.
+- **Spenta**: `robots.txt` vieta tutto, ogni risposta ha `X-Robots-Tag: noindex, nofollow`, le due sitemap rispondono 404 (anche `/api/sitemap-parole.xml`).
 - **Spegnere**: `[Mac]` `limbas-config LIMBAS_INDICIZZA`, valore `false`, e applicare (ricrea il `proxy`). Ciò che un motore ha già preso sparisce solo quando ripassa: per toglierlo in fretta serve la richiesta di rimozione dai suoi strumenti.
-- L'indirizzo scritto in sitemap, `canonical` e `robots.txt` è `https://limbas.app` (`web/astro.config.mjs` e `deploy/caddy/riservato.caddy`): chi usa un altro dominio li cambia, o tiene l'indicizzazione spenta.
+- L'indirizzo scritto nelle sitemap, in `canonical` e `robots.txt` è `https://limbas.app` (`web/astro.config.mjs`, `deploy/caddy/riservato.caddy` e `SitemapEndpoints.Site` nell'API): chi usa un altro dominio li cambia, o tiene l'indicizzazione spenta.
 - Una pagina nuova va in uno degli elenchi di `web/src/lib/seo.ts` (le private anche in `riservato.caddy`): lo controlla `npm test`.
 
 ### 8. Gli utenti dell'accesso ([VM])

@@ -125,7 +125,7 @@ public static class AdminEndpoints
                     StaffActionKinds.CuratorInvited, StaffActionKinds.InvitationWithdrawn, StaffActionKinds.InvitationAccepted],
                 "suspensions" => [StaffActionKinds.UserSuspended, StaffActionKinds.UserReinstated],
                 "removals" => [StaffActionKinds.VoiceRemoved, StaffActionKinds.FormRemoved, StaffActionKinds.PhraseRemoved, StaffActionKinds.WordRemoved, StaffActionKinds.PermissionRemoved, StaffActionKinds.CultureRemoved],
-                "reports" => [StaffActionKinds.ReportsClosed, StaffActionKinds.CultureReportsClosed],
+                "reports" => [StaffActionKinds.ReportsClosed, StaffActionKinds.CultureReportsClosed, StaffActionKinds.CultureCorrected],
                 "listens" => [StaffActionKinds.VoiceListened],
                 _ => null,
             };

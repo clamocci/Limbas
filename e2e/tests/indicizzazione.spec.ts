@@ -6,7 +6,7 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { ADMIN, BASE, GATE_STATO } from '../ambiente';
-import { signIn } from '../helpers';
+import { invitaCuratore, signIn, signUp, uniqueEmail } from '../helpers';
 import { PRIVATE, PUBBLICHE } from '../../web/src/lib/seo';
 
 const SITO = 'https://limbas.app';
@@ -20,6 +20,10 @@ const [ACCESA, SPENTA, RISERVATA] = PROXY.map((p) => indirizzo(p.porta));
 const nome = (porta: number) => `limbas-prove-proxy-${porta}`;
 const SENZA_ACCESSO = { cookies: [], origins: [] };
 const TUTTO_VIETATO = 'User-agent: *\nDisallow: /';
+// La mappa delle parole la fa l'API: si prova all'indirizzo del sito e a quello dell'API, anche scritto in altri modi.
+const MAPPA_PAROLE = ['/sitemap-parole.xml', '/api/sitemap-parole.xml', '/api/sitemap-parole.xml/', '/api/Sitemap-Parole.XML', '/api/sitemap%2Dparole.xml', '/sitemap-parole.xml?pagina=1'];
+const indirizzi = async (request: APIRequestContext, base: string) =>
+  [...(await (await request.get(base + '/sitemap-parole.xml')).text()).matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
 
 const togli = (porta: number) => { try { execFileSync('docker', ['rm', '-f', nome(porta)], { stdio: 'ignore' }); } catch { /* non c'era */ } };
 
@@ -48,6 +52,11 @@ test.describe('indicizzazione spenta, o sito riservato: tutto come prima', () =>
       for (const p of ['/robots.txt', '/api/health', '/sitemap.xml']) expect(await robot(request, base + p), base + p).toBe('noindex, nofollow');
     }
     for (const p of ['/', '/parole/', '/parola/?p=casa', '/api/v1/home']) expect(await robot(request, SPENTA + p), p).toBe('noindex, nofollow');
+    for (const p of MAPPA_PAROLE) {
+      expect((await request.get(SPENTA + p)).status(), p).toBe(404);
+      expect(await (await request.get(SPENTA + p)).text(), p).not.toContain('<loc>');
+      expect((await request.get(RISERVATA + p, { maxRedirects: 0 })).status(), p).toBe(401);
+    }
     expect((await request.get(SPENTA + '/sitemap.xml')).status()).toBe(404);
     // dietro l'accesso riservato, anche con la variabile accesa: chi non è entrato non vede niente
     expect((await request.get(RISERVATA + '/sitemap.xml', { maxRedirects: 0 })).status()).toBe(401);
@@ -58,6 +67,7 @@ test.describe('indicizzazione spenta, o sito riservato: tutto come prima', () =>
     const ctx = await browser.newContext({ ...test.info().project.use, storageState: GATE_STATO });
     for (const base of [BASE, RISERVATA]) {
       expect((await ctx.request.get(base + '/sitemap.xml')).status(), base).toBe(404);
+      for (const p of MAPPA_PAROLE) expect((await ctx.request.get(base + p)).status(), base + p).toBe(404);
       const r = await ctx.request.get(base + '/parole/');
       expect(r.status(), base).toBe(200);
       expect(r.headers()['x-robots-tag'], base).toBe('noindex, nofollow');
@@ -75,14 +85,14 @@ test.describe('indicizzazione accesa', () => {
     const testo = await r.text();
     const vietate = [...testo.matchAll(/^Disallow: (.+)$/gm)].map((m) => m[1]);
     expect(vietate).toEqual([...PRIVATE, '/_accesso/', '/api/v1/auth/']);
-    expect(testo).toContain(`Sitemap: ${SITO}/sitemap.xml`);
+    expect([...testo.matchAll(/^Sitemap: (.+)$/gm)].map((m) => m[1])).toEqual([`${SITO}/sitemap.xml`, `${SITO}/sitemap-parole.xml`]);
     expect(testo).not.toContain('Disallow: /\n');
   });
 
   test('niente noindex su pagine pubbliche e file; resta su API, gate e pagine private; la 404 è noindex', async ({ request }) => {
     const casa = await (await request.get(ACCESA + '/')).text();
     const file = casa.match(/(?:src|href)="(\/_astro\/[^"]+)"/)![1];
-    for (const p of [...PUBBLICHE, '/parola/?p=casa', '/sitemap.xml', '/favicon.svg', '/fonts/fonts.css', '/js/testata.js', file]) {
+    for (const p of [...PUBBLICHE, '/parola/?p=casa', '/sitemap.xml', '/sitemap-parole.xml', '/favicon.svg', '/fonts/fonts.css', '/js/testata.js', file]) {
       const r = await request.get(ACCESA + p);
       expect(r.status(), p).toBe(200);
       expect(r.headers()['x-robots-tag'], p).toBeUndefined();
@@ -109,6 +119,60 @@ test.describe('indicizzazione accesa', () => {
       titoli.add(await page.title());
     }
     expect(titoli.size).toBe(PUBBLICHE.length);
+  });
+
+  test('la sitemap delle parole: solo quelle approvate, e l\'indirizzo si apre e ha per canonical se stesso, anche con accenti e apostrofi', async ({ page, browser }) => {
+    test.setTimeout(180_000);
+    const opt = test.info().project.use;
+    const run = Array.from({ length: 6 }, () => 'abcdefghilmnopqrstuvz'[Math.floor(Math.random() * 21)]).join('');
+    // una parola italiana nuova e una locale, inventate, con accento, apostrofo, spazio e parentesi
+    const italiana = `e2e${run} città d'oro (là)`;
+    const locale = `e2e${run} ammèntu ’e 'omo`;
+    const attesi = [
+      `${SITO}/parola/?p=e2e${run}%20citt%C3%A0%20d%27oro%20(l%C3%A0)`,
+      `${SITO}/parola/?s=e2e${run}%20amm%C3%A8ntu%20%E2%80%99e%20%27omo`,
+    ];
+    const v = await (await browser.newContext(opt)).newPage();
+    await signUp(v, 'mappa');
+    for (const [forma, italiano] of [[`e2e${run}oro`, italiana], [locale, '']]) {
+      await v.goto('/parole/aggiungi/');
+      await expect(v.locator('#modulo')).toBeVisible();
+      await v.getByRole('radio', { name: 'Sassarese' }).check();
+      await v.locator('#forma').fill(forma);
+      if (italiano) await v.locator('#italiano').fill(italiano);
+      else {
+        await v.getByRole('radio', { name: /Non c'è una parola uguale/ }).check();
+        await v.locator('#significato').fill('[ESEMPIO] un ricordo di casa');
+      }
+      await v.getByRole('radio', { name: 'Nome', exact: true }).check();
+      await v.getByRole('button', { name: 'Aggiungi la parola' }).click();
+      await expect(v.locator('#grazie')).toBeVisible();
+    }
+    const inAttesa = await indirizzi(page.request, ACCESA);
+    for (const u of attesi) expect(inAttesa).not.toContain(u);
+
+    const adm = await (await browser.newContext(opt)).newPage();
+    await signIn(adm, ADMIN, 'Admin E2E');
+    const email = uniqueEmail('cur');
+    const cur = await (await browser.newContext(opt)).newPage();
+    await signIn(cur, email, 'Curatore E2E');
+    await invitaCuratore(adm, cur, email, 'sdc');
+    for (const forma of [`e2e${run}oro`, locale]) {
+      await cur.goto(`/revisione/?lingua=sdc&q=${encodeURIComponent(forma)}`);
+      await cur.locator('.scelta', { hasText: forma }).click();
+      await cur.getByRole('button', { name: /^Approva/ }).first().click();
+      await expect(cur.locator('#fatto')).toBeVisible();
+    }
+
+    await expect.poll(async () => (await indirizzi(page.request, ACCESA)).filter((u) => attesi.includes(u)).length).toBe(2);
+    const tutti = await indirizzi(page.request, ACCESA);
+    expect(new Set(tutti).size).toBe(tutti.length);
+    for (const u of [...attesi, tutti[0], tutti[Math.floor(tutti.length / 2)], tutti.at(-1)!]) {
+      await page.goto(u.replace(SITO, ACCESA));
+      await expect(canonico(page), u).toHaveAttribute('href', u);
+      await expect(noindex(page), u).toHaveCount(0);
+      await expect(page.locator('#categorie section'), u).not.toHaveCount(0);
+    }
   });
 
   test('la pagina di una parola ha titolo, descrizione e canonical con la sua parola, senza altri parametri', async ({ page }) => {

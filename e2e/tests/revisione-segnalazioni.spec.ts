@@ -59,6 +59,49 @@ test('la segnalazione di una poesia compare in revisione, conta nel numero su «
   await adm.context().close();
 });
 
+test('la segnalazione di una poesia si corregge dalla revisione: il testo cambia sul sito e la segnalazione si chiude', async ({ browser }, info) => {
+  test.setTimeout(150_000);
+  const opt = info.project.use;
+  const nota = `[ESEMPIO] traduzione ${Date.now().toString(36)}${info.project.name}`;
+  const riga = `[ESEMPIO] riga corretta ${info.project.name}`;
+
+  const anna = await (await browser.newContext(opt)).newPage();
+  await signUp(anna, 'cor');
+  const elenco = (await (await anna.request.get('/api/v1/culture/items?section=poesie')).json()) as { items: { id: string }[] };
+  const id = elenco.items[info.project.name === 'telefono' ? 1 : 0].id;
+  const pezzo = (await (await anna.request.get(`/api/v1/culture/${id}`)).json()) as { language: { code: string }; verses: { translation: string }[] };
+  const cu = await (await browser.newContext(opt)).newPage();
+  const { email } = await signUp(cu, 'cura');
+  psql(`insert into limbas.curators ("UserId","LanguageCode") select "Id", '${pezzo.language.code}' from limbas.users where "NormalizedEmail"='${email.toLowerCase()}'`);
+
+  await anna.goto(`/cultura/pezzo/?id=${id}`);
+  await anna.getByRole('button', { name: 'Segnala un problema' }).click();
+  await anna.getByLabel('C\'è un errore nel testo o nella traduzione').check();
+  await anna.locator('.segnala-nota textarea').fill(nota);
+  await anna.getByRole('button', { name: 'Manda la segnalazione' }).click();
+
+  await cu.goto(`/revisione/?lingua=${pezzo.language.code}&vista=segnalazioni`);
+  const scheda = cu.locator('#sg-cultura li', { hasText: nota });
+  await expect(scheda).toContainText('Errore nel testo o nella traduzione');
+  await scheda.getByRole('button', { name: /^Correggi…/ }).click();
+  const salva = scheda.getByRole('button', { name: 'Salva le correzioni' });
+  await expect(salva).toBeDisabled();
+  await scheda.getByLabel('In italiano, riga 1', { exact: true }).fill(riga);
+  await expect(scheda).toContainText(`Cambiato · era «${pezzo.verses[0].translation}»`);
+  expect(await cu.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await cu.screenshot({ path: info.outputPath('correggi.png'), fullPage: true });
+  await salva.click();
+  await expect(cu.locator('#sg-cultura li', { hasText: nota })).toHaveCount(0);
+  // un visitatore nuovo: chi aveva appena letto la pagina ce l'ha ancora nella cache del browser
+  const nuovo = await (await browser.newContext(opt)).newPage();
+  await nuovo.goto(`/cultura/pezzo/?id=${id}`);
+  await expect(nuovo.locator('main')).toContainText(riga);
+  await nuovo.context().close();
+
+  await anna.context().close();
+  await cu.context().close();
+});
+
 test('chi amministra toglie una parola dalla sua pagina: serve il motivo, e ricaricando l\'elenco non torna', async ({ page }) => {
   test.setTimeout(150_000);
   // una parola dell'elenco senza proposte e con un significato solo, fra quelle che nessuna altra prova cerca; alla fine si rimette

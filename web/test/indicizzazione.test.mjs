@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { PUBBLICHE, PER_VOCE, PRIVATE, BOZZE } from '../src/lib/seo.ts';
 import { breve } from '../src/lib/seo-pagina.ts';
+import { paginaParola } from '../src/lib/indirizzi.ts';
+import config from '../astro.config.mjs';
 
 const SITO = 'https://limbas.app';
 const radice = new URL('..', import.meta.url).pathname;
@@ -91,4 +93,12 @@ test('la descrizione di una voce si accorcia alla parola intera', () => {
   assert.equal(breve('  uno   due  '), 'uno due');
   const lunga = breve('parola '.repeat(60));
   assert.ok(lunga.length <= 160 && lunga.endsWith('parola…'), lunga);
+});
+
+test('la sitemap delle parole (fatta dall\'API) usa gli indirizzi e il dominio dei canonical', () => {
+  const leggi = (f) => readFileSync(join(radice, f), 'utf8');
+  for (const c of JSON.parse(leggi('../test-vettori/indirizzi-parole.json')))
+    assert.equal(new URL(paginaParola(c.parola, c.locale), config.site).href, c.atteso, c.parola);
+  assert.equal(leggi('../backend/Limbas.Api/Endpoints/SitemapEndpoints.cs').match(/const string Site = "([^"]+)"/)[1], config.site);
+  assert.match(leggi('../deploy/caddy/riservato.caddy'), new RegExp(`^\\s*Sitemap: ${config.site}/sitemap-parole\\.xml$`, 'm'));
 });

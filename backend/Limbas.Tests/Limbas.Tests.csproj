@@ -24,6 +24,8 @@
   <ItemGroup>
     <!-- I casi di `?next=` condivisi con il gate e con il sito. -->
     <None Include="..\..\test-vettori\prossimo.json" Link="vettori\prossimo.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Gli indirizzi delle parole, gli stessi casi del sito. -->
+    <None Include="..\..\test-vettori\indirizzi-parole.json" Link="vettori\indirizzi-parole.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,92 @@
+[
+ {
+  "parola": "casa",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=casa"
+ },
+ {
+  "parola": "città",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=citt%C3%A0"
+ },
+ {
+  "parola": "di più",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=di%20pi%C3%B9"
+ },
+ {
+  "parola": "d'oro",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=d%27oro"
+ },
+ {
+  "parola": "l’altro",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=l%E2%80%99altro"
+ },
+ {
+  "parola": "a+b",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=a%2Bb"
+ },
+ {
+  "parola": "b&b",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=b%26b"
+ },
+ {
+  "parola": "50%",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=50%25"
+ },
+ {
+  "parola": "(ri)fare",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=(ri)fare"
+ },
+ {
+  "parola": "ciao!",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=ciao!"
+ },
+ {
+  "parola": "così*",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=cos%C3%AC*"
+ },
+ {
+  "parola": "perché?",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=perch%C3%A9%3F"
+ },
+ {
+  "parola": "n#1",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=n%231"
+ },
+ {
+  "parola": "e/o",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=e%2Fo"
+ },
+ {
+  "parola": "su \"mortu\"",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=su%20%22mortu%22"
+ },
+ {
+  "parola": "a,b;c:d=e@f$g",
+  "locale": false,
+  "atteso": "https://limbas.app/parola/?p=a%2Cb%3Bc%3Ad%3De%40f%24g"
+ },
+ {
+  "parola": "ammèntu 'e domo",
+  "locale": true,
+  "atteso": "https://limbas.app/parola/?s=amm%C3%A8ntu%20%27e%20domo"
+ },
+ {
+  "parola": "ñ~._-",
+  "locale": true,
+  "atteso": "https://limbas.app/parola/?s=%C3%B1~._-"
+ }
+]

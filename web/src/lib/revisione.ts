@@ -10,8 +10,7 @@ import { LINGUE, COLORE_LINGUA } from './lingue';
 import { descriviCategoria, pezziEsempio } from './categorie';
 import { tastoVoce, lettore, durata, ferma } from './ascolta';
 import { libera, nomiFonti, rigaFonte, PERMESSO, type Credito } from './fonte';
-import { togli } from './togli';
-import { indirizzoPezzo } from './cultura';
+import { caricaSegnalazioniCultura } from './revisione-segnalazioni-cultura';
 import { creaCampi, haCampi, righeForme, approvaTutte, approvaTutteMin, INF, type Campi, type FormaScritta, type SchedaCorso } from './corso-campi';
 import { vistaCorso } from './revisione-corso';
 import { gestoDi as gestoDiCopie, rigaUguale, spiegaUnione, spiegaChiudi, avvisoForma, testoUnisci as testoUnisciCopie, vociDelGruppo, fraseUnione, type Gesto, type VoceSostegno } from './revisione-copie';
@@ -1082,7 +1081,9 @@ async function caricaSegnalazioni() {
   if (r.status === 401) { entra(); return; }
   if (!r.ok) { $('v-segnalazioni').hidden = true; fail(r.status === 403 ? 'Questa pagina è per i curatori di questa lingua.' : 'Non riesco a leggere le segnalazioni. Riprova fra poco.'); return; }
   fail('');
-  const cultura = await caricaSegnalazioniCultura();
+  const cultura = await caricaSegnalazioniCultura({
+    lingua, curatore: me.curatorLanguages.includes(lingua), errore: fail, fatto: (msg) => void prossimaSegnalazione(msg),
+  });
   const cercata = params.get('proposta');
   const s = segnalata = r.data.items.find((x) => x.proposalId === cercata) ?? r.data.items[0] ?? null;
   $('v-segnalazioni').hidden = !s;
@@ -1123,38 +1124,6 @@ async function caricaSegnalazioni() {
   $('sg-nota').textContent = (n === 1 ? '' : n === 2 ? 'Chi decide chiude entrambe. ' : 'Chi decide le chiude tutte. ') + 'Chi ha segnalato non vede il nome di chi ha proposto.';
   $('sg-azioni').hidden = false;
   $('sg-p-togli').hidden = true;
-}
-
-// Le segnalazioni su poesie, filastrocche, indovinelli e il resto di «Cultura»: una voce per pezzo, con «Lascia com'è» e «Togli».
-const MOTIVI_CULTURA: Record<string, string> = {
-  spelling: 'Errore nel testo o nella traduzione', rights: 'I diritti non tornano', offensive: 'Contenuto offensivo', other: 'Altro',
-};
-type SegnalataCultura = { id: string; title: string; kind: string; items: { reason: string; note: string | null; at: string }[] };
-
-async function caricaSegnalazioniCultura(): Promise<number> {
-  const r = await api<{ items: SegnalataCultura[] }>(`/v1/review/culture/reports?language=${encodeURIComponent(lingua)}`);
-  if (!r.ok) { fail('Non riesco a leggere le segnalazioni di Cultura. Riprova fra poco.'); }
-  const elenco = r.ok ? r.data.items : [];
-  $('v-sg-cultura').hidden = !elenco.length;
-  $('sg-cultura').replaceChildren(...elenco.map((x) => {
-    const titolo = mk('a', '', x.title);
-    titolo.href = x.kind === 'indovinelli' ? '/cultura/indovinelli/' : indirizzoPezzo(x.id);
-    const lascia = bottone('btn btn-vuoto', 'Lascia com\'è', async () => {
-      lascia.disabled = true;
-      const chiusa = await api(`/v1/review/culture/${encodeURIComponent(x.id)}/reports/close`, { method: 'POST' });
-      if (chiusa.ok || chiusa.status === 409) await prossimaSegnalazione(chiusa.ok ? `«${x.title}» resta com'è.` : 'Qualcun altro ha già chiuso la segnalazione.');
-      else { lascia.disabled = false; fail('Non sono riuscito a salvare. Riprova.'); }
-    });
-    const via = togli({
-      tasto: 'Togli dal sito…', domanda: `Togliere «${x.title}» dal sito?`,
-      scelte: [{ nome: x.title, richieste: [{ percorso: `/v1/review/culture/${encodeURIComponent(x.id)}/remove` }] }],
-      fatto: () => void prossimaSegnalazione(`«${x.title}» non è più sul sito.`),
-    });
-    return mk('li', '', mk('h2', 'sg-titolo', titolo), ...x.items.map((i) => mk('div', 'segnalazione',
-      mk('div', 'mot-t', MOTIVI_CULTURA[i.reason] ?? 'Altro', mk('span', 'q', dataCorta(i.at))),
-      mk('p', '', i.note ? `«${i.note}» — una persona` : 'Senza note — una persona'))), mk('div', 'sg-azioni', lascia, via));
-  }));
-  return elenco.length;
 }
 
 /** Dopo una decisione si passa alla segnalazione successiva. */
