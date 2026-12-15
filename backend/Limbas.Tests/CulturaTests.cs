@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Limbas.Application;
+using Limbas.Api.Endpoints;
 using Limbas.Domain;
 using Limbas.Infrastructure.Macondo;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -396,5 +397,29 @@ public class CulturaTests : IDisposable
         Assert.Equal("chi nor duret un annu,", d.GetProperty("verses")[2].GetProperty("text").GetString());      // la grafia del 1894, com'è
         Assert.Equal(12, d.GetProperty("verses").GetArrayLength());
         Assert.Equal(3, (await Overview("2026-12-31T10:00:00Z")).GetProperty("riddles")[0].GetProperty("riddles").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task The_wikisource_poems_load_without_ignored_pieces_and_keep_the_text_and_the_source()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !Directory.Exists(Path.Combine(dir, "data", "cultura"))) dir = Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        var r = await Load(Path.Combine(dir!, "data", "cultura", "wikisource-sardu-pubblico-dominio.json"));
+        Assert.Empty(r.Ignored);
+        Assert.Equal(5, r.Added);
+        var d = await J(await Client().GetAsync("/v1/culture/tancas-serradas-murenu"));
+        Assert.Equal("Tancas serradas a muru", d.GetProperty("verses")[0].GetProperty("text").GetString());
+        Assert.Equal(4, d.GetProperty("verses").GetArrayLength());
+        await using var db = _pg.NewDb();
+        var item = await db.CultureItems.AsNoTracking().SingleAsync(i => i.Id == "tancas-serradas-murenu");
+        Assert.Equal("https://wikisource.org/wiki/Tancas_serradas_a_muru", item.SourceImageUrl);
+        Assert.Equal(CultureKinds.PublicDomain, item.License);
+        Assert.Equal("«Tancas serradas a muru»", CultureQueries.PageLabel(item.SourcePage));
+        Assert.Equal("p. 90", CultureQueries.PageLabel("90"));
+        // niente resti del wiki nei versi sardi
+        var lines = await db.CultureLines.AsNoTracking().Where(l => l.ItemId.EndsWith("-mereu") || l.ItemId.EndsWith("-mannu") || l.ItemId.EndsWith("-angius") || l.ItemId.EndsWith("-licheri") || l.ItemId.EndsWith("-murenu")).ToListAsync();
+        Assert.NotEmpty(lines);
+        Assert.All(lines, l => { foreach (var bad in new[] { "\'\'", "[[", "{{", "<" }) Assert.DoesNotContain(bad, l.Text); });
     }
 }

@@ -1,0 +1,2535 @@
+{
+  "_nota": "Poesie sarde trascritte da Wikisource (wikisource.org, edizione in sardo) di autori morti da più di 70 anni. Il testo sardo si copia com'è sulla pagina (grafia, accenti, apostrofi, punteggiatura); le traduzioni italiane sono del progetto Limbas e vanno riviste da chi conosce la lingua.",
+  "elementi": [
+    {
+      "id": "nanneddu-meu-mereu",
+      "tipo": "poesia",
+      "titolo": "Nanneddu meu",
+      "lingua": "src",
+      "paese": "Tonara",
+      "quando": "circa 1895",
+      "autore": {
+        "nome": "Peppino Mereu",
+        "paese": "Tonara",
+        "nato": 1872,
+        "morto": 1901,
+        "chiEra": "Poeta di Tonara, scrisse in logudorese. Pubblicò in vita una sola raccolta, «Poesias» (1899). «Nanneddu meu» è l'epistola in versi all'amico Nanni Sulis (titolo originale «A Nanni Sulis»).",
+        "raccontatoDa": "Wikipedia in italiano (it.wikipedia.org), CC BY-SA 4.0"
+      },
+      "argomenti": [
+        "lavoro-campagna"
+      ],
+      "versi": [
+        [
+          "Nanneddu meu,",
+          "Nanneddu mio,"
+        ],
+        [
+          "su mund’est gai,",
+          "il mondo è così,"
+        ],
+        [
+          "a sicut erat",
+          "a «sicut erat» (com'era prima)"
+        ],
+        [
+          "non torrat mai.",
+          "non torna mai."
+        ],
+        [
+          "Semus in tempos",
+          "Siamo in tempi"
+        ],
+        [
+          "de tirannias,",
+          "di tirannie,"
+        ],
+        [
+          "infamidades",
+          "infamie"
+        ],
+        [
+          "e carestias.",
+          "e carestie."
+        ],
+        [
+          "Como sos populos",
+          "Ora i popoli"
+        ],
+        [
+          "cascant che cane,",
+          "sbadigliano come cani,"
+        ],
+        [
+          "gridende forte",
+          "gridando forte"
+        ],
+        [
+          "«Cherimus pane».",
+          "«Vogliamo pane»."
+        ],
+        [
+          "Famidos, nois",
+          "Affamati, noi"
+        ],
+        [
+          "semus pappande",
+          "stiamo mangiando"
+        ],
+        [
+          "pane e castanza,",
+          "pane e castagne,"
+        ],
+        [
+          "terra cun lande.",
+          "terra con ghiande."
+        ],
+        [
+          "Terra c’a fangu",
+          "Terra che [si fa] fango"
+        ],
+        [
+          "Torrat su poveru",
+          "torna il povero,"
+        ],
+        [
+          "senz’alimentu,",
+          "senza cibo,"
+        ],
+        [
+          "senza ricoveru.",
+          "senza riparo."
+        ],
+        [
+          "B’est sa fillossera,",
+          "C'è la fillossera,"
+        ],
+        [
+          "impostas, tinzas,",
+          "le imposte, le tigne,"
+        ],
+        [
+          "chi non distruint",
+          "che non distruggono"
+        ],
+        [
+          "campos e binzas",
+          "campi e vigne."
+        ],
+        [
+          "Undas chi falant",
+          "Ondate che scendono"
+        ],
+        [
+          "in Campidanu",
+          "nel Campidano"
+        ],
+        [
+          "trazan tesoros",
+          "trascinano tesori"
+        ],
+        [
+          "a s’oceanu.",
+          "verso l'oceano."
+        ],
+        [
+          "Cixerr’in Uda,",
+          "Cixerri, a Uta,"
+        ],
+        [
+          "Sumasu, Assemene,",
+          "Sumasu, Assemini,"
+        ],
+        [
+          "domos e binzas",
+          "case e vigne"
+        ],
+        [
+          "torrant a tremene.",
+          "tornano a «tremene» [parola che non so rendere]."
+        ],
+        [
+          "E non est semper",
+          "E non è sempre"
+        ],
+        [
+          "ch’in iras malas",
+          "che nelle ire cattive"
+        ],
+        [
+          "intrat in cheja",
+          "entra in chiesa"
+        ],
+        [
+          "Dionis’Iscalas.",
+          "Dionigi Scalas."
+        ],
+        [
+          "Terra si pappat,",
+          "Si mangia terra,"
+        ],
+        [
+          "pro cumpanaticu",
+          "come companatico"
+        ],
+        [
+          "bi sunt sas ratas",
+          "ci sono le rate"
+        ],
+        [
+          "de su focaticu.",
+          "del focatico (la tassa sul fuoco)."
+        ],
+        [
+          "Cuddas banderas",
+          "Quelle bandiere"
+        ],
+        [
+          "numeru trinta,",
+          "numero trenta,"
+        ],
+        [
+          "de binu onu,",
+          "di vino buono,"
+        ],
+        [
+          "mudad’hant tinta.",
+          "hanno cambiato tinta."
+        ],
+        [
+          "Appenas mortas",
+          "Appena morte"
+        ],
+        [
+          "cussas banderas",
+          "quelle bandiere"
+        ],
+        [
+          "non piùs s’osservant",
+          "non si vedono più"
+        ],
+        [
+          "imbreagheras.",
+          "le ubriacature."
+        ],
+        [
+          "Amig’ a tottus",
+          "Amico di tutti"
+        ],
+        [
+          "fit su Milesu,",
+          "era il Milese,"
+        ],
+        [
+          "como lu timent,",
+          "ora lo temono,"
+        ],
+        [
+          "che passant tesu.",
+          "passano al largo."
+        ],
+        [
+          "Santulussurzu",
+          "Santulussurgiu"
+        ],
+        [
+          "cun Solarussa",
+          "con Solarussa"
+        ],
+        [
+          "non sunt amigos",
+          "non sono più amici"
+        ],
+        [
+          "piùs de sa bussa.",
+          "della borsa."
+        ],
+        [
+          "Semus sididos",
+          "Siamo assetati"
+        ],
+        [
+          "in sas funtanas,",
+          "alle fontane,"
+        ],
+        [
+          "pretende sabba",
+          "chiedendo l'acqua"
+        ],
+        [
+          "parimus ranas.",
+          "sembriamo rane."
+        ],
+        [
+          "Peus su famene",
+          "Peggio la fame"
+        ],
+        [
+          "chi, forte, sonat",
+          "che, forte, bussa"
+        ],
+        [
+          "sa janna a tottus",
+          "la porta a tutti"
+        ],
+        [
+          "e non perdonat.",
+          "e non perdona."
+        ],
+        [
+          "Avvocadeddos,",
+          "Avvocatucci,"
+        ],
+        [
+          "laureados,",
+          "laureati,"
+        ],
+        [
+          "bussacas buidas,",
+          "tasche vuote,"
+        ],
+        [
+          "ispiantados",
+          "senza un soldo"
+        ],
+        [
+          "in sas campagnas",
+          "nelle campagne"
+        ],
+        [
+          "pappana mura,",
+          "mangiano more,"
+        ],
+        [
+          "che crabas lanzas",
+          "come capre magre"
+        ],
+        [
+          "in sa cresura.",
+          "nel campo chiuso."
+        ],
+        [
+          "Cand’est famida",
+          "Quando è affamata"
+        ],
+        [
+          "s’avvocazia,",
+          "l'avvocatura,"
+        ],
+        [
+          "cheres chi penset",
+          "vuoi che pensi"
+        ],
+        [
+          "in Beccaria?",
+          "a Beccaria?"
+        ],
+        [
+          "Mancu pro sognu,",
+          "Neanche per sogno,"
+        ],
+        [
+          "su quisitu",
+          "il quesito"
+        ],
+        [
+          "est de cumbincher",
+          "è convincere"
+        ],
+        [
+          "tant’appetitu.",
+          "tanto appetito."
+        ],
+        [
+          "Poi, abolidu",
+          "Poi, abolito"
+        ],
+        [
+          "pabillu e lapis",
+          "foglio e matita,"
+        ],
+        [
+          "intrat in ballu",
+          "entra in ballo"
+        ],
+        [
+          "su rapio rapis.",
+          "il «rapio rapis» (io rubo, tu rubi)."
+        ],
+        [
+          "Mudant sas tintas",
+          "Cambiano i colori"
+        ],
+        [
+          "de su quadru,",
+          "del quadro,"
+        ],
+        [
+          "s’omin’ onestu",
+          "l'uomo onesto"
+        ],
+        [
+          "diventat ladru.",
+          "diventa ladro."
+        ],
+        [
+          "Sos tristos corvos",
+          "I tristi corvi"
+        ],
+        [
+          "a chie los lassas?",
+          "a chi li lasci?"
+        ],
+        [
+          "Pienos de tirrias",
+          "Pieni di rancori"
+        ],
+        [
+          "e malas trassas.",
+          "e di cattive astuzie."
+        ],
+        [
+          "Canaglia infame",
+          "Canaglia infame"
+        ],
+        [
+          "piena de braga,",
+          "piena di «braga» [parola che non so rendere],"
+        ],
+        [
+          "cherent s’iscettru",
+          "vogliono lo scettro,"
+        ],
+        [
+          "cherent sa daga!",
+          "vogliono il pugnale!"
+        ],
+        [
+          "Ma non bi torrant",
+          "Ma non torneranno"
+        ],
+        [
+          "a sos antigos",
+          "ai tempi antichi"
+        ],
+        [
+          "tempos de infamias",
+          "di infamie"
+        ],
+        [
+          "e de intrigos",
+          "e di intrighi."
+        ],
+        [
+          "Pretant a Roma",
+          "Pretendono a Roma"
+        ],
+        [
+          "Mannu est s’ostaculu ;",
+          "grande è l'ostacolo;"
+        ],
+        [
+          "Ferru est s’ispada",
+          "di ferro è la spada,"
+        ],
+        [
+          "Linna est su baculu",
+          "di legno è il bastone."
+        ],
+        [
+          "S’intulzu apostolu",
+          "Il «intulzu» apostolo [parola incerta]"
+        ],
+        [
+          "De su segnore",
+          "del Signore"
+        ],
+        [
+          "Si finghet santu",
+          "si finge santo,"
+        ],
+        [
+          "Ite impostore!",
+          "che impostore!"
+        ],
+        [
+          "Sos corvos suos",
+          "I suoi corvi,"
+        ],
+        [
+          "Tristos, molestos",
+          "tristi, molesti,"
+        ],
+        [
+          "Sunt sa discordia",
+          "sono la discordia"
+        ],
+        [
+          "De sos onestos",
+          "degli onesti."
+        ],
+        [
+          "E gai chi tottus",
+          "E così tutti"
+        ],
+        [
+          "Faghimus gherra",
+          "facciamo guerra"
+        ],
+        [
+          "Pro pagas dies",
+          "per pochi giorni"
+        ],
+        [
+          "De vida in terra",
+          "di vita in terra."
+        ],
+        [
+          "Dae sinistra",
+          "Da sinistra"
+        ],
+        [
+          "Oltad’a destra,",
+          "voltati a destra,"
+        ],
+        [
+          "e semper bides",
+          "e vedi sempre"
+        ],
+        [
+          "una minestra.",
+          "una minestra."
+        ],
+        [
+          "Maccos, famidos,",
+          "Pazzi, affamati,"
+        ],
+        [
+          "ladros, baccanu",
+          "ladri, facciamo"
+        ],
+        [
+          "faghimus, nemos",
+          "baccano, nessuno"
+        ],
+        [
+          "halzet sa manu",
+          "alza la mano."
+        ],
+        [
+          "Adiosu, Nanni,",
+          "Addio, Nanni,"
+        ],
+        [
+          "tenedi contu,",
+          "abbi cura di te,"
+        ],
+        [
+          "faghe su surdu,",
+          "fa' il sordo,"
+        ],
+        [
+          "ettad’a tontu.",
+          "fai lo scemo."
+        ],
+        [
+          "A tantu, l’ides,",
+          "In fin dei conti, lo vedi,"
+        ],
+        [
+          "su mund’est gai",
+          "il mondo è così,"
+        ],
+        [
+          "a sicut erat",
+          "com'era prima"
+        ],
+        [
+          "non torrat mai.",
+          "non torna mai."
+        ]
+      ],
+      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Wikisource non cita nessuna edizione e dà «circa 1895»; la raccolta Poesias uscì nel 1899. Le strofe 26-28 hanno l'aria di una fonte diversa e non sono state confrontate con «Poesias». Il collegamento punta alla pagina di Wikisource, non a un originale. Modifiche al testo: tolti i numeri di nota del wiki attaccati a «fillossera» e «rapio rapis» e gli apostrofi doppi del corsivo di «sicut erat». Incerti: strofe 5, 6 («tinzas»; v. 23 «chi non distruint»: forse si legge «nos distruint», «ci distruggono»), 8 («Uda», «tremene»), 13-14, 20, 24 («braga»), 26-27.",
+      "fonte": {
+        "autore": "Peppino Mereu",
+        "opera": "Wikisource in sardo (wikisource.org)",
+        "anno": 1895,
+        "pagina": "Nanneddu meu",
+        "immagine": "https://wikisource.org/wiki/Nanneddu_meu",
+        "licenza": "pubblico dominio",
+        "copia": "https://wikisource.org/wiki/Nanneddu_meu"
+      },
+      "verificato": true
+    },
+    {
+      "id": "tancas-serradas-murenu",
+      "tipo": "poesia",
+      "titolo": "Tancas serradas a muru",
+      "lingua": "src",
+      "paese": "Macomer",
+      "quando": "Ottocento",
+      "autore": {
+        "nome": "Melchiorre Murenu",
+        "paese": "Macomer",
+        "nato": 1803,
+        "morto": 1854,
+        "chiEra": "Poeta in lingua sarda, nato e morto a Macomer. La quartina «Tancas serradas a muru» gli è attribuita, e condanna l'Editto delle chiudende del 1820.",
+        "raccontatoDa": "Wikipedia in italiano (it.wikipedia.org), CC BY-SA 4.0"
+      },
+      "argomenti": [
+        "lavoro-campagna"
+      ],
+      "versi": [
+        [
+          "Tancas serradas a muru",
+          "Terreni recintati con muri"
+        ],
+        [
+          "Fattas a s'afferra afferra",
+          "fatti in fretta, arraffando,"
+        ],
+        [
+          "Si su chelu fit in terra",
+          "se il cielo fosse in terra"
+        ],
+        [
+          "L'aiant serradu puru",
+          "l'avrebbero recintato pure"
+        ]
+      ],
+      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. La quartina è «attribuita» a Murenu (così anche Wikipedia in italiano). Wikisource indica «19th century» e cita l'edizione del 1979 a cura di Fernando Pilia: l'anno della fonte è quello dell'edizione. Il collegamento punta alla pagina di Wikisource, non a un originale. Incerto: «a s'afferra afferra» (reso «in fretta, arraffando»).",
+      "fonte": {
+        "autore": "Melchiorre Murenu",
+        "opera": "Melchiorre Murenu, «Tutte le poesie: le più popolari composizioni del cantore cieco di Macomer», a cura di Fernando Pilia, Cagliari, 1979",
+        "anno": 1979,
+        "pagina": "Tancas serradas a muru",
+        "immagine": "https://wikisource.org/wiki/Tancas_serradas_a_muru",
+        "licenza": "pubblico dominio",
+        "copia": "https://wikisource.org/wiki/Tancas_serradas_a_muru"
+      },
+      "verificato": true
+    },
+    {
+      "id": "patriottu-sardu-mannu",
+      "tipo": "poesia",
+      "titolo": "Su patriottu sardu a sos feudatarios",
+      "lingua": "src",
+      "paese": "Ozieri",
+      "quando": "1794",
+      "autore": {
+        "nome": "Francesco Ignazio Mannu",
+        "paese": "Ozieri",
+        "nato": 1758,
+        "morto": 1839,
+        "chiEra": "Magistrato del Regno di Sardegna, nato a Ozieri e morto a Cagliari. È l'autore di «Su patriottu sardu a sos feudatarios».",
+        "raccontatoDa": "Wikipedia in italiano (it.wikipedia.org), CC BY-SA 4.0"
+      },
+      "argomenti": [
+        "lavoro-campagna"
+      ],
+      "versi": [
+        [
+          "Procurade ‘e moderare,",
+          "Cercate di moderare,"
+        ],
+        [
+          "Barones, sa tirannia,",
+          "Baroni, la tirannia,"
+        ],
+        [
+          "Ca si no, pro vide mia,",
+          "perché altrimenti, a mio avviso,"
+        ],
+        [
+          "Torrades a pe' in terra!",
+          "tornerete a piedi per terra!"
+        ],
+        [
+          "Declarada est già sa gherra",
+          "È già dichiarata la guerra"
+        ],
+        [
+          "Contra de sa prepotenzia,",
+          "contro la prepotenza,"
+        ],
+        [
+          "E cominzat sa passienzia",
+          "e comincia la pazienza"
+        ],
+        [
+          "In su pobulu a faltare",
+          "a mancare nel popolo."
+        ],
+        [
+          "Mirade ch'est azzendende",
+          "Guardate che sta accendendo"
+        ],
+        [
+          "Contra de 'ois su fogu;",
+          "contro di voi il fuoco;"
+        ],
+        [
+          "Mirade chi non est giogu",
+          "guardate che non è un gioco"
+        ],
+        [
+          "Chi sa cosa andat a veras;",
+          "che la cosa vada sul serio;"
+        ],
+        [
+          "Mirade chi sas aeras",
+          "guardate che i cieli"
+        ],
+        [
+          "Minettana temporale;",
+          "minacciano temporale;"
+        ],
+        [
+          "Zente cunsizzada male,",
+          "gente mal consigliata,"
+        ],
+        [
+          "Iscultade sa 'oghe mia.",
+          "ascoltate la mia voce."
+        ],
+        [
+          "No apprettedas s'isprone",
+          "Non stringete lo sperone"
+        ],
+        [
+          "A su poveru ronzinu,",
+          "al povero ronzino,"
+        ],
+        [
+          "Si no in mesu caminu",
+          "altrimenti a metà cammino"
+        ],
+        [
+          "S'arrempellat appuradu;",
+          "si impunta, esasperato;"
+        ],
+        [
+          "Mizzi ch'est lanzu e cansadu",
+          "guarda che è magro e stanco"
+        ],
+        [
+          "E non nde podet piusu;",
+          "e non ne può più;"
+        ],
+        [
+          "Finalmente a fundu in susu",
+          "alla fine, a gambe all'aria,"
+        ],
+        [
+          "S'imbastu nd'hat a bettare.",
+          "getterà via il basto."
+        ],
+        [
+          "Su pobulu chi in profundu",
+          "Il popolo che era sepolto"
+        ],
+        [
+          "Letargu fit sepultadu",
+          "in un profondo letargo"
+        ],
+        [
+          "Finalmente despertadu",
+          "finalmente destato"
+        ],
+        [
+          "S'abbizzat ch'est in cadena,",
+          "si accorge di essere in catene,"
+        ],
+        [
+          "Ch'istat suffrende sa pena",
+          "di soffrire la pena"
+        ],
+        [
+          "De s'indolenzia antiga:",
+          "dell'antica indolenza:"
+        ],
+        [
+          "Feudu, legge inimiga",
+          "feudo, legge nemica"
+        ],
+        [
+          "A bona filosofia!",
+          "della buona filosofia!"
+        ],
+        [
+          "Che ch'esseret una 'inza,",
+          "Come se fosse una vigna,"
+        ],
+        [
+          "Una tanca, unu cunzadu,",
+          "una tanca, un podere,"
+        ],
+        [
+          "Sas biddas hana donadu",
+          "i paesi hanno donato"
+        ],
+        [
+          "De regalu o a bendissione;",
+          "in regalo o in vendita;"
+        ],
+        [
+          "Comente unu cumone",
+          "come un branco"
+        ],
+        [
+          "De bestias berveghinas",
+          "di bestie pecorine"
+        ],
+        [
+          "Sos homines et feminas",
+          "gli uomini e le donne"
+        ],
+        [
+          "Han bendidu cun sa cria",
+          "hanno venduto con la prole"
+        ],
+        [
+          "Pro pagas mizzas de liras,",
+          "per poche migliaia di lire,"
+        ],
+        [
+          "Et tale 'olta pro niente,",
+          "e talvolta per niente,"
+        ],
+        [
+          "Isclavas eternamente",
+          "schiave in eterno"
+        ],
+        [
+          "Tantas pobulassiones,",
+          "tante popolazioni,"
+        ],
+        [
+          "E migliares de persones",
+          "e migliaia di persone"
+        ],
+        [
+          "Servint a unu tiranu.",
+          "servono un tiranno."
+        ],
+        [
+          "Poveru genere humanu,",
+          "Povero genere umano,"
+        ],
+        [
+          "Povera sarda zenia!",
+          "povera stirpe sarda!"
+        ],
+        [
+          "Deghe o doighi familias",
+          "Dieci o dodici famiglie"
+        ],
+        [
+          "S'han partidu sa Sardigna,",
+          "si sono spartite la Sardegna,"
+        ],
+        [
+          "De una manera indigna",
+          "in modo indegno"
+        ],
+        [
+          "Si nde sunt fattas pobiddas;",
+          "se ne sono fatte padrone;"
+        ],
+        [
+          "Divididu s'han sas biddas",
+          "si sono divisi i paesi"
+        ],
+        [
+          "In sa zega antichidade,",
+          "nella cieca antichità,"
+        ],
+        [
+          "Però sa presente edade",
+          "ma l'età presente"
+        ],
+        [
+          "Lu pensat a rimediare.",
+          "pensa a rimediare."
+        ],
+        [
+          "Naschet su Sardu soggettu",
+          "Il Sardo nasce soggetto"
+        ],
+        [
+          "A milli cumandamentos,",
+          "a mille comandamenti,"
+        ],
+        [
+          "Tributos e pagamentos",
+          "tributi e pagamenti"
+        ],
+        [
+          "Chi faghet a su segnore,",
+          "che fa al signore,"
+        ],
+        [
+          "In bestiamen et laore",
+          "in bestiame e in coltivazioni,"
+        ],
+        [
+          "In dinari e in natura,",
+          "in denaro e in natura,"
+        ],
+        [
+          "E pagat pro sa pastura,",
+          "e paga per il pascolo,"
+        ],
+        [
+          "E pagat pro laorare.",
+          "e paga per lavorare."
+        ],
+        [
+          "Meda innantis de sos feudos",
+          "Molto prima dei feudi"
+        ],
+        [
+          "Esistiana sas biddas,",
+          "esistevano i paesi,"
+        ],
+        [
+          "Et issas fìni pobiddas",
+          "ed essi erano padroni"
+        ],
+        [
+          "De saltos e biddattones.",
+          "di «saltos» e di territori."
+        ],
+        [
+          "Comente a bois, Barones,",
+          "Come a voi, Baroni,"
+        ],
+        [
+          "Sa cosa anzena est passada?",
+          "è passata la cosa altrui?"
+        ],
+        [
+          "Cuddu chi bos l'hat dada",
+          "Colui che ve l'ha data"
+        ],
+        [
+          "Non bos la podiat dare.",
+          "non ve la poteva dare."
+        ],
+        [
+          "No est mai presumibile",
+          "Non è mai presumibile"
+        ],
+        [
+          "Chi voluntariamente",
+          "che volontariamente"
+        ],
+        [
+          "Hapat sa povera zente",
+          "la povera gente"
+        ],
+        [
+          "Zedidu a tale derettu;",
+          "abbia ceduto un tale diritto;"
+        ],
+        [
+          "Su titulu ergo est infettu",
+          "il titolo dunque è viziato"
+        ],
+        [
+          "De s'infeudassione",
+          "dell'infeudazione"
+        ],
+        [
+          "Ei sas biddas reione",
+          "e i paesi hanno ragione"
+        ],
+        [
+          "Tenene de l'impugnare",
+          "di impugnarlo."
+        ],
+        [
+          "Sas tassas in su prinzipiu",
+          "Le tasse all'inizio"
+        ],
+        [
+          "Esigiazis limitadas,",
+          "le esigevate limitate,"
+        ],
+        [
+          "Dae pustis sunt istadas",
+          "poi sono state"
+        ],
+        [
+          "Ogni die aumentende,",
+          "aumentando ogni giorno,"
+        ],
+        [
+          "A misura chi creschende",
+          "man mano che crescendo"
+        ],
+        [
+          "Sezis andados in fastu,",
+          "siete andati nel fasto,"
+        ],
+        [
+          "A misura chi in su gastu",
+          "man mano che nella spesa"
+        ],
+        [
+          "Lassezis s'economia.",
+          "avete lasciato l'economia."
+        ],
+        [
+          "Non bos balet allegare",
+          "Non vi serve allegare"
+        ],
+        [
+          "S'antiga possessione",
+          "l'antico possesso:"
+        ],
+        [
+          "Cun minettas de presone,",
+          "con minacce di prigione,"
+        ],
+        [
+          "Cun castigos e cun penas,",
+          "con castighi e con pene,"
+        ],
+        [
+          "Cun zippos e cun cadenas",
+          "con ceppi e con catene"
+        ],
+        [
+          "Sos poveros ignorantes",
+          "i poveri ignoranti"
+        ],
+        [
+          "Derettos esorbitantes",
+          "diritti esorbitanti"
+        ],
+        [
+          "Hazis forzadu a pagare",
+          "avete costretto a pagare."
+        ],
+        [
+          "A su mancu s'impleerent",
+          "Almeno si impiegassero"
+        ],
+        [
+          "In mantenner sa giustissia",
+          "nel mantenere la giustizia,"
+        ],
+        [
+          "Castighende sa malissia",
+          "castigando la malizia"
+        ],
+        [
+          "De sos malos de su logu,",
+          "dei malvagi del luogo,"
+        ],
+        [
+          "A su mancu disaogu",
+          "almeno un sollievo"
+        ],
+        [
+          "Sos bonos poterant tenner,",
+          "i buoni potrebbero avere,"
+        ],
+        [
+          "Poterant andare e benner",
+          "potrebbero andare e venire"
+        ],
+        [
+          "Seguros per i sa via.",
+          "sicuri per la via."
+        ],
+        [
+          "Est cussu s'unicu fine",
+          "Questo è l'unico fine"
+        ],
+        [
+          "De dogni tassa e derettu,",
+          "di ogni tassa e diritto:"
+        ],
+        [
+          "Chi seguru et chi chiettu",
+          "che sicuri e tranquilli"
+        ],
+        [
+          "Sutta sa legge si vivat,",
+          "sotto la legge si viva;"
+        ],
+        [
+          "De custu fine nos privat",
+          "di questo fine ci priva"
+        ],
+        [
+          "Su barone pro avarissia;",
+          "il barone per avarizia;"
+        ],
+        [
+          "In sos gastos de giustissia",
+          "nelle spese di giustizia"
+        ],
+        [
+          "Faghet solu economia",
+          "fa solo economia."
+        ],
+        [
+          "Su primu chi si presentat",
+          "Il primo che si presenta"
+        ],
+        [
+          "Si nominat offissiale,",
+          "lo nominano ufficiale,"
+        ],
+        [
+          "Fattat bene o fattat male",
+          "faccia bene o faccia male"
+        ],
+        [
+          "Bastat non chirchet salariu,",
+          "basta che non chieda salario,"
+        ],
+        [
+          "Procuradore o notariu,",
+          "procuratore o notaio,"
+        ],
+        [
+          "O camareri o lacaju,",
+          "o cameriere o lacchè,"
+        ],
+        [
+          "Siat murru o siat baju,",
+          "sia grigio o sia baio,"
+        ],
+        [
+          "Est bonu pro guvernare.",
+          "è buono per governare."
+        ],
+        [
+          "Bastat chi prestet sa manu",
+          "Basta che presti la mano"
+        ],
+        [
+          "Pro fagher crescher sa renta,",
+          "per far crescere la rendita,"
+        ],
+        [
+          "Bastat si fattat cuntenta",
+          "basta che soddisfi"
+        ],
+        [
+          "Sa buscia de su Segnore;",
+          "la borsa del Signore;"
+        ],
+        [
+          "Chi aggiuet a su fattore",
+          "che aiuti il fattore"
+        ],
+        [
+          "A crobare prontamente",
+          "a riscuotere prontamente"
+        ],
+        [
+          "Missu o attera zente",
+          "messo o altra gente"
+        ],
+        [
+          "Chi l'iscat esecutare",
+          "che sappia eseguire."
+        ],
+        [
+          "A boltas, de podattariu,",
+          "A volte, come amministratore,"
+        ],
+        [
+          "Guvernat su cappellanu,",
+          "governa il cappellano,"
+        ],
+        [
+          "Sas biddas cun una manu",
+          "i paesi con una mano"
+        ],
+        [
+          "Cun s'attera sa dispensa.",
+          "con l'altra la dispensa."
+        ],
+        [
+          "Feudatariu, pensa, pensa",
+          "Feudatario, pensa, pensa"
+        ],
+        [
+          "Chi sos vassallos non tenes",
+          "che i vassalli non li hai"
+        ],
+        [
+          "Solu pro crescher sos benes,",
+          "solo per accrescere i beni,"
+        ],
+        [
+          "Solu pro los iscorzare.",
+          "solo per scorticarli."
+        ],
+        [
+          "Su patrimoniu, sa vida",
+          "Il patrimonio, la vita"
+        ],
+        [
+          "Pro difender su villanu",
+          "per difendere il villano"
+        ],
+        [
+          "Cun sas armas a sa manu",
+          "con le armi in mano"
+        ],
+        [
+          "Cheret ch'istet notte e die;",
+          "vuole che stia notte e giorno;"
+        ],
+        [
+          "Già ch'hat a esser gasie",
+          "se dev'essere così"
+        ],
+        [
+          "Proite tantu tributu?",
+          "perché tanto tributo?"
+        ],
+        [
+          "Si non si nd'hat haer fruttu",
+          "Se non se ne ha frutto"
+        ],
+        [
+          "Est locura su pagare.",
+          "è follia il pagare."
+        ],
+        [
+          "Si su barone non faghet",
+          "Se il barone non fa"
+        ],
+        [
+          "S'obbligassione sua,",
+          "il suo obbligo,"
+        ],
+        [
+          "Vassallu, de parte tua",
+          "vassallo, da parte tua"
+        ],
+        [
+          "A nudda ses obbligadu;",
+          "non sei obbligato a nulla;"
+        ],
+        [
+          "Sos derettos ch'hat crobadu",
+          "i diritti che ha riscosso"
+        ],
+        [
+          "In tantos annos passados",
+          "in tanti anni passati"
+        ],
+        [
+          "Sunu dinaris furados",
+          "sono denari rubati"
+        ],
+        [
+          "Et ti los devet torrare.",
+          "e te li deve restituire."
+        ],
+        [
+          "Sas rentas servini solu",
+          "Le rendite servono solo"
+        ],
+        [
+          "Pro mantenner cicisbeas,",
+          "per mantenere cicisbee,"
+        ],
+        [
+          "Pro carrozzas e livreas,",
+          "per carrozze e livree,"
+        ],
+        [
+          "Pro inutiles servissios,",
+          "per servizi inutili,"
+        ],
+        [
+          "Pro alimentare sos vissios,",
+          "per alimentare i vizi,"
+        ],
+        [
+          "Pro giogare a sa bassetta,",
+          "per giocare a bassetta,"
+        ],
+        [
+          "E pro poder sa braghetta",
+          "e per poter sfogare"
+        ],
+        [
+          "Fora de domo isfogare,",
+          "fuori casa la «braghetta»."
+        ],
+        [
+          "Pro poder tenner piattos",
+          "Per poter avere piatti"
+        ],
+        [
+          "Bindighi e vinti in sa mesa,",
+          "quindici e venti in tavola,"
+        ],
+        [
+          "Pro chi potat sa marchesa",
+          "perché la marchesa possa"
+        ],
+        [
+          "Sempre andare in portantina;",
+          "andare sempre in portantina;"
+        ],
+        [
+          "S'iscarpa istrinta mischina,",
+          "la scarpa stretta, poverina,"
+        ],
+        [
+          "La faghet andare a toppu,",
+          "la fa andare a zoppicare,"
+        ],
+        [
+          "Sas pedras punghene troppu",
+          "le pietre pungono troppo"
+        ],
+        [
+          "E non podet camminare",
+          "e non può camminare."
+        ],
+        [
+          "Pro una littera solu",
+          "Per una lettera soltanto"
+        ],
+        [
+          "Su vassallu, poverinu,",
+          "il vassallo, poverino,"
+        ],
+        [
+          "Faghet dies de caminu",
+          "fa giorni di cammino"
+        ],
+        [
+          "A pe', senz'esser pagadu,",
+          "a piedi, senza essere pagato,"
+        ],
+        [
+          "Mesu iscurzu e ispozzadu",
+          "mezzo scalzo e spogliato"
+        ],
+        [
+          "Espostu a dogni inclemenzia;",
+          "esposto a ogni inclemenza;"
+        ],
+        [
+          "Eppuru tenet passienzia,",
+          "eppure ha pazienza,"
+        ],
+        [
+          "Eppuru devet cagliare.",
+          "eppure deve tacere."
+        ],
+        [
+          "Ecco comente s'impleat",
+          "Ecco come s'impiega"
+        ],
+        [
+          "De su poveru su suore!",
+          "il sudore del povero!"
+        ],
+        [
+          "Comente, Eternu Segnore,",
+          "Come, Eterno Signore,"
+        ],
+        [
+          "Suffrides tanta ingiustissia?",
+          "soffrite tanta ingiustizia?"
+        ],
+        [
+          "Bois, Divina Giustissia,",
+          "Voi, Divina Giustizia,"
+        ],
+        [
+          "Remediade sas cosas,",
+          "rimediate le cose,"
+        ],
+        [
+          "Bois, da ispinas, rosas",
+          "voi, dalle spine, rose"
+        ],
+        [
+          "Solu podides bogare.",
+          "soltanto potete trarre."
+        ],
+        [
+          "O poveros de sas biddas,",
+          "O poveri dei paesi,"
+        ],
+        [
+          "Trabagliade trabagliade",
+          "lavorate, lavorate"
+        ],
+        [
+          "Pro mantenner' in zittade",
+          "per mantenere in città"
+        ],
+        [
+          "Tantos caddos de istalla,",
+          "tanti cavalli da stalla;"
+        ],
+        [
+          "A bois lassant sa palla",
+          "a voi lasciano la paglia,"
+        ],
+        [
+          "Issos regoglin' su ranu,",
+          "loro raccolgono il grano,"
+        ],
+        [
+          "Et pensant sero e manzanu",
+          "e pensano sera e mattina"
+        ],
+        [
+          "Solamente a ingrassare.",
+          "solamente a ingrassare."
+        ],
+        [
+          "Su segnor feudatariu",
+          "Il signor feudatario"
+        ],
+        [
+          "A sas undighi si pesat.",
+          "si alza alle undici."
+        ],
+        [
+          "Dae su lettu a sa mesa,",
+          "Dal letto alla tavola,"
+        ],
+        [
+          "Dae sa mesa a su giogu.",
+          "dalla tavola al gioco."
+        ],
+        [
+          "Et pustis pro disaogu",
+          "E poi per svago"
+        ],
+        [
+          "Andat a cicisbeare;",
+          "va a fare il cicisbeo;"
+        ],
+        [
+          "Giompid a iscurigare",
+          "giunge [l'ora] di imbrunire:"
+        ],
+        [
+          "Teatru, ballu, allegria",
+          "teatro, ballo, allegria"
+        ],
+        [
+          "Cantu differentemente,",
+          "Quanto diversamente"
+        ],
+        [
+          "su vassallu passat s'ora!",
+          "il vassallo passa le ore!"
+        ],
+        [
+          "Innantis de s'aurora",
+          "Prima dell'aurora"
+        ],
+        [
+          "Già est bessidu in campagna;",
+          "è già uscito in campagna;"
+        ],
+        [
+          "Bentu o nie in sa muntagna.",
+          "vento o neve in montagna,"
+        ],
+        [
+          "In su paris sole ardente.",
+          "nella pianura sole ardente."
+        ],
+        [
+          "Oh! poverittu, comente",
+          "Oh! poveretto, come"
+        ],
+        [
+          "Lu podet agguantare!.",
+          "può sopportarlo!"
+        ],
+        [
+          "Cun su zappu e cun s'aradu",
+          "Con la zappa e con l'aratro"
+        ],
+        [
+          "Penat tota sa die,",
+          "fatica tutto il giorno,"
+        ],
+        [
+          "A ora de mesudie",
+          "all'ora di mezzogiorno"
+        ],
+        [
+          "Si zibat de solu pane.",
+          "si ciba di solo pane."
+        ],
+        [
+          "Mezzus paschidu est su cane",
+          "Meglio nutrito è il cane"
+        ],
+        [
+          "De su Barone, in zittade,",
+          "del Barone, in città,"
+        ],
+        [
+          "S'est de cudda calidade",
+          "se è di quella qualità"
+        ],
+        [
+          "Chi in falda solent portare.",
+          "che sogliono portare in grembo."
+        ],
+        [
+          "Timende chi si reforment",
+          "Temendo che si riformino"
+        ],
+        [
+          "Disordines tantu mannos,",
+          "disordini tanto grandi,"
+        ],
+        [
+          "Cun manizzos et ingannos",
+          "con raggiri e inganni"
+        ],
+        [
+          "Sas Cortes han impedidu;",
+          "hanno impedito le Corti;"
+        ],
+        [
+          "Et isperdere han cherfidu",
+          "e hanno voluto rovinare"
+        ],
+        [
+          "Sos patrizios pius zelantes,",
+          "i patrizi più zelanti,"
+        ],
+        [
+          "Nende chi fint petulantes",
+          "dicendo che erano insolenti"
+        ],
+        [
+          "Et contra sa monarchia",
+          "e contro la monarchia"
+        ],
+        [
+          "Ai cuddos ch’in favore",
+          "A quelli che in favore"
+        ],
+        [
+          "De sa patria han peroradu,",
+          "della patria hanno perorato,"
+        ],
+        [
+          "Chi s’ispada hana 'ogadu",
+          "che hanno sfoderato la spada"
+        ],
+        [
+          "Pro sa causa comune,",
+          "per la causa comune,"
+        ],
+        [
+          "A su tuju sa fune",
+          "al collo la fune"
+        ],
+        [
+          "Cheriant ponner mischinos.",
+          "volevano mettere, poverini."
+        ],
+        [
+          "O comente a Giacobinos",
+          "O come a Giacobini"
+        ],
+        [
+          "Los cheriant massacrare.",
+          "li volevano massacrare."
+        ],
+        [
+          "Però su chelu hat difesu",
+          "Però il cielo ha difeso"
+        ],
+        [
+          "Sos bonos visibilmente,",
+          "visibilmente i buoni,"
+        ],
+        [
+          "Atterradu hat su potente,",
+          "ha abbattuto il potente,"
+        ],
+        [
+          "Ei s’umile esaltadu,",
+          "e l'umile esaltato;"
+        ],
+        [
+          "Deus, chi s’est declaradu",
+          "Dio, che si è dichiarato"
+        ],
+        [
+          "Pro custa patria nostra,",
+          "per questa nostra patria,"
+        ],
+        [
+          "De ogn’insidia bostra",
+          "da ogni vostra insidia"
+        ],
+        [
+          "Isse nos hat a salvare.",
+          "egli ci salverà."
+        ],
+        [
+          "Perfidu feudatariu!",
+          "Perfido feudatario!"
+        ],
+        [
+          "Pro interesse privadu",
+          "Per interesse privato"
+        ],
+        [
+          "Protettore declaradu",
+          "sei dichiarato protettore"
+        ],
+        [
+          "Ses de su piemontesu.",
+          "del piemontese."
+        ],
+        [
+          "Cun issu ti fist intesu",
+          "Con lui ti eri inteso"
+        ],
+        [
+          "Cun meda fazilidade:",
+          "con molta facilità:"
+        ],
+        [
+          "Isse papada in zittade",
+          "lui mangiava in città"
+        ],
+        [
+          "E tue in bidda a porfia.",
+          "e tu in paese a gara."
+        ],
+        [
+          "Fit pro sos piemontesos",
+          "Era per i piemontesi"
+        ],
+        [
+          "Sa Sardigna una cuccagna;",
+          "la Sardegna un paese di cuccagna;"
+        ],
+        [
+          "Che in sas Indias s'Ispagna",
+          "come la Spagna nelle Indie"
+        ],
+        [
+          "Issos s'incontrant inoghe;",
+          "essi trovano qui [fortuna];"
+        ],
+        [
+          "Nos alzaiat sa 'oghe",
+          "ci alzava la voce"
+        ],
+        [
+          "Finzas unu camareri,",
+          "perfino un cameriere,"
+        ],
+        [
+          "O plebeu o cavaglieri",
+          "o plebeo o cavaliere"
+        ],
+        [
+          "Si deviat umiliare...",
+          "ci si doveva umiliare..."
+        ],
+        [
+          "Issos dae custa terra",
+          "Essi da questa terra"
+        ],
+        [
+          "Ch’hana 'ogadu migliones,",
+          "hanno tratto milioni,"
+        ],
+        [
+          "Beniant senza calzones",
+          "venivano senza calzoni"
+        ],
+        [
+          "E si nd’handaiant gallonados;",
+          "e se ne andavano gallonati;"
+        ],
+        [
+          "Mai ch’esserent istados",
+          "mai fossero stati"
+        ],
+        [
+          "Chi ch’hana postu su fogu",
+          "quelli che vi hanno messo il fuoco"
+        ],
+        [
+          "Malaittu cuddu logu",
+          "maledetto quel luogo"
+        ],
+        [
+          "Chi criat tale zenìa",
+          "che genera tale genia"
+        ],
+        [
+          "Issos inoghe incontràna",
+          "Essi qui trovavano"
+        ],
+        [
+          "Vantaggiosos imeneos,",
+          "vantaggiosi matrimoni,"
+        ],
+        [
+          "Pro issos fint sos impleos,",
+          "per loro erano gli impieghi,"
+        ],
+        [
+          "Pro issos sint sos onores,",
+          "per loro sono gli onori,"
+        ],
+        [
+          "Sas dignidades mazores",
+          "le dignità maggiori"
+        ],
+        [
+          "De cheia, toga e ispada:",
+          "di chiesa, toga e spada:"
+        ],
+        [
+          "Et a su sardu restàda",
+          "e al sardo restava"
+        ],
+        [
+          "Una fune a s’impiccare!",
+          "una fune per impiccarsi!"
+        ],
+        [
+          "Sos disculos nos mandàna",
+          "Ci mandavano i discoli"
+        ],
+        [
+          "Pro castigu e curressione,",
+          "per castigo e correzione,"
+        ],
+        [
+          "Cun paga e cun pensione",
+          "con paga e con pensione,"
+        ],
+        [
+          "Cun impleu e cun patente;",
+          "con impiego e con patente;"
+        ],
+        [
+          "In Moscovia tale zente",
+          "in Moscovia tale gente"
+        ],
+        [
+          "Si mandat a sa Siberia",
+          "la si manda in Siberia"
+        ],
+        [
+          "Pro chi morzat de miseria",
+          "perché muoia di miseria"
+        ],
+        [
+          "Però, non pro guvernare",
+          "però non per governare"
+        ],
+        [
+          "Intantu in s’insula nostra",
+          "Intanto nella nostra isola"
+        ],
+        [
+          "Numerosa gioventude",
+          "numerosa gioventù"
+        ],
+        [
+          "De talentu e de virtude",
+          "di talento e di virtù"
+        ],
+        [
+          "Ozïosa la lassàna:",
+          "la lasciavano oziosa:"
+        ],
+        [
+          "E si algun nd’impleàna",
+          "e se ne impiegavano qualcuno"
+        ],
+        [
+          "Chircaiant su pius tontu",
+          "cercavano il più sciocco"
+        ],
+        [
+          "Pro chi lis torràda a contu",
+          "perché tornasse loro a conto"
+        ],
+        [
+          "cun zente zega a trattare.",
+          "trattare con gente cieca."
+        ],
+        [
+          "Si in impleos subalternos",
+          "Se in impieghi subalterni"
+        ],
+        [
+          "Algunu sardu avanzàda,",
+          "qualche sardo avanzava,"
+        ],
+        [
+          "In regalos non bastàda",
+          "in regali non bastava"
+        ],
+        [
+          "Su mesu de su salariu,",
+          "metà del salario,"
+        ],
+        [
+          "Mandare fit nezessariu",
+          "mandare era necessario"
+        ],
+        [
+          "Caddos de casta a Turinu",
+          "cavalli di razza a Torino"
+        ],
+        [
+          "Et bonas cassas de binu,",
+          "e buone casse di vino,"
+        ],
+        [
+          "Cannonau e malvasia.",
+          "cannonau e malvasia."
+        ],
+        [
+          "De dare a su piemontesu",
+          "Dare al piemontese"
+        ],
+        [
+          "Sa prata nostra ei s'oro",
+          "il nostro argento e l'oro"
+        ],
+        [
+          "Est de su guvernu insoro",
+          "è del loro governo"
+        ],
+        [
+          "Massimu fundamentale,",
+          "massima fondamentale,"
+        ],
+        [
+          "Su regnu andet bene o male",
+          "che il regno vada bene o male"
+        ],
+        [
+          "No lis importat niente,",
+          "non importa loro niente,"
+        ],
+        [
+          "Antis creen incumbeniente",
+          "anzi credono inconveniente"
+        ],
+        [
+          "Lassarelu prosperare.",
+          "lasciarlo prosperare."
+        ],
+        [
+          "S'isula hat arruinadu",
+          "L'isola ha rovinato"
+        ],
+        [
+          "Custa razza de bastardos;",
+          "questa razza di bastardi;"
+        ],
+        [
+          "Sos privilegios sardos",
+          "i privilegi sardi"
+        ],
+        [
+          "Issos nos hana leadu,",
+          "essi ce li hanno tolti,"
+        ],
+        [
+          "Dae sos archivios furadu",
+          "dagli archivi hanno rubato"
+        ],
+        [
+          "Nos hana sas mezzus pezzas",
+          "i documenti migliori"
+        ],
+        [
+          "Et che iscritturas bezzas",
+          "e come scritture vecchie"
+        ],
+        [
+          "Las hana fattas bruiare.",
+          "li hanno fatti bruciare."
+        ],
+        [
+          "De custu flagellu, in parte,",
+          "Da questo flagello, in parte,"
+        ],
+        [
+          "Deus nos hat liberadu.",
+          "Dio ci ha liberati."
+        ],
+        [
+          "Sos sardos ch'hana 'ogadu",
+          "I sardi che hanno cacciato"
+        ],
+        [
+          "Custu dannosu inimigu,",
+          "questo dannoso nemico,"
+        ],
+        [
+          "E tue li ses amigu,",
+          "e tu gli sei amico,"
+        ],
+        [
+          "O sardu barone indignu,",
+          "o indegno barone sardo,"
+        ],
+        [
+          "E tue ses in s'impignu",
+          "e tu sei impegnato"
+        ],
+        [
+          "De nde lu fagher torrare",
+          "a farlo tornare"
+        ],
+        [
+          "Pro custu, iscaradamente,",
+          "Per questo, sfacciatamente,"
+        ],
+        [
+          "Preigas pro su Piemonte,",
+          "predichi per il Piemonte,"
+        ],
+        [
+          "Falzu chi portas in fronte",
+          "falso [che] porti in fronte"
+        ],
+        [
+          "Su marcu de traitore;",
+          "il marchio di traditore;"
+        ],
+        [
+          "Fizzas tuas tant'honore",
+          "le tue figlie tanto onore"
+        ],
+        [
+          "Faghent a su furisteri,",
+          "fanno al forestiero,"
+        ],
+        [
+          "Mancari siat basseri",
+          "anche se è un «basseri»,"
+        ],
+        [
+          "Bastat chi sardu no siat.",
+          "purché non sia sardo."
+        ],
+        [
+          "Si accas'andas a Turinu",
+          "Se per caso vai a Torino"
+        ],
+        [
+          "Inie basare dès",
+          "lì devi baciare"
+        ],
+        [
+          "A su minustru sos pes",
+          "al ministro i piedi"
+        ],
+        [
+          "E a atter su... già m'intendes;",
+          "e a un altro il... già mi capisci;"
+        ],
+        [
+          "Pro ottenner su chi pretendes",
+          "per ottenere ciò che pretendi"
+        ],
+        [
+          "Bendes sa patria tua,",
+          "vendi la tua patria,"
+        ],
+        [
+          "E procuras forsis a cua",
+          "e cerchi forse di nascosto"
+        ],
+        [
+          "Sos sardos iscreditare",
+          "di screditare i sardi"
+        ],
+        [
+          "Sa buscia lassas inie,",
+          "La borsa lasci lì,"
+        ],
+        [
+          "Et in premiu nde torras",
+          "e in premio ne torni"
+        ],
+        [
+          "Una rughitta in pettorras",
+          "con una crocetta sul petto"
+        ],
+        [
+          "Una giae in su traseri;",
+          "una chiave sul didietro;"
+        ],
+        [
+          "Pro fagher su quarteri",
+          "per fare il quartiere"
+        ],
+        [
+          "Sa domo has arruinadu,",
+          "la casa hai rovinato,"
+        ],
+        [
+          "E titolu has acchistadu",
+          "e hai acquistato il titolo"
+        ],
+        [
+          "De traitore e ispia.",
+          "di traditore e spia."
+        ],
+        [
+          "Su chelu non faghet sempre",
+          "Il cielo non fa sempre"
+        ],
+        [
+          "Sa malissia triunfare,",
+          "trionfare la malizia,"
+        ],
+        [
+          "Su mundu det reformare",
+          "il mondo riformerà"
+        ],
+        [
+          "Sas cosas ch'andàna male,",
+          "le cose che andavano male,"
+        ],
+        [
+          "Su sistema feudale",
+          "il sistema feudale"
+        ],
+        [
+          "Non podet durare meda.",
+          "non può durare molto."
+        ],
+        [
+          "Custu bender pro moneda",
+          "Questo vendere per denaro"
+        ],
+        [
+          "Sos pobulos det sessare.",
+          "i popoli dovrà cessare."
+        ],
+        [
+          "S'homine chi s'impostura",
+          "L'uomo che l'impostura"
+        ],
+        [
+          "Haiat già degradadu",
+          "aveva già degradato"
+        ],
+        [
+          "Paret chi a s'antigu gradu",
+          "pare che all'antico grado"
+        ],
+        [
+          "Alzare cherfat de nou;",
+          "voglia risalire di nuovo;"
+        ],
+        [
+          "Paret chi su rangu sou",
+          "pare che il suo rango"
+        ],
+        [
+          "Pretendat s'humanidade;",
+          "pretenda l'umanità;"
+        ],
+        [
+          "Sardos mios, ischidade",
+          "miei Sardi, svegliatevi"
+        ],
+        [
+          "E sighide custa ghia.",
+          "e seguite questa guida."
+        ],
+        [
+          "Custa, pobulos, est s'hora",
+          "Questa, popoli, è l'ora"
+        ],
+        [
+          "D'estirpare sos abusos!",
+          "di estirpare gli abusi!"
+        ],
+        [
+          "A terra sos malos usos,",
+          "A terra i cattivi usi,"
+        ],
+        [
+          "A terra su dispotismu;",
+          "a terra il dispotismo;"
+        ],
+        [
+          "Gherra, gherra a s'egoismu,",
+          "guerra, guerra all'egoismo,"
+        ],
+        [
+          "Et gherra a sos oppressores;",
+          "e guerra agli oppressori;"
+        ],
+        [
+          "Custos tirannos minores",
+          "questi tiranni minori"
+        ],
+        [
+          "Est prezisu humiliare.",
+          "bisogna umiliare."
+        ],
+        [
+          "Si no, calchi die a mossu",
+          "Altrimenti, un giorno a morsi"
+        ],
+        [
+          "Bo nde segades su didu.",
+          "vi taglierete il dito."
+        ],
+        [
+          "Como ch'est su filu ordidu",
+          "Ora che il filo è ordito"
+        ],
+        [
+          "A bois toccat a tèssere,",
+          "a voi tocca tessere,"
+        ],
+        [
+          "Mizzi chi poi det essere",
+          "guarda che poi sarà"
+        ],
+        [
+          "Tardu s'arrepentimentu;",
+          "tardi il pentimento;"
+        ],
+        [
+          "Cando si tenet su bentu",
+          "quando si ha il vento"
+        ],
+        [
+          "Est prezisu bentulare.",
+          "bisogna ventilare (spulare il grano)."
+        ]
+      ],
+      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Composto nel 1794; l'anno della fonte è quello dell'edizione citata da Wikisource (Bianco e Cheratzu, Condaghes, 1991). Il collegamento punta alla pagina di Wikisource, non a un originale. 47 strofe di otto versi, qui di seguito senza stacco. Al v. 268 («Pro issos sint sos onores») «sint» è probabilmente un refuso del wiki per «fint»: il testo sardo resta com'è. Incerti: strofe 3, 5 («bendissione»), 7 e 9 («pobiddas»), 18, 20 («braghetta»), 25, 26 («in su paris»), 33, 41 («basseri»), 42, 43.",
+      "fonte": {
+        "autore": "Francesco Ignazio Mannu",
+        "opera": "Su patriottu sardu a sos feudatarios, a cura di P. A. Bianco e F. Cheratzu, Sassari, Condaghes, 1991 (edizione citata da Wikisource)",
+        "editore": "Condaghes",
+        "anno": 1991,
+        "pagina": "Su patriottu sardu a sos feudatarios",
+        "immagine": "https://wikisource.org/wiki/Su_patriottu_sardu_a_sos_feudatarios",
+        "licenza": "pubblico dominio",
+        "copia": "https://wikisource.org/wiki/Su_patriottu_sardu_a_sos_feudatarios"
+      },
+      "verificato": true
+    },
+    {
+      "id": "hymnu-sardu-angius",
+      "tipo": "poesia",
+      "titolo": "S'hymnu sardu nationale",
+      "lingua": "src",
+      "paese": "Cagliari",
+      "quando": "anni 1830",
+      "autore": {
+        "nome": "Vittorio Angius",
+        "paese": "Cagliari",
+        "nato": 1797,
+        "morto": 1862,
+        "chiEra": "Scrittore, storico e politico, nato a Cagliari e morto a Torino. È l'autore delle parole del «Cunservet Deus su Re», inno del Regno di Sardegna sabaudo, eseguito per la prima volta a Cagliari il 20 febbraio 1844.",
+        "raccontatoDa": "Wikipedia in italiano (it.wikipedia.org), CC BY-SA 4.0"
+      },
+      "versi": [
+        [
+          "Cunservet Deus su Re",
+          "Conservi Dio il Re"
+        ],
+        [
+          "Salvet su Regnu Sardu",
+          "salvi il Regno sardo"
+        ],
+        [
+          "Et gloria a s’istendardu",
+          "e gloria allo stendardo"
+        ],
+        [
+          "Cuncedat de su Re!",
+          "conceda del Re!"
+        ],
+        [
+          "chi manchet in nois s’animu",
+          "che manchi in noi l'animo"
+        ],
+        [
+          "chi languat su valore",
+          "che languisca il valore"
+        ],
+        [
+          "Pro fortza o pro terrore",
+          "per forza o per terrore"
+        ],
+        [
+          "Non apas suspetu, o Re.",
+          "non avere sospetto, o Re."
+        ],
+        [
+          "Cunservet Deus su Re…",
+          "Conservi Dio il Re…"
+        ],
+        [
+          "Unu o omni chentu intrepidos",
+          "Uno o ogni cento intrepidi"
+        ],
+        [
+          "A ferru et a mitralia",
+          "a ferro e a mitraglia"
+        ],
+        [
+          "In vallu e in muralia",
+          "in fossato e in muraglia"
+        ],
+        [
+          "amus a andare o Re.",
+          "andremo, o Re."
+        ],
+        [
+          "Cunservet Deus su Re…",
+          "Conservi Dio il Re…"
+        ],
+        [
+          "Solu in sa morte cedere",
+          "Solo nella morte cedere"
+        ],
+        [
+          "Soliat su Sardu antigu",
+          "soleva l'antico Sardo"
+        ],
+        [
+          "Né vivu a’ s’inimigu",
+          "né vivo al nemico"
+        ],
+        [
+          "deo m’apa a dare, o Re.",
+          "io mi darò, o Re."
+        ],
+        [
+          "Cunservet Deus su Re…",
+          "Conservi Dio il Re…"
+        ],
+        [
+          "De fidos et fort’omines",
+          "Di uomini fedeli e forti"
+        ],
+        [
+          "Si fizos nos bantamus",
+          "se ci vantiamo figli"
+        ],
+        [
+          "Bene nos provaramus",
+          "bene ci proveremo"
+        ],
+        [
+          "Fizos issoro, o Re.",
+          "figli loro, o Re."
+        ],
+        [
+          "Cunservet Deus su Re…",
+          "Conservi Dio il Re…"
+        ],
+        [
+          "De ti mostrare cupidu",
+          "Desideroso di mostrarti"
+        ],
+        [
+          "Sa fide sua, s’amore",
+          "la sua fede, l'amore,"
+        ],
+        [
+          "Sas venas in ardore",
+          "le vene in ardore"
+        ],
+        [
+          "Sentit su Sardu, o Re.",
+          "sente il Sardo, o Re."
+        ],
+        [
+          "Cunservet Deus su Re…",
+          "Conservi Dio il Re…"
+        ],
+        [
+          "Indica un adversariu",
+          "Indica un avversario"
+        ],
+        [
+          "E horrenda dae su coro",
+          "e orrenda dal cuore"
+        ],
+        [
+          "Scoppiat s’ira insoro",
+          "scoppia la loro ira"
+        ],
+        [
+          "A unu tou cinnu, o Re.",
+          "a un tuo cenno, o Re."
+        ],
+        [
+          "Cunservet Deus su Re…",
+          "Conservi Dio il Re…"
+        ],
+        [
+          "Cumanda su chi piagati",
+          "Comanda ciò che ti piace"
+        ],
+        [
+          "Si bene troppu duru,",
+          "anche se troppo duro,"
+        ],
+        [
+          "E nde sias tue seguru",
+          "e puoi esserne sicuro"
+        ],
+        [
+          "chi at a esser fatu, o Re.",
+          "che sarà fatto, o Re."
+        ],
+        [
+          "Cunservet Deus su Re…",
+          "Conservi Dio il Re…"
+        ],
+        [
+          "Sa forza qui mirabile",
+          "La forza che mirabile"
+        ],
+        [
+          "Là fuit a’ su Romanu",
+          "là fu al Romano"
+        ],
+        [
+          "E innanti a s’Africanu",
+          "e davanti all'Africano"
+        ],
+        [
+          "Tue bideras, o Re.",
+          "tu vedrai, o Re."
+        ],
+        [
+          "Cunservet Deus su Re…",
+          "Conservi Dio il Re…"
+        ],
+        [
+          "Sa forza qui tant’atteros",
+          "La forza che tanti altri"
+        ],
+        [
+          "Podesit superare",
+          "poté superare"
+        ],
+        [
+          "Facherat operare",
+          "farebbe operare"
+        ],
+        [
+          "Unu tuo cinnu, o Re.",
+          "un tuo cenno, o Re."
+        ],
+        [
+          "Cunservet Deus su Re…",
+          "Conservi Dio il Re…"
+        ],
+        [
+          "Sos fidos fortes homines",
+          "I fedeli forti uomini"
+        ],
+        [
+          "Abbaida tue contentu",
+          "guarda tu, contento,"
+        ],
+        [
+          "chi an a esse in onzi eventu",
+          "che saranno in ogni evento"
+        ],
+        [
+          "cales jà fuint, o Re.",
+          "quali già furono, o Re."
+        ],
+        [
+          "Cunservet Deus su Re",
+          "Conservi Dio il Re"
+        ],
+        [
+          "Salvet su Regnu Sardu",
+          "salvi il Regno sardo"
+        ],
+        [
+          "Et gloria a s’istendardu",
+          "e gloria allo stendardo"
+        ],
+        [
+          "Concedat de su Re!",
+          "conceda del Re!"
+        ]
+      ],
+      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Wikisource non cita nessuna edizione e dà solo «1830s»: l'anno 1830 è l'inizio di quel decennio, scelto perché il campo vuole un anno. Il collegamento punta alla pagina di Wikisource, non a un originale. È un inno al Re del Regno di Sardegna: va letto come testo storico. Il ritornello è ripetuto come nella pagina. Incerti: v. 5-8, 10, 40-43, 45-48. Lingua letteraria con forme latineggianti.",
+      "fonte": {
+        "autore": "Vittorio Angius",
+        "opera": "Wikisource in sardo (wikisource.org)",
+        "anno": 1830,
+        "pagina": "S'hymnu sardu nationale",
+        "immagine": "https://wikisource.org/wiki/S%27hymnu_sardu_nationale",
+        "licenza": "pubblico dominio",
+        "copia": "https://wikisource.org/wiki/S%27hymnu_sardu_nationale"
+      },
+      "verificato": true
+    },
+    {
+      "id": "deus-ti-salvet-maria-licheri",
+      "tipo": "poesia",
+      "titolo": "Deus ti salvet Maria",
+      "lingua": "src",
+      "paese": "Neoneli",
+      "quando": "1725",
+      "autore": {
+        "nome": "Bonaventura Licheri",
+        "paese": "Neoneli",
+        "nato": 1667,
+        "morto": 1733,
+        "chiEra": "Poeta in lingua sarda nato a Neoneli, formato nei collegi dei gesuiti di Cagliari e Sassari. Autore di componimenti religiosi e laudi, fra cui «Deus ti salvet Maria».",
+        "raccontatoDa": "Wikipedia in italiano (it.wikipedia.org), CC BY-SA 4.0"
+      },
+      "argomenti": [
+        "fede-feste"
+      ],
+      "versi": [
+        [
+          "Deus ti salvet, Maria,",
+          "Dio ti salvi, Maria,"
+        ],
+        [
+          "chi ses de gratia plena.",
+          "che sei piena di grazia."
+        ],
+        [
+          "De gratias ses sa vena",
+          "Delle grazie sei la vena"
+        ],
+        [
+          "ei sa currente.",
+          "e la corrente."
+        ],
+        [
+          "Su Deus onnipotente",
+          "Il Dio onnipotente"
+        ],
+        [
+          "cun tegus est istadu.",
+          "è stato con te."
+        ],
+        [
+          "Pro chi t'hat preservadu",
+          "Poiché ti ha preservata"
+        ],
+        [
+          "Immaculada.",
+          "Immacolata."
+        ],
+        [
+          "Beneitta e laudada,",
+          "Benedetta e lodata,"
+        ],
+        [
+          "subra a tottu gloriosa.",
+          "sopra tutte gloriosa."
+        ],
+        [
+          "Mama, fiza e isposa",
+          "Madre, figlia e sposa"
+        ],
+        [
+          "de su Segnore.",
+          "del Signore."
+        ],
+        [
+          "Beneittu su fiore",
+          "Benedetto il fiore"
+        ],
+        [
+          "e fruttu de su sinu.",
+          "e frutto del seno."
+        ],
+        [
+          "Gesus, fiore divinu,",
+          "Gesù, fiore divino,"
+        ],
+        [
+          "Segnore nostru.",
+          "Signore nostro."
+        ],
+        [
+          "Pregade a Fizu ostru",
+          "Pregate vostro Figlio"
+        ],
+        [
+          "pro nois peccadores,",
+          "per noi peccatori,"
+        ],
+        [
+          "chi tottu sos errores",
+          "perché tutti gli errori"
+        ],
+        [
+          "nos perdonet.",
+          "ci perdoni."
+        ],
+        [
+          "Ei sa gratia nos donet",
+          "E la grazia ci dia"
+        ],
+        [
+          "in vida e in sa morte.",
+          "in vita e in morte."
+        ],
+        [
+          "Ei sa diciosa sorte",
+          "E la sorte felice"
+        ],
+        [
+          "in Paradisu.",
+          "in Paradiso."
+        ]
+      ],
+      "nota": "Testo come trascritto su Wikisource e non confrontato con la scansione dell'originale (2026-12-15). La traduzione è del progetto Limbas e va rivista da chi conosce la lingua. Wikisource non cita nessuna edizione; l'anno 1725 è quello che dà la pagina. Il collegamento punta alla pagina di Wikisource, non a un originale. Le strofe sono sei quartine, qui di seguito senza stacco. «diciosa» è reso «felice».",
+      "fonte": {
+        "autore": "Bonaventura Licheri",
+        "opera": "Wikisource in sardo (wikisource.org)",
+        "anno": 1725,
+        "pagina": "Deus ti salvet Maria",
+        "immagine": "https://wikisource.org/wiki/Deus_ti_salvet_Maria",
+        "licenza": "pubblico dominio",
+        "copia": "https://wikisource.org/wiki/Deus_ti_salvet_Maria"
+      },
+      "verificato": true
+    }
+  ]
+}

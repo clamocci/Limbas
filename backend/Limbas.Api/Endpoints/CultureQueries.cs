@@ -59,7 +59,10 @@ public static class CultureQueries
 
     public static IOrderedQueryable<CultureItem> Newest(IQueryable<CultureItem> q) => q.OrderByDescending(i => i.LoadedAt).ThenBy(i => i.Id);
 
-    public static string Label(CultureItem i) => CultureContributions.IsContribution(i.SourceFile) ? $"Contributo, {i.SourceYear}" : $"{i.SourceAuthor}, {i.SourceYear}, p. {i.SourcePage}";
+    /// <summary>«p. 90» per una pagina di libro (un numero o un intervallo); altrimenti il nome della pagina fra virgolette, come «Nanneddu meu» (una pagina di Wikisource non ha un numero).</summary>
+    public static string PageLabel(string page) => page.Length > 0 && char.IsDigit(page[0]) ? $"p. {page}" : $"«{page}»";
+
+    public static string Label(CultureItem i) => CultureContributions.IsContribution(i.SourceFile) ? $"Contributo, {i.SourceYear}" : $"{i.SourceAuthor}, {i.SourceYear}, {PageLabel(i.SourcePage)}";
 
     /// <summary>Chi ha inserito un contributo: mai email né id. Senza una persona (file, account cancellato) non c'è nessuno da nominare.</summary>
     public static InsertedBy? InsertedByOf(CultureItem i, IReadOnlyDictionary<Guid, User> users) =>
