@@ -38,6 +38,7 @@ cronologia di quella pagina.
 |---|---|---|
 | [Wikizionario sardo nell'Incubator](https://incubator.wikimedia.org/wiki/Wt/sc) (revisione nell'indirizzo) | i contributori del Wikizionario sardo | `src`, `sro`, `nuorese` |
 | [Wikizionario inglese](https://en.wiktionary.org/wiki/Appendix:Swadesh_lists_for_Italian_languages), liste Swadesh: moduli [italiano, rev. 76374976](https://en.wiktionary.org/w/index.php?title=Module:Swadesh/data/it&oldid=76374976) e [sardo «Logudorese», rev. 62358260](https://en.wiktionary.org/w/index.php?title=Module:Swadesh/data/sc/Logudorese&oldid=62358260) | i contributori del Wikizionario inglese | `src` |
+| [Wikizionario inglese](https://en.wiktionary.org/wiki/Wiktionary:Main_Page), voci in sardo con un significato etichettato «Logudorese» (15/12/2026; la revisione di ogni voce è nell'indirizzo, e il lemma italiano di ciascuna è scelto da noi dal significato inglese) | i contributori del Wikizionario inglese | `src` |
 | [Wikizionario catalano](https://ca.wiktionary.org/wiki/Categoria:Alguer%C3%A8s), voci marcate «alguerès» (revisione nell'indirizzo) | i contributori del Wikizionario catalano | `algherese` |
 
 `sdc.tsv`, `sdn.tsv` e `tabarchino.tsv` sono vuoti: nessuna fonte pubblicabile.
