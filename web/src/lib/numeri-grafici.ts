@@ -47,13 +47,15 @@ export function assiColonne(etichette: string[]): HTMLElement {
 export const grande = (n: string, resto: string) => [mk('span', 'nz-big nz-num', n), resto];
 
 /** Le colonne semplici di «Quante persone vengono»: la più alta in terra e la media tratteggiata. */
-export function colonneSemplici(valori: number[], media: number, titoli: string[]): HTMLElement {
+/** `oggiAMeta`: l'ultima colonna è il giorno in corso e si disegna chiara. */
+export function colonneSemplici(valori: number[], media: number, titoli: string[], oggiAMeta = false): HTMLElement {
   const max = Math.max(1, ...valori);
   const col = mk('div', 'nz-colonne');
   const alto = valori.indexOf(Math.max(...valori));
   valori.forEach((v, i) => {
     const c = mk('i', i === alto && v > 0 ? 'nz-top' : '');
     c.style.height = pct((v / max) * 100);
+    if (oggiAMeta && i === valori.length - 1) c.classList.add('nz-parziale');
     c.title = titoli[i] ?? '';
     col.append(c);
   });

@@ -52,18 +52,29 @@ export function personeAlGiorno(v: Visite, p: Periodo): { grande: string; etiche
   return { grande: num(media), etichetta: 'al giorno, in media', sotto };
 }
 
+/** Il contatore fisso: le persone e le visite di oggi, fin qui. */
+export function personeOggi(v: Visite, oggi: string): { persone: string; visite: string } {
+  const d = v.daily.find((x) => x.day === oggi);
+  return { persone: num(d?.visitors ?? 0), visite: pl(d?.visits ?? 0, 'visita', 'visite') };
+}
+
 /** Quanti giorni mancano al grafico («fra sette giorni»). */
 const FRA = ['', 'domani', 'fra due giorni', 'fra tre giorni', 'fra quattro giorni', 'fra cinque giorni', 'fra sei giorni', 'fra sette giorni'];
-export function primoGiornoPersone(v: Visite, oggi: string, minVisitatori: number): { grande: string; sotto: string; da: string; avvio: string } {
-  const adesso = v.daily.find((d) => d.day === oggi)?.visitors ?? 0;
+/** I primi giorni: la media del periodo conta solo i giorni finiti; senza nemmeno uno non c'è un numero da dire. */
+export function primiGiorniPersone(v: Visite, oggi: string, minVisitatori: number): { media: string; etichetta: string; sotto: string; da: string; avvio: string } {
   const dal = v.countingSince;
-  const sotto = dal === null ? 'Il conteggio delle visite non è ancora cominciato.'
-    : dal === oggi ? `Contiamo le visite da stamattina, ${giornoLungo(oggi)}.` : `Contiamo le visite dal ${giornoLungo(dal)}.`;
   const contati = dal === null ? 0 : Math.round((giornoUtc(oggi) - giornoUtc(dal)) / GIORNO_MS) + 1;
+  const finiti = Math.max(0, contati - 1);
+  const max = v.visitorsPerDay.maxDay ? ` Il giorno con più persone è stato ${giornoConSettimana(v.visitorsPerDay.maxDay)}: ${num(v.visitorsPerDay.max)}.` : '';
+  const sotto = dal === null ? 'Il conteggio delle visite non è ancora cominciato.'
+    : finiti === 0 ? `Contiamo le visite da stamattina, ${giornoLungo(oggi)}.`
+    : `Contiamo le visite da ${giornoConSettimana(dal)}: la media conta ${finiti === 1 ? 'il giorno finito' : `i ${num(finiti)} giorni finiti`}, oggi no.${max}`;
   const mancano = Math.max(1, 7 - contati);
   const quando = contati <= 1 ? 'domani il confronto con il giorno prima, fra sette giorni il grafico' : `il grafico ${FRA[Math.min(mancano, 7)]}`;
   return {
-    grande: num(adesso), sotto,
+    media: finiti === 0 ? '—' : num(Math.round(v.visitorsPerDay.average)),
+    etichetta: dal === null ? 'al giorno' : finiti === 0 ? 'al giorno, da domani' : 'al giorno, in media',
+    sotto,
     da: `i numeri delle visite crescono da soli: ${quando}; cosa guardano e cosa cercano compaiono appena ci sono (le parole cercate quando le cercano almeno ${minVisitatori} persone).`,
     avvio: 'quando condividi Limbas aggiungi ?da=whatsapp o ?da=volantino al link, così qui vedi quante persone arrivano da lì.',
   };

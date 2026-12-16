@@ -4,7 +4,7 @@
 // (`revisore=<id>`). Il primo giorno (meno di sette giorni di conteggio) le domande senza dati non compaiono. Una lettura che fallisce
 // spegne solo la sua domanda.
 import { entra, mk } from './staff';
-import { barraPeriodo, domandaPeriodo, intervallo, nomeVisibile, oggiRoma, periodoValido, riga, PERIODI, type Letto, type Periodo } from './numeri';
+import { barraPeriodo, intervallo, nomeVisibile, oggiRoma, periodoValido, riga, PERIODI, type Letto, type Periodo } from './numeri';
 import { leggiMetriche, leggiNumeri, pochiDati, type Archivio, type Consultazione, type Metriche, type Moduli, type Ricerche, type Tecnica, type Visite } from './numeri-dati';
 import { archivioVoce, arrivanoVoce, contributiVoce, guardanoVoce, iscrittiVoce, persone, piede, ricercheVoce, sezioneGuasta, sitoVoce, type Contesto, type Voce } from './numeri-scheda';
 import { dettaglioValido, disegnaDettaglio, idPersonaValido, leggiDettaglio, leggiElenco, PERIODO_DETTAGLIO } from './numeri-revisori';
@@ -74,7 +74,10 @@ export async function avviaNumeri(radice: HTMLElement, fail: (m: string) => void
     const corpo = mk('div', '', riga('Carico…'));
     radice.append(barraNuova(periodo, aggiorna, []), corpo);
 
-    const rotta = <T,>(nome: string) => leggiNumeri<T>(`/v1/admin/metrics/${nome}${domandaPeriodo(periodo)}`).catch((): Letto<T> => ({ ok: false, stato: 0, errore: null }));
+    // «oggi» si decide una volta sola: se la mezzanotte cade mentre si legge, numeri e date restano dello stesso giorno
+    const oggi = oggiRoma();
+    const { from, to } = intervallo(periodo, oggi);
+    const rotta = <T,>(nome: string) => leggiNumeri<T>(`/v1/admin/metrics/${nome}?from=${from}&to=${to}`).catch((): Letto<T> => ({ ok: false, stato: 0, errore: null }));
     const [visite, ricerche, consultazione, moduli, tecnica, archivio, metriche, revisori] = await Promise.all([
       rotta<Visite>('visits'), rotta<Ricerche>('searches'), rotta<Consultazione>('consultation'), rotta<Moduli>('contributions'), rotta<Tecnica>('technical'),
       rotta<Archivio>('archive'), leggiMetriche(periodo).catch((): Letto<Metriche> => ({ ok: false, stato: 0, errore: null })), leggiElenco(periodo).catch(() => ({ ok: false as const, stato: 0, errore: null })),
@@ -84,8 +87,6 @@ export async function avviaNumeri(radice: HTMLElement, fail: (m: string) => void
     const rifiuto = [visite, ricerche, consultazione, moduli, tecnica, archivio, metriche].find((r) => !r.ok && (r.stato === 401 || r.stato === 403));
     if (rifiuto && !rifiuto.ok && fermaTutto(rifiuto.stato)) return;
 
-    const oggi = oggiRoma();
-    const { from, to } = intervallo(periodo, oggi);
     const primo = visite.ok ? pochiDati(visite.dati, oggi) : false;
     const c: Contesto = { p: periodo, oggi, from, to, csv: `/api/v1/admin/metrics.csv?from=${from}&to=${to}`, pochiDati: primo, since: visite.ok ? visite.dati.countingSince : null };
     const revisoriAperti = revisori.ok;
