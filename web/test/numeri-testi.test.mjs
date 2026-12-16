@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  proporzione, suDieci, colonne, notaColonne, andamentoCoda, personeAlGiorno, primoGiornoPersone, guardano, cercano, archivioTesti, contributiTesti,
+  proporzione, suDieci, colonne, notaColonne, andamentoCoda, personeAlGiorno, primiGiorniPersone, personeOggi, guardano, cercano, archivioTesti, contributiTesti,
   attesaPerLingua, iscrittiAFine, iscrittiTesti, provenienze, arrivanoTesti, sitoTesti, sommaPerColonna, giornoConSettimana, segnalazioni, lingueDaiDati,
 } from '../src/lib/numeri-testi.ts';
 
@@ -57,10 +57,25 @@ test('persone: confronto con il periodo prima e primo giorno', () => {
   assert.match(t.sotto.join(' ').replace(/\[object Object\]/g, ''), /30 giorni prima erano 368/);
   assert.equal(personeAlGiorno(visite({ visitorsPerDay: { average: 300, max: 5, maxDay: null, previousAverage: 400 } }), '7g').sotto[1].giu, '25 su 100 in meno');
   assert.equal(personeAlGiorno(visite({ visitorsPerDay: { average: 300, max: 5, maxDay: null, previousAverage: 0 } }), '7g').sotto.length, 0);
-  const p = primoGiornoPersone(visite({ countingSince: '2026-12-14', daily: [{ day: '2026-12-14', visitors: 37 }] }), '2026-12-14', 3);
-  assert.equal(p.grande, '37');
+  const p = primiGiorniPersone(visite({ countingSince: '2026-12-14' }), '2026-12-14', 3);
+  assert.equal(p.media, '—');
+  assert.equal(p.etichetta, 'al giorno, da domani');
   assert.equal(p.sotto, 'Contiamo le visite da stamattina, 14 dicembre.');
   assert.match(p.da, /almeno 3 persone/);
+  assert.equal(primiGiorniPersone(visite({ countingSince: null }), '2026-12-14', 3).etichetta, 'al giorno');
+});
+
+test('persone: oggi ha sempre il suo numero e la media dei primi giorni conta solo quelli finiti', () => {
+  const v = visite({
+    countingSince: '2026-12-14', visitorsPerDay: { average: 11, max: 20, maxDay: '2026-12-15', previousAverage: 0 },
+    daily: [{ day: '2026-12-16', visitors: 3, visits: 4 }],
+  });
+  assert.deepEqual(personeOggi(v, '2026-12-16'), { persone: '3', visite: '4 visite' });
+  assert.deepEqual(personeOggi(v, '2026-12-17'), { persone: '0', visite: '0 visite' });
+  const p = primiGiorniPersone(v, '2026-12-16', 3);
+  assert.equal(p.media, '11');
+  assert.equal(p.sotto, 'Contiamo le visite da lunedì 14 dicembre: la media conta i 2 giorni finiti, oggi no. Il giorno con più persone è stato martedì 15 dicembre: 20.');
+  assert.match(primiGiorniPersone(v, '2026-12-15', 3).sotto, /la media conta il giorno finito, oggi no/);
 });
 
 test('giorno con la settimana', () => assert.equal(giornoConSettimana('2026-12-03'), 'giovedì 3 dicembre'));

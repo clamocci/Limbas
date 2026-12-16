@@ -11,7 +11,7 @@ import {
 } from './numeri-grafici';
 import {
   andamentoCoda, archivioTesti, arrivanoTesti, attesaPerLingua, cercano, codaAttesa, colonne, contributiTesti, curatori, estremoDestro, giornoLungo,
-  guardano, iscrittiAFine, iscrittiTesti, LINGUE_BROWSER, lingueDaiDati, NOME_CAMPAGNA, notaColonne, PAGINE, paroleSaltate, personeAlGiorno, primoGiornoPersone, provenienze,
+  guardano, iscrittiAFine, iscrittiTesti, LINGUE_BROWSER, lingueDaiDati, NOME_CAMPAGNA, notaColonne, PAGINE, paroleSaltate, NOME_PERIODO, personeAlGiorno, personeOggi, primiGiorniPersone, provenienze,
   RIGHE_ARCHIVIO, SEZIONI_SITO, segnalazioni, sitoTesti, sommaPerColonna, type Colonna,
 } from './numeri-testi.ts';
 import type { Periodo } from './numeri-formati.ts';
@@ -32,16 +32,30 @@ const colonneGiorni = (da: string, a: string, p: Periodo): Colonna[] => colonne(
 const dalConteggio = (da: string, since: string | null) => (since !== null && since > da ? since : da);
 
 // ---- 1. persone -------------------------------------------------------------------------------------------------------------------
+/** Uno dei due contatori di «Persone»: l'occhiello, il numero grande, cosa conta e, se serve, una riga piccola. */
+const contatore = (cls: string, occhiello: string, numero: string, etichetta: string, piccola = '') => mk('span', `nz-cnt ${cls}`,
+  mk('span', 'nz-cap', occhiello), mk('span', 'nz-big nz-num', numero), mk('span', 'nz-et', etichetta), ...(piccola ? [mk('span', 'nz-pic', piccola)] : []));
+
 export function persone(v: Visite, c: Contesto, minVisitatori: number): Voce {
   const id = 'persone';
   const domanda = 'Quante persone vengono?';
   return {
     id, titolo: 'Persone',
     dom(n, primo) {
+      const oggi = personeOggi(v, c.oggi);
+      const due = (media: string, etichetta: string) => [mk('span', 'nz-contatori',
+        contatore('nz-oggi', 'Oggi', oggi.persone, 'persone, finora', oggi.visite),
+        contatore('nz-cnt-periodo', NOME_PERIODO[c.p], media, etichetta))];
+      const condivisioni = v.shares.reduce((s, x) => s + x.count, 0);
+      const ascolti = (v.cardsByType ?? []).find((x) => x.type === 'ascolti')?.count ?? 0;
+      const somme = () => cifre([[num(v.visits.value), 'visite'], [num(v.cardsOpened.value), 'schede aperte'], [num(ascolti), 'voci ascoltate'], [num(condivisioni), 'condivisioni']], true);
+      const diCosa = `Le cifre qui sopra sono dei ${NOME_PERIODO[c.p]}, oggi compreso.`;
       if (c.pochiDati) {
-        const t = primoGiornoPersone(v, c.oggi, minVisitatori);
-        return dominio(n, id, domanda, grande(t.grande, 'oggi, finora'), [t.sotto],
-          [mk('p', 'nz-vuoto', mk('b', '', 'Da qui in poi'), ` ${t.da}`), mk('p', 'nz-vuoto', mk('b', '', 'Da dove partire:'), ' quando condividi Limbas aggiungi ', mk('code', '', '?da=whatsapp'), ' o ', mk('code', '', '?da=volantino'), ` al link, così qui vedi quante persone arrivano da lì.`)], primo);
+        const t = primiGiorniPersone(v, c.oggi, minVisitatori);
+        return dominio(n, id, domanda, due(t.media, t.etichetta), [t.sotto], [
+          somme(), nota(diCosa, 'nz-sopra'),
+          mk('p', 'nz-vuoto nz-poi', mk('b', '', 'Da qui in poi'), ` ${t.da}`), mk('p', 'nz-vuoto', mk('b', '', 'Da dove partire:'), ' quando condividi Limbas aggiungi ', mk('code', '', '?da=whatsapp'), ' o ', mk('code', '', '?da=volantino'), ` al link, così qui vedi quante persone arrivano da lì.`),
+        ], primo);
       }
       const t = personeAlGiorno(v, c.p);
       const da = dalConteggio(c.from, v.countingSince);
@@ -50,14 +64,14 @@ export function persone(v: Visite, c: Contesto, minVisitatori: number): Voce {
       const valori = c.p === '12m'
         ? cols.map((k) => { const s = sommaPerColonna([k], giorno)[0]!; return k.giorni > 0 ? Math.round(s / k.giorni) : 0; })
         : sommaPerColonna(cols, giorno);
-      const visite = v.visits.value;
-      const condivisioni = v.shares.reduce((s, x) => s + x.count, 0);
-      const ascolti = (v.cardsByType ?? []).find((x) => x.type === 'ascolti')?.count ?? 0;
-      return dominio(n, id, domanda, grande(t.grande, t.etichetta), frase(t.sotto), [
-        colonneSemplici(valori, v.visitorsPerDay.average, cols.map((k, i) => `${k.etichetta}: ${num(valori[i]!)}`)),
+      const oggiAMeta = c.p !== '12m' && c.to === c.oggi;
+      const spiega = c.p === '12m' ? 'Ogni colonna è un mese: le persone al giorno, in media.'
+        : oggiAMeta ? 'Ogni colonna è un giorno; quella chiara è oggi, ancora a metà, e non entra nella media.' : 'Ogni colonna è un giorno.';
+      return dominio(n, id, domanda, due(t.grande, t.etichetta), frase(t.sotto), [
+        colonneSemplici(valori, v.visitorsPerDay.average, cols.map((k, i) => `${k.etichetta}: ${num(valori[i]!)}`), oggiAMeta),
         assi(c.p === '12m' ? `${meseLungo(da.slice(0, 7))} ${da.slice(0, 4)}` : giornoLungo(da), estremoDestro(c.to, c.oggi)),
-        cifre([[num(visite), 'visite'], [num(v.cardsOpened.value), 'schede aperte'], [num(ascolti), 'voci ascoltate'], [num(condivisioni), 'condivisioni']]),
-        nota(c.p === '12m' ? 'Ogni colonna è un mese: le persone al giorno, in media. Chi torna lo stesso giorno conta una volta.' : 'Ogni colonna è un giorno. Chi torna lo stesso giorno conta una volta.', 'nz-sopra'),
+        cifre([[num(v.visits.value), 'visite'], [num(v.cardsOpened.value), 'schede aperte'], [num(ascolti), 'voci ascoltate'], [num(condivisioni), 'condivisioni']]),
+        nota(`${spiega} Chi torna lo stesso giorno conta una volta. ${diCosa}`, 'nz-sopra'),
       ], primo);
     },
   };

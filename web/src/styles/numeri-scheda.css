@@ -50,6 +50,14 @@
 .numeri .nz-chi .nz-k b{font-family:var(--mono);font-style:normal;font-weight:400;font-size:11px;color:var(--grigio-chiaro);margin-right:6px}
 .numeri .nz-chi .nz-r{font-family:var(--serif);font-weight:600;font-size:26px;line-height:1.2;margin:0}
 .numeri .nz-chi .nz-r .nz-big{display:block;font-size:76px;line-height:1;margin-bottom:6px}
+.numeri .nz-contatori{display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 36px}
+.numeri .nz-cnt>span{display:block}
+.numeri .nz-cap{font-family:var(--mono);font-weight:400;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--grigio-chiaro);margin-bottom:4px}
+.numeri .nz-chi .nz-r .nz-cnt .nz-big{font-size:60px;margin:0;line-height:1}
+.numeri .nz-et{font-size:17px;line-height:1.25;margin-top:6px}
+.numeri .nz-pic{font-family:var(--sans);font-weight:400;font-size:13.5px;color:var(--grigio);margin-top:2px}
+.numeri .nz-colonne i.nz-parziale{opacity:.3}
+.numeri .nz-vuoto.nz-poi{margin-top:28px}
 .numeri .nz-chi .nz-s{margin:10px 0 0;font-size:14px;color:var(--testo)}
 .numeri .nz-su{color:var(--verde);font-weight:600}.numeri .nz-giu{color:var(--ocra);font-weight:600}
 .numeri .nz-h3{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--grigio-chiaro);margin:0 0 8px;font-weight:400}
@@ -117,6 +125,7 @@
 .numeri .nz-indice{flex:1 1 100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;margin-right:-20px;padding-bottom:4px;scrollbar-width:none}
 .numeri .nz-chi .nz-r{font-size:22px}.numeri .nz-chi .nz-r .nz-big{font-size:64px}
 .numeri .nz-colonne{height:130px;gap:2px}
+.numeri .nz-contatori{gap:0 24px}.numeri .nz-chi .nz-r .nz-cnt .nz-big{font-size:52px}.numeri .nz-et{font-size:15px}
 .numeri .nz-tipi{grid-template-columns:minmax(0,1fr);gap:26px}
 .numeri .nz-leg,.numeri .nz-leg.nz-l2{grid-template-columns:minmax(0,1fr)}
 .numeri .nz-due{grid-template-columns:minmax(0,1fr)}

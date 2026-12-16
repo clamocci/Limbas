@@ -420,7 +420,8 @@ test('stato pieno: le domande del mockup, con i loro numeri, a 1440 e a 390', as
     const indice = (await numeri.getByRole('navigation', { name: 'Sezioni dei numeri' }).getByRole('link').allTextContents());
     expect(indice.slice(0, 8)).toEqual(['1Persone', '2Cosa guardano', '3Ricerche', '4Archivio', '5Contributi e revisione', '6Iscritti e curatori', '7Da dove arrivano', '8Il sito']);
     // 1
-    await expect(numeri.locator('#persone .nz-big')).toHaveText('412');
+    await expect(numeri.locator('#persone .nz-cnt-periodo .nz-big')).toHaveText('412');
+    await expect(numeri.locator('#persone .nz-oggi')).toContainText('persone, finora');
     await expect(numeri.locator('#persone')).toContainText('Nei 30 giorni prima erano 368: 12 su 100 in più. Il giorno con più persone è stato giovedì 3 dicembre: 1.185.');
     await expect(numeri.locator('#persone .nz-media')).toContainText('media 412');
     await expect(numeri.locator('#persone .nz-colonne i.nz-top')).toHaveCount(1);
@@ -490,8 +491,9 @@ test('primo giorno (risposte simulate): solo le domande che hanno dati, a 1440 e
     const indice = await numeri.getByRole('navigation', { name: 'Sezioni dei numeri' }).getByRole('link').allTextContents();
     expect(indice.slice(0, 5)).toEqual(['1Persone', '2Archivio', '3Contributi e revisione', '4Iscritti e curatori', '5Da dove arrivano']);
     for (const nascosta of ['guardano', 'cercano', 'sito']) await expect(numeri.locator(`#${nascosta}`)).toHaveCount(0);
-    await expect(numeri.locator('#persone .nz-big')).toHaveText('37');
-    await expect(numeri.locator('#persone')).toContainText('oggi, finora');
+    await expect(numeri.locator('#persone .nz-oggi .nz-big')).toHaveText('37');
+    await expect(numeri.locator('#persone .nz-cnt-periodo')).toContainText('al giorno, da domani');
+    await expect(numeri.locator('#persone')).toContainText('persone, finora');
     await expect(numeri.locator('#persone')).toContainText('Contiamo le visite da stamattina, 14 dicembre.');
     await expect(numeri.locator('#persone')).toContainText('Da qui in poi i numeri delle visite crescono da soli');
     await expect(numeri.locator('#persone')).toContainText('?da=whatsapp');
@@ -517,7 +519,7 @@ test('primo giorno con dati: Cosa guardano, Ricerche e Il sito compaiono subito,
   await adm.setViewportSize({ width: 1440, height: 900 });
   await adm.goto('/amministrazione/?scheda=numeri&periodo=30g');
   const numeri = adm.locator('#v-numeri');
-  await expect(numeri.locator('#persone')).toContainText('oggi, finora');            // il primo giorno resta per ciò che non ha dati
+  await expect(numeri.locator('#persone')).toContainText('persone, finora');         // il primo giorno resta per ciò che non ha dati
   for (const id of ['guardano', 'cercano', 'sito']) await expect(numeri.locator(`#${id}`)).toBeVisible();
   // niente promessa di elenchi nel CSV: il nome del tipo non è un link e la nota non c'è
   await expect(numeri.locator('#guardano .nz-tipo h3 a')).toHaveCount(0);
