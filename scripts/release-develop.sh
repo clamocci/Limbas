@@ -32,7 +32,10 @@
 #   scripts/release-develop.sh --dry-run       # stampa cosa farebbe per ogni immagine, senza costruire né caricare
 #
 # Per ogni immagine la chiave è lo sha256 (16 caratteri) degli hash git (HEAD:<percorso>) dei suoi sorgenti,
-# del Dockerfile e della piattaforma. Se `src-<chiave>` esiste già su GHCR, l'immagine viene solo ritaggata.
+# del Dockerfile (con i digest delle basi), della piattaforma e della settimana dell'anno. Se `src-<chiave>` esiste già su GHCR, l'immagine
+# viene solo ritaggata; alla settimana nuova si ricostruisce, così prende i pacchetti di sistema aggiornati.
+# Al server va anche il digest di ogni immagine (LIMBAS_DIGEST_*): ciò che gira non cambia se un tag viene riscritto.
+# Se sul server c'è l'utente del rilascio (scripts/vm/server), si parla solo il suo comando: il compose lo prende lui da GitHub, da `main`.
 # Le immagini si costruiscono da una copia pulita del commit (git archive): corrispondono allo sha, mai al lavoro non salvato.
 #
 set -euo pipefail
@@ -65,7 +68,7 @@ while [ $# -gt 0 ]; do
     --force-build) FORCE_BUILD=true ;;
     --dry-run) DRY_RUN=true ;;
     --sha) SHA="${2:?--sha vuole un valore}"; shift ;;
-    -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,41p' "$0"; exit 0 ;;
     *) echo "Opzione sconosciuta: $1" >&2; exit 2 ;;
   esac
   shift
@@ -98,10 +101,10 @@ hash256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum
 #   modifiche verrebbero saltate.
 IMAGES=(
   "limbas-api:backend/Limbas.Api/Dockerfile:.:backend data/seed/comuni-sardegna.tsv data/archivio/esempi-significati.tsv .dockerignore"
-  "limbas-web:web/Dockerfile:.:web .dockerignore"
+  "limbas-web:web/Dockerfile:.:web deploy/caddy/build .dockerignore"
   "limbas-gate:deploy/gate/Dockerfile:.:deploy/gate web/public/fonts .dockerignore"
   "limbas-db:deploy/postgres/Dockerfile:.:deploy/postgres .dockerignore"
-  "limbas-proxy:deploy/caddy/Dockerfile.proxy:.:deploy/caddy/Dockerfile.proxy deploy/caddy/Caddyfile.proxy deploy/caddy/riservato.caddy .dockerignore"
+  "limbas-proxy:deploy/caddy/Dockerfile.proxy:.:deploy/caddy/Dockerfile.proxy deploy/caddy/build deploy/caddy/Caddyfile.proxy deploy/caddy/riservato.caddy .dockerignore"
 )
 
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
@@ -139,6 +142,8 @@ if ! $DEPLOY_ONLY; then
     KEY="$({
       for p in $paths; do git rev-parse "${SHA}:$p"; done
       echo "$dockerfile"
+      git rev-parse "${SHA}:$dockerfile"
+      date -u +%G-%V
       echo "$PLATFORM"
     } | hash256 | cut -c1-16)"
 
@@ -199,6 +204,14 @@ if ! $BUILD_ONLY; then
       || die "Manca ${IMAGE_PREFIX}/${name}:${SHA}: costruiscila prima (senza --deploy-only) o scegli uno sha già rilasciato."
   done
 
+  # I digest delle immagini di quello sha.
+  DIGEST=()
+  for name in "${NOMI[@]}"; do
+    d="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${IMAGE_PREFIX}/${name}:${SHA}" 2>/dev/null)" || d=
+    [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || die "Non riesco a leggere il digest di ${IMAGE_PREFIX}/${name}:${SHA}"
+    DIGEST+=("${name#limbas-}=$d")
+  done
+
   if $SKIP_BACKUP; then
     echo "⚠  Backup saltato (--skip-backup)."
   elif [ -n "${LIMBAS_BACKUP_CMD:-}" ]; then
@@ -208,6 +221,12 @@ if ! $BUILD_ONLY; then
     echo "⚠  Nessun backup: LIMBAS_BACKUP_CMD non è impostato. Le migration girano all'avvio dell'API."
   fi
 
+  # Se sul server si entra con l'utente del rilascio c'è un comando solo, che fa tutto da sé.
+  if [ "$(ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" limbas-rilascio ping 2>/dev/null || true)" = "limbas-rilascio 1" ]; then
+    log "Aggiorno il server ($LIMBAS_SSH_HOST) allo sha ${SHA:0:12} (comando del rilascio)"
+    ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" limbas-rilascio rilascia "$SHA" "${DIGEST[@]}" \
+      || die "L'aggiornamento del server è fallito (guarda rilasci.log sul server)"
+  else
   # Sul server: compose nuovo (il vecchio resta in docker-compose.yml.prec), pull e avvio con LIMBAS_TAG dato a quel solo comando,
   # e SOLO se riescono si scrive lo sha nel .env (copia in .env.bak) e nel log. Se qualcosa fallisce il .env resta com'era,
   # il compose precedente si rimette e il log dice «FALLITO». Per tornare indietro: --deploy-only --sha <sha del log>.
@@ -215,33 +234,48 @@ if ! $BUILD_ONLY; then
   log "Aggiorno il server ($LIMBAS_SSH_HOST) allo sha ${SHA:0:12}"
   printf '%s\n' "$COMPOSE_SHA" | ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" "cat > '$VMDIR/docker-compose.yml.nuovo'" \
     || die "Non riesco a copiare il compose sul server"
-  ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" bash -s -- "$VMDIR" "$SHA" <<'REMOTO' || die "L'aggiornamento del server è fallito: il .env è rimasto com'era (guarda rilasci.log sul server)"
+  ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" bash -s -- "$VMDIR" "$SHA" "${DIGEST[@]}" <<'REMOTO' || die "L'aggiornamento del server è fallito: il .env è rimasto com'era (guarda rilasci.log sul server)"
 set -u
 cd "$1" || exit 1
-SHA="$2"
-umask 077
+SHA="$2"; shift 2
+# Cartella condivisa con l'utente del rilascio: i file restano scrivibili dal gruppo.
+MODO=600; umask 077
+[ -z "$(find . -maxdepth 0 -group limbas-stack 2>/dev/null)" ] || { MODO=660; umask 007; }
 test -r .env || { echo ".env non leggibile in $PWD"; exit 1; }
 prima="$(grep '^LIMBAS_TAG=' .env | cut -d= -f2- | tr -d "'")"
 ora() { date -u +%FT%TZ; }
-fallito() { echo "$(ora) $SHA FALLITO: $1 (prima: ${prima:-nessuno})" >> rilasci.log; cp -p docker-compose.yml.prec docker-compose.yml 2>/dev/null; echo "FALLITO: $1"; exit 1; }
-cp -p docker-compose.yml docker-compose.yml.prec 2>/dev/null || true
+fallito() {
+  echo "$(ora) $SHA FALLITO: $1 (prima: ${prima:-nessuno})" >> rilasci.log
+  unset LIMBAS_TAG ${!LIMBAS_DIGEST_@}
+  cp docker-compose.yml.prec docker-compose.yml 2>/dev/null && docker compose up -d >/dev/null 2>&1
+  echo "FALLITO: $1"; exit 1
+}
+cp docker-compose.yml docker-compose.yml.prec 2>/dev/null || true
 mv docker-compose.yml.nuovo docker-compose.yml
-LIMBAS_TAG="$SHA" docker compose pull --quiet || fallito "pull"
-LIMBAS_TAG="$SHA" docker compose up -d --remove-orphans || fallito "up"
-# Il .env: il nuovo sa lo stesso numero di righe, meno quella di LIMBAS_TAG, più la nuova.
-grep -v '^LIMBAS_TAG=' .env > .env.nuovo; rc=$?
+export LIMBAS_TAG="$SHA"
+righe=("LIMBAS_TAG=$SHA")
+for d in "$@"; do
+  nome="LIMBAS_DIGEST_$(printf '%s' "${d%%=*}" | tr '[:lower:]' '[:upper:]')"
+  export "$nome=@${d#*=}"
+  righe+=("$nome=@${d#*=}")
+done
+docker compose pull --quiet || fallito "pull"
+docker compose up -d --remove-orphans || fallito "up"
+# Il .env: le righe di prima meno quelle del rilascio, più quelle nuove.
+grep -vE '^LIMBAS_(TAG|DIGEST_[A-Z]+)=' .env > .env.nuovo; rc=$?
 [ "$rc" -le 1 ] || { rm -f .env.nuovo; fallito "lettura del .env"; }
-attese="$(grep -vc '^LIMBAS_TAG=' .env)"
-printf 'LIMBAS_TAG=%s\n' "$SHA" >> .env.nuovo
+attese="$(grep -vcE '^LIMBAS_(TAG|DIGEST_[A-Z]+)=' .env)"
+printf '%s\n' "${righe[@]}" >> .env.nuovo
 trovate="$(grep -c '' .env.nuovo)"
-{ [ -s .env.nuovo ] && [ "$trovate" -eq $((attese + 1)) ]; } || { rm -f .env.nuovo; fallito ".env nuovo incoerente ($trovate righe, attese $((attese + 1)))"; }
-chmod 600 .env.nuovo
-cp -p .env .env.bak
+{ [ -s .env.nuovo ] && [ "$trovate" -eq $((attese + ${#righe[@]})) ]; } || { rm -f .env.nuovo; fallito ".env nuovo incoerente ($trovate righe, attese $((attese + ${#righe[@]})))"; }
+chmod "$MODO" .env.nuovo
+cp .env .env.bak
 mv .env.nuovo .env
 echo "$(ora) $SHA ok (prima: ${prima:-nessuno})" >> rilasci.log
 docker image prune -f >/dev/null
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'
 REMOTO
+  fi
   echo "✔ Server aggiornato allo sha $SHA. Le migration si applicano all'avvio dell'API."
 
   if [ -n "${LIMBAS_HEALTH_URL:-}" ]; then
