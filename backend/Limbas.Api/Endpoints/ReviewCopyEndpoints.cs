@@ -123,7 +123,7 @@ public static partial class ReviewEndpoints
             var everyone = new[] { fresh }.Concat(copies).ToList();
             var authors = everyone.Where(p => p.AuthorId != null).Select(p => p.AuthorId!.Value).Distinct().ToList();
             var names = await db.Users.AsNoTracking().Where(u => authors.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
-            var people = everyone.Select(p => Display(p.AuthorId is { } a ? names.GetValueOrDefault(a) : null)).ToList();
+            var people = everyone.Select(p => p.AuthorNameHidden ? "una persona" : Display(p.AuthorId is { } a ? names.GetValueOrDefault(a) : null)).ToList();
             await tx.CommitAsync(ct);
             PublicEndpoints.Forget(cache, now);
             return Results.Ok(new { approvedId = fresh.Id, text = fresh.Text, place = fresh.Place, voicesAdded = added, voicesOver = over, closed = copyIds, skipped, people });

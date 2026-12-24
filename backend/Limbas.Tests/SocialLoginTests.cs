@@ -31,7 +31,12 @@ public class SocialLoginTests : IAsyncLifetime
         _factory = Factory(Config());
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public async Task InitializeAsync()
+    {
+        // La collezione condivide il database: in Production l'API non parte se un altro test ci ha lasciato forme riservate.
+        await using var db = _pg.NewDb();
+        await Limbas.Infrastructure.ReservedForms.ExcludeAsync(db);
+    }
     public async Task DisposeAsync() { _factory.Dispose(); await _fake.DisposeAsync(); }
 
     private Dictionary<string, string?> Config(bool macondo = true)

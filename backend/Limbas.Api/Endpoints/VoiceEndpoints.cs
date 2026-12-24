@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Limbas.Api.Metrics;
+using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure;
 using Limbas.Infrastructure.Audio;
@@ -48,12 +49,12 @@ public static class VoiceEndpoints
                 null, db, clock, store, converter, ct);
             reservations.Release(id, form!["language"].ToString(), user!.Id);
             return saved;
-        }).LimitBody(BodyLimits.Voice).CountSubmission("voci");
+        }).LimitBody(BodyLimits.Voice).CountSubmission("voci").OnePerUser();
 
         // Una voce non si manda da sola: quando c'è già una forma da sostenere, la voce è il sostegno.
         app.MapPost("/v1/proposals/{id:guid}/support/voice", (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock,
             AudioStore store, AudioConverter converter, VoiceUploadLimit uploads, CancellationToken ct) =>
-            SupportWithVoice(id, ctx, auth, db, clock, store, converter, uploads, ct)).LimitBody(BodyLimits.Voice).CountSubmission("voci");
+            SupportWithVoice(id, ctx, auth, db, clock, store, converter, uploads, ct)).LimitBody(BodyLimits.Voice).CountSubmission("voci").OnePerUser();
 
         // Una voce approvata si ascolta liberamente solo se la pubblicazione è accesa; altrimenti, e finché aspetta,
         // la sentono solo chi l'ha mandata, i curatori della sua lingua e l'amministratore.
@@ -102,7 +103,7 @@ public static class VoiceEndpoints
             var (user, error) = await TranslateEndpoints.CompleteUser(ctx, auth);
             if (error is not null) return error;
             var note = req.Note?.Trim();
-            if (!ReportReasons.All.Contains(req.Reason) || note is { Length: > NoteMax }) return Results.Json(new { error = "invalid_reason" }, statusCode: 422);
+            if (!ReportReasons.All.Contains(req.Reason) || note is { Length: > NoteMax } || (note is not null && TextRules.HasHidden(note, TextRules.EmojiJoiner))) return Results.Json(new { error = "invalid_reason" }, statusCode: 422);
             if (!await db.Proposals.AnyAsync(p => p.Id == req.ProposalId && p.Status == ProposalStatus.Approved, ct)
                 || (req.RecordingId is { } rid && !await db.Recordings.AnyAsync(r => r.Id == rid && r.ProposalId == req.ProposalId && r.Status == RecordingStatus.Approved, ct)))
                 return Results.NotFound(new { error = "not_found" });
@@ -121,7 +122,7 @@ public static class VoiceEndpoints
             // Due invii insieme: l'indice unico ne tiene una sola.
             catch (DbUpdateException e) when (e.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation }) { }
             return Results.NoContent();
-        });
+        }).OnePerUser();
 
         // La coda delle segnalazioni di una lingua: una voce per bersaglio, senza dire chi ha segnalato.
         app.MapGet("/v1/review/reports", async (string language, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
@@ -246,7 +247,7 @@ public static class VoiceEndpoints
             foreach (var file in files) store.Delete(file);
             PublicEndpoints.Forget(cache, now);
             return Results.NoContent();
-        });
+        }).LimitRemovals();
 
         // Chi amministra deve poter trovare una voce quando qualcuno scrive per farla togliere.
         app.MapGet("/v1/admin/voices", async (string? q, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
@@ -471,6 +472,8 @@ public static class VoiceEndpoints
     {
         var user = await SessionCookie.UserAsync(ctx, auth);
         if (user is null) return (null, Results.Json(new { error = "unauthorized" }, statusCode: 401), null);
+        if (!user.IsAdmin && (user.ConsentAt is null || string.IsNullOrEmpty(user.Nickname)))
+            return (null, Results.Json(new { error = "profile_incomplete" }, statusCode: 403), null);
         var p = await db.Proposals.AsNoTracking().SingleOrDefaultAsync(x => x.Id == proposalId, ct);
         if (p is null) return (null, Results.NotFound(new { error = "not_found" }), null);
         if (!await Moderation.CanModerateAsync(db, user, p.LanguageCode, ct))

@@ -15,10 +15,13 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = BodyLimits.D
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMemoryCache();     // home e indice della ricerca pubblica, 60 s
 builder.Services.AddSingleton<VoiceUploadLimit>();
+builder.Services.AddSingleton<UserLimits>();
 builder.Services.AddSingleton<UnitReservations>();
 builder.Services.AddSingleton<AvatarUploadLimit>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MailBudget>();
+builder.Services.AddSingleton<PasswordResetQueue>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<PasswordResetQueue>());
 // Le statistiche anonime: conteggi in memoria, scritti ogni `Metrics:FlushSeconds`.
 builder.Services.AddSingleton<MetricsOptions>();
 builder.Services.AddSingleton<MetricsRecorder>();
@@ -262,9 +265,13 @@ if (builder.Configuration.GetValue("Database:MigrateOnStartup", false))
 {
     using var scope = app.Services.CreateScope();
     await MigrateWithRetryAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), app.Logger);
+}
+
+if (app.Environment.IsProduction())
+{
+    using var scope = app.Services.CreateScope();
     // Un database copiato da una macchina di sviluppo non va in rete con le forme riservate dentro: l'API non parte.
-    if (app.Environment.IsProduction()
-        && await Limbas.Infrastructure.ReservedForms.CountAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), allowReserved) is > 0 and var blocked)
+    if (await Limbas.Infrastructure.ReservedForms.CountAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), allowReserved) is > 0 and var blocked)
         throw new InvalidOperationException($"{blocked} forme non autorizzate nel database (proprietà riservata, o prese dal Wikizionario italiano): "
             + "non si pubblicano. Vedi deploy/PRODUZIONE.md (exclude-reserved).");
 }

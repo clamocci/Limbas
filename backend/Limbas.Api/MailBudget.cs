@@ -23,21 +23,45 @@ public static class ClientKey
 }
 
 /// <summary>
-/// I tetti sulla posta che parte dal sito: due conti orari separati, ciascuno unico per tutti i chiamanti. I limiti per IP non bastano:
-/// chi cambia IP potrebbe comunque far scrivere a indirizzi scelti da lui. I due conti sono separati perché i moduli anonimi
-/// (Contatti, «Diventa curatore») non devono poter togliere posta all'accesso (registrazione, «password dimenticata»).
+/// I tetti sulla posta che parte dal sito: tre conti orari separati, ciascuno unico per tutti i chiamanti. I limiti per IP non bastano:
+/// chi cambia IP potrebbe comunque far scrivere a indirizzi scelti da lui. I conti sono separati perché i moduli anonimi
+/// (Contatti, «Diventa curatore») non devono poter togliere posta all'accesso, né le registrazioni alle nuove password.
+/// Sulle registrazioni c'è anche una quota per client (`RateLimits:MailPerIpPerHour`), così pochi indirizzi non esauriscono il conto di tutti;
+/// il conto delle nuove password si consuma solo quando il messaggio parte davvero.
 /// Il tetto per destinatario esiste già in `AuthService` (5 messaggi l'ora per indirizzo, nel database): non lo si ripete qui.
 /// </summary>
 public sealed class MailBudget(IConfiguration config, TimeProvider clock)
 {
     private static readonly TimeSpan Window = TimeSpan.FromHours(1);
-    private readonly Counter _access = new(Read(config, "RateLimits:MailPerHour", 200));
+    private const int MaxClients = 10_000;
+    private readonly Counter _registration = new(Read(config, "RateLimits:MailPerHour", 200));
+    private readonly Counter _reset = new(Read(config, "RateLimits:MailPerHour", 200));
+    // Senza un valore proprio la quota è un ventesimo del conto di tutti, mai meno di 10: chi alza il conto per le prove alza anche la quota.
+    private readonly int _perClient = Read(config, "RateLimits:MailPerIpPerHour", Math.Max(10, Read(config, "RateLimits:MailPerHour", 200) / 20));
+    private readonly Dictionary<string, int> _clients = new(StringComparer.Ordinal);
+    private DateTimeOffset _clientsStart;
     private readonly Counter _forms = new(Read(config, "RateLimits:FormMailPerHour", 100));
 
     private static int Read(IConfiguration config, string key, int fallback) => int.TryParse(config[key], out var n) ? n : fallback;
 
-    /// <summary>Consuma un invio dal tetto dell'accesso (registrazione, password dimenticata); falso se è esaurito (il chiamante risponde 429).</summary>
-    public bool TryAccess() => _access.TryTake(clock.GetUtcNow());
+    /// <summary>Consuma un invio dal tetto delle registrazioni; falso se è esaurita la quota del client o il conto di tutti (il chiamante risponde 429).</summary>
+    public bool TryRegistration(string client)
+    {
+        var now = clock.GetUtcNow();
+        lock (_clients)
+        {
+            if (now - _clientsStart >= Window || _clients.Count >= MaxClients) { _clientsStart = now; _clients.Clear(); }
+            // Senza indirizzo del client («?») non c'è una quota da dare a qualcuno: vale solo il conto di tutti.
+            var used = _clients.GetValueOrDefault(client);
+            if (client != "?" && used >= _perClient) return false;
+            if (!_registration.TryTake(now)) return false;
+            _clients[client] = used + 1;
+            return true;
+        }
+    }
+
+    /// <summary>Consuma un invio dal tetto delle nuove password; falso se è esaurito (il messaggio non parte, la risposta non cambia).</summary>
+    public bool TryReset() => _reset.TryTake(clock.GetUtcNow());
 
     /// <summary>Consuma un invio dal tetto dei moduli (Contatti, candidature); falso se è esaurito (il chiamante risponde 429).</summary>
     public bool TryForms() => _forms.TryTake(clock.GetUtcNow());

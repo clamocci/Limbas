@@ -20,10 +20,10 @@ namespace Limbas.Tests;
 public class CapturingEmailSender : IEmailSender
 {
     public List<(string To, string Subject, string Body)> Sent { get; } = [];
-    public Task SendAsync(string to, string subject, string textBody, CancellationToken ct)
+    public Task<bool> SendAsync(string to, string subject, string textBody, CancellationToken ct)
     {
         lock (Sent) Sent.Add((to, subject, textBody));
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 }
 
@@ -179,6 +179,7 @@ public class TranslateApiTests : IDisposable
         await Accesso.EntraAsync(c, _mail, email);                                                  // account confermato
         var prima = _mail.Sent.Count(m => m.To == email);
         for (var i = 0; i < 8; i++) Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email })).StatusCode);
+        await _factory.PostaFatta();
         Assert.Equal(5, _mail.Sent.Count(m => m.To == email));                                      // un solo tetto orario per tutti i messaggi, conferma compresa
         Assert.True(prima < 5);
     }
@@ -522,6 +523,7 @@ public class TranslateApiTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/v1/me")).StatusCode);
         var before = _mail.Sent.Count;
         await NewClient().PostAsJsonAsync("/v1/auth/password/forgot", new { email });
+        await _factory.PostaFatta();
         Assert.Equal(before, _mail.Sent.Count);              // nessuna email, stessa risposta
     }
 

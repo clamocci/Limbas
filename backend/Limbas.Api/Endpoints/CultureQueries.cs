@@ -67,7 +67,7 @@ public static class CultureQueries
     /// <summary>Chi ha inserito un contributo: mai email né id. Senza una persona (file, account cancellato) non c'è nessuno da nominare.</summary>
     public static InsertedBy? InsertedByOf(CultureItem i, IReadOnlyDictionary<Guid, User> users) =>
         i.SubmittedBy is { } id && users.TryGetValue(id, out var u) && u.Nickname is not null
-            ? new InsertedBy(u.ShowName ? u.Nickname : "una persona", CultureRights.RelationText(i.AuthorRelation, i.RelationWord))
+            ? new InsertedBy(AvatarEndpoints.PublicName(u) ? u.Nickname! : "una persona", CultureRights.RelationText(i.AuthorRelation, i.RelationWord))
             : null;
 
     /// <summary>Le persone che hanno inserito gli elementi dati: una sola interrogazione.</summary>

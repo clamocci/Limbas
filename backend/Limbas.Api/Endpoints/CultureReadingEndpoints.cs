@@ -154,7 +154,7 @@ public static class CultureReadingEndpoints
             await tx.CommitAsync(ct);
             store.Delete(found.FileName);
             return Results.NoContent();
-        });
+        }).LimitRemovals();
 
         // Chi amministra deve poter trovare una registrazione quando qualcuno scrive per farla togliere.
         app.MapGet("/v1/admin/readings", async (string? q, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>

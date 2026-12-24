@@ -80,7 +80,7 @@ public static class WordEndpoints
                 result = Results.Json(new { id = saved.Id, warnings = draft.Warnings }, statusCode: 201);
             }
             return result;
-        }).LimitBody(BodyLimits.Voice).CountSubmission("parola");
+        }).LimitBody(BodyLimits.Voice).CountSubmission("parola").OnePerUser();
     }
 
     private static Guid ArchiveId => PublicEndpoints.ArchiveId;

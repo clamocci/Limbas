@@ -20,7 +20,7 @@ public static class ReviewCultureEndpoints
     public record ApproveAuthorIn(string? Name, string? Place, int? Born, bool? BornApprox, int? Died, string? Bio, string? BioBy, bool? ShowBio);
     /// <summary>Le correzioni del curatore: ciò che manca resta com'era. `MergeInto` mette la poesia su un autore già pubblico.</summary>
     public record ApproveCultureRequest(string? Title, string? Place, string? When, List<string>? Topics, List<VerseIn>? Verses, List<RiddleIn>? Riddles,
-        ApproveAuthorIn? Author, Guid? MergeInto, string? Note = null, Guid? ReadingId = null, bool? ReadingApproved = null, string? ReadingReason = null);
+        ApproveAuthorIn? Author, Guid? MergeInto, string? Note = null, Guid? ReadingId = null, bool? ReadingApproved = null, string? ReadingReason = null, DateTimeOffset? UpdatedAt = null);
     public record DecisionRequest(string? Reason);
     /// <summary>Una riga corretta: si riconosce da ruolo e posizione. Ciò che manca resta com'era; righe non se ne aggiungono né se ne tolgono.</summary>
     public record LineFix(string? Role, int Position, string? Text, string? Translation, string? Answer, string? AnswerTranslation);
@@ -71,6 +71,8 @@ public static class ReviewCultureEndpoints
         {
             var (user, error, item) = await Load(id, ctx, auth, db, ct);
             if (error is not null) return error;
+            // Ritirato da chi l'aveva inserito: non lo rilegge più nessun altro.
+            if (item!.Status == CultureStatus.Withdrawn && item.SubmittedBy != user!.Id) return Results.NotFound(new { error = "not_found" });
             var year = CultureContributionForm.Year(clock);
             var language = await db.Languages.AsNoTracking().Where(l => l.Code == item!.LanguageCode).Select(l => l.Name).SingleAsync(ct);
             var detail = await CultureEndpoints.BuildDetail(db, item!, language, year, ct);
@@ -103,6 +105,8 @@ public static class ReviewCultureEndpoints
                 consentAt = item.RightsConsentAt, consentVersion = item.RightsConsentVersion, showBio = item.ShowBio,
                 rights = detail.Rights, author = authorView,
                 openReports = await db.CultureReports.CountAsync(r => r.ItemId == id && r.ClosedAt == null, ct),
+                // Da rimandare con «Approva»: dice quale versione del testo si è letta.
+                updatedAt = item.UpdatedAt,
             });
         });
 
@@ -118,6 +122,8 @@ public static class ReviewCultureEndpoints
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.culture_items WHERE \"Id\" = {id} FOR UPDATE", ct);
             var item = await db.CultureItems.SingleAsync(i => i.Id == id, ct);
             if (item.Status != CultureStatus.Pending) return Results.Json(new { error = "already_decided" }, statusCode: 409);
+            // Si approva il testo che si è letto: se chi l'ha inserito l'ha cambiato nel frattempo, va riletto.
+            if (req?.UpdatedAt != item.UpdatedAt) return Results.Json(new { error = "contribution_changed" }, statusCode: 409);
             // La registrazione si decide insieme al testo, e proprio quella che il curatore ha ascoltato.
             var reading = await db.CultureReadings.SingleOrDefaultAsync(r => r.ItemId == id && r.Status == RecordingStatus.Pending, ct);
             string? readingFile = null;
@@ -134,7 +140,7 @@ public static class ReviewCultureEndpoints
             }
             else if (req?.ReadingId is not null) return Results.Json(new { error = "reading_changed" }, statusCode: 409);
             var oldAuthor = item.AuthorId;
-            var refused = await Correct(db, item, req ?? new ApproveCultureRequest(null, null, null, null, null, null, null, null), now, year, ct);
+            var refused = await Correct(db, item, req!, now, year, ct);
             if (refused is not null) return refused;
 
             item.Status = CultureStatus.Approved;
@@ -205,7 +211,7 @@ public static class ReviewCultureEndpoints
             foreach (var file in files) store.Delete(file);
             CultureEndpoints.Forget(cache, clock);
             return Results.NoContent();
-        });
+        }).LimitRemovals();
 
         // «Correggi…» di un elemento segnalato: resta sul sito, con i testi giusti, e le segnalazioni si chiudono. Come per l'approvazione,
         // decide un curatore della lingua che non l'ha inserito. Le curiosità (schede e introduzione) si correggono nei file.
@@ -425,7 +431,7 @@ public static class ReviewCultureEndpoints
     private static string? Reason(string? text)
     {
         var reason = (text ?? "").Trim();
-        return reason.Length is 0 or > CultureContributions.ReasonMax || reason.Any(c => char.IsControl(c) && c != '\n') ? null : reason;
+        return reason.Length is 0 or > CultureContributions.ReasonMax || reason.Any(c => char.IsControl(c) && c != '\n') || TextRules.HasHidden(reason, TextRules.EmojiJoiner) ? null : reason;
     }
 
     private static string Described(CultureItem i) => $"«{i.Title}» ({i.Id})";

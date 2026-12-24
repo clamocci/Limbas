@@ -299,7 +299,7 @@ public class AccessoConPasswordTests : IDisposable
 
     private sealed class FailingSender : IEmailSender
     {
-        public Task SendAsync(string to, string subject, string textBody, CancellationToken ct) => throw new InvalidOperationException("posta guasta");
+        public Task<bool> SendAsync(string to, string subject, string textBody, CancellationToken ct) => throw new InvalidOperationException("posta guasta");
     }
 
     [Fact]
@@ -411,6 +411,7 @@ public class AccessoConPasswordTests : IDisposable
         var (email, username) = await Account("sc");
         var c = NewClient();
         await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email });
+        await _factory.PostaFatta();
         var reset = Accesso.TokenDi(_mail, email, "/entra/nuova-password/");
         // il link della nuova password non apre una sessione...
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/v1/auth/confirm", new { token = reset })).StatusCode);
@@ -485,10 +486,12 @@ public class AccessoConPasswordTests : IDisposable
     }
 
     [Fact]
-    public async Task Dopo_10_password_sbagliate_l_account_si_ferma_senza_cancellare_niente_e_scade_da_solo()
+    public async Task Dopo_10_password_sbagliate_quel_client_si_ferma_senza_toccare_l_account_e_scade_da_solo()
     {
         var (email, username) = await Account("bl");
-        var c = NewClient();
+        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        using var f = ConOrologio(clock);
+        var c = NewClient(f);
         for (var i = 0; i < 10; i++) Assert.Equal(HttpStatusCode.Unauthorized, (await Login(c, username, $"sbagliata-numero-{i}")).StatusCode);
         // ora anche la password giusta è rifiutata, con la stessa risposta
         var bloccato = await Login(c, username);
@@ -498,27 +501,53 @@ public class AccessoConPasswordTests : IDisposable
         await using (var db = _pg.NewDb())
         {
             var u = await db.Users.SingleAsync(x => x.NormalizedEmail == email);
-            Assert.NotNull(u.LockedUntil); Assert.NotNull(u.PasswordHash); Assert.Equal(username, u.Username);     // niente è cancellato
-            await db.Users.Where(x => x.Id == u.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.LockedUntil, DateTimeOffset.UtcNow.AddSeconds(-1)));
+            Assert.Null(u.LockedUntil); Assert.NotNull(u.PasswordHash); Assert.Equal(username, u.Username);        // l'account degli altri resta aperto
         }
+        clock.Now += AuthService.LockDuration + TimeSpan.FromSeconds(1);
         Assert.Equal(HttpStatusCode.OK, (await Login(c, username)).StatusCode);                                     // scaduto: si entra
         await using var db2 = _pg.NewDb();
         Assert.Equal(0, (await db2.Users.SingleAsync(x => x.NormalizedEmail == email)).FailedLoginCount);
     }
 
     [Fact]
+    public async Task Gli_errori_sparsi_fermano_l_account_e_durante_il_blocco_non_lo_allungano()
+    {
+        var (email, username) = await Account("sp");
+        await using (var db = _pg.NewDb())
+            await db.Users.Where(x => x.NormalizedEmail == email).ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.FailedLoginCount, AuthService.MaxFailedLogins - 1).SetProperty(x => x.FailedLoginWindowStart, DateTimeOffset.UtcNow));
+        var c = NewClient();
+        await Login(c, username, "sbagliata-numero-ultima");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Login(c, username)).StatusCode);
+        DateTimeOffset? fino;
+        await using (var db = _pg.NewDb()) fino = (await db.Users.SingleAsync(x => x.NormalizedEmail == email)).LockedUntil;
+        Assert.NotNull(fino);
+        await Login(c, username, "sbagliata-numero-ancora");
+        await using (var db = _pg.NewDb())
+        {
+            Assert.Equal(fino, (await db.Users.SingleAsync(x => x.NormalizedEmail == email)).LockedUntil);
+            await db.Users.Where(x => x.NormalizedEmail == email).ExecuteUpdateAsync(s => s.SetProperty(x => x.LockedUntil, DateTimeOffset.UtcNow.AddSeconds(-1)));
+        }
+        Assert.Equal(HttpStatusCode.OK, (await Login(c, username)).StatusCode);
+    }
+
+    [Fact]
     public async Task Nove_errori_non_fermano_niente_e_la_finestra_di_15_minuti_riparte()
     {
-        var (email, username) = await Account("fi");
-        var c = NewClient();
+        var (_, username) = await Account("fi");
+        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        using var f = ConOrologio(clock);
+        var c = NewClient(f);
         for (var i = 0; i < 9; i++) await Login(c, username, $"sbagliata-numero-{i}");
         Assert.Equal(HttpStatusCode.OK, (await Login(c, username)).StatusCode);                                     // il nono non ferma
         for (var i = 0; i < 9; i++) await Login(c, username, $"sbagliata-numero-{i}");
-        await using (var db = _pg.NewDb())                                                                          // la finestra è vecchia: si ricomincia da uno
-            await db.Users.Where(x => x.NormalizedEmail == email).ExecuteUpdateAsync(s => s.SetProperty(x => x.FailedLoginWindowStart, DateTimeOffset.UtcNow.AddMinutes(-16)));
+        clock.Now += AuthService.FailedLoginWindow + TimeSpan.FromMinutes(1);                                       // la finestra è vecchia: si ricomincia da uno
         for (var i = 0; i < 5; i++) await Login(c, username, $"sbagliata-numero-{i}");
         Assert.Equal(HttpStatusCode.OK, (await Login(c, username)).StatusCode);
     }
+
+    private WebApplicationFactory<Program> ConOrologio(TimeProvider clock) =>
+        _factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton(clock)));
 
     [Fact]
     public async Task Il_limite_per_ip_sull_accesso_con_password_risponde_429()
@@ -544,14 +573,14 @@ public class AccessoConPasswordTests : IDisposable
     }
 
     [Fact]
-    public async Task Il_tetto_globale_sulla_posta_risponde_429_su_registrazione_e_password_dimenticata()
+    public async Task Il_tetto_globale_sulla_posta_ferma_le_registrazioni_e_non_tocca_la_password_dimenticata()
     {
         using var limitata = Factory(new() { ["RateLimits:AuthPerHour"] = "1000", ["RateLimits:MailPerHour"] = "2" });
         var c = NewClient(limitata);
         Assert.Equal(HttpStatusCode.Accepted, (await Register(c, Email("g"))).StatusCode);
-        Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = Email("g") })).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await Register(c, Email("g"))).StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await Register(c, Email("g"))).StatusCode);
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = Email("g") })).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = Email("g") })).StatusCode);
     }
 
     private static object Scrivici() => new { nome = "Maria", cognome = "Pinna", email = "maria.pinna@esempio.it", motivo = "altro", messaggio = "Un messaggio di prova.", sito = "" };
@@ -622,9 +651,11 @@ public class AccessoConPasswordTests : IDisposable
         var prima = _mail.Sent.Count;
         var vero = await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = email.ToUpperInvariant() });
         var inesistente = await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = Email("nessuno") });
+        await _factory.PostaFatta();
         var pendente = Email("pen"); await Register(c, pendente);
         var dopoReg = _mail.Sent.Count;
         var nonConfermato = await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email = pendente });
+        await _factory.PostaFatta();
         Assert.Equal(vero.StatusCode, inesistente.StatusCode);
         Assert.Equal(await vero.Content.ReadAsStringAsync(), await inesistente.Content.ReadAsStringAsync());
         Assert.Equal(await vero.Content.ReadAsStringAsync(), await nonConfermato.Content.ReadAsStringAsync());
@@ -644,6 +675,7 @@ public class AccessoConPasswordTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await uno.GetAsync("/v1/me")).StatusCode);
 
         await NewClient().PostAsJsonAsync("/v1/auth/password/forgot", new { email });
+        await _factory.PostaFatta();
         var token = Accesso.TokenDi(_mail, email, "/entra/nuova-password/");
         var nuova = "la-nuova-password-lunga";
         var res = await NewClient().PostAsJsonAsync("/v1/auth/password/reset", new { token, password = nuova });
@@ -663,6 +695,7 @@ public class AccessoConPasswordTests : IDisposable
         var c = NewClient();
         for (var i = 0; i < 10; i++) await Login(c, username, $"sbagliata-numero-{i}");
         await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email });
+        await _factory.PostaFatta();
         var token = Accesso.TokenDi(_mail, email, "/entra/nuova-password/");
         foreach (var (pw, codice) in new[] { ("corta", "password_too_short"), ("password1234", "password_too_common"), (username, "password_like_identity"), (email, "password_like_identity") })
         {
@@ -686,6 +719,7 @@ public class AccessoConPasswordTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, (await Login(NewClient(), email)).StatusCode);
         var c = NewClient();
         await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email });
+        await _factory.PostaFatta();
         var token = Accesso.TokenDi(_mail, email, "/entra/nuova-password/");
         Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/v1/auth/password/reset", new { token, password = Accesso.Password })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Login(c, email)).StatusCode);

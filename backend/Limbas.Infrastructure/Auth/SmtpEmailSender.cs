@@ -11,8 +11,8 @@ namespace Limbas.Infrastructure.Auth;
 /// <summary>Invio via SMTP. L'indirizzo del destinatario non finisce mai nei log.</summary>
 public class SmtpEmailSender(IConfiguration config, ILogger<SmtpEmailSender> log) : IEmailSender, IContactMailSender
 {
-    public async Task SendAsync(string to, string subject, string textBody, CancellationToken ct) =>
-        await TrySendAsync(to, subject, textBody, null, ct);
+    public Task<bool> SendAsync(string to, string subject, string textBody, CancellationToken ct) =>
+        TrySendAsync(to, subject, textBody, null, ct);
 
     /// <summary>Come <see cref="SendAsync"/>, ma dice se l'invio è riuscito (il modulo di contatto non può rispondere «ok» a un messaggio perso).</summary>
     public Task<bool> SendWithReplyToAsync(string to, string subject, string textBody, string replyTo, CancellationToken ct) =>
