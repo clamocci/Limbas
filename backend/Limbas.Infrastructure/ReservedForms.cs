@@ -15,7 +15,7 @@ public static class ReservedForms
     public const string ExcludedReason = "riservata: esclusa dalla pubblicazione";
 
     private static IQueryable<Proposal> Blocked(LimbasDb db, bool allowReserved) => db.Proposals.Where(p =>
-        (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Pending)
+        (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Superseded)
         && ((!allowReserved && p.License == FormLicenses.Reserved) || p.SourceUrl!.Contains(FormLicenses.UnauthorizedHost)));
 
     /// <summary>Quante forme impediscono di andare in rete.</summary>

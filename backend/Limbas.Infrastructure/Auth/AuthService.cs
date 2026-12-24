@@ -14,14 +14,17 @@ namespace Limbas.Infrastructure.Auth;
 /// Un link per email vale solo per il suo scopo (<see cref="TokenPurposes"/>): conferma dell'indirizzo o nuova password, mai un accesso diretto.
 /// Sul database restano solo gli hash dei link e delle password.
 /// </summary>
-public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config, TimeProvider clock)
+public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config, TimeProvider clock, LoginThrottle throttle)
 {
     public static readonly TimeSpan LinkLifetime = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(30);
     /// <summary>Quanti messaggi per utente in un'ora (conferme, nuove password, avvisi): oltre, niente invio e stessa risposta.</summary>
     public const int MaxLinksPerHour = 5;
-    /// <summary>Dopo questo numero di password sbagliate nella finestra, l'accesso con password di quell'account si ferma.</summary>
-    public const int MaxFailedLogins = 10;
+    /// <summary>
+    /// Dopo questo numero di password sbagliate nella finestra, da qualunque parte arrivino, l'accesso con password di quell'account si ferma.
+    /// È più alto della soglia per client (<see cref="LoginThrottle.MaxPerClient"/>): da un solo indirizzo non si ferma l'account di un altro.
+    /// </summary>
+    public const int MaxFailedLogins = 50;
     public static readonly TimeSpan FailedLoginWindow = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(15);
 
@@ -183,7 +186,7 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
     /// Accesso con username o email e password. Qualunque motivo di rifiuto (utente sconosciuto, nessuna password, password sbagliata,
     /// account non confermato, sospeso o fermo per i troppi tentativi) dà <c>null</c>, e il lavoro è lo stesso: la password si verifica sempre.
     /// </summary>
-    public async Task<(string Session, User User)?> LoginAsync(string? identifier, string? password, CancellationToken ct)
+    public async Task<(string Session, User User)?> LoginAsync(string? identifier, string? password, string client, CancellationToken ct)
     {
         var id = (identifier ?? "").Trim().ToLowerInvariant();
         var pw = password ?? "";
@@ -198,13 +201,16 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         if (user is null) return null;
         var now = clock.GetUtcNow();
         if (user.PasswordHash is null) return null;
+        // Chi è già fermo non conta più: i suoi tentativi non allungano il blocco.
+        if (throttle.IsBlocked(user.Id, client)) return null;
         if (!ok)
         {
-            await RegisterFailureAsync(user.Id, now, ct);
+            if (!(user.LockedUntil > now)) await RegisterFailureAsync(user.Id, client, now, ct);
             return null;
         }
         if (user.LockedUntil > now || user.IsSuspended || user.EmailConfirmedAt is null) return null;
 
+        throttle.Succeeded(user.Id, client);
         if (user.FailedLoginCount != 0 || user.LockedUntil is not null || user.FailedLoginWindowStart is not null)
             await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.FailedLoginCount, 0).SetProperty(u => u.FailedLoginWindowStart, (DateTimeOffset?)null).SetProperty(u => u.LockedUntil, (DateTimeOffset?)null), ct);
@@ -216,9 +222,10 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         return (await OpenSessionAsync(user.Id, now, ct), user);
     }
 
-    /// <summary>Un tentativo sbagliato, contato in un colpo solo sul database (due richieste insieme non si perdono). Al decimo nella finestra l'account si ferma per un po'.</summary>
-    private async Task RegisterFailureAsync(Guid userId, DateTimeOffset now, CancellationToken ct)
+    /// <summary>Un tentativo sbagliato, contato per il client e in un colpo solo sul database (due richieste insieme non si perdono).</summary>
+    private async Task RegisterFailureAsync(Guid userId, string client, DateTimeOffset now, CancellationToken ct)
     {
+        throttle.Failed(userId, client);
         var cut = now - FailedLoginWindow;
         var until = now + LockDuration;
         await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -232,11 +239,11 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
     }
 
     /// <summary>«Password dimenticata» e «Imposta la password»: se l'indirizzo ha un account confermato, manda il link. Non dice mai se c'era.</summary>
-    public async Task ForgotPasswordAsync(string normalizedEmail, CancellationToken ct)
+    public async Task ForgotPasswordAsync(string normalizedEmail, Func<bool> mayMail, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, ct);
-        if (user is null || user.EmailConfirmedAt is null || user.IsSuspended || !await UnderMailLimitAsync(user.Id, now, ct)) return;
+        if (user is null || user.EmailConfirmedAt is null || user.IsSuspended || !await UnderMailLimitAsync(user.Id, now, ct) || !mayMail()) return;
         var token = await NewTokenAsync(user.Id, TokenPurposes.ResetPassword, now, ct);
         await email.SendAsync(user.Email, "Scegli una nuova password per Limbas",
             "Ciao,\n\nper scegliere una nuova password (o impostarne una, se finora entravi senza) apri questo link: vale 30 minuti e si può usare una volta sola.\n\n" +
@@ -256,19 +263,17 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         if (await db.LoginTokens.AnyAsync(t => t.UserId == user.Id && t.Purpose == TokenPurposes.ResetPassword && t.UsedAt == null && t.ExpiresAt > now, ct)) return false;
         if (!await UnderMailLimitAsync(user.Id, now, ct)) return false;
         var token = await NewTokenAsync(user.Id, TokenPurposes.ResetPassword, now, ct);
+        var sent = false;
         try
         {
-            await email.SendAsync(user.Email, "Scegli la password di Limbas",
+            sent = await email.SendAsync(user.Email, "Scegli la password di Limbas",
                 "Ciao,\n\nper scegliere la password dell'amministratore di Limbas apri questo link: vale 30 minuti e si può usare una volta sola.\n\n" +
                 $"{BaseUrl}/entra/nuova-password/?token={token}\n\nSe non te l'aspettavi, ignora questo messaggio.\n", ct);
-            return true;
         }
-        catch
-        {
-            // Un invio fallito non lascia un link valido che blocca il tentativo successivo.
-            await db.LoginTokens.Where(t => t.TokenHash == ProjectTokens.Hash(token)).ExecuteDeleteAsync(CancellationToken.None);
-            return false;
-        }
+        catch (Exception) { }
+        // Un invio fallito non lascia un link valido che blocca il tentativo successivo.
+        if (!sent) await db.LoginTokens.Where(t => t.TokenHash == ProjectTokens.Hash(token)).ExecuteDeleteAsync(CancellationToken.None);
+        return sent;
     }
 
     /// <summary>Il risultato di una nuova password: <c>null</c> se è andata, altrimenti un codice (`invalid_or_expired` o un errore di <see cref="CredentialRules"/>).</summary>
@@ -290,26 +295,28 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s
             .SetProperty(u => u.PasswordHash, newHash).SetProperty(u => u.PasswordChangedAt, now)
             .SetProperty(u => u.FailedLoginCount, 0).SetProperty(u => u.FailedLoginWindowStart, (DateTimeOffset?)null).SetProperty(u => u.LockedUntil, (DateTimeOffset?)null), ct);
+        throttle.Forget(userId.Value);
         await db.Sessions.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);        // chi aveva la vecchia password perde ogni sessione
         await db.LoginTokens.Where(t => t.UserId == userId && t.Purpose == TokenPurposes.ResetPassword && t.UsedAt == null).ExecuteDeleteAsync(ct);
         return null;
     }
 
     /// <summary>Cambio dal profilo: serve la password attuale. Le altre sessioni si chiudono, quella in uso resta. <c>null</c> se è andato.</summary>
-    public async Task<string?> ChangePasswordAsync(User user, string? current, string? newPassword, string? sessionToken, CancellationToken ct)
+    public async Task<string?> ChangePasswordAsync(User user, string? current, string? newPassword, string? sessionToken, string client, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         if (user.PasswordHash is null) return "no_password";
         var fresh = await db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id, ct);
         var ok = PasswordHasher.Verify((current ?? "").Length <= CredentialRules.PasswordMax ? current ?? "" : "", fresh.PasswordHash);
-        if (fresh.LockedUntil > now) return "wrong_password";
-        if (!ok) { await RegisterFailureAsync(user.Id, now, ct); return "wrong_password"; }
+        if (fresh.LockedUntil > now || throttle.IsBlocked(user.Id, client)) return "wrong_password";
+        if (!ok) { await RegisterFailureAsync(user.Id, client, now, ct); return "wrong_password"; }
         var problem = CredentialRules.CheckPassword(newPassword, fresh.Username, fresh.Email);
         if (problem is not null) return problem;
         var newHash = PasswordHasher.Hash(newPassword!);
         await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
             .SetProperty(u => u.PasswordHash, newHash).SetProperty(u => u.PasswordChangedAt, now)
             .SetProperty(u => u.FailedLoginCount, 0).SetProperty(u => u.FailedLoginWindowStart, (DateTimeOffset?)null).SetProperty(u => u.LockedUntil, (DateTimeOffset?)null), ct);
+        throttle.Forget(user.Id);
         var keep = string.IsNullOrEmpty(sessionToken) ? "" : ProjectTokens.Hash(sessionToken);
         await db.Sessions.Where(s => s.UserId == user.Id && s.TokenHash != keep).ExecuteDeleteAsync(ct);
         return null;
