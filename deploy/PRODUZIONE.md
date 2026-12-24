@@ -428,8 +428,19 @@ valgono per il cron, per il rilascio e per `limbas-backup`.
 ```
 BACKUP_AGE_RECIPIENT='age1…'                  # la chiave PUBBLICA: ogni file della copia diventa .age e il chiaro non resta
 BACKUP_RSYNC='copie@altro-host:limbas/'       # destinazione esterna (i file che ci sono non si riscrivono)
-BACKUP_RSYNC_SSH='ssh -i /home/limbas/.ssh/copie -o BatchMode=yes'
+BACKUP_RSYNC_SSH='ssh -i /etc/limbas/copie -o UserKnownHostsFile=/etc/limbas/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes'
 ```
+
+La chiave e l'host conosciuto stanno in `/etc/limbas`, leggibili dal gruppo `limbas-stack`: così la copia esce sia dal cron (utente `limbas`) sia
+dal rilascio (utente `limbas-rilascio`), che le case degli altri non le legge. **[VM]**:
+```bash
+sudo groupadd -f limbas-stack && sudo usermod -aG limbas-stack limbas          # poi rientrare
+sudo install -d -o root -g limbas-stack -m 750 /etc/limbas
+sudo ssh-keygen -t ed25519 -N '' -C limbas-copie -f /etc/limbas/copie
+ssh-keyscan -t ed25519 altro-host | sudo tee /etc/limbas/known_hosts           # confrontare l'impronta con quella dell'host
+sudo chown root:limbas-stack /etc/limbas/* && sudo chmod 640 /etc/limbas/*
+```
+La chiave pubblica (`/etc/limbas/copie.pub`) va sull'altro host, punto 3.
 
 1. **[Mac]** `brew install age && age-keygen -o ~/limbas-copie.key` — la riga `public key: age1…` va in `BACKUP_AGE_RECIPIENT`. Il file con la chiave privata
    va in un gestore di password e **mai sul server**: senza, le copie non si aprono più.
@@ -461,13 +472,18 @@ i nomi. Il database di prima resta, intatto, come `<nome>_prima_<data>_<ora>`. S
    docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" NOME_LETTO_SOPRA'
    ```
 
+Un avvio dopo un arresto non pulito, o una conversione interrotta a metà, si sistemano da soli: si riparte. A conversione riuscita il volume ha il
+segnaposto `limbas-convertito` e agli avvii normali non succede più niente. Un rilascio che fallisce **dopo** la conversione non riavvia da solo il
+database con l'immagine di prima: rimette il resto, lascia il contenitore del database nuovo e lo scrive in `rilasci.log` («ATTENZIONE»).
+
 **Tornare all'immagine di prima** (solo finché il database di prima c'è; ciò che è stato scritto dopo la conversione resta nel database nuovo):
 **[VM]** fermare l'API, scambiare i nomi, poi il rollback per sha.
 ```bash
 docker compose stop api
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE $POSTGRES_DB RENAME TO limbas_scartato" -c "ALTER DATABASE NOME_PRIMA RENAME TO $POSTGRES_DB"'
 ```
-poi **[Mac]** `limbas-rilascia --deploy-only --sha <sha-precedente>`.
+poi **[Mac]** `limbas-rilascia --deploy-only --sha <sha-precedente>`. Tornando poi all'immagine nuova, il database si riconverte (o rifà gli
+indici) da sé. `limbas_scartato` e le copie `_prima_` vanno tolti a mano quando non servono: contengono dati personali.
 
 ## L'utente del rilascio e il server
 
@@ -482,6 +498,8 @@ sudo passwd limbas && sudo bash limbas-installa/03-togli-sudo-senza-password.sh 
 ```
 
 - `01` crea `limbas-rilascio` (gruppo `docker`, niente sudo, `restrict,command=` in un file di root) e condivide `~/limbas` con il gruppo `limbas-stack`.
+  Prepara anche `/etc/limbas` (chiave della copia esterna) e, se le immagini su GHCR sono private, l'accesso di `limbas-rilascio`
+  (copia quello di `limbas`; altrimenti `sudo -u limbas-rilascio -H docker login ghcr.io` con un token `read:packages`).
   Il suo comando (`/usr/local/bin/limbas-rilascio`) accetta solo uno sha **di `main`** e dei digest: il compose lo scarica il server da GitHub e lo
   controlla (`controlla-compose.py`: niente privilegi, cartelle del server, immagini o volumi altrui). Se cambiano `backup.sh` o quegli script, si rilancia `01`.
 - **[Mac]** la chiave nuova: `ssh-keygen -t ed25519 -f ~/.ssh/limbas-rilascio -N '' -C rilascio`. **[GitHub]** Settings › Environments › production:

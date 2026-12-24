@@ -9,7 +9,9 @@ import sys
 
 VIETATE = ('privileged', 'devices', 'device_cgroup_rules', 'pid', 'ipc', 'uts', 'userns_mode', 'network_mode', 'cgroup', 'cgroup_parent',
            'volumes_from', 'build', 'runtime', 'gpus', 'sysctls', 'credential_spec', 'post_start', 'pre_stop', 'use_api_socket',
-           'develop', 'provider', 'models', 'group_add', 'secrets')
+           'develop', 'provider', 'models', 'group_add', 'secrets',
+           # nessun servizio legge file del server (il rilascio passa --no-env-resolution, così restano in vista)
+           'env_file', 'label_file')
 CAPACITA = {'CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETGID', 'SETUID', 'NET_BIND_SERVICE'}
 
 

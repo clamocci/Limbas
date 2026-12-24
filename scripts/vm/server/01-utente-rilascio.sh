@@ -50,5 +50,20 @@ install -d -o root -g root -m 755 "$casa_r/.ssh"
 printf 'restrict,command="/usr/local/bin/limbas-rilascio" %s\n' "$CHIAVE" > "$casa_r/.ssh/authorized_keys"
 chown root:root "$casa_r/.ssh/authorized_keys"; chmod 644 "$casa_r/.ssh/authorized_keys"
 
+# La chiave e l'host conosciuto della copia esterna (BACKUP_RSYNC_SSH): in un posto che leggono entrambi gli utenti. La chiave resta di root,
+# leggibile dal gruppo: ssh accetta così una chiave che non è di chi la usa.
+install -d -o root -g limbas-stack -m 750 /etc/limbas
+for f in /etc/limbas/*; do
+  [ -f "$f" ] || continue
+  chown root:limbas-stack "$f"; chmod 640 "$f"
+done
+
+# Se le immagini su GHCR sono private, il nuovo utente deve avere il suo accesso: si copia quello dell'utente dello stack, se c'è.
+if [ ! -e "$casa_r/.docker/config.json" ] && grep -qs 'ghcr\.io' "$casa/.docker/config.json"; then
+  install -o limbas-rilascio -g limbas-rilascio -m 600 "$casa/.docker/config.json" "$casa_r/.docker/config.json"
+  echo "  Copiato l'accesso a ghcr.io di $STACK."
+fi
+
 echo "✔ Utente limbas-rilascio pronto. $STACK deve rientrare (nuova sessione) per avere il gruppo limbas-stack."
+echo "  Immagini private su ghcr.io senza accesso copiato:  sudo -u limbas-rilascio -H docker login ghcr.io   (token read:packages)"
 echo "  Prova dal tuo computer:  ssh -i <chiave privata> limbas-rilascio@<server> limbas-rilascio ping   → limbas-rilascio 1"

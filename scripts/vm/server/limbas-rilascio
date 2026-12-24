@@ -44,21 +44,32 @@ umask 007
 cd "$DIR"
 export "${righe[@]}"
 # Il compose come lo leggerebbe Docker: niente privilegi, niente cartelle del server, solo immagini di Limbas e volumi propri.
-docker compose --project-directory "$DIR" -f "$tmp/compose.yml" --env-file .env config --format json > "$tmp/config.json" || rifiuta "compose non valido"
+docker compose --project-directory "$DIR" -f "$tmp/compose.yml" --env-file .env config --no-env-resolution --format json > "$tmp/config.json" || rifiuta "compose non valido"
 python3 -I /usr/local/lib/limbas/controlla-compose.py "$tmp/config.json" "$IMMAGINI/limbas-" || rifiuta "il compose chiede cose non ammesse"
 
 prima="$(grep '^LIMBAS_TAG=' .env | cut -d= -f2- | tr -d "'")"
 ora() { date -u +%FT%TZ; }
 fallito() {
   echo "$(ora) $SHA FALLITO: $1 (prima: ${prima:-nessuno})" >> rilasci.log
+  # Il database è già stato convertito da questo rilascio (o da uno prima)?
+  convertito=
+  if docker compose -f docker-compose.yml run --rm --no-deps -T --entrypoint sh db -c 'test -e "$PGDATA/limbas-scambiato" || test -e "$PGDATA/limbas-convertito"' </dev/null >/dev/null 2>&1; then convertito=1; fi
   unset LIMBAS_TAG ${!LIMBAS_DIGEST_@}
-  cp docker-compose.yml.prec docker-compose.yml 2>/dev/null && docker compose up -d >/dev/null 2>&1 || true
+  if cp docker-compose.yml.prec docker-compose.yml 2>/dev/null; then
+    if [ -n "$convertito" ] && ! docker compose -f docker-compose.yml run --rm --no-deps -T --entrypoint test db -x /usr/local/bin/limbas-migra </dev/null >/dev/null 2>&1; then
+      # shellcheck disable=SC2046  # i nomi dei servizi si passano uno per uno
+      docker compose -f docker-compose.yml up -d --no-deps $(docker compose -f docker-compose.yml config --services </dev/null | grep -vx db) >/dev/null 2>&1 || true
+      echo "ATTENZIONE: il database è già convertito e la versione di prima non lo conosce: il suo contenitore resta quello nuovo, il resto torna indietro. NON lanciare «docker compose up -d» a mano: rilascia di nuovo, oppure torna indietro scambiando i nomi (deploy/PRODUZIONE.md, «Aggiornare il database»)." | tee -a rilasci.log >&2
+    else
+      docker compose -f docker-compose.yml up -d >/dev/null 2>&1 || true
+    fi
+  fi
   echo "FALLITO: $1" >&2; exit 1
 }
 cp docker-compose.yml docker-compose.yml.prec 2>/dev/null || true
 cp "$tmp/compose.yml" docker-compose.yml
-docker compose pull --quiet || fallito "pull"
-docker compose up -d --remove-orphans || fallito "up"
+docker compose -f docker-compose.yml pull --quiet || fallito "pull"
+docker compose -f docker-compose.yml up -d --remove-orphans || fallito "up"
 { grep -vE '^LIMBAS_(TAG|DIGEST_[A-Z]+)=' .env || true; printf '%s\n' "${righe[@]}"; } > .env.nuovo
 [ "$(grep -c '' .env.nuovo)" -gt "${#righe[@]}" ] || { rm -f .env.nuovo; fallito ".env nuovo incoerente"; }
 chmod 660 .env.nuovo
@@ -66,4 +77,4 @@ cp .env .env.bak
 mv .env.nuovo .env
 echo "$(ora) $SHA ok (prima: ${prima:-nessuno})" >> rilasci.log
 docker image prune -f >/dev/null
-docker compose ps --format 'table {{.Service}}\t{{.Status}}'
+docker compose -f docker-compose.yml ps --format 'table {{.Service}}\t{{.Status}}'
