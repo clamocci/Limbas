@@ -36,8 +36,8 @@ public sealed class MailBudget(IConfiguration config, TimeProvider clock)
     private const int MaxClients = 10_000;
     private readonly Counter _registration = new(Read(config, "RateLimits:MailPerHour", 200));
     private readonly Counter _reset = new(Read(config, "RateLimits:MailPerHour", 200));
-    // Senza un valore proprio la quota è un ventesimo del conto di tutti, mai meno di 10: chi alza il conto per le prove alza anche la quota.
-    private readonly int _perClient = Read(config, "RateLimits:MailPerIpPerHour", Math.Max(10, Read(config, "RateLimits:MailPerHour", 200) / 20));
+    // Senza un valore proprio sono 20 (una classe dietro un solo indirizzo), o un ventesimo del conto di tutti se è di più: chi alza il conto per le prove alza anche la quota.
+    private readonly int _perClient = Read(config, "RateLimits:MailPerIpPerHour", Math.Max(20, Read(config, "RateLimits:MailPerHour", 200) / 20));
     private readonly Dictionary<string, int> _clients = new(StringComparer.Ordinal);
     private DateTimeOffset _clientsStart;
     private readonly Counter _forms = new(Read(config, "RateLimits:FormMailPerHour", 100));
@@ -63,6 +63,9 @@ public sealed class MailBudget(IConfiguration config, TimeProvider clock)
     /// <summary>Consuma un invio dal tetto delle nuove password; falso se è esaurito (il messaggio non parte, la risposta non cambia).</summary>
     public bool TryReset() => _reset.TryTake(clock.GetUtcNow());
 
+    /// <summary>Rende l'invio preso con <see cref="TryReset"/> quando il messaggio non è partito.</summary>
+    public void ReturnReset() => _reset.Return();
+
     /// <summary>Consuma un invio dal tetto dei moduli (Contatti, candidature); falso se è esaurito (il chiamante risponde 429).</summary>
     public bool TryForms() => _forms.TryTake(clock.GetUtcNow());
 
@@ -71,6 +74,12 @@ public sealed class MailBudget(IConfiguration config, TimeProvider clock)
         private readonly object _lock = new();
         private DateTimeOffset _start;
         private int _count;
+
+        public void Return()
+        {
+            lock (_lock)
+                if (_count > 0) _count--;
+        }
 
         public bool TryTake(DateTimeOffset now)
         {

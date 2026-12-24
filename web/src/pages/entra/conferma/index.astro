@@ -26,6 +26,7 @@ import '../../../styles/traduci.css';
   </div>
 
   <script>
+    import { linkDaEmail } from '../../../lib/link-email';
     import { api, initChrome, safeNext } from '../../../lib/traduci';
 
     const $ = (id: string) => document.getElementById(id)!;
@@ -40,9 +41,10 @@ import '../../../styles/traduci.css';
     const bottone = $('conferma-btn') as HTMLButtonElement;
     const errore = (m: string) => { $('err-conferma').textContent = m; $('err-conferma').hidden = !m; };
 
-    // Il link si legge una volta e si toglie subito dall'indirizzo: non resta nella cronologia.
-    const token = params.get('token') ?? '';
-    if (token) history.replaceState(null, '', '/entra/conferma/' + suffisso);
+    // Il link si toglie subito dall'indirizzo (non resta nella cronologia) e si tiene nella scheda, così ricaricando vale ancora.
+    const link = linkDaEmail('limbas-conferma');
+    const token = link.token;
+    if (params.has('token')) history.replaceState(null, '', '/entra/conferma/' + suffisso);
 
     async function conferma() {
       if (bottone.disabled) return;
@@ -55,6 +57,7 @@ import '../../../styles/traduci.css';
         if (r.status === 403 && r.data?.error === 'wrong_password') { errore('La password non è quella che hai scelto registrandoti.'); campo.select(); return; }
         if (r.status === 400 && r.data?.error === 'invalid_or_expired') {
           // Solo questo vuol dire «link non valido».
+          link.dimentica();
           $('s-link').hidden = true;
           $('s-scaduto').hidden = false;
           return;
@@ -64,6 +67,7 @@ import '../../../styles/traduci.css';
           errore(r.status === 429 ? 'Troppi tentativi: riprova fra un po\'.' : 'Non è andata: riprova fra un momento.');
           return;
         }
+        link.dimentica();
         // La conferma non apre la sessione: si entra da «Entra», con username e password.
         location.href = '/entra/' + (rawNext ? suffisso + '&' : '?') + 'confermata=1';
       } finally { bottone.disabled = false; }

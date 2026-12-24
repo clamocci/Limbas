@@ -545,7 +545,8 @@ public static partial class ReviewEndpoints
             if (error is not null) return error;
             if (user!.ConsentAt is null || string.IsNullOrEmpty(user.Nickname)) return Results.Json(new { error = "profile_incomplete" }, statusCode: 403);
             var items = (req.Items ?? []).Select(i => (Label: (i.Label ?? "").Trim(), Text: (i.Text ?? "").Trim())).ToList();
-            if (items.Count > MaxReasons || items.Any(i => i.Label.Length is 0 or > ReasonLabelMax || i.Text.Length is 0 or > ReasonTextMax))
+            if (items.Count > MaxReasons || items.Any(i => i.Label.Length is 0 or > ReasonLabelMax || i.Text.Length is 0 or > ReasonTextMax
+                || TextRules.HasHidden(i.Label, TextRules.EmojiJoiner) || TextRules.HasHidden(i.Text, TextRules.EmojiJoiner)))
                 return Results.Json(new { error = "invalid_reasons" }, statusCode: 422);
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);

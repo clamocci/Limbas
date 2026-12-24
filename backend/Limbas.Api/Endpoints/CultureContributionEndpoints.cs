@@ -232,7 +232,7 @@ public static class CultureContributionEndpoints
     /// <summary>
     /// L'autore del contributo: scelto dall'elenco (deve avere una poesia approvata, o essere già quello di questo stesso contributo) oppure nuovo.
     /// Un nuovo autore con la chiave di uno visibile è 409 `author_exists`; con la chiave di uno non ancora visibile lo si riusa
-    /// (e ne prende i dati nuovi solo se nessun altro contributo in attesa e nessun contributo di un'altra persona lo usa).
+    /// (e ne prende i dati nuovi solo se nessun altro contributo in attesa e nessun contributo approvato di un'altra persona lo usa).
     /// </summary>
     internal static async Task<(CultureAuthor? Author, IResult? Refused)> ResolveAuthor(LimbasDb db, ContributionForm f, CultureItem? own, Guid userId, DateTimeOffset now, CancellationToken ct)
     {
@@ -256,7 +256,7 @@ public static class CultureContributionEndpoints
             return (created, null);
         }
         if (await IsVisible(db, existing.Id, ct)) return (null, Results.Json(new { error = "author_exists", authorId = existing.Id }, statusCode: 409));
-        if (!await db.CultureItems.AnyAsync(i => i.AuthorId == existing.Id && (own == null || i.Id != own.Id) && (i.Status == CultureStatus.Pending || i.SubmittedBy != userId), ct))
+        if (!await db.CultureItems.AnyAsync(i => i.AuthorId == existing.Id && (own == null || i.Id != own.Id) && (i.Status == CultureStatus.Pending || (i.Status == CultureStatus.Approved && i.SubmittedBy != userId)), ct))
             Fill(existing, spec, now);
         return (existing, null);
     }
@@ -290,7 +290,8 @@ public static class CultureContributionEndpoints
         var author = item.AuthorId is { } id ? await db.CultureAuthors.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct) : null;
         var visible = author is not null && await IsVisible(db, author.Id, ct);
         // Un autore non ancora pubblico che nomina anche un'altra persona: biografia e date non sono di chi riapre il modulo.
-        var shared = author is not null && !visible && await db.CultureItems.AnyAsync(i => i.AuthorId == author.Id && i.SubmittedBy != item.SubmittedBy, ct);
+        var shared = author is not null && !visible && await db.CultureItems.AnyAsync(i => i.AuthorId == author.Id && i.SubmittedBy != item.SubmittedBy
+            && (i.Status == CultureStatus.Pending || i.Status == CultureStatus.Approved), ct);
         return new
         {
             id = item.Id, status = item.Status, reason = item.Status is CultureStatus.Rejected or CultureStatus.Removed ? item.DecisionNote : null,

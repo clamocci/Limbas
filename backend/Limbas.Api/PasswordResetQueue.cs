@@ -35,7 +35,7 @@ public sealed class PasswordResetQueue(IServiceScopeFactory scopes, MailBudget b
             try
             {
                 using var scope = scopes.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<AuthService>().ForgotPasswordAsync(email, MayMail, stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<AuthService>().ForgotPasswordAsync(email, MayMail, budget.ReturnReset, stoppingToken);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

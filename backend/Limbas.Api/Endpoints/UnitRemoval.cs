@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure;
 using Limbas.Infrastructure.Audio;
@@ -29,7 +30,7 @@ public static class UnitRemoval
         var user = await SessionCookie.UserAsync(ctx, auth);
         if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
         var reason = (req.Reason ?? "").Trim();
-        if (reason.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+        if (reason.Length is 0 or > 500 || TextRules.HasHidden(reason, TextRules.EmojiJoiner)) return Results.Json(new { error = "reason_required" }, statusCode: 400);
         if (!user.IsAdmin && (user.ConsentAt is null || string.IsNullOrEmpty(user.Nickname)))
             return Results.Json(new { error = "profile_incomplete" }, statusCode: 403);
         var mine = await db.Curators.Where(c => c.UserId == user.Id).Select(c => c.LanguageCode).ToListAsync(ct);

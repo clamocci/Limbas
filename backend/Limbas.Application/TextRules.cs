@@ -52,10 +52,13 @@ public static partial class TextRules
     public static bool HasHidden(string text, string allowedFrom = "")
     {
         foreach (var rune in text.EnumerateRunes())
-            if ((Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format || rune.Value is 0x2028 or 0x2029) && !allowedFrom.Contains(rune.ToString(), StringComparison.Ordinal))
+            if ((Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format || IsBlank(rune.Value)) && !allowedFrom.Contains(rune.ToString(), StringComparison.Ordinal))
                 return true;
         return false;
     }
+
+    // Separatori di riga e caratteri di altre categorie che si vedono come vuoti (i selettori di variante restano ammessi).
+    private static bool IsBlank(int c) => c is 0x2028 or 0x2029 or 0x034F or 0x115F or 0x1160 or 0x2800 or 0x3164 or 0xFFA0;
 
     /// <summary>Nei testi liberi (note, motivi) si ammette il congiuntore degli emoji composti.</summary>
     public const string EmojiJoiner = "\u200D";

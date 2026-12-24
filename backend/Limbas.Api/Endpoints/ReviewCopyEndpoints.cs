@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure;
 using Limbas.Infrastructure.Auth;
@@ -73,7 +74,7 @@ public static partial class ReviewEndpoints
                 if (req.Voice is not ("approve" or "reject")) return Results.Json(new { error = "voice_decision_required" }, statusCode: 422);
                 var keep = req.Voice == "approve";
                 var why = keep ? null : (req.VoiceReason ?? "").Trim();
-                if (!keep && why!.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+                if (!keep && (why!.Length is 0 or > 500 || TextRules.HasHidden(why, TextRules.EmojiJoiner))) return Results.Json(new { error = "reason_required" }, statusCode: 400);
                 decisions.Add((v, keep, why));
             }
             foreach (var v in supporterVoices)
@@ -82,7 +83,7 @@ public static partial class ReviewEndpoints
                 if (choice?.Voice is not ("approve" or "reject")) return Results.Json(new { error = "voice_decision_required" }, statusCode: 422);
                 var keep = choice.Voice == "approve";
                 var why = keep ? null : (choice.Reason ?? "").Trim();
-                if (!keep && why!.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+                if (!keep && (why!.Length is 0 or > 500 || TextRules.HasHidden(why, TextRules.EmojiJoiner))) return Results.Json(new { error = "reason_required" }, statusCode: 400);
                 decisions.Add((v, keep, why));
             }
             decisions.AddRange(copyVoices.Select(v => (v, true, (string?)null)));

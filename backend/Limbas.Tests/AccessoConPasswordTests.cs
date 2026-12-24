@@ -667,6 +667,17 @@ public class AccessoConPasswordTests : IDisposable
     }
 
     [Fact]
+    public async Task Se_la_mail_della_nuova_password_non_parte_il_link_non_resta()
+    {
+        var (email, _) = await Account("nm");
+        using var f = _factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IEmailSender>(new FailingSender())));
+        Assert.Equal(HttpStatusCode.Accepted, (await NewClient(f).PostAsJsonAsync("/v1/auth/password/forgot", new { email })).StatusCode);
+        await f.PostaFatta();
+        await using var db = _pg.NewDb();
+        Assert.False(await db.LoginTokens.AnyAsync(t => t.Purpose == TokenPurposes.ResetPassword && db.Users.Any(u => u.Id == t.UserId && u.NormalizedEmail == email)));
+    }
+
+    [Fact]
     public async Task La_nuova_password_chiude_tutte_le_sessioni_e_il_link_vale_una_volta()
     {
         var (email, username) = await Account("rs");

@@ -202,7 +202,7 @@ public static class VoiceEndpoints
             TimeProvider clock, AudioStore store, IMemoryCache cache, CancellationToken ct) =>
         {
             var reason = (req.Reason ?? "").Trim();
-            if (reason.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+            if (reason.Length is 0 or > 500 || TextRules.HasHidden(reason, TextRules.EmojiJoiner)) return Results.Json(new { error = "reason_required" }, statusCode: 400);
             var (user, error, proposal) = await Staff(id, ctx, auth, db, ct);
             if (error is not null) return error;
             var now = clock.GetUtcNow();
