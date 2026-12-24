@@ -10,19 +10,31 @@ CONF=/etc/ssh/sshd_config.d/00-limbas.conf
 TIMER=limbas-annulla
 
 ricarica_ssh() { systemctl reload ssh 2>/dev/null || systemctl reload sshd; }
-annulla() { ufw --force disable >/dev/null; rm -f "$CONF"; ricarica_ssh; }
+# Se il firewall era già acceso prima dell'ultimo «applica», l'annullamento non lo spegne.
+ACCESO=/root/.limbas-ufw-era-acceso
+annulla() { [ -e "$ACCESO" ] || ufw --force disable >/dev/null; rm -f "$CONF"; ricarica_ssh; }
 
 case "${1:-applica}" in
   conferma)
     systemctl stop "$TIMER.timer" 2>/dev/null || { echo "Non c'era niente in attesa di conferma (il tempo è scaduto? rilancia lo script)." >&2; exit 1; }
     echo "✔ Confermato."; exit 0 ;;
-  annulla) systemctl stop "$TIMER.timer" 2>/dev/null || true; annulla; echo "✔ Firewall spento e configurazione di sshd tolta."; exit 0 ;;
+  annulla) systemctl stop "$TIMER.timer" 2>/dev/null || true; annulla; echo "✔ Configurazione di sshd tolta; firewall come prima."; exit 0 ;;
   applica) ;;
   *) echo "Uso: 02-indurisci.sh [conferma|annulla]" >&2; exit 2 ;;
 esac
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
+# Docker non si aggiorna qui: riavvierebbe i contenitori (si trattiene solo per la durata dello script; needrestart solo elenca).
+trattenuti=()
+for p in docker-ce docker-ce-cli containerd.io docker.io containerd runc docker-compose-plugin docker-buildx-plugin; do
+  [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] || continue
+  grep -qx "$p" <<< "$(apt-mark showhold)" || trattenuti+=("$p")
+done
+rilascia_docker() { [ "${#trattenuti[@]}" -eq 0 ] || apt-mark unhold "${trattenuti[@]}" >/dev/null; }
+trap rilascia_docker EXIT
+[ "${#trattenuti[@]}" -eq 0 ] || apt-mark hold "${trattenuti[@]}" >/dev/null
+export NEEDRESTART_MODE=l
 apt-get -y upgrade
 apt-get -y install ufw unattended-upgrades age rsync curl python3
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
@@ -36,6 +48,10 @@ command -v docker >/dev/null && docker image prune -af --filter "until=720h" >/d
 porte="$(sshd -T | awk '$1=="port"{print $2}')"
 [ -n "$porte" ] || { echo "Non riesco a leggere la porta di sshd: non tocco il firewall." >&2; exit 1; }
 
+# Lo stato di prima del firewall; con un annullamento già in attesa vale quello registrato allora.
+if ! systemctl is-active --quiet "$TIMER.timer"; then
+  if grep -q '^Status: active' <<< "$(LC_ALL=C ufw status)"; then touch "$ACCESO"; else rm -f "$ACCESO"; fi
+fi
 systemctl stop "$TIMER.timer" 2>/dev/null || true
 systemctl reset-failed "$TIMER.timer" "$TIMER.service" 2>/dev/null || true
 systemd-run --unit="$TIMER" --on-active=300 /bin/bash "$(readlink -f "$0")" annulla >/dev/null
@@ -48,6 +64,9 @@ ufw allow 443/tcp >/dev/null
 ufw --force enable
 # Nota: le porte pubblicate da Docker passano comunque (solo 80 e 443 di `tls`).
 
+# Root si limita solo se oggi entra anche con la password («yes»): un divieto più stretto già in vigore non va allentato.
+root_oggi="$(sshd -T | awk '$1=="permitrootlogin"{print $2}')"
+if grep -qs '^PermitRootLogin ' "$CONF"; then root_oggi=yes; fi     # la riga l'avevamo scritta noi: resta
 {
   echo "# Scritto da scripts/vm/server/02-indurisci.sh"
   echo "X11Forwarding no"
@@ -60,7 +79,7 @@ ufw --force enable
   if [ -s "$casa/.ssh/authorized_keys" ]; then
     echo "PasswordAuthentication no"
     echo "KbdInteractiveAuthentication no"
-    echo "PermitRootLogin prohibit-password"
+    [ "$root_oggi" != yes ] || echo "PermitRootLogin prohibit-password"
   fi
 } > "$CONF"
 [ -s "$casa/.ssh/authorized_keys" ] || echo "⚠  Nessuna chiave in $casa/.ssh/authorized_keys: le password restano accese."
