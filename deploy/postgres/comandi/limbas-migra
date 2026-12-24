@@ -2,40 +2,51 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Porta un database nato con l'immagine precedente (libc di Debian, con PostGIS) a questa (Alpine, senza PostGIS).
 #
-# Lo lancia limbas-entrypoint prima di avviare il server, come utente `postgres`. Non fa niente se il database ha già le regole ICU.
-# Non riscrive il database esistente: ne crea uno nuovo con le regole ICU, ci ricarica tutto (indici ricostruiti da zero), confronta le
-# righe di ogni tabella e solo allora scambia i nomi. Il vecchio resta, intatto, come <nome>_prima_<data>: serve a tornare indietro e
-# va tolto a mano dopo la verifica (deploy/PRODUZIONE.md, «Aggiornare il database»). Se qualcosa fallisce il server non parte e il
-# database di prima resta com'era.
+# Lo lancia limbas-entrypoint prima di avviare il server, come utente `postgres`, quando manca il segnaposto $PGDATA/limbas-convertito
+# (volume di un'immagine precedente, ritorno a quella e poi di nuovo avanti, o conversione interrotta). Ripetibile in ogni punto.
+#  - database con le regole della libc: non lo riscrive. Ne crea uno nuovo con le regole ICU, ci ricarica tutto (indici ricostruiti da zero),
+#    confronta le righe di ogni tabella e solo allora scambia i nomi. Il vecchio resta, intatto, come <nome>_prima_<data>: serve a tornare
+#    indietro e va tolto a mano dopo la verifica (deploy/PRODUZIONE.md, «Aggiornare il database»).
+#  - database già ICU (su cui può aver scritto un'altra immagine): rifà gli indici e aggiorna la versione delle regole.
+# Se qualcosa fallisce il server non parte e il database di prima resta com'era.
 set -euo pipefail
 
 db="${POSTGRES_DB:-${POSTGRES_USER:-postgres}}"
 utente="${POSTGRES_USER:-postgres}"
 # Un socket in una cartella propria e nessun TCP: finché la migrazione gira, il controllo di salute e l'API non vedono il server.
 presa=/tmp/limbas-migra
+copia="$PGDATA/limbas-migra.dump"
+segno="$PGDATA/limbas-convertito"
+# I resti di un arresto a metà: il contenitore riavviato ha ancora la cartella del socket, il volume il postmaster.pid (con un PID che qui
+# è di un processo vivo, e pg_ctl si rifiuterebbe di partire) e la copia di lavoro. Nessun altro server usa questo volume in questo momento.
+rm -rf "$presa"
+rm -f "$PGDATA/postmaster.pid" "$copia"
 mkdir -p "$presa"
 export PGHOST="$presa" PGUSER="$utente"
 
 acceso=
-spegni() { [ -z "$acceso" ] || pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null; rm -rf "$presa"; }
-trap spegni EXIT
+chiudi() { rm -f "$copia"; [ -z "$acceso" ] || pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null; rm -rf "$presa"; }
+trap chiudi EXIT
 pg_ctl -D "$PGDATA" -w -t 300 -o "-c listen_addresses='' -k $presa" start >/dev/null
 acceso=1
 
 sql() { psql -X -v ON_ERROR_STOP=1 -At "$@"; }
 
-tipo="$(sql -d postgres -v db="$db" <<< "select datlocprovider from pg_database where datname = :'db'")"
-[ "$tipo" = c ] || exit 0
+# Il database nuovo lasciato a metà da una conversione interrotta (contiene dati): si toglie comunque.
+sql -d postgres -q -v nuovo="${db}_nuovo" <<< 'DROP DATABASE IF EXISTS :"nuovo" WITH (FORCE)'
 
+tipo="$(sql -d postgres -v db="$db" <<< "select datlocprovider from pg_database where datname = :'db'")"
+# Il database non c'è (creazione del volume interrotta): niente da fare, e niente segnaposto.
+[ -n "$tipo" ] || exit 0
+
+if [ "$tipo" = c ]; then
 echo "limbas-migra: il database $db usa le regole della libc precedente, lo ricostruisco con ICU"
 nuovo="${db}_nuovo"
 prima="${db}_prima_$(date -u +%Y%m%d_%H%M%S)"
-copia="$PGDATA/limbas-migra.dump"
-trap 'rm -f "$copia"; spegni' EXIT
 
-sql -d postgres -v nuovo="$nuovo" <<< 'DROP DATABASE IF EXISTS :"nuovo" WITH (FORCE)'
 ( umask 077; pg_dump -d "$db" -Fc -f "$copia" )
 limbas-ripristina --proprietari "$nuovo" < "$copia"
+rm -f "$copia"
 
 # Le righe di ogni tabella devono coincidere.
 conta="select n.nspname || '.' || c.relname || ' ' || (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', n.nspname, c.relname), false, true, '')))[1]::text
@@ -56,11 +67,20 @@ ALTER DATABASE :"db" RENAME TO :"prima";
 ALTER DATABASE :"nuovo" RENAME TO :"db";
 COMMIT;
 SQL
+# Da qui il database è quello nuovo: il rilascio lo legge per non riavviare da solo l'immagine di prima.
+touch "$PGDATA/limbas-scambiato"
+echo "limbas-migra: fatto. Il database di prima resta come $prima"
+else
+  echo "limbas-migra: conversione interrotta o volume passato da un'altra immagine: rifaccio gli indici di $db"
+  sql -d "$db" -q -c "REINDEX DATABASE \"$db\"" -c "REINDEX SYSTEM \"$db\""
+  sql -d postgres -q -v db="$db" <<< 'ALTER DATABASE :"db" REFRESH COLLATION VERSION'
+fi
+
 # Gli altri database del server (di servizio, senza dati di Limbas): indici rifatti con le regole di qui, e via la versione delle regole
 # della libc, che qui non esiste (altrimenti un avviso a ogni connessione). `template_postgis`, lasciato dall'immagine precedente, si toglie.
 # La copia tenuta del database di prima non si tocca.
 for d in postgres template1; do
-  sql -d "$d" -q -c "REINDEX DATABASE $d" -c "REINDEX SYSTEM $d" 2>/dev/null
+  sql -d "$d" -q -c "REINDEX DATABASE $d" -c "REINDEX SYSTEM $d"
 done
 sql -d postgres -q <<'SQL'
 UPDATE pg_database SET datcollversion = NULL WHERE datname IN ('postgres', 'template0', 'template1');
@@ -68,4 +88,4 @@ UPDATE pg_database SET datistemplate = false WHERE datname = 'template_postgis';
 DROP DATABASE IF EXISTS template_postgis;
 SQL
 
-echo "limbas-migra: fatto. Il database di prima resta come $prima"
+touch "$segno"
