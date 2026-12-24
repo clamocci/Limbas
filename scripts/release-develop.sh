@@ -221,11 +221,13 @@ if ! $BUILD_ONLY; then
     echo "⚠  Nessun backup: LIMBAS_BACKUP_CMD non è impostato. Le migration girano all'avvio dell'API."
   fi
 
+  RITORNO="Se il database è stato convertito (docker compose logs db | grep limbas-migra), per tornare all'immagine di prima vanno scambiati i nomi: deploy/PRODUZIONE.md, «Aggiornare il database»."
+
   # Se sul server si entra con l'utente del rilascio c'è un comando solo, che fa tutto da sé.
   if [ "$(ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" limbas-rilascio ping 2>/dev/null || true)" = "limbas-rilascio 1" ]; then
     log "Aggiorno il server ($LIMBAS_SSH_HOST) allo sha ${SHA:0:12} (comando del rilascio)"
     ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" limbas-rilascio rilascia "$SHA" "${DIGEST[@]}" \
-      || die "L'aggiornamento del server è fallito (guarda rilasci.log sul server)"
+      || die "L'aggiornamento del server è fallito (guarda rilasci.log sul server). $RITORNO"
   else
   # Sul server: compose nuovo (il vecchio resta in docker-compose.yml.prec), pull e avvio con LIMBAS_TAG dato a quel solo comando,
   # e SOLO se riescono si scrive lo sha nel .env (copia in .env.bak) e nel log. Se qualcosa fallisce il .env resta com'era,
@@ -234,7 +236,7 @@ if ! $BUILD_ONLY; then
   log "Aggiorno il server ($LIMBAS_SSH_HOST) allo sha ${SHA:0:12}"
   printf '%s\n' "$COMPOSE_SHA" | ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" "cat > '$VMDIR/docker-compose.yml.nuovo'" \
     || die "Non riesco a copiare il compose sul server"
-  ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" bash -s -- "$VMDIR" "$SHA" "${DIGEST[@]}" <<'REMOTO' || die "L'aggiornamento del server è fallito: il .env è rimasto com'era (guarda rilasci.log sul server)"
+  ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" bash -s -- "$VMDIR" "$SHA" "${DIGEST[@]}" <<'REMOTO' || die "L'aggiornamento del server è fallito: il .env è rimasto com'era (guarda rilasci.log sul server). $RITORNO"
 set -u
 cd "$1" || exit 1
 SHA="$2"; shift 2
@@ -246,9 +248,20 @@ prima="$(grep '^LIMBAS_TAG=' .env | cut -d= -f2- | tr -d "'")"
 ora() { date -u +%FT%TZ; }
 fallito() {
   echo "$(ora) $SHA FALLITO: $1 (prima: ${prima:-nessuno})" >> rilasci.log
+  # Il database è già stato convertito da questo rilascio (o da uno prima)?
+  convertito=
+  if docker compose run --rm --no-deps -T --entrypoint sh db -c 'test -e "$PGDATA/limbas-scambiato" || test -e "$PGDATA/limbas-convertito"' </dev/null >/dev/null 2>&1; then convertito=1; fi
   unset LIMBAS_TAG ${!LIMBAS_DIGEST_@}
-  cp docker-compose.yml.prec docker-compose.yml 2>/dev/null && docker compose up -d >/dev/null 2>&1
-  echo "FALLITO: $1"; exit 1
+  if cp docker-compose.yml.prec docker-compose.yml 2>/dev/null; then
+    if [ -n "$convertito" ] && ! docker compose run --rm --no-deps -T --entrypoint test db -x /usr/local/bin/limbas-migra </dev/null >/dev/null 2>&1; then
+      # shellcheck disable=SC2046  # i nomi dei servizi si passano uno per uno
+      docker compose up -d --no-deps $(docker compose config --services </dev/null | grep -vx db) >/dev/null 2>&1 || true
+      echo "ATTENZIONE: il database è già convertito e la versione di prima non lo conosce: il suo contenitore resta quello nuovo, il resto torna indietro. NON lanciare «docker compose up -d» a mano: rilascia di nuovo, oppure torna indietro scambiando i nomi (deploy/PRODUZIONE.md, «Aggiornare il database»)." | tee -a rilasci.log >&2
+    else
+      docker compose up -d >/dev/null 2>&1 || true
+    fi
+  fi
+  echo "FALLITO: $1" >&2; exit 1
 }
 cp docker-compose.yml docker-compose.yml.prec 2>/dev/null || true
 mv docker-compose.yml.nuovo docker-compose.yml
@@ -287,7 +300,7 @@ REMOTO
       fi
       sleep 10
     done
-    $OK || die "$LIMBAS_HEALTH_URL non risponde 200 dopo 10 minuti: guarda i log con limbas-log. Per tornare indietro: --deploy-only --sha <sha precedente> (rilasci.log sul server)."
+    $OK || die "$LIMBAS_HEALTH_URL non risponde 200 dopo 10 minuti: guarda i log con limbas-log. Per tornare indietro: --deploy-only --sha <sha precedente> (rilasci.log sul server). $RITORNO"
   fi
 fi
 
