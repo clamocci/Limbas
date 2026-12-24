@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Contesto di build: la radice del repository (servono i caratteri del sito, web/public/fonts).
-FROM node:24-alpine
+# La base è fissata per digest: la aggiorna Dependabot.
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+# Il servizio non ha dipendenze: i gestori di pacchetti di Node si tolgono.
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 WORKDIR /app
 COPY deploy/gate/package.json deploy/gate/server.mjs deploy/gate/utenti.mjs ./
 COPY deploy/gate/src src

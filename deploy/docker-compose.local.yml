@@ -7,7 +7,9 @@ name: limbas
 services:
 
   db:
-    image: postgis/postgis:16-3.4
+    build:
+      context: ..
+      dockerfile: deploy/postgres/Dockerfile
     container_name: limbas-db
     restart: unless-stopped
     environment:
@@ -28,7 +30,7 @@ services:
     networks: [limbas]
 
   adminer:
-    image: adminer:4
+    image: adminer:4@sha256:c1c24d89d06fcb8fc0fb5a049240dc292ff4a121ae05d7e74d64b58c421d2921
     container_name: limbas-adminer
     restart: unless-stopped
     environment:
@@ -39,7 +41,7 @@ services:
     networks: [limbas]
 
   mail:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:latest@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     container_name: limbas-mail
     restart: unless-stopped
     environment:
@@ -49,7 +51,7 @@ services:
     networks: [limbas]
 
   proxy:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     container_name: limbas-proxy
     restart: unless-stopped
     ports:
@@ -111,7 +113,7 @@ services:
   # Doppio locale di Macondo (solo prove in locale): `make up-social`.
   oidc-finto:
     profiles: [social-finto]
-    image: node:22-alpine
+    image: node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
     container_name: limbas-oidc-finto
     restart: unless-stopped
     command: ["node", "/app/oidc-finto.mjs"]

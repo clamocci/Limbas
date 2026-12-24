@@ -258,9 +258,6 @@ Togliere il record A, il cron di backup e, se l'hai usato, il token su GHCR.
 un server Linux con Docker e almeno 2 GB di memoria, un dominio con il record DNS verso il server,
 e un servizio che invia la posta (SMTP) per quel dominio.
 
-> **L'immagine del database è solo amd64.** Un server ARM la esegue emulata: funziona, ma è lento.
-> Usare un server x86.
-
 ### Prima volta
 
 1. **DNS**: `limbas.example` e `www.limbas.example` puntano all'indirizzo del server. Le porte 80 e 443 sono aperte.
@@ -324,8 +321,8 @@ Per averla ogni notte alle 03:15 (`crontab -e`):
 
 ```bash
 docker compose -f deploy/docker-compose.prod.yml stop api
-docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" -T template0 "$POSTGRES_DB"'
-docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner' < "$BACKUP_DIR"/limbas-….dump
+docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'limbas-ripristina "$POSTGRES_DB"' < "$BACKUP_DIR"/limbas-….dump
 docker compose -f deploy/docker-compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/ruoli.psql'   # lo schema torna al ruolo dell'API
 docker compose -f deploy/docker-compose.prod.yml start api
 docker compose -f deploy/docker-compose.prod.yml exec -T api tar -C /var/limbas/audio -xf - < "$BACKUP_DIR"/limbas-…-voci.tar   # le voci
@@ -333,6 +330,10 @@ docker compose -f deploy/docker-compose.prod.yml exec -T api tar -C /var/limbas/
 ```
 
 Si cancella il database in uso: farlo solo dopo aver provato la copia con `restore-test.sh`.
+
+`limbas-ripristina` (nell'immagine del database) crea il database con le regole di ordinamento ICU e salta le voci di PostGIS delle copie
+fatte con l'immagine precedente: un `pg_restore` diretto di quelle copie si fermerebbe. Una copia cifrata (`….age`) si decifra prima, sul computer
+che ha la chiave privata: `age -d -i chiave limbas-….dump.age | ssh limbas-vm 'cd limbas && docker compose exec -T db sh -c '"'"'limbas-ripristina "$POSTGRES_DB"'"'"''`.
 
 ### Aggiornare
 
@@ -419,6 +420,74 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
 
 Sono accese se non si dice altro. `METRICS_ENABLED=false` nel `.env` e `docker compose up -d` le spengono: il segnale del sito risponde lo stesso, ma non si conta niente. Non serve un altro servizio; le tabelle le crea la migration all'avvio e la copia di sicurezza le comprende. Un server con il compose copiato a mano deve avere la riga `Metrics__Enabled` nel servizio dell'API.
 
+## Copie cifrate e fuori dal server
+
+Spente finché non si configurano. Stanno in `~/limbas/backup.conf` (righe `NOME='valore'`, `chmod 600`, o `660` se c'è l'utente del rilascio):
+valgono per il cron, per il rilascio e per `limbas-backup`.
+
+```
+BACKUP_AGE_RECIPIENT='age1…'                  # la chiave PUBBLICA: ogni file della copia diventa .age e il chiaro non resta
+BACKUP_RSYNC='copie@altro-host:limbas/'       # destinazione esterna (i file che ci sono non si riscrivono)
+BACKUP_RSYNC_SSH='ssh -i /home/limbas/.ssh/copie -o BatchMode=yes'
+```
+
+1. **[Mac]** `brew install age && age-keygen -o ~/limbas-copie.key` — la riga `public key: age1…` va in `BACKUP_AGE_RECIPIENT`. Il file con la chiave privata
+   va in un gestore di password e **mai sul server**: senza, le copie non si aprono più.
+2. **[VM]** `sudo apt-get install age` (lo fa anche `02-indurisci.sh`). Con `BACKUP_AGE_RECIPIENT` impostata e `age` assente la copia si ferma, e con lei il rilascio.
+3. Destinazione **in sola aggiunta** (sull'altro host, in `~/.ssh/authorized_keys` dell'utente che riceve): la chiave del server può scrivere file nuovi e non può cancellare.
+   ```
+   restrict,command="rrsync -wo -no-del /srv/limbas-copie" ssh-ed25519 AAAA… limbas-copie
+   ```
+   Con `rrsync` il percorso in `BACKUP_RSYNC` è relativo a quella cartella (`copie@altro-host:./`). La pulizia delle copie oltre i 14 giorni si fa là, con un cron di quell'host.
+4. **Provare il ripristino** di una copia cifrata si fa dove sta la chiave: `BACKUP_AGE_IDENTITY=~/limbas-copie.key deploy/backup/restore-test.sh copia.dump.age`
+   (contro il cluster locale il confronto delle righe dà differenze attese: conta che il ripristino arrivi in fondo).
+
+## Aggiornare il database (immagine Alpine, senza PostGIS)
+
+Il database gira su `postgres:16-alpine`. Un volume nato con l'immagine precedente (Debian, con PostGIS) **si converte da sé al primo avvio**
+dell'immagine nuova (`deploy/postgres/comandi/limbas-migra`), prima che il server accetti connessioni: crea un database con le regole di
+ordinamento ICU, ci ricarica tutto (gli indici si ricostruiscono), confronta le righe di ogni tabella dello schema `limbas` e solo allora scambia
+i nomi. Il database di prima resta, intatto, come `<nome>_prima_<data>_<ora>`. Se qualcosa fallisce il server non parte e niente è cambiato.
+
+**Primo rilascio con l'immagine nuova:**
+
+1. **[Mac]** `limbas-backup` (copia fresca, anche sul Mac). Se riesce, `POSTGRES_USER` del `.env` è davvero l'amministratore del database
+   (serve anche alla conversione); se risponde `role … does not exist`, sistemare prima quella riga (sezione «Il ruolo dell'API»).
+2. Facoltativo, **[Mac]** la prova sulla copia vera: `make up` e `make ripristino-prova FILE=…` — il ripristino deve arrivare in fondo.
+3. Rilasciare come al solito. **[VM]** `docker compose logs db | grep limbas-migra` → «fatto. Il database di prima resta come …».
+4. Controllare il sito (punto 7) e che le righe tornino; poi, entro pochi giorni, **togliere il database di prima** (contiene dati personali):
+   ```bash
+   docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d postgres -Atc "select datname from pg_database where datname like '"'"'%\_prima\_%'"'"'"'
+   docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" NOME_LETTO_SOPRA'
+   ```
+
+**Tornare all'immagine di prima** (solo finché il database di prima c'è; ciò che è stato scritto dopo la conversione resta nel database nuovo):
+**[VM]** fermare l'API, scambiare i nomi, poi il rollback per sha.
+```bash
+docker compose stop api
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE $POSTGRES_DB RENAME TO limbas_scartato" -c "ALTER DATABASE NOME_PRIMA RENAME TO $POSTGRES_DB"'
+```
+poi **[Mac]** `limbas-rilascia --deploy-only --sha <sha-precedente>`.
+
+## L'utente del rilascio e il server
+
+Gli script stanno in `scripts/vm/server/` e si lanciano **a mano**, con `sudo`, sul server. Il rilascio funziona anche senza: si accorge da sé se c'è l'utente nuovo.
+
+```bash
+scp scripts/vm/server/* deploy/backup/backup.sh limbas-vm:limbas-installa/     # [Mac]
+ssh -t limbas-vm                                                              # poi, [VM]:
+sudo bash limbas-installa/02-indurisci.sh            # firewall, sshd, aggiornamenti; confermare da un secondo terminale entro 5 minuti
+sudo bash limbas-installa/01-utente-rilascio.sh "ssh-ed25519 AAAA… rilascio"   # utente senza sudo con un comando solo
+sudo passwd limbas && sudo bash limbas-installa/03-togli-sudo-senza-password.sh limbas    # per ultimo
+```
+
+- `01` crea `limbas-rilascio` (gruppo `docker`, niente sudo, `restrict,command=` in un file di root) e condivide `~/limbas` con il gruppo `limbas-stack`.
+  Il suo comando (`/usr/local/bin/limbas-rilascio`) accetta solo uno sha **di `main`** e dei digest: il compose lo scarica il server da GitHub e lo
+  controlla (`controlla-compose.py`: niente privilegi, cartelle del server, immagini o volumi altrui). Se cambiano `backup.sh` o quegli script, si rilancia `01`.
+- **[Mac]** la chiave nuova: `ssh-keygen -t ed25519 -f ~/.ssh/limbas-rilascio -N '' -C rilascio`. **[GitHub]** Settings › Environments › production:
+  `DEPLOY_SSH_KEY` = il file privato, `DEPLOY_SSH_USER` = `limbas-rilascio`. Dopo un rilascio riuscito dalla pipeline, togliere da `~limbas/.ssh/authorized_keys` la chiave di prima.
+- Con l'utente nuovo la pipeline rilascia e torna indietro solo su commit di `main`. Il rilascio a mano dal Mac con `limbas-vm` (utente `limbas`) funziona come prima.
+
 ## Il ruolo dell'API (non è il superutente di PostgreSQL)
 
 Due ruoli, con compiti diversi (`deploy/postgres/init/ruoli.psql`, eseguito da `02-ruoli.sh` alla creazione del volume):
@@ -429,7 +498,7 @@ Due ruoli, con compiti diversi (`deploy/postgres/init/ruoli.psql`, eseguito da `
 | `limbas_app` (password `LIMBAS_APP_PASSWORD`) | non superutente, proprietario dello schema `limbas` e di tutto ciò che c'è dentro; non crea ruoli né database | solo l'API (le migration partono all'avvio e hanno bisogno di creare e cambiare le tabelle) |
 
 Una falla futura nell'API (per esempio una SQL injection) non diventa così l'esecuzione di comandi nel contenitore del database.
-Le estensioni (`postgis`, `unaccent`, `pg_trgm`, `uuid-ossp`) e la configurazione di ricerca `limbas_it` restano dell'amministratore: l'API le usa e non le cambia.
+Le estensioni (`unaccent`, `pg_trgm`, `uuid-ossp`) e la configurazione di ricerca `limbas_it` restano dell'amministratore: l'API le usa e non le cambia.
 
 **Una nuova installazione** non ha niente da fare: il compose chiede `LIMBAS_APP_PASSWORD` (`openssl rand -base64 32 | tr -d '=+/'`, diversa da `POSTGRES_PASSWORD`) e il ruolo nasce da solo.
 
@@ -469,6 +538,8 @@ scritto nel `.env` del server da `scripts/release-develop.sh` (`limbas-rilascia`
 ricaricasse su GHCR sotto un nome già usato non parte da sola, e ciò che gira corrisponde a un commit di questo repository (anche per l'obbligo dell'AGPL di offrire
 il sorgente di ciò che è in esercizio).
 
+- Il rilascio scrive anche il **digest** di ogni immagine (`LIMBAS_DIGEST_*` nel `.env`): vale quello, non il nome. Chi cambia `LIMBAS_TAG` a mano deve togliere quelle righe; meglio usare `--deploy-only --sha`.
+- Le basi delle immagini sono fissate per digest (le aggiorna Dependabot) e le immagini si ricostruiscono comunque alla prima occasione di ogni settimana, per prendere i pacchetti di sistema aggiornati; la CI le scansiona con Trivy.
 - Le immagini si costruiscono da una copia pulita del commit (`git archive`): corrispondono allo sha, non al lavoro non salvato né a file non tracciati. `--sha` diverso da HEAD si accetta solo con `--deploy-only`.
 - Prima di toccare il server lo script controlla che le immagini di quello sha esistano su GHCR. Sul server prende il compose **di quello sha**, scarica le immagini e avvia con `LIMBAS_TAG=<sha>` dato a quel solo comando;
   **solo se riesce** scrive lo sha nel `.env` (con la copia `.env.bak`) e una riga in `~/limbas/rilasci.log` (data, sha, sha precedente). Se il pull o l'avvio falliscono, il `.env` resta com'era, il compose precedente si rimette

@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Il solo comando dell'utente del rilascio sul server (in authorized_keys: restrict,command="/usr/local/bin/limbas-rilascio").
+# Dal client arrivano soltanto un verbo, uno sha e dei digest: il compose lo prende il server da GitHub, a quello sha, e solo se lo sha
+# sta in `main`; prima di usarlo controlla che non chieda niente che dia accesso al server. Lo installa 01-utente-rilascio.sh.
+#   ping | true                        risponde (il rilascio capisce così che c'è)
+#   backup                             la copia di sicurezza, con lo script installato
+#   rilascia <sha> [servizio=sha256:…] aggiorna lo stack
+set -euo pipefail
+PATH=/usr/local/bin:/usr/bin:/bin
+# REPO (proprietario/nome su GitHub), DIR (cartella dello stack), IMMAGINI (ghcr.io/proprietario): scritti all'installazione, di root.
+# shellcheck disable=SC1091
+. /etc/limbas-rilascio.conf
+
+rifiuta() { echo "Rifiutato: $1" >&2; exit 2; }
+read -r -a arg <<< "${SSH_ORIGINAL_COMMAND:-}"
+[ "${arg[0]:-}" != limbas-rilascio ] || arg=("${arg[@]:1}")
+
+case "${arg[0]:-}" in
+  true) exit 0 ;;
+  ping) [ -n "${SSH_ORIGINAL_COMMAND:-}" ] || exit 1; echo "limbas-rilascio 1"; exit 0 ;;
+  backup)
+    cd "$DIR"
+    BACKUP_DIR=backups COMPOSE_FILE=docker-compose.yml exec bash /usr/local/lib/limbas/backup.sh ;;
+  rilascia) ;;
+  *) rifiuta "comando non ammesso" ;;
+esac
+
+SHA="${arg[1]:-}"
+[[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || rifiuta "lo sha deve essere un commit intero"
+righe=("LIMBAS_TAG=$SHA")
+for d in "${arg[@]:2}"; do
+  [[ "$d" =~ ^(api|web|gate|db|proxy)=(sha256:[0-9a-f]{64})$ ]] || rifiuta "digest non valido"
+  righe+=("LIMBAS_DIGEST_$(printf '%s' "${BASH_REMATCH[1]}" | tr '[:lower:]' '[:upper:]')=@${BASH_REMATCH[2]}")
+done
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+curl -fsS --max-time 30 "https://api.github.com/repos/$REPO/compare/$SHA...main" > "$tmp/confronto" || rifiuta "non riesco a controllare lo sha su GitHub"
+python3 -I -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("status") in ("ahead","identical") else 1)' "$tmp/confronto" \
+  || rifiuta "quel commit non è in main"
+curl -fsS --max-time 30 "https://raw.githubusercontent.com/$REPO/$SHA/deploy/docker-compose.vm.yml" > "$tmp/compose.yml" || rifiuta "compose non scaricato"
+
+umask 007
+cd "$DIR"
+export "${righe[@]}"
+# Il compose come lo leggerebbe Docker: niente privilegi, niente cartelle del server, solo immagini di Limbas e volumi propri.
+docker compose --project-directory "$DIR" -f "$tmp/compose.yml" --env-file .env config --format json > "$tmp/config.json" || rifiuta "compose non valido"
+python3 -I /usr/local/lib/limbas/controlla-compose.py "$tmp/config.json" "$IMMAGINI/limbas-" || rifiuta "il compose chiede cose non ammesse"
+
+prima="$(grep '^LIMBAS_TAG=' .env | cut -d= -f2- | tr -d "'")"
+ora() { date -u +%FT%TZ; }
+fallito() {
+  echo "$(ora) $SHA FALLITO: $1 (prima: ${prima:-nessuno})" >> rilasci.log
+  unset LIMBAS_TAG ${!LIMBAS_DIGEST_@}
+  cp docker-compose.yml.prec docker-compose.yml 2>/dev/null && docker compose up -d >/dev/null 2>&1 || true
+  echo "FALLITO: $1" >&2; exit 1
+}
+cp docker-compose.yml docker-compose.yml.prec 2>/dev/null || true
+cp "$tmp/compose.yml" docker-compose.yml
+docker compose pull --quiet || fallito "pull"
+docker compose up -d --remove-orphans || fallito "up"
+{ grep -vE '^LIMBAS_(TAG|DIGEST_[A-Z]+)=' .env || true; printf '%s\n' "${righe[@]}"; } > .env.nuovo
+[ "$(grep -c '' .env.nuovo)" -gt "${#righe[@]}" ] || { rm -f .env.nuovo; fallito ".env nuovo incoerente"; }
+chmod 660 .env.nuovo
+cp .env .env.bak
+mv .env.nuovo .env
+echo "$(ora) $SHA ok (prima: ${prima:-nessuno})" >> rilasci.log
+docker image prune -f >/dev/null
+docker compose ps --format 'table {{.Service}}\t{{.Status}}'

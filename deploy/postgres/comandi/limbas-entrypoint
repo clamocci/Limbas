@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Davanti all'entrypoint dell'immagine ufficiale: su un volume che esiste già, prima di avviare il server, porta il database alle regole
+# di ordinamento di questa immagine (limbas-migra). Su un volume nuovo non fa niente.
+set -Eeo pipefail
+# Le funzioni dell'immagine ufficiale (cartelle dei dati e loro proprietario); incluso con `source` non avvia niente.
+source /usr/local/bin/docker-entrypoint.sh
+
+if [ "${1:-}" = postgres ] && [ -s "$PGDATA/PG_VERSION" ]; then
+  if [ "$(id -u)" = 0 ]; then
+    docker_create_db_directories          # il volume di un'immagine precedente ha un altro utente: passa a `postgres` di questa
+    exec su-exec postgres "${BASH_SOURCE[0]}" "$@"
+  fi
+  limbas-migra
+fi
+exec docker-entrypoint.sh "$@"

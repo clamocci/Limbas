@@ -5,6 +5,7 @@
 # Sul server bastano due file in ~/limbas: questo (come docker-compose.yml) e .env (modello: deploy/.env.vm.example).
 # Le immagini hanno il tag dello sha rilasciato (LIMBAS_TAG nel .env, scritto dallo script di rilascio): mai un tag mobile come `develop`,
 # così ciò che gira corrisponde a un commit preciso e un'immagine ricaricata sotto lo stesso nome non parte da sola.
+# In più il rilascio scrive il digest di ogni immagine (LIMBAS_DIGEST_*, nella forma `@sha256:…`): se c'è, vale quello e non il nome.
 # Comandi dal Mac: scripts/vm/ (limbas-rilascia, limbas-config, limbas-stato, limbas-log, limbas-riavvia, limbas-backup).
 # Istruzioni: deploy/PRODUZIONE.md.
 
@@ -12,10 +13,18 @@ x-log: &log
   driver: json-file
   options: { max-size: "10m", max-file: "5" }
 
+# Ogni contenitore parte senza capacità del kernel (si aggiungono solo quelle che gli servono) e non può acquisirne altre.
+x-chiuso: &chiuso
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
 services:
 
   db:
-    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-db:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}
+    <<: *chiuso
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]     # l'avvio sistema i file del volume e poi scende a `postgres`
+    pids_limit: 256
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-db:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}${LIMBAS_DIGEST_DB:-}
     restart: unless-stopped
     logging: *log
     mem_limit: ${DB_MEM_LIMIT:-512m}
@@ -33,10 +42,13 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+      start_period: 300s      # al primo avvio di un'immagine nuova può convertire il database (PRODUZIONE.md)
     networks: [limbas]
 
   api:
-    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-api:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}
+    <<: *chiuso
+    pids_limit: 512
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-api:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}${LIMBAS_DIGEST_API:-}
     restart: unless-stopped
     logging: *log
     mem_limit: ${API_MEM_LIMIT:-768m}      # API e conversioni audio (ffmpeg)
@@ -78,7 +90,9 @@ services:
     networks: [limbas]
 
   web:
-    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-web:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}
+    <<: *chiuso
+    pids_limit: 128
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-web:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}${LIMBAS_DIGEST_WEB:-}
     restart: unless-stopped
     logging: *log
     mem_limit: ${WEB_MEM_LIMIT:-256m}
@@ -89,7 +103,9 @@ services:
 
   # L'accesso riservato: pagina «Entra», cookie firmato, verifica per il proxy. Gli utenti stanno nel volume limbas_gate_dati.
   gate:
-    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-gate:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}
+    <<: *chiuso
+    pids_limit: 64
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-gate:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}${LIMBAS_DIGEST_GATE:-}
     restart: unless-stopped
     logging: *log
     mem_limit: ${GATE_MEM_LIMIT:-64m}
@@ -103,7 +119,10 @@ services:
 
   # Caddy di Limbas: solo HTTP dentro la rete, nessuna porta pubblicata (le porte pubbliche sono del servizio `tls`).
   proxy:
-    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-proxy:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}
+    <<: *chiuso
+    cap_add: [NET_BIND_SERVICE]
+    pids_limit: 128
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-proxy:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}${LIMBAS_DIGEST_PROXY:-}
     restart: unless-stopped
     logging: *log
     mem_limit: ${PROXY_MEM_LIMIT:-128m}
@@ -124,7 +143,11 @@ services:
 
   # Caddy davanti a tutto: porte 80 e 443, certificato Let's Encrypt automatico, www verso il dominio senza www.
   tls:
-    image: caddy:2-alpine
+    <<: *chiuso
+    cap_add: [NET_BIND_SERVICE]
+    pids_limit: 128
+    # La stessa immagine del proxy (Caddy ricompilato), con la configurazione qui sotto.
+    image: ${LIMBAS_IMAGES:?Manca LIMBAS_IMAGES (dove stanno le immagini, es. ghcr.io/utente)}/limbas-proxy:${LIMBAS_TAG:?Manca LIMBAS_TAG (lo sha del rilascio, lo scrive scripts/release-develop.sh)}${LIMBAS_DIGEST_PROXY:-}
     restart: unless-stopped
     logging: *log
     mem_limit: 128m
@@ -163,9 +186,13 @@ networks:
 configs:
   caddyfile:
     content: |
+      {
+      	admin off
+      }
       {$$LIMBAS_DOMAIN} {
       	reverse_proxy proxy:80
       }
       www.{$$LIMBAS_DOMAIN} {
+      	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
       	redir https://{$$LIMBAS_DOMAIN}{uri} permanent
       }
