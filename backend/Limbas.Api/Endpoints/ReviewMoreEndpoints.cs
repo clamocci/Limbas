@@ -541,8 +541,9 @@ public static partial class ReviewEndpoints
         app.MapPut("/v1/review/reasons", async (ReasonsRequest req, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
         {
             var language = req.Language ?? "";
-            var (_, error) = await Curator(ctx, auth, db, language, ct);
+            var (user, error) = await Curator(ctx, auth, db, language, ct);
             if (error is not null) return error;
+            if (user!.ConsentAt is null || string.IsNullOrEmpty(user.Nickname)) return Results.Json(new { error = "profile_incomplete" }, statusCode: 403);
             var items = (req.Items ?? []).Select(i => (Label: (i.Label ?? "").Trim(), Text: (i.Text ?? "").Trim())).ToList();
             if (items.Count > MaxReasons || items.Any(i => i.Label.Length is 0 or > ReasonLabelMax || i.Text.Length is 0 or > ReasonTextMax))
                 return Results.Json(new { error = "invalid_reasons" }, statusCode: 422);

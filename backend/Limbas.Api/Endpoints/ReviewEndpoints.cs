@@ -130,7 +130,7 @@ public static partial class ReviewEndpoints
                 {
                     id = p.Id, text = p.Text, place = p.Place, fromApp = p.Origin == ProposalOrigin.Import, createdAt = p.CreatedAt,
                     blocked = shared && p.AuthorId == user!.Id,
-                    author = Display(p.AuthorId is { } a && people.TryGetValue(a, out var au) ? au : null),
+                    author = p.AuthorNameHidden ? "una persona" : Display(p.AuthorId is { } a && people.TryGetValue(a, out var au) ? au : null),
                     suspended = p.AuthorId is { } s && people.TryGetValue(s, out var su) && su.IsSuspended,
                     own = p.AuthorId == user!.Id,
                     supports = supporters.Count(s => s.ProposalId == p.Id),

@@ -139,7 +139,7 @@ public class CulturaLettureTests : IDisposable
 
     private async Task<CultureReading> Row(Guid id) { await using var db = _pg.NewDb(); return await db.CultureReadings.SingleAsync(r => r.Id == id); }
 
-    private static Task<HttpResponseMessage> Approve(HttpClient curator, string id, object? body = null) => curator.PostAsJsonAsync($"/v1/review/culture/{id}/approve", body ?? new { });
+    private static Task<HttpResponseMessage> Approve(HttpClient curator, string id, object? body = null) => curator.ApproveCulture(id, body ?? new { });
     private static string Audio(Guid reading) => $"/v1/culture/readings/{reading}/audio";
 
     // ---- note ------------------------------------------------------------------------------

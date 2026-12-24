@@ -211,6 +211,22 @@ public class RevisioneSegnalazioniTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, (await Remove(admin, $"/v1/units/{unit}/remove")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Remove(admin, $"/v1/units/{unit}/remove")).StatusCode);
 
+        // Una proposta in attesa della propria lingua non basta a togliere la parola di tutti.
+        Guid altra;
+        await using (var db = _pg.NewDb())
+        {
+            var origine = await db.Units.AsNoTracking().SingleAsync(u => u.Id == unit);
+            altra = Guid.NewGuid();
+            db.Units.Add(new Unit { Id = altra, ProjectId = origine.ProjectId, Text = word + "due", Context = origine.Context, Active = true });
+            db.Proposals.Add(new Proposal
+            {
+                Id = Guid.NewGuid(), UnitId = altra, LanguageCode = "nuorese", Text = "[ESEMPIO] in attesa", IsVariant = true,
+                Origin = ProposalOrigin.Import, Status = ProposalStatus.Pending, CreatedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await Remove(curatore, $"/v1/units/{altra}/remove")).StatusCode);
+
         await Load();
         Assert.Equal(HttpStatusCode.NotFound, (await NewClient().GetAsync($"/v1/word?it={word}")).StatusCode);
         await using var after = _pg.NewDb();
