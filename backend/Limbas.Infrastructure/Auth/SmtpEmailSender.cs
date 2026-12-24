@@ -11,6 +11,9 @@ namespace Limbas.Infrastructure.Auth;
 /// <summary>Invio via SMTP. L'indirizzo del destinatario non finisce mai nei log.</summary>
 public class SmtpEmailSender(IConfiguration config, ILogger<SmtpEmailSender> log) : IEmailSender, IContactMailSender
 {
+    /// <summary>Un server di posta fermo non tiene la fila (né una richiesta) oltre questo tempo.</summary>
+    private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(15);
+
     public Task<bool> SendAsync(string to, string subject, string textBody, CancellationToken ct) =>
         TrySendAsync(to, subject, textBody, null, ct);
 
@@ -29,15 +32,19 @@ public class SmtpEmailSender(IConfiguration config, ILogger<SmtpEmailSender> log
             msg.Subject = subject;
             msg.Body = new TextPart("plain") { Text = textBody };
 
-            using var smtp = new SmtpClient();
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(SendTimeout);
+            using var smtp = new SmtpClient { Timeout = (int)SendTimeout.TotalMilliseconds };
             _ = bool.TryParse(config["Smtp:UseTls"], out var tls);
             var port = int.TryParse(config["Smtp:Port"], out var p) ? p : 25;
             await smtp.ConnectAsync(config["Smtp:Host"] ?? "localhost", port,
-                tls ? SecureSocketOptions.StartTls : SecureSocketOptions.None, ct);
+                tls ? SecureSocketOptions.StartTls : SecureSocketOptions.None, deadline.Token);
             if (!string.IsNullOrEmpty(config["Smtp:User"]))
-                await smtp.AuthenticateAsync(config["Smtp:User"]!, config["Smtp:Password"] ?? "", ct);
-            await smtp.SendAsync(msg, ct);
-            await smtp.DisconnectAsync(true, ct);
+                await smtp.AuthenticateAsync(config["Smtp:User"]!, config["Smtp:Password"] ?? "", deadline.Token);
+            await smtp.SendAsync(msg, deadline.Token);
+            // Il messaggio è partito: un saluto finale andato male non lo trasforma in un invio fallito.
+            try { await smtp.DisconnectAsync(true, deadline.Token); }
+            catch (Exception) { }
             return true;
         }
         catch (Exception e)

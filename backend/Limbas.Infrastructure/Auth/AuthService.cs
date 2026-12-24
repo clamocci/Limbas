@@ -24,7 +24,7 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
     /// Dopo questo numero di password sbagliate nella finestra, da qualunque parte arrivino, l'accesso con password di quell'account si ferma.
     /// È più alto della soglia per client (<see cref="LoginThrottle.MaxPerClient"/>): da un solo indirizzo non si ferma l'account di un altro.
     /// </summary>
-    public const int MaxFailedLogins = 50;
+    public const int MaxFailedLogins = 25;
     public static readonly TimeSpan FailedLoginWindow = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(15);
 
@@ -239,16 +239,27 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
     }
 
     /// <summary>«Password dimenticata» e «Imposta la password»: se l'indirizzo ha un account confermato, manda il link. Non dice mai se c'era.</summary>
-    public async Task ForgotPasswordAsync(string normalizedEmail, Func<bool> mayMail, CancellationToken ct)
+    public async Task ForgotPasswordAsync(string normalizedEmail, Func<bool> mayMail, Action mailNotSent, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, ct);
         if (user is null || user.EmailConfirmedAt is null || user.IsSuspended || !await UnderMailLimitAsync(user.Id, now, ct) || !mayMail()) return;
         var token = await NewTokenAsync(user.Id, TokenPurposes.ResetPassword, now, ct);
-        await email.SendAsync(user.Email, "Scegli una nuova password per Limbas",
+        var sent = await TrySendLinkAsync(user.Email, "Scegli una nuova password per Limbas",
             "Ciao,\n\nper scegliere una nuova password (o impostarne una, se finora entravi senza) apri questo link: vale 30 minuti e si può usare una volta sola.\n\n" +
             $"{BaseUrl}/entra/nuova-password/?token={token}\n\n" +
-            "Quando la cambi, le altre sessioni aperte si chiudono. Se non l'hai chiesto tu, ignora questo messaggio: la password di prima resta com'è.\n", ct);
+            "Quando la cambi, le altre sessioni aperte si chiudono. Se non l'hai chiesto tu, ignora questo messaggio: la password di prima resta com'è.\n", token, ct);
+        if (!sent) mailNotSent();
+    }
+
+    /// <summary>Manda un link; se l'invio fallisce il link si cancella: non resta valido, non conta nel tetto per destinatario e non blocca il tentativo successivo.</summary>
+    private async Task<bool> TrySendLinkAsync(string to, string subject, string body, string token, CancellationToken ct)
+    {
+        var sent = false;
+        try { sent = await email.SendAsync(to, subject, body, ct); }
+        catch (Exception) { }
+        if (!sent) await db.LoginTokens.Where(t => t.TokenHash == ProjectTokens.Hash(token)).ExecuteDeleteAsync(CancellationToken.None);
+        return sent;
     }
 
     /// <summary>
@@ -263,17 +274,9 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         if (await db.LoginTokens.AnyAsync(t => t.UserId == user.Id && t.Purpose == TokenPurposes.ResetPassword && t.UsedAt == null && t.ExpiresAt > now, ct)) return false;
         if (!await UnderMailLimitAsync(user.Id, now, ct)) return false;
         var token = await NewTokenAsync(user.Id, TokenPurposes.ResetPassword, now, ct);
-        var sent = false;
-        try
-        {
-            sent = await email.SendAsync(user.Email, "Scegli la password di Limbas",
-                "Ciao,\n\nper scegliere la password dell'amministratore di Limbas apri questo link: vale 30 minuti e si può usare una volta sola.\n\n" +
-                $"{BaseUrl}/entra/nuova-password/?token={token}\n\nSe non te l'aspettavi, ignora questo messaggio.\n", ct);
-        }
-        catch (Exception) { }
-        // Un invio fallito non lascia un link valido che blocca il tentativo successivo.
-        if (!sent) await db.LoginTokens.Where(t => t.TokenHash == ProjectTokens.Hash(token)).ExecuteDeleteAsync(CancellationToken.None);
-        return sent;
+        return await TrySendLinkAsync(user.Email, "Scegli la password di Limbas",
+            "Ciao,\n\nper scegliere la password dell'amministratore di Limbas apri questo link: vale 30 minuti e si può usare una volta sola.\n\n" +
+            $"{BaseUrl}/entra/nuova-password/?token={token}\n\nSe non te l'aspettavi, ignora questo messaggio.\n", token, ct);
     }
 
     /// <summary>Il risultato di una nuova password: <c>null</c> se è andata, altrimenti un codice (`invalid_or_expired` o un errore di <see cref="CredentialRules"/>).</summary>

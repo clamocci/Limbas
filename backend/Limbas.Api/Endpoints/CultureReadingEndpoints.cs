@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Application;
 using Limbas.Api.Metrics;
 using Limbas.Domain;
 using Limbas.Infrastructure;
@@ -75,7 +76,7 @@ public static class CultureReadingEndpoints
             {
                 if (!saved) store.Delete(name);
             }
-        }).LimitBody(BodyLimits.Reading).CountSubmission("voci");
+        }).LimitBody(BodyLimits.Reading).CountSubmission("voci").OnePerUser();
 
         // Chi l'ha mandata la toglie, finché la poesia è in revisione.
         app.MapDelete("/v1/culture/contributions/{id}/reading", async (string id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, AudioStore store, CancellationToken ct) =>
@@ -133,7 +134,7 @@ public static class CultureReadingEndpoints
             TimeProvider clock, AudioStore store, CancellationToken ct) =>
         {
             var reason = (req.Reason ?? "").Trim();
-            if (reason.Length is 0 or > CultureContributions.ReasonMax) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+            if (reason.Length is 0 or > CultureContributions.ReasonMax || TextRules.HasHidden(reason, TextRules.EmojiJoiner)) return Results.Json(new { error = "reason_required" }, statusCode: 400);
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
             var found = await (from r in db.CultureReadings.AsNoTracking()

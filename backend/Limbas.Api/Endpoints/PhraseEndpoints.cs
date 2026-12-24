@@ -179,7 +179,8 @@ public static class PhraseEndpoints
             var title = (req.Title ?? "").Trim();
             var author = (req.Author ?? "").Trim();
             var note = (req.Note ?? "").Trim();
-            if (title.Length is 0 or > 200 || author.Length > 200 || note.Length is 0 or > 500) return Results.Json(new { error = "invalid_permission" }, statusCode: 422);
+            if (title.Length is 0 or > 200 || author.Length > 200 || note.Length is 0 or > 500
+                || TextRules.HasHidden(title, TextRules.EmojiJoiner) || TextRules.HasHidden(author, TextRules.EmojiJoiner) || TextRules.HasHidden(note, TextRules.EmojiJoiner)) return Results.Json(new { error = "invalid_permission" }, statusCode: 422);
             var key = BookKey(title, author);
             if (await db.BookPermissions.AnyAsync(b => b.Key == key, ct)) return Results.Json(new { error = "already_registered" }, statusCode: 409);
             var now = clock.GetUtcNow();
