@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Crea un database (regole ICU) e ci carica una copia `pg_dump -Fc` letta da stdin. Vale anche per le copie fatte con l'immagine precedente,
+# che contengono PostGIS e i suoi schemi (tiger, tiger_data, topology): quelle voci si saltano, perché Limbas non le usa.
+#
+#   docker compose exec -T db limbas-ripristina NOME < copia.dump
+#
+# Il database NOME non deve esistere. `--proprietari` conserva i proprietari della copia; senza, tutto è di chi ripristina (poi ruoli.psql).
+set -euo pipefail
+
+proprietari=--no-owner
+if [ "${1:-}" = --proprietari ]; then proprietari=; shift; fi
+db="${1:?Uso: limbas-ripristina [--proprietari] NOME < copia.dump}"
+export PGUSER="${POSTGRES_USER:-postgres}"
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/copia.dump"
+pg_restore --list "$tmp/copia.dump" > "$tmp/elenco"
+# Le voci di PostGIS: le estensioni e i loro commenti, gli schemi tiger/tiger_data/topology con ciò che contengono, i dati di spatial_ref_sys.
+grep -vE ' (EXTENSION - (postgis|postgis_[a-z_]+)|COMMENT - EXTENSION (postgis|postgis_[a-z_]+))( |$)|^[0-9]+; [0-9]+ [0-9]+ (SCHEMA|ACL|COMMENT|DEFAULT ACL)( -)? (SCHEMA )?(tiger|tiger_data|topology)( |$)|^[0-9]+; [0-9]+ [0-9]+ [A-Z ]+ (tiger|tiger_data|topology) |TABLE DATA public spatial_ref_sys ' \
+  "$tmp/elenco" > "$tmp/scelti"
+
+createdb -T template0 --encoding=UTF8 --locale-provider=icu --icu-locale=und "$db"
+pg_restore -d "$db" -L "$tmp/scelti" $proprietari --exit-on-error "$tmp/copia.dump"
