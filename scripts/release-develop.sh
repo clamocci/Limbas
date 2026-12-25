@@ -27,6 +27,8 @@
 #   scripts/release-develop.sh --build-only    # solo build e push, senza deploy
 #   scripts/release-develop.sh --deploy-only   # solo backup e deploy (le immagini dello sha devono essere già su GHCR)
 #   scripts/release-develop.sh --deploy-only --sha <sha>   # rollback: rimette uno sha già rilasciato (compose e immagini di quello sha)
+#   scripts/release-develop.sh --deploy-only --sha <sha> --dopo-scambio
+#                                              # rollback a prima della conversione del database, a nomi GIÀ scambiati (deploy/PRODUZIONE.md)
 #   scripts/release-develop.sh --force-build   # ricostruisce tutto, niente skip
 #   scripts/release-develop.sh --skip-backup   # deploy senza backup
 #   scripts/release-develop.sh --dry-run       # stampa cosa farebbe per ogni immagine, senza costruire né caricare
@@ -57,6 +59,7 @@ BUILD_ONLY=false
 DEPLOY_ONLY=false
 FORCE_BUILD=false
 DRY_RUN=false
+DOPO_SCAMBIO=false
 SHA="$(git rev-parse HEAD)"
 
 while [ $# -gt 0 ]; do
@@ -67,8 +70,9 @@ while [ $# -gt 0 ]; do
     --deploy-only) DEPLOY_ONLY=true ;;
     --force-build) FORCE_BUILD=true ;;
     --dry-run) DRY_RUN=true ;;
+    --dopo-scambio) DOPO_SCAMBIO=true ;;
     --sha) SHA="${2:?--sha vuole un valore}"; shift ;;
-    -h|--help) sed -n '2,41p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,43p' "$0"; exit 0 ;;
     *) echo "Opzione sconosciuta: $1" >&2; exit 2 ;;
   esac
   shift
@@ -212,6 +216,25 @@ if ! $BUILD_ONLY; then
     DIGEST+=("${name#limbas-}=$d")
   done
 
+  # Si entra con l'utente del rilascio? Allora sul server c'è un comando solo, che fa tutto da sé (controlli compresi).
+  UTENTE_RILASCIO=false
+  [ "$(ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" limbas-rilascio ping 2>/dev/null || true)" != "limbas-rilascio 1" ] || UTENTE_RILASCIO=true
+
+  # Un commit di prima della conversione del database (senza limbas-migra) con il database convertito non parte: ci si ferma prima di toccare
+  # qualunque cosa. Dopo lo scambio dei nomi il database torna con le regole di prima e si passa; se è fermo serve --dopo-scambio.
+  if ! $UTENTE_RILASCIO && ! $DOPO_SCAMBIO && ! git cat-file -e "${SHA}:deploy/postgres/comandi/limbas-migra" 2>/dev/null; then
+    ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" bash -s -- "${LIMBAS_VM_DIR:-limbas}" <<'CONTROLLO' || die "Il commit ${SHA:0:12} è di prima della conversione del database e l'immagine di allora non può usare quello di adesso: niente è cambiato. Prima scambiare i nomi (deploy/PRODUZIONE.md, «Aggiornare il database», «Tornare all'immagine di prima») e ripetere. Se i nomi sono già scambiati e il database è fermo, aggiungere --dopo-scambio."
+cd "$1" || exit 1
+regole="$(docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select datlocprovider from pg_database where datname = current_database()"' </dev/null 2>/dev/null)"
+case "$regole" in
+  c) exit 0 ;;    # le regole di prima: mai convertito, o nomi già scambiati
+  i) exit 1 ;;
+esac
+# Il database non risponde: passa solo se il volume non è mai stato convertito (per esempio una conversione fallita).
+[ "$(docker compose run --rm --no-deps -T --entrypoint sh db -c 'if [ -e "$PGDATA/limbas-scambiato" ] || [ -e "$PGDATA/limbas-convertito" ]; then echo si; else echo no; fi' </dev/null 2>/dev/null)" = no ]
+CONTROLLO
+  fi
+
   if $SKIP_BACKUP; then
     echo "⚠  Backup saltato (--skip-backup)."
   elif [ -n "${LIMBAS_BACKUP_CMD:-}" ]; then
@@ -223,10 +246,11 @@ if ! $BUILD_ONLY; then
 
   RITORNO="Se il database è stato convertito (docker compose logs db | grep limbas-migra), per tornare all'immagine di prima vanno scambiati i nomi: deploy/PRODUZIONE.md, «Aggiornare il database»."
 
-  # Se sul server si entra con l'utente del rilascio c'è un comando solo, che fa tutto da sé.
-  if [ "$(ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" limbas-rilascio ping 2>/dev/null || true)" = "limbas-rilascio 1" ]; then
+  if $UTENTE_RILASCIO; then
     log "Aggiorno il server ($LIMBAS_SSH_HOST) allo sha ${SHA:0:12} (comando del rilascio)"
-    ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" limbas-rilascio rilascia "$SHA" "${DIGEST[@]}" \
+    EXTRA=()
+    ! $DOPO_SCAMBIO || EXTRA=(dopo-scambio)
+    ssh -o BatchMode=yes "$LIMBAS_SSH_HOST" limbas-rilascio rilascia "$SHA" "${DIGEST[@]}" ${EXTRA[@]+"${EXTRA[@]}"} \
       || die "L'aggiornamento del server è fallito (guarda rilasci.log sul server). $RITORNO"
   else
   # Sul server: compose nuovo (il vecchio resta in docker-compose.yml.prec), pull e avvio con LIMBAS_TAG dato a quel solo comando,

@@ -486,7 +486,12 @@ docker compose stop api
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE $POSTGRES_DB RENAME TO limbas_scartato" -c "ALTER DATABASE NOME_PRIMA RENAME TO $POSTGRES_DB"'
 ```
 poi **[Mac]** `limbas-rilascia --deploy-only --sha <sha-precedente>`. Tornando poi all'immagine nuova, il database si riconverte (o rifà gli
-indici) da sé. `limbas_scartato` e le copie `_prima_` vanno tolti a mano quando non servono: contengono dati personali.
+indici) da sé.
+
+Senza lo scambio, un rollback a un commit di prima della conversione **si ferma** e non cambia niente (dal Mac e dalla pipeline). Dopo lo scambio
+passa da sé, perché il database in uso ha di nuovo le regole di prima; se in quel momento il database è fermo il controllo non lo può vedere:
+`--dopo-scambio` (nella pipeline, la casella `dopo_scambio`) dice che i nomi sono già scambiati. Con l'utente del rilascio il controllo lo fa
+`/usr/local/bin/limbas-rilascio`: se era già installato, rilanciare `01-utente-rilascio.sh`. `limbas_scartato` e le copie `_prima_` vanno tolti a mano quando non servono: contengono dati personali.
 
 ## L'utente del rilascio e il server
 
