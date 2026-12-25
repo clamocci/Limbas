@@ -1,6 +1,6 @@
 module limbas/caddy
 
-go 1.27.0
+go 1.27.3
 
 require github.com/caddyserver/caddy/v2 v2.11.9
 
@@ -89,7 +89,7 @@ require (
 	github.com/russross/blackfriday/v2 v2.1.0 // indirect
 	github.com/shopspring/decimal v1.4.0 // indirect
 	github.com/shurcooL/sanitized_anchor_name v1.0.0 // indirect
-	github.com/slackhq/nebula v1.11.2 // indirect
+	github.com/slackhq/nebula v1.12.0 // indirect
 	github.com/smallstep/certificates v0.31.0 // indirect
 	github.com/smallstep/cli-utils v0.13.0 // indirect
 	github.com/smallstep/linkedca v0.26.0 // indirect
