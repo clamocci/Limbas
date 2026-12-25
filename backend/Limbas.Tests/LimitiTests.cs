@@ -118,10 +118,10 @@ public class LimitiTests : IDisposable
     {
         // Il sorgente di Macondo: qualche megabyte è normale, otto no.
         await Load(U("Uno", 1, "A"));
-        var tante = Enumerable.Range(0, 12_000).Select(i => U($"Frase numero {i} " + new string('x', 200), 1, $"K{i}")).ToArray();
+        var tante = Enumerable.Range(0, 12_000).Select(i => U($"Frase numero {i} " + new string('x', 200), 1, $"K{i}")).Append(U("Uno", 1, "A")).ToArray();
         var grande = new { sourceRevision = "r2", units = tante, existing = Array.Empty<object>() };
         Assert.True(JsonSerializer.SerializeToUtf8Bytes(grande).Length is > 2 * 1024 * 1024 and < 8 * 1024 * 1024);
-        Assert.Equal(HttpStatusCode.OK, (await Uploader().PutAsJsonAsync($"/v1/projects/{_slug}/source?force=true", grande)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Uploader().PutAsJsonAsync($"/v1/projects/{_slug}/source", grande)).StatusCode);
         var enorme = new StringContent("{\"sourceRevision\":\"r3\",\"units\":[{\"text\":\"" + new string('x', 9 * 1024 * 1024) + "\"}]}", Encoding.UTF8, "application/json");
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await Uploader().PutAsync($"/v1/projects/{_slug}/source", enorme)).StatusCode);
         // Altrove un megabyte è già troppo.

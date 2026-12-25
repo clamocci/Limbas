@@ -151,7 +151,7 @@ public static class AuthEndpoints
 
         // Chi cancella l'account diventa anonimo; le frasi approvate restano (senza autore), le sue registrazioni vocali no: si cancellano col file.
         app.MapDelete("/v1/me", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, Limbas.Infrastructure.Audio.AudioStore store, Limbas.Infrastructure.Images.AvatarStore avatars,
-            Microsoft.Extensions.Caching.Memory.IMemoryCache cache, CancellationToken ct) =>
+            Microsoft.Extensions.Caching.Memory.IMemoryCache cache, LoginThrottle throttle, CancellationToken ct) =>
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
@@ -195,23 +195,25 @@ public static class AuthEndpoints
             await db.CultureItems.Where(i => i.SubmittedBy == user.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.SubmittedBy, (Guid?)null).SetProperty(i => i.RelationWord, (string?)null), ct);
             // La voce è un dato personale: tutte le registrazioni di chi se ne va (anche le approvate) si tolgono col file. I testi restano, senza autore.
-            var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved || (r.Status == RecordingStatus.Rejected && r.FileName != null))).ToListAsync(ct);   // la rifiutata tiene il file per l'«Annulla» del curatore
+            var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved || ((r.Status == RecordingStatus.Rejected || r.Status == RecordingStatus.Removed) && r.FileName != null))).ToListAsync(ct);   // la rifiutata e la tolta da un curatore tengono il file per un po'
             // Lo stesso per le letture delle poesie: in attesa si ritirano, approvate si tolgono, i file si cancellano tutti.
             var readings = await db.CultureReadings.Where(r => r.AuthorId == user.Id && (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved || r.FileName != null)).ToListAsync(ct);
             var files = voices.Select(r => r.FileName).Concat(readings.Select(r => r.FileName)).Concat(withdrawnFiles).ToList();
             foreach (var r in readings)
             {
+                r.FileName = null;
+                if (r.Status == RecordingStatus.Removed) continue;      // già tolta: restano il motivo e la data di chi l'ha tolta
                 r.Status = r.Status == RecordingStatus.Approved ? RecordingStatus.Removed : RecordingStatus.Withdrawn;
                 r.Reason = "Ha cancellato il suo account.";
                 r.DecidedAt = now;
-                r.FileName = null;
             }
             foreach (var r in voices)
             {
+                r.FileName = null;
+                if (r.Status == RecordingStatus.Removed) continue;      // già tolta: restano il motivo e la data di chi l'ha tolta
                 r.Status = r.Status == RecordingStatus.Approved ? RecordingStatus.Removed : RecordingStatus.Withdrawn;
                 r.Reason = "Ha cancellato il suo account.";
                 r.DecidedAt = now;
-                r.FileName = null;
             }
             await db.SaveChangesAsync(ct);
             await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
@@ -227,6 +229,7 @@ public static class AuthEndpoints
                 .SetProperty(u => u.FailedLoginWindowStart, (DateTimeOffset?)null)
                 .SetProperty(u => u.LockedUntil, (DateTimeOffset?)null), ct);
             await tx.CommitAsync(ct);
+            throttle.Forget(user.Id);
             foreach (var file in files) store.Delete(file);
             avatars.Delete(avatarFile);
             CultureEndpoints.Forget(cache, clock);

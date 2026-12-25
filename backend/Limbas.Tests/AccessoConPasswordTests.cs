@@ -532,6 +532,37 @@ public class AccessoConPasswordTests : IDisposable
     }
 
     [Fact]
+    public async Task Il_blocco_dell_account_non_vale_per_chi_e_gia_entrato_da_quell_indirizzo_e_non_ridà_tentativi()
+    {
+        var (email, username) = await Account("noto");
+        var casa = NewClient();
+        casa.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.10");
+        Assert.Equal(HttpStatusCode.OK, (await Login(casa, username)).StatusCode);
+        await using (var db = _pg.NewDb())
+            await db.Users.Where(x => x.NormalizedEmail == email).ExecuteUpdateAsync(s => s.SetProperty(x => x.LockedUntil, DateTimeOffset.UtcNow.AddMinutes(15)));
+        var fuori = NewClient();
+        fuori.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.20");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Login(fuori, username)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Login(casa, username)).StatusCode);
+        await using (var db = _pg.NewDb()) Assert.NotNull((await db.Users.SingleAsync(x => x.NormalizedEmail == email)).LockedUntil);
+        // la soglia per indirizzo vale anche per chi è riconosciuto, e anche durante il blocco dell'account
+        for (var i = 0; i < 10; i++) await Login(casa, username, $"sbagliata-numero-{i}");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Login(casa, username)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Pochi_indirizzi_non_esauriscono_la_posta_di_tutti(bool moduli)
+    {
+        var budget = new Limbas.Api.MailBudget(new ConfigurationBuilder().Build(), TimeProvider.System);
+        bool Take(string client) => moduli ? budget.TryForms(client) : budget.TryRegistration(client);
+        for (var client = 0; client < 10; client++)
+            for (var i = 0; i < 50; i++) Take($"198.51.100.{client}");
+        Assert.True(Take("198.51.100.200"));
+    }
+
+    [Fact]
     public async Task Nove_errori_non_fermano_niente_e_la_finestra_di_15_minuti_riparte()
     {
         var (_, username) = await Account("fi");

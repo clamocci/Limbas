@@ -34,7 +34,7 @@ public static class CuratorApplicationEndpoints
 
     public static void MapCuratorApplications(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/v1/curator-applications", async (ApplicationRequest req, LimbasDb db, IContactMailSender mail, MailBudget budget, IConfiguration config, ILoggerFactory logs, CancellationToken ct) =>
+        app.MapPost("/v1/curator-applications", async (ApplicationRequest req, HttpContext ctx, LimbasDb db, IContactMailSender mail, MailBudget budget, IConfiguration config, ILoggerFactory logs, CancellationToken ct) =>
         {
             var log = logs.CreateLogger("CuratorApplication");
             if (!string.IsNullOrEmpty(req.Sito))
@@ -65,7 +65,7 @@ public static class CuratorApplicationEndpoints
             if (errors.Count > 0) return Results.Json(new { error = "invalid_application", errors }, statusCode: 400);
 
             if (!MimeKit.MailboxAddress.TryParse(email!, out _)) return Results.Json(new { error = "invalid_application", errors = new[] { "email_invalid" } }, statusCode: 400);
-            if (!budget.TryForms()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            if (!budget.TryForms(ClientKey.Of(ctx))) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
 
             // Per chi legge: la persona ha già un account? ed è già curatore?
             var userId = await db.Users.AsNoTracking().Where(u => u.NormalizedEmail == email).Select(u => (Guid?)u.Id).FirstOrDefaultAsync(ct);

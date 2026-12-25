@@ -21,7 +21,7 @@ test('privacy: informativa definitiva, raggiungibile dal piè di pagina, con tit
   await page.goto('/dati-aperti/');
   await page.locator('footer').getByRole('link', { name: 'Privacy', exact: true }).click();
   const main = page.locator('main');
-  await expect(main.locator('time')).toHaveAttribute('datetime', '2026-12-24');
+  await expect(main.locator('time')).toHaveAttribute('datetime', '2026-12-25');
   for (const testo of ['Claudio Mocci', 'supporto@limbas.app', 'almeno 14 anni', 'almeno 18 anni', '24 mesi', '30 giorni', '14 giorni', '5 file da 10 MB', 'Scarica i tuoi dati', 'Garante'])
     await expect(main).toContainText(testo);
   for (const bozza of ['BOZZA', 'DA COMPLETARE', 'DA CONFERMARE'])
