@@ -6,6 +6,7 @@
 #   ping | true                        risponde (il rilascio capisce così che c'è)
 #   backup                             la copia di sicurezza, con lo script installato
 #   rilascia <sha> [servizio=sha256:…] aggiorna lo stack
+#       [dopo-scambio]                 rollback a prima della conversione del database, a nomi già scambiati
 set -euo pipefail
 PATH=/usr/local/bin:/usr/bin:/bin
 # REPO (proprietario/nome su GitHub), DIR (cartella dello stack), IMMAGINI (ghcr.io/proprietario): scritti all'installazione, di root.
@@ -29,7 +30,9 @@ esac
 SHA="${arg[1]:-}"
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || rifiuta "lo sha deve essere un commit intero"
 righe=("LIMBAS_TAG=$SHA")
+DOPO_SCAMBIO=
 for d in "${arg[@]:2}"; do
+  if [ "$d" = dopo-scambio ]; then DOPO_SCAMBIO=1; continue; fi
   [[ "$d" =~ ^(api|web|gate|db|proxy)=(sha256:[0-9a-f]{64})$ ]] || rifiuta "digest non valido"
   righe+=("LIMBAS_DIGEST_$(printf '%s' "${BASH_REMATCH[1]}" | tr '[:lower:]' '[:upper:]')=@${BASH_REMATCH[2]}")
 done
@@ -42,6 +45,22 @@ curl -fsS --max-time 30 "https://raw.githubusercontent.com/$REPO/$SHA/deploy/doc
 
 umask 007
 cd "$DIR"
+
+# Un commit di prima della conversione del database (senza limbas-migra) con il database convertito non parte: ci si ferma prima di toccare
+# qualunque cosa. Dopo lo scambio dei nomi il database torna con le regole di prima e si passa; se è fermo serve «dopo-scambio».
+if [ -z "$DOPO_SCAMBIO" ]; then
+  codice="$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "https://raw.githubusercontent.com/$REPO/$SHA/deploy/postgres/comandi/limbas-migra")" || codice=
+  case "$codice" in
+    200) ;;
+    404)
+      regole="$(docker compose -f docker-compose.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select datlocprovider from pg_database where datname = current_database()"' </dev/null 2>/dev/null)" || regole=
+      # Database fermo: passa solo se il volume non è mai stato convertito (per esempio una conversione fallita).
+      [ -n "$regole" ] || [ "$(docker compose -f docker-compose.yml run --rm --no-deps -T --entrypoint sh db -c 'if [ -e "$PGDATA/limbas-scambiato" ] || [ -e "$PGDATA/limbas-convertito" ]; then echo si; else echo no; fi' </dev/null 2>/dev/null)" != no ] || regole=c
+      [ "$regole" = c ] || rifiuta "quel commit è di prima della conversione del database e l'immagine di allora non può usare quello di adesso. Prima scambiare i nomi (deploy/PRODUZIONE.md, «Aggiornare il database», «Tornare all'immagine di prima») e ripetere; se sono già scambiati e il database è fermo, con dopo-scambio (--dopo-scambio)"
+      ;;
+    *) rifiuta "non riesco a controllare su GitHub se quel commit sa usare il database di adesso" ;;
+  esac
+fi
 export "${righe[@]}"
 # Il compose come lo leggerebbe Docker: niente privilegi, niente cartelle del server, solo immagini di Limbas e volumi propri.
 docker compose --project-directory "$DIR" -f "$tmp/compose.yml" --env-file .env config --no-env-resolution --format json > "$tmp/config.json" || rifiuta "compose non valido"
