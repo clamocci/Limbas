@@ -181,7 +181,7 @@ public static class CultureContributionEndpoints
         CultureAuthor? author = null;
         if (f.Kind == CultureKinds.Poem)
         {
-            (author, var refused) = await ResolveAuthor(db, f, own, user.Id, now, ct);
+            (author, var refused) = await ResolvePoet(db, f, own, user.Id, now, ct);
             if (refused is not null) return (null, refused);
             // «Altro» vale solo per un autore libero: lo decide la regola dei diritti, sull'autore vero (anche quello scelto dall'elenco).
             if (!CultureRights.Allows(f.Relation, author!.DiedYear, year)) return (null, Results.Json(new { error = "rights_required" }, statusCode: 422));
@@ -234,7 +234,7 @@ public static class CultureContributionEndpoints
     /// Un nuovo autore con la chiave di uno visibile è 409 `author_exists`; con la chiave di uno non ancora visibile lo si riusa
     /// (e ne prende i dati nuovi solo se nessun altro contributo in attesa e nessun contributo approvato di un'altra persona lo usa).
     /// </summary>
-    internal static async Task<(CultureAuthor? Author, IResult? Refused)> ResolveAuthor(LimbasDb db, ContributionForm f, CultureItem? own, Guid userId, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<(CultureAuthor? Author, IResult? Refused)> ResolvePoet(LimbasDb db, ContributionForm f, CultureItem? own, Guid userId, DateTimeOffset now, CancellationToken ct)
     {
         if (f.AuthorId is { } id)
         {
