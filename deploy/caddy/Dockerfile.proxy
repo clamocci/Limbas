@@ -1,5 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Il proxy di Limbas dietro il Caddy che prende il certificato, con le regole già dentro l'immagine (nessun file da montare dall'host).
-FROM caddy:2-alpine
+# La stessa immagine fa anche da Caddy davanti a tutto (servizio `tls`, con la sua configurazione).
+# Caddy ricompilato con un Go e dipendenze aggiornate (versioni in deploy/caddy/build/go.mod), sull'architettura di chi costruisce.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS caddy
+ARG TARGETOS TARGETARCH
+WORKDIR /src
+COPY deploy/caddy/build/ .
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /caddy .
+
+FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+RUN apk upgrade --no-cache
+COPY --from=caddy /caddy /usr/bin/caddy
 COPY deploy/caddy/Caddyfile.proxy /etc/caddy/Caddyfile
 COPY deploy/caddy/riservato.caddy /etc/caddy/riservato.caddy

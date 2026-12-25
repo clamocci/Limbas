@@ -15,10 +15,13 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = BodyLimits.D
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMemoryCache();     // home e indice della ricerca pubblica, 60 s
 builder.Services.AddSingleton<VoiceUploadLimit>();
+builder.Services.AddSingleton<UserLimits>();
 builder.Services.AddSingleton<UnitReservations>();
 builder.Services.AddSingleton<AvatarUploadLimit>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MailBudget>();
+builder.Services.AddSingleton<PasswordResetQueue>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<PasswordResetQueue>());
 // Le statistiche anonime: conteggi in memoria, scritti ogni `Metrics:FlushSeconds`.
 builder.Services.AddSingleton<MetricsOptions>();
 builder.Services.AddSingleton<MetricsRecorder>();
@@ -156,6 +159,37 @@ if (args is ["project-token", var projectSlug])
     return 0;
 }
 
+// `dotnet Limbas.Api.dll load-source macondo /file.json [--force]`: lo stesso caricamento della rotta `…/source`, ma dal server.
+// Solo qui si può forzare un caricamento che spegnerebbe più della metà delle frasi (`--force`).
+if (args is ["load-source", var sourceSlug, var sourceFile, .. var sourceOptions] && sourceOptions is [] or ["--force"])
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<LimbasDb>();
+    await db.Database.MigrateAsync();
+    var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == sourceSlug);
+    if (project is null) { Console.Error.WriteLine($"Progetto '{sourceSlug}' inesistente."); return 1; }
+    try
+    {
+        await using var stream = File.OpenRead(sourceFile);
+        var upload = await System.Text.Json.JsonSerializer.DeserializeAsync<Limbas.Contracts.SourceUpload>(stream, System.Text.Json.JsonSerializerOptions.Web);
+        if (upload is null) { Console.Error.WriteLine("JSON non valido."); return 1; }
+        var r = await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Macondo.SourceImporter>()
+            .ImportAsync(project, upload, force: sourceOptions.Length > 0, CancellationToken.None);
+        Console.WriteLine("Caricamento riuscito: " + System.Text.Json.JsonSerializer.Serialize(r, System.Text.Json.JsonSerializerOptions.Web));
+        return 0;
+    }
+    catch (System.Text.Json.JsonException)
+    {
+        Console.Error.WriteLine("JSON non valido.");
+        return 1;
+    }
+    catch (Limbas.Infrastructure.Macondo.SourceException e)
+    {
+        Console.Error.WriteLine($"{e.Code}: {System.Text.Json.JsonSerializer.Serialize(e.Details)}");
+        return 1;
+    }
+}
+
 // `dotnet Limbas.Api.dll load-words /file.tsv`: carica i lemmi nel progetto «archivio» (si può rilanciare: non duplica).
 if (args is ["load-words", var wordsFile])
 {
@@ -262,9 +296,13 @@ if (builder.Configuration.GetValue("Database:MigrateOnStartup", false))
 {
     using var scope = app.Services.CreateScope();
     await MigrateWithRetryAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), app.Logger);
+}
+
+if (app.Environment.IsProduction())
+{
+    using var scope = app.Services.CreateScope();
     // Un database copiato da una macchina di sviluppo non va in rete con le forme riservate dentro: l'API non parte.
-    if (app.Environment.IsProduction()
-        && await Limbas.Infrastructure.ReservedForms.CountAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), allowReserved) is > 0 and var blocked)
+    if (await Limbas.Infrastructure.ReservedForms.CountAsync(scope.ServiceProvider.GetRequiredService<LimbasDb>(), allowReserved) is > 0 and var blocked)
         throw new InvalidOperationException($"{blocked} forme non autorizzate nel database (proprietà riservata, o prese dal Wikizionario italiano): "
             + "non si pubblicano. Vedi deploy/PRODUZIONE.md (exclude-reserved).");
 }

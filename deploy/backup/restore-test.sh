@@ -7,6 +7,8 @@
 #
 #   COMPOSE_FILE=deploy/docker-compose.prod.yml deploy/backup/restore-test.sh backups/limbas-....dump
 #
+# Una copia cifrata (.age) vuole la chiave privata: BACKUP_AGE_IDENTITY=/percorso/chiave. La prova si fa dove la chiave sta, mai sul server.
+#
 # Esce con errore (3) anche se le righe non coincidono con il database in uso: se nel frattempo qualcuno ha
 # scritto, la differenza è normale. Provare con una copia appena fatta, o leggere le differenze che mostra.
 set -euo pipefail
@@ -21,15 +23,31 @@ counts_sql="select table_name, (xpath('/row/c/text()', query_to_xml(format('sele
             from information_schema.tables where table_schema = 'limbas' and table_type = 'BASE TABLE' order by 1"
 counts() { compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d $1 -At -F ' ' -c \"$counts_sql\""; }
 
-tmp="$(mktemp -d)"
+tmp="$(umask 077; mktemp -d)"
 drop_scratch() { compose exec -T db sh -c "dropdb -U \"\$POSTGRES_USER\" --if-exists $scratch" > /dev/null 2>&1 || true; }
 cleanup() { drop_scratch; rm -rf "$tmp"; }
 trap cleanup EXIT
 
+# decifra <file .age> <dove>: in una cartella temporanea che si cancella all'uscita.
+decifra() {
+  [ -r "${BACKUP_AGE_IDENTITY:-}" ] || { echo "La copia è cifrata: serve BACKUP_AGE_IDENTITY (il file della chiave privata)." >&2; exit 2; }
+  ( umask 077; age -d -i "$BACKUP_AGE_IDENTITY" -o "$2" "$1" )
+}
+voices="${dump%.age}"; voices="${voices%.dump}-voci.tar"
+case "$dump" in *.age)
+  decifra "$dump" "$tmp/copia.dump"; dump="$tmp/copia.dump"
+  if [ -r "$voices.age" ]; then decifra "$voices.age" "$tmp/voci.tar"; voices="$tmp/voci.tar"; fi ;;
+esac
+
 drop_scratch
-compose exec -T db sh -c "createdb -U \"\$POSTGRES_USER\" -T template0 $scratch"
+# Con l'immagine di oggi ripristina limbas-ripristina (salta le voci di PostGIS delle copie vecchie); un server con l'immagine di prima usa pg_restore.
 # --exit-on-error: un ripristino a metà non deve passare per riuscito.
-compose exec -T db sh -c "pg_restore -U \"\$POSTGRES_USER\" -d $scratch --exit-on-error --no-owner" < "$dump"
+if compose exec -T db sh -c 'command -v limbas-ripristina' > /dev/null 2>&1; then
+  compose exec -T db limbas-ripristina "$scratch" < "$dump"
+else
+  compose exec -T db sh -c "createdb -U \"\$POSTGRES_USER\" -T template0 $scratch"
+  compose exec -T db sh -c "pg_restore -U \"\$POSTGRES_USER\" -d $scratch --exit-on-error --no-owner" < "$dump"
+fi
 
 live="$(compose exec -T db sh -c 'echo $POSTGRES_DB' | tr -d '\r')"
 counts "$live" > "$tmp/live"
@@ -41,7 +59,6 @@ tables="$(wc -l < "$tmp/restored" | tr -d ' ')"
 echo "Tabelle ripristinate: $tables"
 
 # Le voci: l'archivio si estrae in una cartella di prova (mai nel volume vero) e si confronta con il database ripristinato.
-voices="${dump%.dump}-voci.tar"
 needed_sql="select \\\"FileName\\\" from limbas.recordings where \\\"FileName\\\" is not null and \\\"Status\\\" in ('Pending','Approved') order by 1"
 has_recordings="$(grep -c '^recordings ' "$tmp/restored" || true)"
 if [ "$has_recordings" -gt 0 ]; then

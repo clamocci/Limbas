@@ -5,6 +5,8 @@ on:
     branches: [develop]
   pull_request:
   workflow_call:    # su main la lancia «Rilascio», prima del deploy
+  schedule:
+    - cron: '23 4 * * 1'    # ogni lunedì: le vulnerabilità nuove escono anche quando il codice non cambia
 
 permissions:
   contents: read
@@ -23,7 +25,7 @@ jobs:
       - run: dotnet build backend/Limbas.slnx -c Release
       - name: Le migration coincidono con il modello
         run: |
-          dotnet tool install -g dotnet-ef --version '10.*'
+          dotnet tool restore    # la versione sta in .config/dotnet-tools.json
           dotnet ef migrations has-pending-model-changes --no-build --configuration Release \
             --project backend/Limbas.Infrastructure --startup-project backend/Limbas.Api
       - run: dotnet test backend/Limbas.slnx -c Release --no-build   # Testcontainers: Docker è già sul runner
@@ -59,9 +61,26 @@ jobs:
 
   immagini:
     runs-on: ubuntu-latest
+    env:
+      TRIVY: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36    # 0.77.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build -f backend/Limbas.Api/Dockerfile -t limbas-api .
-      - run: docker build -f web/Dockerfile -t limbas-web .
+      - name: Costruzione delle cinque immagini
+        run: |
+          docker build -f backend/Limbas.Api/Dockerfile -t limbas-api .
+          docker build -f web/Dockerfile -t limbas-web .
+          docker build -f deploy/gate/Dockerfile -t limbas-gate .
+          docker build -f deploy/postgres/Dockerfile -t limbas-db .
+          docker build -f deploy/caddy/Dockerfile.proxy -t limbas-proxy .
+      # Si ferma per le vulnerabilità gravi che hanno già una correzione; l'elenco completo resta nel log.
+      - name: Scansione delle immagini
+        run: |
+          esito=0
+          for i in api web gate db proxy; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache "$TRIVY" image --scanners vuln --quiet "limbas-$i"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache "$TRIVY" image --scanners vuln --quiet \
+              --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "limbas-$i" > /dev/null || { echo "::error::limbas-$i ha vulnerabilità gravi con una correzione"; esito=1; }
+          done
+          exit $esito

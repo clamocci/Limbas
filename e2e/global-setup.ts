@@ -40,11 +40,10 @@ export default async function globalSetup() {
     origins: [],
   }));
 
-  const token = make('token').trim();
-  if (!token.startsWith('lmb_')) throw new Error('Token non ottenuto dall\'ambiente delle prove:\n' + token);
-  const out = execFileSync('make', ['-s', '-C', root, 'carica', 'FORCE=1', 'AMBIENTE=prove', `TOKEN=${token}`], { encoding: 'utf8' });
+  // Forzato, quindi dal contenitore (con LIMBAS_PROVE_RIUSA=1 il giro prima può aver lasciato altre frasi).
+  const out = make('carica', 'FORCE=1');
   console.log('Frasi di Macondo:', out.replace(/\s+/g, ' ').trim());
-  if (!out.includes('HTTP 200')) throw new Error('Caricamento delle frasi di prova non riuscito:\n' + out);
+  if (!out.includes('Caricamento riuscito')) throw new Error('Caricamento delle frasi di prova non riuscito:\n' + out);
   // Le parole italiane e le forme di Wikimedia che i test cercano: ripetibile, i test la rilanciano a loro volta.
   make('parole', 'forme-wikimedia', 'forme');
   // Modi di dire e proverbi inventati (segnati [ESEMPIO]), con la fonte «proprietà riservata» che i test cercano: il frasario vero sta fuori dal repository.

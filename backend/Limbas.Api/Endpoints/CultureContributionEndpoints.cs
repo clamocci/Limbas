@@ -31,7 +31,7 @@ public static class CultureContributionEndpoints
             if (form is null) return Invalid(errors);
             var (item, refused) = await Save(db, user!, form, null, now, CultureContributionForm.Year(clock), ct);
             return refused ?? Results.Json(new { id = item!.Id, status = item.Status }, statusCode: 201);
-        }).CountSubmission("cultura");
+        }).CountSubmission("cultura").OnePerUser();
 
         app.MapPut("/v1/culture/contributions/{id}", async (string id, ContributionRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
@@ -46,7 +46,7 @@ public static class CultureContributionEndpoints
             if (form.Kind != own.Kind) return Invalid(["kind"]);
             var (_, refused) = await Save(db, user!, form, own, clock.GetUtcNow(), year, ct);
             return refused ?? Results.NoContent();
-        });
+        }).LimitCultureEdits().OnePerUser();
 
         app.MapDelete("/v1/culture/contributions/{id}", async (string id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, AudioStore store, CancellationToken ct) =>
         {
@@ -134,7 +134,7 @@ public static class CultureContributionEndpoints
             var (user, error) = await TranslateEndpoints.CompleteUser(ctx, auth);
             if (error is not null) return error;
             var note = req.Note?.Trim();
-            if (!CultureReportReasons.All.Contains(req.Reason) || note is { Length: > CultureContributions.NoteMax } || (note is not null && note.Any(c => char.IsControl(c) && c != '\n')))
+            if (!CultureReportReasons.All.Contains(req.Reason) || note is { Length: > CultureContributions.NoteMax } || (note is not null && (note.Any(c => char.IsControl(c) && c != '\n') || TextRules.HasHidden(note, TextRules.EmojiJoiner))))
                 return Results.Json(new { error = "invalid_reason" }, statusCode: 422);
             if (!await db.CultureItems.AnyAsync(i => i.Id == id && i.Active && i.Status == CultureStatus.Approved, ct)) return Results.NotFound(new { error = "not_found" });
             var now = clock.GetUtcNow();
@@ -146,7 +146,7 @@ public static class CultureContributionEndpoints
             // Due invii insieme: l'indice unico ne tiene una sola.
             catch (DbUpdateException e) when (e.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation }) { }
             return Results.NoContent();
-        });
+        }).OnePerUser();
     }
 
     public record CultureReportRequest(string? Reason, string? Note);
@@ -170,11 +170,18 @@ public static class CultureContributionEndpoints
         if (mine.Any(t => CultureKeys.Fold(t) == titleKey)) return (null, Results.Json(new { error = "already_proposed" }, statusCode: 409));
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (own is not null)
+        {
+            // Lo stato si ricontrolla sotto il blocco della riga: una decisione del curatore arrivata nel frattempo vince.
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM limbas.culture_items WHERE \"Id\" = {own.Id} FOR UPDATE", ct);
+            await db.Entry(own).ReloadAsync(ct);
+            if (own.Status != CultureStatus.Pending) return (null, Results.Json(new { error = "not_pending" }, statusCode: 409));
+        }
         var oldAuthor = own?.AuthorId;
         CultureAuthor? author = null;
         if (f.Kind == CultureKinds.Poem)
         {
-            (author, var refused) = await ResolveAuthor(db, f, own, now, ct);
+            (author, var refused) = await ResolvePoet(db, f, own, user.Id, now, ct);
             if (refused is not null) return (null, refused);
             // «Altro» vale solo per un autore libero: lo decide la regola dei diritti, sull'autore vero (anche quello scelto dall'elenco).
             if (!CultureRights.Allows(f.Relation, author!.DiedYear, year)) return (null, Results.Json(new { error = "rights_required" }, statusCode: 422));
@@ -225,9 +232,9 @@ public static class CultureContributionEndpoints
     /// <summary>
     /// L'autore del contributo: scelto dall'elenco (deve avere una poesia approvata, o essere già quello di questo stesso contributo) oppure nuovo.
     /// Un nuovo autore con la chiave di uno visibile è 409 `author_exists`; con la chiave di uno non ancora visibile lo si riusa
-    /// (e se nessun altro contributo in attesa lo usa, ne prende i dati nuovi).
+    /// (e ne prende i dati nuovi solo se nessun altro contributo in attesa e nessun contributo approvato di un'altra persona lo usa).
     /// </summary>
-    internal static async Task<(CultureAuthor? Author, IResult? Refused)> ResolveAuthor(LimbasDb db, ContributionForm f, CultureItem? own, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<(CultureAuthor? Author, IResult? Refused)> ResolvePoet(LimbasDb db, ContributionForm f, CultureItem? own, Guid userId, DateTimeOffset now, CancellationToken ct)
     {
         if (f.AuthorId is { } id)
         {
@@ -249,7 +256,8 @@ public static class CultureContributionEndpoints
             return (created, null);
         }
         if (await IsVisible(db, existing.Id, ct)) return (null, Results.Json(new { error = "author_exists", authorId = existing.Id }, statusCode: 409));
-        if (!await db.CultureItems.AnyAsync(i => i.AuthorId == existing.Id && i.Status == CultureStatus.Pending && (own == null || i.Id != own.Id), ct)) Fill(existing, spec, now);
+        if (!await db.CultureItems.AnyAsync(i => i.AuthorId == existing.Id && (own == null || i.Id != own.Id) && (i.Status == CultureStatus.Pending || (i.Status == CultureStatus.Approved && i.SubmittedBy != userId)), ct))
+            Fill(existing, spec, now);
         return (existing, null);
     }
 
@@ -281,6 +289,9 @@ public static class CultureContributionEndpoints
         var topics = (await db.CultureItemTopics.AsNoTracking().Where(t => t.ItemId == item.Id).Select(t => t.Topic).ToListAsync(ct)).OrderBy(CultureTopics.Order).ToList();
         var author = item.AuthorId is { } id ? await db.CultureAuthors.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct) : null;
         var visible = author is not null && await IsVisible(db, author.Id, ct);
+        // Un autore non ancora pubblico che nomina anche un'altra persona: biografia e date non sono di chi riapre il modulo.
+        var shared = author is not null && !visible && await db.CultureItems.AnyAsync(i => i.AuthorId == author.Id && i.SubmittedBy != item.SubmittedBy
+            && (i.Status == CultureStatus.Pending || i.Status == CultureStatus.Approved), ct);
         return new
         {
             id = item.Id, status = item.Status, reason = item.Status is CultureStatus.Rejected or CultureStatus.Removed ? item.DecisionNote : null,
@@ -289,7 +300,11 @@ public static class CultureContributionEndpoints
             riddles = lines.Where(l => l.Role == CultureLineRoles.Riddle).Select(l => new { question = l.Text, translation = l.Translation, answer = l.Answer, answerTranslation = l.AnswerTranslation }),
             authorId = visible ? author!.Id : (Guid?)null,
             newAuthor = author is not null && !visible
-                ? new { name = author.Name, place = author.Place, born = author.BornYear, bornApprox = author.BornApprox, died = author.DiedYear, bio = author.Bio, bioBy = author.BioBy, showBio = author.ShowBio }
+                ? new
+                {
+                    name = author.Name, place = author.Place, born = author.BornYear, bornApprox = !shared && author.BornApprox,
+                    died = shared ? null : author.DiedYear, bio = shared ? null : author.Bio, bioBy = shared ? null : author.BioBy, showBio = shared || author.ShowBio,
+                }
                 : null,
             relation = item.AuthorRelation, relationWord = item.RelationWord, note = item.Note, reading = await CultureReadingEndpoints.OwnAsync(db, item.Id, ct),
             origin = new { kind = item.OriginKind, note = item.OriginNote }, consent = item.RightsConsentAt != null,

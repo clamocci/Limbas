@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -44,6 +45,24 @@ public static partial class TextRules
 
     public static string Normalize(string s) => s.Normalize(NormalizationForm.FormC);
 
+    /// <summary>
+    /// Caratteri che non si vedono o che cambiano il verso di lettura (larghezza zero, comandi bidirezionali, separatori di riga):
+    /// due testi che sembrano uguali non lo sarebbero. `allowedFrom` elenca quelli ammessi (per esempio quelli già nell'italiano).
+    /// </summary>
+    public static bool HasHidden(string text, string allowedFrom = "")
+    {
+        foreach (var rune in text.EnumerateRunes())
+            if ((Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format || IsBlank(rune.Value)) && !allowedFrom.Contains(rune.ToString(), StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+
+    // Separatori di riga e caratteri di altre categorie che si vedono come vuoti (i selettori di variante restano ammessi).
+    private static bool IsBlank(int c) => c is 0x2028 or 0x2029 or 0x034F or 0x115F or 0x1160 or 0x2800 or 0x3164 or 0xFFA0;
+
+    /// <summary>Nei testi liberi (note, motivi) si ammette il congiuntore degli emoji composti.</summary>
+    public const string EmojiJoiner = "\u200D";
+
     public static TextCheck Check(string source, string translation)
     {
         var src = Normalize(source);
@@ -69,6 +88,8 @@ public static partial class TextRules
         if (!SameMultiset(Placeholder().Matches(src).Select(m => m.Value), Placeholder().Matches(text).Select(m => m.Value))
             || Braces(restoSrc) != Braces(restoTxt))
             errors.Add("placeholders_mismatch");
+
+        if (HasHidden(text, src)) errors.Add("forbidden_chars");
 
         // HTML: stessi tag con gli stessi attributi, ben annidati, e nessun "<" sospetto in più.
         var tagsSrc = Tags(src);
@@ -100,7 +121,7 @@ public static partial class TextRules
         else if (text != text.Trim()) errors.Add("surrounding_whitespace");
         if (text.Length > MaxWordLength) errors.Add("too_long");
         // Segnaposto, tag e a capo non esistono in una parola.
-        if (text.Any(c => c is '<' or '>' or '{' or '}' || char.IsControl(c))) errors.Add("forbidden_chars");
+        if (text.Any(c => c is '<' or '>' or '{' or '}' || char.IsControl(c)) || HasHidden(text)) errors.Add("forbidden_chars");
 
         if (text.Any(char.IsDigit)) warnings.Add("digits");
         if (text.IndexOfAny(['/', ',', ';']) >= 0) warnings.Add("several_forms");
@@ -120,7 +141,7 @@ public static partial class TextRules
         if (string.IsNullOrWhiteSpace(text)) errors.Add("empty");
         else if (text != text.Trim()) errors.Add("surrounding_whitespace");
         if (text.Length > MaxPhraseLength) errors.Add("too_long");
-        if (text.Any(c => c is '<' or '>' or '{' or '}' || char.IsControl(c))) errors.Add("forbidden_chars");
+        if (text.Any(c => c is '<' or '>' or '{' or '}' || char.IsControl(c)) || HasHidden(text)) errors.Add("forbidden_chars");
         return new TextCheck(text, errors, []);
     }
 
