@@ -2,6 +2,8 @@
 
 // Caddy con i soli moduli che Limbas usa, ricompilato con un Go e dipendenze aggiornate (le versioni stanno in go.mod).
 // È l'elenco di `modules/standard` senza il server ACME (`caddypki/acmeserver`), che qui non serve e porta dipendenze in più.
+// In go.mod le librerie di smallstep sono più nuove di quelle chieste da Caddy: le precedenti si portano dietro go-jose v3, vulnerabile e senza
+// correzione. `caddypki` non si può togliere: lo importa `caddytls`, cioè anche ACME.
 package main
 
 import (
