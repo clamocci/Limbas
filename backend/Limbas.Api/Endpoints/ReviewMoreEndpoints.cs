@@ -431,12 +431,11 @@ public static partial class ReviewEndpoints
                 if (req.VoiceSays == true) v.ProposalId = replacements[oldIds.IndexOf(v.ProposalId)].Id;
                 else
                 {
-                    files.Add(v.FileName);
                     v.Status = RecordingStatus.Removed;
                     v.Reason = "Dice un'altra parola: la grafia è stata corretta.";
                     v.DecidedById = user!.Id;
                     v.DecidedAt = now;
-                    v.FileName = null;
+                    files.Add(UnitRemoval.Release(v, user));
                 }
             }
             // Le segnalazioni aperte seguono la forma nuova.

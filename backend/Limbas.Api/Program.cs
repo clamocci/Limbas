@@ -159,6 +159,37 @@ if (args is ["project-token", var projectSlug])
     return 0;
 }
 
+// `dotnet Limbas.Api.dll load-source macondo /file.json [--force]`: lo stesso caricamento della rotta `…/source`, ma dal server.
+// Solo qui si può forzare un caricamento che spegnerebbe più della metà delle frasi (`--force`).
+if (args is ["load-source", var sourceSlug, var sourceFile, .. var sourceOptions] && sourceOptions is [] or ["--force"])
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<LimbasDb>();
+    await db.Database.MigrateAsync();
+    var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == sourceSlug);
+    if (project is null) { Console.Error.WriteLine($"Progetto '{sourceSlug}' inesistente."); return 1; }
+    try
+    {
+        await using var stream = File.OpenRead(sourceFile);
+        var upload = await System.Text.Json.JsonSerializer.DeserializeAsync<Limbas.Contracts.SourceUpload>(stream, System.Text.Json.JsonSerializerOptions.Web);
+        if (upload is null) { Console.Error.WriteLine("JSON non valido."); return 1; }
+        var r = await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Macondo.SourceImporter>()
+            .ImportAsync(project, upload, force: sourceOptions.Length > 0, CancellationToken.None);
+        Console.WriteLine("Caricamento riuscito: " + System.Text.Json.JsonSerializer.Serialize(r, System.Text.Json.JsonSerializerOptions.Web));
+        return 0;
+    }
+    catch (System.Text.Json.JsonException)
+    {
+        Console.Error.WriteLine("JSON non valido.");
+        return 1;
+    }
+    catch (Limbas.Infrastructure.Macondo.SourceException e)
+    {
+        Console.Error.WriteLine($"{e.Code}: {System.Text.Json.JsonSerializer.Serialize(e.Details)}");
+        return 1;
+    }
+}
+
 // `dotnet Limbas.Api.dll load-words /file.tsv`: carica i lemmi nel progetto «archivio» (si può rilanciare: non duplica).
 if (args is ["load-words", var wordsFile])
 {

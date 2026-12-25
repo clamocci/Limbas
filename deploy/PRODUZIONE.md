@@ -372,10 +372,13 @@ Dopo il riavvio del server tutto riparte da solo (`restart: unless-stopped`); se
 - **Limite di accessi**: per indirizzo IP, 20 richieste l'ora alle rotte che mandano un'email (registrazione, conferma, password dimenticata e nuova password) e 30 l'ora
   agli accessi con password (e al cambio di password dal profilo). Si cambiano con `RateLimits__AuthPerHour` e `RateLimits__LoginPerHour` (per esempio `"100"`)
   fra le variabili dell'API nel compose, se un'associazione o una scuola accede da un'unica connessione. In più, dopo 10 password sbagliate in 15 minuti si ferma
-  per 15 minuti la coppia account e indirizzo IP, dopo 25 l'intero account (non cancella niente; scade da solo o con «Password dimenticata?»).
+  per 15 minuti la coppia account e indirizzo IP, dopo 25 l'intero account (non cancella niente; scade da solo o con «Password dimenticata?»;
+  non vale per un indirizzo da cui quell'account è già entrato negli ultimi 30 giorni, ricordato in memoria fino al riavvio).
 - **Dati di prova**: il database di produzione parte vuoto (solo lingue e progetti). Le frasi di Macondo si caricano con
   `make carica` indicando il file vero, `FILE=…`, adattato all'indirizzo `https://…/api/v1/projects/macondo/source` e con il
   token del punto 7. **Mai senza `FILE`**: il predefinito è `data/demo/macondo-source.json`, che sono frasi di prova.
+  Se il caricamento spegnerebbe più della metà delle frasi risponde `too_many_removed`, e col token non si forza: si copia il file nel contenitore
+  e si lancia sul server `dotnet Limbas.Api.dll load-source macondo <file> --force`.
 - **Elenco delle parole** (facoltativo; licenza e fonte dell'elenco: `data/archivio/ATTRIBUZIONE.md`):
   ```bash
   docker cp data/archivio/lemmi-10000.tsv limbas-api:/tmp/parole.tsv

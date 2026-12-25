@@ -12,7 +12,7 @@ namespace Limbas.Api.Endpoints;
 
 /// <summary>
 /// «Togli la parola» (o la frase italiana): l'unità si spegne, le sue proposte diventano «removed» con il motivo, le segnalazioni si chiudono.
-/// Le righe restano nel database e nel registro dello staff; i file delle voci si cancellano, come quando si toglie una forma.
+/// Le righe restano nel database e nel registro dello staff; i file delle voci seguono <see cref="Release"/>, come quando si toglie una forma.
 /// La può togliere chi amministra, o un curatore se c'è almeno una forma approvata di una sua lingua e nessuna forma, approvata o in attesa, di altre.
 /// </summary>
 public static class UnitRemoval
@@ -23,6 +23,19 @@ public static class UnitRemoval
         app.MapPost("/v1/units/{id:guid}/remove", (Guid id, Request req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock,
                 AudioStore store, IMemoryCache cache, CancellationToken ct) =>
             RemoveAsync(id, [PublicEndpoints.ArchiveId, WordProjects.LocalId], req, ctx, auth, db, clock, store, cache, ct)).LimitRemovals();
+
+    /// <summary>
+    /// Il file di una voce tolta. Se la toglie un curatore resta per il tempo delle rifiutate (<see cref="Cleanup.RejectedVoiceGrace"/>: non si
+    /// ascolta più, poi lo cancella la pulizia). Se la toglie chi amministra (le richieste di cancellazione arrivano lì) o chi l'ha registrata
+    /// va via subito: si torna il nome del file, da cancellare a transazione conclusa.
+    /// </summary>
+    internal static string? Release(Recording recording, User user)
+    {
+        if (!user.IsAdmin && recording.AuthorId != user.Id) return null;
+        var file = recording.FileName;
+        recording.FileName = null;
+        return file;
+    }
 
     internal static async Task<IResult> RemoveAsync(Guid id, Guid[] projects, Request req, HttpContext ctx, AuthService auth, LimbasDb db,
         TimeProvider clock, AudioStore store, IMemoryCache cache, CancellationToken ct)
@@ -48,14 +61,14 @@ public static class UnitRemoval
         var ids = live.Select(p => p.Id).ToList();
         var recordings = await db.Recordings.Where(r => ids.Contains(r.ProposalId)
             && (r.Status == RecordingStatus.Approved || r.Status == RecordingStatus.Pending)).ToListAsync(ct);
-        var files = recordings.Select(r => r.FileName).ToList();
+        var files = new List<string?>();
         foreach (var r in recordings)
         {
             r.Status = RecordingStatus.Removed;
             r.Reason = reason;
             r.DecidedById = user.Id;
             r.DecidedAt = now;
-            r.FileName = null;
+            files.Add(Release(r, user));
         }
         foreach (var p in live)
         {

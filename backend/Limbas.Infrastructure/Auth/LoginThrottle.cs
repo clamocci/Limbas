@@ -6,6 +6,8 @@ namespace Limbas.Infrastructure.Auth;
 /// <summary>
 /// Le password sbagliate per account e per client, in memoria (il server è uno solo): al decimo errore nella finestra si ferma
 /// quel client su quell'account, non l'account di tutti. Il conto sull'account, nel database, resta per i tentativi sparsi.
+/// Si ricorda anche da quali client l'accesso è riuscito (per <see cref="KnownLifetime"/>, fino al riavvio): a loro il blocco dell'account
+/// non si applica, così chi sbaglia apposta da fuori non tiene fuori il proprietario. La soglia per client vale comunque.
 /// </summary>
 public sealed class LoginThrottle(TimeProvider clock)
 {
@@ -14,7 +16,13 @@ public sealed class LoginThrottle(TimeProvider clock)
 
     private sealed record Entry(int Count, DateTimeOffset Start, DateTimeOffset BlockedUntil);
 
+    public static readonly TimeSpan KnownLifetime = TimeSpan.FromDays(30);
+
     private readonly ConcurrentDictionary<(Guid User, string Client), Entry> _entries = new();
+    private readonly ConcurrentDictionary<(Guid User, string Client), DateTimeOffset> _known = new();
+
+    /// <summary>Da questo client l'accesso a questo account è riuscito di recente.</summary>
+    public bool IsKnown(Guid user, string client) => _known.TryGetValue((user, client), out var until) && until > clock.GetUtcNow();
 
     public bool IsBlocked(Guid user, string client) => _entries.TryGetValue((user, client), out var e) && e.BlockedUntil > clock.GetUtcNow();
 
@@ -30,13 +38,24 @@ public sealed class LoginThrottle(TimeProvider clock)
         });
     }
 
-    public void Succeeded(Guid user, string client) => _entries.TryRemove((user, client), out _);
+    public void Succeeded(Guid user, string client)
+    {
+        _entries.TryRemove((user, client), out _);
+        if (client == "?") return;      // senza indirizzo non c'è un client da riconoscere
+        var now = clock.GetUtcNow();
+        if (_known.Count > PruneAbove)
+            foreach (var (key, until) in _known)
+                if (until <= now) _known.TryRemove(key, out _);
+        _known[(user, client)] = now + KnownLifetime;
+    }
 
-    /// <summary>La password è cambiata: si ricomincia da zero per tutti.</summary>
+    /// <summary>La password è cambiata o l'account se ne va: si ricomincia da zero per tutti, client riconosciuti compresi.</summary>
     public void Forget(Guid user)
     {
         foreach (var key in _entries.Keys)
             if (key.User == user) _entries.TryRemove(key, out _);
+        foreach (var key in _known.Keys)
+            if (key.User == user) _known.TryRemove(key, out _);
     }
 
     private void Prune(DateTimeOffset now)

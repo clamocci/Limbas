@@ -317,6 +317,8 @@ public class CulturaLettureTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await bruno.PostAsJsonAsync(url, new { reason = "[ESEMPIO] no" })).StatusCode);
         Assert.Equal("reason_required", await Error(await curatore.PostAsJsonAsync(url, new { reason = " " }), HttpStatusCode.BadRequest));
         Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync(url, new { reason = "[ESEMPIO] Lo chiede chi legge." })).StatusCode);
+        Assert.Equal(1, Files());      // tolta da un curatore: il file se ne va con la pulizia
+        await using (var db = _pg.NewDb()) await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow.AddMinutes(11), default, _on.Services.GetRequiredService<AudioStore>());
         Assert.Equal(0, Files());
         Assert.Equal(HttpStatusCode.NotFound, (await NewClient().GetAsync(Audio(reading))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await NewClient().GetAsync($"/v1/culture/{id}")).StatusCode);      // il testo resta

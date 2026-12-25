@@ -21,7 +21,7 @@ public static class MacondoEndpoints
     }
 
     private static async Task<IResult> UploadSource(
-        string slug, bool? force, string? section, HttpRequest request,
+        string slug, string? section, HttpRequest request,
         LimbasDb db, SourceImporter importer, IMemoryCache cache, TimeProvider clock, CancellationToken ct)
     {
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
@@ -38,9 +38,10 @@ public static class MacondoEndpoints
         if (upload is null)
             return Results.Json(new { error = "invalid_payload", details = new[] { "JSON non valido" } }, statusCode: StatusCodes.Status400BadRequest);
 
+        // Da qui la guardia «too_many_removed» non si salta: forzare si può solo sul server (`load-source … --force`, vedi Program.cs).
         try
         {
-            var result = await importer.ImportAsync(project, upload, force ?? false, ct, section);
+            var result = await importer.ImportAsync(project, upload, force: false, ct, section);
             PublicEndpoints.Forget(cache, clock.GetUtcNow());
             return Results.Ok(result);
         }

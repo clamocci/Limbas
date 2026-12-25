@@ -203,15 +203,19 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         if (user.PasswordHash is null) return null;
         // Chi è già fermo non conta più: i suoi tentativi non allungano il blocco.
         if (throttle.IsBlocked(user.Id, client)) return null;
+        var locked = user.LockedUntil > now;
+        var known = throttle.IsKnown(user.Id, client);
         if (!ok)
         {
-            if (!(user.LockedUntil > now)) await RegisterFailureAsync(user.Id, client, now, ct);
+            if (!locked) await RegisterFailureAsync(user.Id, client, now, ct);
+            else if (known) throttle.Failed(user.Id, client);      // il client riconosciuto passa il blocco dell'account: la sua soglia deve contare
             return null;
         }
-        if (user.LockedUntil > now || user.IsSuspended || user.EmailConfirmedAt is null) return null;
+        if ((locked && !known) || user.IsSuspended || user.EmailConfirmedAt is null) return null;
 
         throttle.Succeeded(user.Id, client);
-        if (user.FailedLoginCount != 0 || user.LockedUntil is not null || user.FailedLoginWindowStart is not null)
+        // Durante un blocco il conto dell'account resta: l'accesso del proprietario non ridà tentativi agli altri.
+        if (!locked && (user.FailedLoginCount != 0 || user.LockedUntil is not null || user.FailedLoginWindowStart is not null))
             await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.FailedLoginCount, 0).SetProperty(u => u.FailedLoginWindowStart, (DateTimeOffset?)null).SetProperty(u => u.LockedUntil, (DateTimeOffset?)null), ct);
         if (PasswordHasher.NeedsRehash(user.PasswordHash))
@@ -311,8 +315,14 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
         if (user.PasswordHash is null) return "no_password";
         var fresh = await db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id, ct);
         var ok = PasswordHasher.Verify((current ?? "").Length <= CredentialRules.PasswordMax ? current ?? "" : "", fresh.PasswordHash);
-        if (fresh.LockedUntil > now || throttle.IsBlocked(user.Id, client)) return "wrong_password";
-        if (!ok) { await RegisterFailureAsync(user.Id, client, now, ct); return "wrong_password"; }
+        var locked = fresh.LockedUntil > now;
+        if ((locked && !throttle.IsKnown(user.Id, client)) || throttle.IsBlocked(user.Id, client)) return "wrong_password";
+        if (!ok)
+        {
+            if (locked) throttle.Failed(user.Id, client);
+            else await RegisterFailureAsync(user.Id, client, now, ct);
+            return "wrong_password";
+        }
         var problem = CredentialRules.CheckPassword(newPassword, fresh.Username, fresh.Email);
         if (problem is not null) return problem;
         var newHash = PasswordHasher.Hash(newPassword!);
@@ -320,6 +330,7 @@ public class AuthService(LimbasDb db, IEmailSender email, IConfiguration config,
             .SetProperty(u => u.PasswordHash, newHash).SetProperty(u => u.PasswordChangedAt, now)
             .SetProperty(u => u.FailedLoginCount, 0).SetProperty(u => u.FailedLoginWindowStart, (DateTimeOffset?)null).SetProperty(u => u.LockedUntil, (DateTimeOffset?)null), ct);
         throttle.Forget(user.Id);
+        throttle.Succeeded(user.Id, client);      // chi ha appena cambiato la password resta riconosciuto
         var keep = string.IsNullOrEmpty(sessionToken) ? "" : ProjectTokens.Hash(sessionToken);
         await db.Sessions.Where(s => s.UserId == user.Id && s.TokenHash != keep).ExecuteDeleteAsync(ct);
         return null;

@@ -216,14 +216,14 @@ public static class VoiceEndpoints
                 && (req.RecordingId == null || r.Id == req.RecordingId)).ToListAsync(ct);
             if (req.RecordingId != null && recordings.Count == 0) return Results.Json(new { error = "not_approved" }, statusCode: 409);
 
-            var files = recordings.Select(r => r.FileName).ToList();
+            var files = new List<string?>();
             foreach (var r in recordings)
             {
                 r.Status = RecordingStatus.Removed;
                 r.Reason = reason;
                 r.DecidedById = user!.Id;
                 r.DecidedAt = now;
-                r.FileName = null;
+                files.Add(UnitRemoval.Release(r, user));
             }
             if (req.RecordingId is null)
             {

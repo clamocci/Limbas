@@ -204,7 +204,8 @@ public static class ReviewCultureEndpoints
             if (changed == 0) return Results.Json(new { error = "not_approved" }, statusCode: 409);
             await db.CultureReports.Where(r => r.ItemId == id && r.ClosedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.ClosedAt, now).SetProperty(r => r.ClosedById, user!.Id).SetProperty(r => r.Outcome, "removed"), ct);
-            var files = await CultureReadingEndpoints.CloseAsync(db, id, RecordingStatus.Removed, now, ct, user!.Id, reason);
+            var files = await CultureReadingEndpoints.CloseAsync(db, id, RecordingStatus.Removed, now, ct, user!.Id, reason,
+                keepFiles: !user.IsAdmin && !await db.CultureReadings.AnyAsync(r => r.ItemId == id && r.AuthorId == user.Id, ct));
             db.Record(now, user!.Id, StaffActionKinds.CultureRemoved, language: peek.LanguageCode, detail: Described(peek), reason: reason);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);

@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Limbas.Tests;
 
@@ -200,7 +201,7 @@ public class MacondoApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Se_spegnerebbe_piu_della_meta_risponde_409_salvo_force()
+    public async Task Se_spegnerebbe_piu_della_meta_risponde_409_e_il_token_non_puo_forzare()
     {
         object[] tutte = [Unit("A", null, ("x", "1")), Unit("B", null, ("x", "2")), Unit("C", null, ("x", "3")), Unit("D", null, ("x", "4"))];
         await PutOk(Upload(tutte));
@@ -220,9 +221,15 @@ public class MacondoApiTests : IDisposable
 
         var senzaForce = await Put(Upload([], rev: "r5"));                     // spegnerebbe tutto
         Assert.Equal(HttpStatusCode.Conflict, senzaForce.StatusCode);
-        var conForce = await Put(Upload([], rev: "r5"), force: true);
-        Assert.Equal(HttpStatusCode.OK, conForce.StatusCode);
-        Assert.Equal(4, (await Json(conForce)).GetProperty("deactivated").GetInt32());
+        var conForce = await Put(Upload([], rev: "r5"), force: true);          // il parametro non conta più
+        Assert.Equal(HttpStatusCode.Conflict, conForce.StatusCode);
+
+        // Sul server (`load-source … --force`) si può.
+        using var scope = _factory.Services.CreateScope();
+        var project = await scope.ServiceProvider.GetRequiredService<LimbasDb>().Projects.AsNoTracking().SingleAsync(p => p.Id == _projectId);
+        var forced = await scope.ServiceProvider.GetRequiredService<Limbas.Infrastructure.Macondo.SourceImporter>()
+            .ImportAsync(project, new Limbas.Contracts.SourceUpload("r5", [], []), force: true, CancellationToken.None);
+        Assert.Equal(4, forced.Deactivated);
     }
 
     [Theory]
