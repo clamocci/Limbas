@@ -211,7 +211,15 @@ public class RevisioneSegnalazioniTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, (await Remove(admin, $"/v1/units/{unit}/remove")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Remove(admin, $"/v1/units/{unit}/remove")).StatusCode);
 
+        await Load();
+        Assert.Equal(HttpStatusCode.NotFound, (await NewClient().GetAsync($"/v1/word?it={word}")).StatusCode);
+        await using var after = _pg.NewDb();
+        Assert.False((await after.Units.SingleAsync(u => u.Id == unit)).Active);
+        Assert.Equal([ProposalStatus.Removed, ProposalStatus.Removed], await after.Proposals.Where(p => p.UnitId == unit).Select(p => p.Status).ToListAsync());
+        Assert.True(await after.StaffActions.AnyAsync(a => a.Kind == StaffActionKinds.WordRemoved && a.Detail == $"«{word}»" && a.Reason == "Di prova."));
+
         // Una proposta in attesa della propria lingua non basta a togliere la parola di tutti.
+        // Sta dopo il caricamento: l'elenco di prova ha una parola sola e con un'altra accesa si fermerebbe.
         Guid altra;
         await using (var db = _pg.NewDb())
         {
@@ -226,12 +234,5 @@ public class RevisioneSegnalazioniTests : IDisposable
             await db.SaveChangesAsync();
         }
         Assert.Equal(HttpStatusCode.Forbidden, (await Remove(curatore, $"/v1/units/{altra}/remove")).StatusCode);
-
-        await Load();
-        Assert.Equal(HttpStatusCode.NotFound, (await NewClient().GetAsync($"/v1/word?it={word}")).StatusCode);
-        await using var after = _pg.NewDb();
-        Assert.False((await after.Units.SingleAsync(u => u.Id == unit)).Active);
-        Assert.Equal([ProposalStatus.Removed, ProposalStatus.Removed], await after.Proposals.Where(p => p.UnitId == unit).Select(p => p.Status).ToListAsync());
-        Assert.True(await after.StaffActions.AnyAsync(a => a.Kind == StaffActionKinds.WordRemoved && a.Detail == $"«{word}»" && a.Reason == "Di prova."));
     }
 }

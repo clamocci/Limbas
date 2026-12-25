@@ -360,6 +360,8 @@ public class CulturaLettureTests : IDisposable
         await using (var db = _pg.NewDb()) await db.CultureItems.Where(i => i.Id == id).ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, CultureStatus.Removed));
         await using (var db = _pg.NewDb()) await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow, default, store);
         Assert.Equal(RecordingStatus.Removed, (await Row(reading)).Status);
+        Assert.Equal(1, Files());      // tolta: il file resta per il tempo delle rifiutate
+        await using (var db = _pg.NewDb()) await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow.AddMinutes(11), default, store);
         Assert.Equal(0, Files());
 
         // Elemento cancellato: via file e riga.
