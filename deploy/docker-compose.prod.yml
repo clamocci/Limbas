@@ -13,10 +13,20 @@ x-log: &log
   driver: json-file
   options: { max-size: "10m", max-file: "5" }
 
+# Ogni contenitore parte senza capacità del kernel (si aggiungono solo quelle che gli servono) e non può acquisirne altre.
+x-chiuso: &chiuso
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
 services:
 
   db:
-    image: postgis/postgis:16-3.4
+    <<: *chiuso
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    pids_limit: 256
+    build:
+      context: ..
+      dockerfile: deploy/postgres/Dockerfile
     container_name: limbas-db
     restart: unless-stopped
     logging: *log
@@ -27,7 +37,6 @@ services:
       LIMBAS_APP_PASSWORD: ${LIMBAS_APP_PASSWORD:?Manca LIMBAS_APP_PASSWORD in deploy/.env}     # il ruolo `limbas_app` dell'API
     volumes:
       - db_data:/var/lib/postgresql/data
-      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-limbas_admin} -d ${POSTGRES_DB:-limbas}"]
       interval: 5s
@@ -36,6 +45,8 @@ services:
     networks: [limbas]
 
   api:
+    <<: *chiuso
+    pids_limit: 512
     build:
       context: ..
       dockerfile: backend/Limbas.Api/Dockerfile
@@ -81,6 +92,8 @@ services:
     networks: [limbas]
 
   web:
+    <<: *chiuso
+    pids_limit: 128
     build:
       context: ..
       dockerfile: web/Dockerfile
@@ -91,7 +104,12 @@ services:
     networks: [limbas]
 
   proxy:
-    image: caddy:2-alpine
+    <<: *chiuso
+    cap_add: [NET_BIND_SERVICE]
+    pids_limit: 128
+    build:
+      context: ..
+      dockerfile: deploy/caddy/Dockerfile.proxy
     container_name: limbas-proxy
     restart: unless-stopped
     logging: *log
@@ -102,6 +120,7 @@ services:
       LIMBAS_DOMAIN: ${LIMBAS_DOMAIN:?Manca LIMBAS_DOMAIN in deploy/.env}
     volumes:
       - ./caddy/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - ./caddy/riservato.caddy:/etc/caddy/riservato.caddy:ro
       - caddy_data:/data        # certificati: da non perdere (limiti di Let's Encrypt)
       - caddy_config:/config
     depends_on: [api, web]

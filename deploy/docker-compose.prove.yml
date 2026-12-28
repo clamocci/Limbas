@@ -8,7 +8,9 @@ name: limbas-prove
 services:
 
   db:
-    image: postgis/postgis:16-3.4
+    build:
+      context: ..
+      dockerfile: deploy/postgres/Dockerfile
     container_name: limbas-prove-db
     environment:
       POSTGRES_DB: limbas_prove
@@ -26,7 +28,7 @@ services:
     networks: [prove]
 
   mail:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:latest@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     container_name: limbas-prove-mail
     environment:
       MP_MAX_MESSAGES: 500
@@ -35,7 +37,7 @@ services:
     networks: [prove]
 
   proxy:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     container_name: limbas-prove-proxy
     ports:
       - "8090:8090"       # la stessa porta dentro e fuori: il browser e il contenitore dell'API usano lo stesso indirizzo
@@ -114,7 +116,7 @@ services:
 
   # Rimanda le intestazioni ricevute: serve a provare che nessuno può falsificare il suo IP.
   eco:
-    image: node:22-alpine
+    image: node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
     container_name: limbas-prove-eco
     command: ["node", "/app/eco.mjs"]
     volumes:
@@ -122,7 +124,7 @@ services:
     networks: [prove]
 
   oidc-finto:
-    image: node:22-alpine
+    image: node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
     container_name: limbas-prove-oidc
     command: ["node", "/app/oidc-finto.mjs"]
     environment:

@@ -5,32 +5,29 @@
 	admin off
 }
 
-(sicurezza) {
-	header {
-		Strict-Transport-Security "max-age=31536000"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		X-Frame-Options "DENY"
-		# Il microfono serve solo al sito stesso, per registrare una voce.
-		Permissions-Policy "microphone=(self), camera=(), geolocation=()"
-		# `blob:` serve a riascoltare la registrazione prima di mandarla; gli script sono tutti file esterni, quindi niente `unsafe-inline` (gli stili in linea restano).
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-		-Server
-	}
-}
+# Le intestazioni di sicurezza, i percorsi anomali e i tetti ai corpi sono quelli di riservato.caddy (il gate qui non c'è).
+import /etc/caddy/riservato.caddy
 
 www.{$LIMBAS_DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	redir https://{$LIMBAS_DOMAIN}{uri} permanent
 }
 
 {$LIMBAS_DOMAIN} {
 	import sicurezza
 	encode gzip
+	import protezioni
 	# D8: l'API si chiama su /api dello stesso host; Caddy toglie /api e inoltra.
-	handle_path /api/* {
-		reverse_proxy api:8080
-	}
 	handle {
-		reverse_proxy web:4321
+		handle_path /api/* {
+			reverse_proxy api:8080 {
+				import visitatore
+			}
+		}
+		handle {
+			reverse_proxy web:4321 {
+				import visitatore
+			}
+		}
 	}
 }

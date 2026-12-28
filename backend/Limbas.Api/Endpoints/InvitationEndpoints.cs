@@ -55,9 +55,10 @@ public static class InvitationEndpoints
 
             var baseUrl = (config["Web:BaseUrl"] ?? "http://limbas.localhost").TrimEnd('/');
             var article = "aeiou".Contains(char.ToLowerInvariant(language.Name[0])) ? "l'" : "il ";
+            var sent = false;
             try
             {
-                await mail.SendAsync(email, $"Ti invitano a curare {article}{language.Name} su Limbas",
+                sent = await mail.SendAsync(email, $"Ti invitano a curare {article}{language.Name} su Limbas",
                     $"Ciao,\n\nchi amministra Limbas ti invita a curare {article}{language.Name}.\n" +
                     $"Per leggere le regole del curatore e accettare apri questo link (vale {Lifetime.Days} giorni):\n\n" +
                     $"{baseUrl}/invito/?id={invitation.Id}\n\n" +
@@ -65,10 +66,11 @@ public static class InvitationEndpoints
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logs.CreateLogger("Invitations").LogError(ex, "Invito {InvitationId} salvato ma email non partita", invitation.Id);
-                return Results.Json(new { error = "mail_failed" }, statusCode: 502);
+                logs.CreateLogger("Invitations").LogError(ex, "Invio dell'invito {InvitationId} non riuscito", invitation.Id);
             }
-            return Results.NoContent();
+            if (sent) return Results.NoContent();
+            logs.CreateLogger("Invitations").LogError("Invito {InvitationId} salvato ma email non partita", invitation.Id);
+            return Results.Json(new { error = "mail_failed" }, statusCode: 502);
         });
 
         app.MapPost("/v1/admin/invitations/{id:guid}/withdraw", async (Guid id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, CancellationToken ct) =>

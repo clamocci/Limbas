@@ -139,7 +139,7 @@ public class CulturaLettureTests : IDisposable
 
     private async Task<CultureReading> Row(Guid id) { await using var db = _pg.NewDb(); return await db.CultureReadings.SingleAsync(r => r.Id == id); }
 
-    private static Task<HttpResponseMessage> Approve(HttpClient curator, string id, object? body = null) => curator.PostAsJsonAsync($"/v1/review/culture/{id}/approve", body ?? new { });
+    private static Task<HttpResponseMessage> Approve(HttpClient curator, string id, object? body = null) => curator.ApproveCulture(id, body ?? new { });
     private static string Audio(Guid reading) => $"/v1/culture/readings/{reading}/audio";
 
     // ---- note ------------------------------------------------------------------------------
@@ -317,6 +317,8 @@ public class CulturaLettureTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await bruno.PostAsJsonAsync(url, new { reason = "[ESEMPIO] no" })).StatusCode);
         Assert.Equal("reason_required", await Error(await curatore.PostAsJsonAsync(url, new { reason = " " }), HttpStatusCode.BadRequest));
         Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync(url, new { reason = "[ESEMPIO] Lo chiede chi legge." })).StatusCode);
+        Assert.Equal(1, Files());      // tolta da un curatore: il file se ne va con la pulizia
+        await using (var db = _pg.NewDb()) await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow.AddMinutes(11), default, _on.Services.GetRequiredService<AudioStore>());
         Assert.Equal(0, Files());
         Assert.Equal(HttpStatusCode.NotFound, (await NewClient().GetAsync(Audio(reading))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await NewClient().GetAsync($"/v1/culture/{id}")).StatusCode);      // il testo resta
@@ -358,6 +360,8 @@ public class CulturaLettureTests : IDisposable
         await using (var db = _pg.NewDb()) await db.CultureItems.Where(i => i.Id == id).ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, CultureStatus.Removed));
         await using (var db = _pg.NewDb()) await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow, default, store);
         Assert.Equal(RecordingStatus.Removed, (await Row(reading)).Status);
+        Assert.Equal(1, Files());      // tolta: il file resta per il tempo delle rifiutate
+        await using (var db = _pg.NewDb()) await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow.AddMinutes(11), default, store);
         Assert.Equal(0, Files());
 
         // Elemento cancellato: via file e riga.

@@ -119,12 +119,19 @@ cultura: ## Carica i contenuti di «Cultura» (CULTURA=data/cultura: cartella o 
 	@docker exec -u root $(API_CT) sh -c 'rm -rf /tmp/cultura && mkdir /tmp/cultura' && docker cp "$(CULTURA)" $(API_CT):/tmp/cultura/
 	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-culture "/tmp/cultura/$(notdir $(patsubst %/,%,$(CULTURA)))"
 
-carica: ## Carica le frasi di prova:  TOKEN=lmb_... make carica  [FILE=...] [FORCE=1]
+SORGENTE := $(or $(FILE),data/demo/macondo-source.json)
+
+carica: ## Carica le frasi di prova:  TOKEN=lmb_... make carica  [FILE=...]; FORCE=1 forza, dal contenitore e senza token
+ifdef FORCE
+	@docker cp "$(SORGENTE)" $(API_CT):/tmp/sorgente.json
+	@$(COMPOSE) exec -T api dotnet Limbas.Api.dll load-source macondo /tmp/sorgente.json --force
+else
 	@test -n "$(TOKEN)" || { echo "Manca TOKEN: prima 'make token'."; exit 1; }
 	@printf 'Authorization: Bearer %s\n' "$(TOKEN)" | curl -sS --fail-with-body -X PUT \
-	  "$(SITO)/api/v1/projects/macondo/source$(if $(FORCE),?force=true)" \
+	  "$(SITO)/api/v1/projects/macondo/source" \
 	  -H @- -H "Content-Type: application/json" \
-	  --data-binary @$(or $(FILE),data/demo/macondo-source.json) -w "\nHTTP %{http_code}\n"
+	  --data-binary @$(SORGENTE) -w "\nHTTP %{http_code}\n"
+endif
 
 prove-su: ## Ambiente degli E2E: lo ricrea da zero, con i suoi volumi (mai limbas_dev)
 	@test "$(AMBIENTE)" = dev || { echo "prove-su si lancia senza AMBIENTE."; exit 1; }

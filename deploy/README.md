@@ -50,8 +50,9 @@ quelli di sviluppo (`RateLimits__AuthPerHour` e `RateLimits__LoginPerHour`, mill
 ## Note
 
 - **Porta 15433**, non 15432: quella è di un altro progetto e i due devono poter girare insieme.
-- Le estensioni (`postgis`, `unaccent`, `pg_trgm`) e lo schema `limbas` si creano da soli
-  alla prima creazione del volume. Per rifarle da zero: `make reset`.
+- Le estensioni (`unaccent`, `pg_trgm`) e lo schema `limbas` si creano da soli
+  alla prima creazione del volume. Per rifarle da zero: `make reset`. Un volume nato con l'immagine di prima (con PostGIS) si converte
+  da sé al primo avvio (PRODUZIONE.md, «Aggiornare il database»).
 - Con la sola infrastruttura (`make up`) il proxy risponde con una pagina che dice che il servizio
   non è avviato, invece di un errore.
 - Le registrazioni vivono nel volume `audio`, mai nella cartella di build; si ascoltano solo attraverso l'API.

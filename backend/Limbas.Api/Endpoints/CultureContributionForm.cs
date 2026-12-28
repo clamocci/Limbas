@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Application;
 using Limbas.Domain;
 
 namespace Limbas.Api.Endpoints;
@@ -39,7 +40,7 @@ public static class CultureContributionForm
     {
         if (value is null) return null;
         var text = string.Join(' ', value.Normalize(System.Text.NormalizationForm.FormC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        if (text.Length < min || text.Length > max || text.Any(char.IsControl) || text.IndexOfAny(['<', '>']) >= 0) return null;
+        if (text.Length < min || text.Length > max || text.Any(char.IsControl) || TextRules.HasHidden(text) || text.IndexOfAny(['<', '>']) >= 0) return null;
         return strict && text.IndexOfAny(StrictChars) >= 0 ? null : text;
     }
 
@@ -51,7 +52,7 @@ public static class CultureContributionForm
             .Select(l => string.Join(' ', l.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
         var text = System.Text.RegularExpressions.Regex.Replace(string.Join('\n', lines), "\n{3,}", "\n\n").Trim('\n');
         if (text.Length == 0) return null;
-        if (text.Length > max || text.Any(c => char.IsControl(c) && c != '\n') || text.IndexOfAny(['<', '>']) >= 0) { errors.Add(field); return null; }
+        if (text.Length > max || text.Any(c => char.IsControl(c) && c != '\n') || TextRules.HasHidden(text, TextRules.EmojiJoiner) || text.IndexOfAny(['<', '>']) >= 0) { errors.Add(field); return null; }
         return text;
     }
 

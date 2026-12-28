@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<CourseLoader>();
         services.AddScoped<CultureLoader>();
         services.AddScoped<CatalogBuilder>();
+        services.AddSingleton<LoginThrottle>();
         services.AddScoped<AuthService>();
         services.AddSingleton<SocialConfig>();
         services.AddHttpClient(OidcClient.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(10));

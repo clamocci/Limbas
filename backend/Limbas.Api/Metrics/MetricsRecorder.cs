@@ -110,9 +110,10 @@ public sealed class MetricsRecorder(TimeProvider clock, MetricsOptions options)
     }
 
     /// <summary>Solo indirizzo (di un IPv6 la rete /64, che è di una persona o di una casa) e nome del browser: è ciò che dice l'informativa.</summary>
-    private static ulong Fingerprint(Day day, HttpContext ctx)
+    private static ulong Fingerprint(Day day, HttpContext ctx) => Fingerprint(day, $"{ClientKey.Of(ctx)}|{ctx.Request.Headers.UserAgent}");
+
+    private static ulong Fingerprint(Day day, string text)
     {
-        var text = $"{ClientKey.Of(ctx)}|{ctx.Request.Headers.UserAgent}";
         return BitConverter.ToUInt64(HMACSHA256.HashData(day.Salt, Encoding.UTF8.GetBytes(text)), 0);
     }
 
@@ -141,7 +142,7 @@ public sealed class MetricsRecorder(TimeProvider clock, MetricsOptions options)
                 if (state.Terms.Count >= MaxTermsPerDay) return;
                 who = state.Terms[term] = [];
             }
-            if (_termFingerprints < MaxFingerprints && who.Add(Fingerprint(state, ctx))) _termFingerprints++;
+            if (_termFingerprints < MaxFingerprints && who.Add(Fingerprint(state, ClientKey.Of(ctx)))) _termFingerprints++;
             var key = (today, term, found, matched);
             var (count, fromHome) = _searches.GetValueOrDefault(key);
             _searches[key] = (count + 1, fromHome + (home ? 1 : 0));

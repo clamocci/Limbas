@@ -16,7 +16,7 @@ NOME="$1"
 if [ $# -ge 2 ]; then VAL="$2"; else read -r -s -p "Valore di $NOME (non si vede mentre scrivi): " VAL; echo; fi
 case "$VAL" in *"'"*|*$'\n'*) echo "Il valore non può contenere apici singoli né andare a capo." >&2; exit 2;; esac
 # Nome e valore viaggiano su stdin (mai negli argomenti del comando) e uno script Python sulla VM riscrive la riga.
-printf '%s\n%s' "$NOME" "$VAL" | vm "cd $DIR && cp .env .env.bak && chmod 600 .env.bak && python3 -c '
+printf '%s\n%s' "$NOME" "$VAL" | vm "cd $DIR && m=600; [ -z \"\$(find . -maxdepth 0 -group limbas-stack 2>/dev/null)\" ] || m=660; cp .env .env.bak && { chmod \$m .env.bak 2>/dev/null || true; } && python3 -c '
 import sys, re
 nome, _, val = sys.stdin.read().partition(chr(10))
 righe = open(\".env\").read().split(chr(10))
@@ -28,7 +28,7 @@ else:
     if righe and righe[-1] == \"\": righe.insert(len(righe) - 1, nuova)
     else: righe.append(nuova)
 open(\".env\", \"w\").write(chr(10).join(righe))
-' && chmod 600 .env"
+' && { chmod \$m .env 2>/dev/null || true; }"
 echo "✔ $NOME scritto (copia precedente: .env.bak sul server)."
 read -r -p "Applico subito (ricreo i contenitori che cambiano)? [s/N] " R
 [[ "$R" =~ ^[sSyY] ]] && exec "$QUI/limbas-riavvia"

@@ -14,3 +14,8 @@ e, per il rilascio, `LIMBAS_SSH_HOST='limbas-vm'` in `scripts/.deploy.env`. Il r
 | `limbas-stato` | contenitori, memoria, disco, risposta del sito |
 | `limbas-log [servizio] [righe]` | log in diretta (predefinito: api) |
 | `limbas-backup` | copia database, voci, immagini e utenti dell'accesso, e le porta in `~/Backup/limbas`; toglie le copie di 14 giorni, sul server e sul Mac |
+
+## Sul server
+
+`server/` contiene gli script da lanciare a mano sul server con `sudo` (utente del rilascio con un comando solo, firewall e sshd, `sudo` con password):
+istruzioni in `deploy/PRODUZIONE.md`, «L'utente del rilascio e il server». I comandi qui sopra funzionano con e senza.

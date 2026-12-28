@@ -217,5 +217,22 @@ public class RevisioneSegnalazioniTests : IDisposable
         Assert.False((await after.Units.SingleAsync(u => u.Id == unit)).Active);
         Assert.Equal([ProposalStatus.Removed, ProposalStatus.Removed], await after.Proposals.Where(p => p.UnitId == unit).Select(p => p.Status).ToListAsync());
         Assert.True(await after.StaffActions.AnyAsync(a => a.Kind == StaffActionKinds.WordRemoved && a.Detail == $"«{word}»" && a.Reason == "Di prova."));
+
+        // Una proposta in attesa della propria lingua non basta a togliere la parola di tutti.
+        // Sta dopo il caricamento: l'elenco di prova ha una parola sola e con un'altra accesa si fermerebbe.
+        Guid altra;
+        await using (var db = _pg.NewDb())
+        {
+            var origine = await db.Units.AsNoTracking().SingleAsync(u => u.Id == unit);
+            altra = Guid.NewGuid();
+            db.Units.Add(new Unit { Id = altra, ProjectId = origine.ProjectId, Text = word + "due", Context = origine.Context, Active = true });
+            db.Proposals.Add(new Proposal
+            {
+                Id = Guid.NewGuid(), UnitId = altra, LanguageCode = "nuorese", Text = "[ESEMPIO] in attesa", IsVariant = true,
+                Origin = ProposalOrigin.Import, Status = ProposalStatus.Pending, CreatedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await Remove(curatore, $"/v1/units/{altra}/remove")).StatusCode);
     }
 }

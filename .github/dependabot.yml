@@ -30,8 +30,29 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+  # Le immagini di base sono fissate per digest: Dependabot aggiorna il digest (e la versione).
   - package-ecosystem: docker
-    directories: [/backend/Limbas.Api, /web, /deploy/gate, /deploy/postgres]
+    directories: [/backend/Limbas.Api, /web, /deploy/gate, /deploy/postgres, /deploy/caddy]
+    schedule: { interval: weekly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule: { interval: weekly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: gomod
+    directory: /deploy/caddy/build
+    schedule: { interval: weekly }
+    allow:
+      - dependency-type: all     # le dipendenze di Caddy sono indirette, ed è lì che escono le correzioni
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: nuget
+    directory: /            # .config/dotnet-tools.json (dotnet-ef)
     schedule: { interval: weekly }
     ignore:
       - dependency-name: "*"

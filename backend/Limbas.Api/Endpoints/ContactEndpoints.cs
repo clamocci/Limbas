@@ -41,7 +41,7 @@ public static class ContactEndpoints
 
     public static void MapContact(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/v1/contact", async (ContactRequest req, IContactMailSender mail, MailBudget budget, IConfiguration config, ILoggerFactory logs, CancellationToken ct) =>
+        app.MapPost("/v1/contact", async (ContactRequest req, HttpContext ctx, IContactMailSender mail, MailBudget budget, IConfiguration config, ILoggerFactory logs, CancellationToken ct) =>
         {
             var log = logs.CreateLogger("Contact");
             if (!string.IsNullOrEmpty(req.Sito))
@@ -64,8 +64,10 @@ public static class ContactEndpoints
             if (errors.Count > 0) return Results.Json(new { error = "invalid_contact", errors }, statusCode: 400);
 
             if (!MimeKit.MailboxAddress.TryParse(email!, out _)) return Results.Json(new { error = "invalid_contact", errors = new[] { "email_invalid" } }, statusCode: 400);
-            if (!budget.TryForms()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
-            var reason = Reasons[req.Motivo!];
+            if (!budget.TryForms(ClientKey.Of(ctx))) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            // Nei log va la chiave dell'elenco, non il testo arrivato con la richiesta.
+            var motivo = Reasons.Keys.First(k => k == req.Motivo);
+            var reason = Reasons[motivo];
             var to = config["Contact:Recipient"] is { Length: > 0 } configured ? configured : DefaultRecipient;
             var body = new StringBuilder()
                 .Append("Nome: ").Append(nome).Append('\n')
@@ -77,10 +79,10 @@ public static class ContactEndpoints
             var sent = await mail.SendWithReplyToAsync(to, $"[Limbas] {reason} — {MailText.Subject(nome)} {MailText.Subject(cognome)}", body, email!, ct);
             if (!sent)
             {
-                log.LogError("Messaggio di contatto non inviato: motivo {Motivo}", req.Motivo);
+                log.LogError("Messaggio di contatto non inviato: motivo {Motivo}", motivo);
                 return Results.Json(new { error = "mail_failed" }, statusCode: 503);
             }
-            log.LogInformation("Messaggio di contatto inviato: motivo {Motivo}", req.Motivo);
+            log.LogInformation("Messaggio di contatto inviato: motivo {Motivo}", motivo);
             return Results.NoContent();
         }).RequireRateLimiting(Policy).LimitBody(MaxBodyBytes);
     }

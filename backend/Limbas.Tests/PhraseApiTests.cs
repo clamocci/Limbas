@@ -107,7 +107,7 @@ public class PhraseApiTests : IDisposable
         var found = (await Get(c, "/v1/search?q=vuol dire uno")).GetProperty("sayings")[0];
         Assert.Equal(FormLicenses.Reserved, found.GetProperty("credit").GetProperty("license").GetString());
         // La collezione condivide il database: qui contano solo i modi di dire.
-        await using (var db = _pg.NewDb()) await db.Proposals.Where(p => p.License != null && p.Status == ProposalStatus.Approved
+        await using (var db = _pg.NewDb()) await db.Proposals.Where(p => p.License != null && (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Superseded)
             && !db.Sayings.Any(d => d.ProposalId == p.Id)).ExecuteUpdateAsync(u => u.SetProperty(p => p.Status, ProposalStatus.Withdrawn));
         await using (var db = _pg.NewDb())
         {

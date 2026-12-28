@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure;
 using Limbas.Infrastructure.Auth;
@@ -25,7 +26,7 @@ public static class AuthEndpoints
     public static void MapAuth(this IEndpointRouteBuilder app)
     {
         // Registrazione: crea l'account non confermato e manda il link. Risposta uguale che l'indirizzo esistesse o no.
-        app.MapPost("/v1/auth/register", async (RegisterRequest req, AuthService auth, MailBudget budget, CancellationToken ct) =>
+        app.MapPost("/v1/auth/register", async (RegisterRequest req, HttpContext ctx, AuthService auth, MailBudget budget, CancellationToken ct) =>
         {
             var email = AuthService.NormalizeEmail(req.Email);
             if (email is null) return Results.Json(new { error = "invalid_email" }, statusCode: 400);
@@ -36,8 +37,8 @@ public static class AuthEndpoints
             if (!req.AcceptTerms) errors.Add("terms_required");
             if (!req.Over14) errors.Add("age_required");
             if (errors.Count > 0) return Results.Json(new { error = "invalid_registration", errors }, statusCode: 422);
-            // Tetto globale sulla posta (quello per destinatario, con risposta neutra, sta in AuthService).
-            if (!budget.TryAccess()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            // Tetti sulla posta, per client e di tutti (quello per destinatario, con risposta neutra, sta in AuthService).
+            if (!budget.TryRegistration(ClientKey.Of(ctx))) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             var res = await auth.RegisterAsync(email, username!, req.Password!, TermsVersion, ct, req.Next);
             return res == AuthService.RegisterResult.UsernameTaken
                 ? Results.Json(new { error = "username_taken" }, statusCode: 409)
@@ -47,7 +48,7 @@ public static class AuthEndpoints
         // Un solo errore per tutto: utente sconosciuto, password sbagliata, account non confermato, sospeso o fermo per i troppi tentativi.
         app.MapPost("/v1/auth/login", async (LoginRequest req, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
         {
-            var res = await auth.LoginAsync(req.Identifier, req.Password, ct);
+            var res = await auth.LoginAsync(req.Identifier, req.Password, ClientKey.Of(ctx), ct);
             if (res is null) return Results.Json(new { error = "invalid_credentials" }, statusCode: 401);
             SessionCookie.Set(ctx, res.Value.Session);
             return Results.Ok(Me(res.Value.User, await CuratorLanguages(db, res.Value.User, ct)));
@@ -66,12 +67,11 @@ public static class AuthEndpoints
         }).RequireRateLimiting("auth-link");
 
         // «Password dimenticata» e «Imposta la password»: sempre la stessa risposta.
-        app.MapPost("/v1/auth/password/forgot", async (ForgotRequest req, AuthService auth, MailBudget budget, CancellationToken ct) =>
+        app.MapPost("/v1/auth/password/forgot", (ForgotRequest req, PasswordResetQueue queue) =>
         {
             var email = AuthService.NormalizeEmail(req.Email);
             if (email is null) return Results.Json(new { error = "invalid_email" }, statusCode: 400);
-            if (!budget.TryAccess()) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
-            await auth.ForgotPasswordAsync(email, ct);
+            queue.Enqueue(email);
             return Results.Accepted(value: new { status = "sent" });
         }).RequireRateLimiting("auth-link");
 
@@ -90,7 +90,7 @@ public static class AuthEndpoints
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
-            var problem = await auth.ChangePasswordAsync(user, req.Current, req.New, SessionCookie.Read(ctx), ct);
+            var problem = await auth.ChangePasswordAsync(user, req.Current, req.New, SessionCookie.Read(ctx), ClientKey.Of(ctx), ct);
             return problem switch
             {
                 null => Results.NoContent(),
@@ -122,7 +122,7 @@ public static class AuthEndpoints
             var nick = (req.Nickname ?? "").Trim();
             var errors = new List<string>();
             if (nick.Length is < 2 or > 40) errors.Add("nickname_length");
-            if (nick.IndexOfAny(['<', '>', '{', '}', '&', '"']) >= 0) errors.Add("nickname_chars");
+            if (nick.IndexOfAny(['<', '>', '{', '}', '&', '"']) >= 0 || nick.Any(char.IsControl) || TextRules.HasHidden(nick)) errors.Add("nickname_chars");
             var first = user.ConsentAt is null;
             if (first && !req.AcceptTerms) errors.Add("terms_required");
             if (first && !req.Over14) errors.Add("age_required");
@@ -151,7 +151,7 @@ public static class AuthEndpoints
 
         // Chi cancella l'account diventa anonimo; le frasi approvate restano (senza autore), le sue registrazioni vocali no: si cancellano col file.
         app.MapDelete("/v1/me", async (HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, Limbas.Infrastructure.Audio.AudioStore store, Limbas.Infrastructure.Images.AvatarStore avatars,
-            Microsoft.Extensions.Caching.Memory.IMemoryCache cache, CancellationToken ct) =>
+            Microsoft.Extensions.Caching.Memory.IMemoryCache cache, LoginThrottle throttle, CancellationToken ct) =>
         {
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
@@ -195,23 +195,25 @@ public static class AuthEndpoints
             await db.CultureItems.Where(i => i.SubmittedBy == user.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.SubmittedBy, (Guid?)null).SetProperty(i => i.RelationWord, (string?)null), ct);
             // La voce è un dato personale: tutte le registrazioni di chi se ne va (anche le approvate) si tolgono col file. I testi restano, senza autore.
-            var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved || (r.Status == RecordingStatus.Rejected && r.FileName != null))).ToListAsync(ct);   // la rifiutata tiene il file per l'«Annulla» del curatore
+            var voices = await db.Recordings.Where(r => r.AuthorId == user.Id && (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved || ((r.Status == RecordingStatus.Rejected || r.Status == RecordingStatus.Removed) && r.FileName != null))).ToListAsync(ct);   // la rifiutata e la tolta da un curatore tengono il file per un po'
             // Lo stesso per le letture delle poesie: in attesa si ritirano, approvate si tolgono, i file si cancellano tutti.
             var readings = await db.CultureReadings.Where(r => r.AuthorId == user.Id && (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved || r.FileName != null)).ToListAsync(ct);
             var files = voices.Select(r => r.FileName).Concat(readings.Select(r => r.FileName)).Concat(withdrawnFiles).ToList();
             foreach (var r in readings)
             {
+                r.FileName = null;
+                if (r.Status == RecordingStatus.Removed) continue;      // già tolta: restano il motivo e la data di chi l'ha tolta
                 r.Status = r.Status == RecordingStatus.Approved ? RecordingStatus.Removed : RecordingStatus.Withdrawn;
                 r.Reason = "Ha cancellato il suo account.";
                 r.DecidedAt = now;
-                r.FileName = null;
             }
             foreach (var r in voices)
             {
+                r.FileName = null;
+                if (r.Status == RecordingStatus.Removed) continue;      // già tolta: restano il motivo e la data di chi l'ha tolta
                 r.Status = r.Status == RecordingStatus.Approved ? RecordingStatus.Removed : RecordingStatus.Withdrawn;
                 r.Reason = "Ha cancellato il suo account.";
                 r.DecidedAt = now;
-                r.FileName = null;
             }
             await db.SaveChangesAsync(ct);
             await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
@@ -227,6 +229,7 @@ public static class AuthEndpoints
                 .SetProperty(u => u.FailedLoginWindowStart, (DateTimeOffset?)null)
                 .SetProperty(u => u.LockedUntil, (DateTimeOffset?)null), ct);
             await tx.CommitAsync(ct);
+            throttle.Forget(user.Id);
             foreach (var file in files) store.Delete(file);
             avatars.Delete(avatarFile);
             CultureEndpoints.Forget(cache, clock);

@@ -633,11 +633,13 @@ public class ReviewApiTests : IDisposable
 
         var prima = _mail.Sent.Count;
         await NewClient().PostAsJsonAsync("/v1/auth/password/forgot", new { email });
+        await _factory.PostaFatta();
         Assert.Equal(prima, _mail.Sent.Count);                                                        // nessun nuovo link
 
         await admin.PostAsJsonAsync($"/v1/admin/users/{volId}/suspend", new { suspended = false });
         var c = NewClient();
         await c.PostAsJsonAsync("/v1/auth/password/forgot", new { email });
+        await _factory.PostaFatta();
         var reset = Accesso.TokenDi(_mail, email, "/entra/nuova-password/");
         Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/v1/auth/password/reset", new { token = reset, password = Accesso.Password })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/v1/auth/login", new { identifier = email, password = Accesso.Password })).StatusCode);

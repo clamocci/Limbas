@@ -107,7 +107,7 @@ public class CategorieTests : IDisposable
         Assert.Equal("too_many_removed", (await J(res)).GetProperty("error").GetString());
         Assert.All((await Units()).Where(u => u.Section == "A"), u => Assert.True(u.Active));
 
-        Assert.Equal(HttpStatusCode.OK, (await Put("A", [U("Uno", "A", "A1")], force: true)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Put("A", [U("Uno", "A", "A1")], force: true)).StatusCode);      // col token non si forza
     }
 
     [Fact]

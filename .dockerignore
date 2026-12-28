@@ -7,3 +7,4 @@
 deploy/.env
 # le copie del database hanno dati personali: non vanno nemmeno nel contesto di build
 backups
+**/.DS_Store

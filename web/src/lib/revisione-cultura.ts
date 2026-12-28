@@ -18,7 +18,7 @@ type Dettaglio = {
   topics?: { key: string; label: string }[]; verses?: Riga[]; riddles?: { question: string; italian?: string; translation?: string; answer: string; answerItalian?: string; answerTranslation?: string }[];
   author?: { id: string; name: string; place: string; born: number; bornApprox?: boolean; died?: number | null; bio?: string | null; bioBy?: string | null; isNew?: boolean; sameName?: Omonimo[] } | null;
   origin?: { kind: string; note: string | null } | null; rights?: { text?: string; free?: boolean | null; protectedUntil?: number | null } | null;
-  status: string; reason?: string | null; mine: boolean; by: string; submittedAt: string; relation?: string | null; relationWord?: string | null;
+  status: string; updatedAt: string; reason?: string | null; mine: boolean; by: string; submittedAt: string; relation?: string | null; relationWord?: string | null;
   consentAt?: string | null; consentVersion?: string | null; showBio?: boolean; openReports?: number;
   note?: string | null;
   /** La registrazione di chi legge la poesia, in attesa o approvata. */
@@ -305,6 +305,7 @@ function disegnaDettaglio(d: Dettaglio) {
       if (r.ok) { fail(''); tornaAllaCoda(); fatto(messaggio); return; }
       const e = r.data?.error;
       if (e === 'own_contribution') fail('È un tuo contributo: lo decide un altro curatore.');
+      else if (e === 'contribution_changed') { await caricaDettaglio(); fail('Il contributo è cambiato mentre lo leggevi: rileggilo e decidi di nuovo.'); }
       else if (e === 'reading_undecided') dettoLettura('Ascolta la registrazione e scegli se pubblicarla.');
       else if (e === 'reading_changed') { await caricaDettaglio(); fail('La registrazione è cambiata mentre la guardavi: ricontrolla e decidi di nuovo.'); }
       else if (e === 'reason_required') dettoLettura('Scrivi perché non pubblichi la registrazione.');
@@ -321,13 +322,13 @@ function disegnaDettaglio(d: Dettaglio) {
   }
   /** Approva, con ciò che il curatore ha cambiato e la sua scelta sulla registrazione (senza scelta non si manda niente). */
   function approvaCon(extra: Record<string, unknown>, messaggio: string) {
-    const c: Record<string, unknown> = { ...extra, ...(unisciA ? { mergeInto: unisciA } : {}) };
+    const c: Record<string, unknown> = { ...extra, ...(unisciA ? { mergeInto: unisciA } : {}), updatedAt: d.updatedAt };
     if (lett && d.status === 'pending') {
       if (esitoLettura === null) return dettoLettura('Ascolta la registrazione e scegli se pubblicarla.');
       if (!esitoLettura && !motivoLettura.value.trim()) { motivoLettura.focus(); return dettoLettura('Scrivi perché non pubblichi la registrazione.'); }
       Object.assign(c, { readingId: lett.id, readingApproved: esitoLettura, ...(esitoLettura ? {} : { readingReason: motivoLettura.value.trim() }) });
     }
-    void decidi(ROTTE.approva(d.id), Object.keys(c).length ? c : undefined, messaggio);
+    void decidi(ROTTE.approva(d.id), c, messaggio);
   }
   approva.addEventListener('click', () => approvaCon({}, `Pubblicato «${d.title}».`));
   okCorr.addEventListener('click', () => { errCorr.hidden = true; approvaCon(correzioni(), `Pubblicato «${d.title}», con le tue correzioni.`); });

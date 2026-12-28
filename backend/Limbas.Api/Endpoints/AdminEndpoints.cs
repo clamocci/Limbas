@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Application;
 using Limbas.Domain;
 using Limbas.Infrastructure;
 using Limbas.Infrastructure.Auth;
@@ -166,7 +167,7 @@ public static class AdminEndpoints
     /// <summary>L'account cancellato: l'email è sostituita da un indirizzo anonimo e la persona non ha più nome.</summary>
     internal static bool IsAnonymous(string email) => email.EndsWith("@anonimo.invalid", StringComparison.Ordinal);
 
-    private static string? Reason(string? raw) => raw?.Trim() is { Length: > 0 and <= ReasonMax } r ? r : null;
+    private static string? Reason(string? raw) => raw?.Trim() is { Length: > 0 and <= ReasonMax } r && !TextRules.HasHidden(r, TextRules.EmojiJoiner) ? r : null;
 
     internal static async Task<(User?, IResult?)> Admin(HttpContext ctx, AuthService auth)
     {

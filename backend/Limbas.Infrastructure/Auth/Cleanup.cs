@@ -12,7 +12,7 @@ namespace Limbas.Infrastructure.Auth;
 /// <summary>Toglie ciò che non serve più: sessioni, link e accessi esterni scaduti (le righe di external_logins degli utenti cancellati se ne vanno a cascata), indirizzi mai confermati (privacy, §4).</summary>
 public static class Cleanup
 {
-    /// <summary>Il file di una voce rifiutata resta il tempo di poter annullare la decisione, poi si cancella.</summary>
+    /// <summary>Il file di una voce rifiutata, o tolta da un curatore, resta il tempo di poter tornare indietro, poi si cancella.</summary>
     public static readonly TimeSpan RejectedVoiceGrace = TimeSpan.FromMinutes(10);
 
     public static async Task RunOnceAsync(LimbasDb db, DateTimeOffset now, CancellationToken ct, AudioStore? audio = null, Images.AvatarStore? avatars = null)
@@ -34,8 +34,8 @@ public static class Cleanup
                 // Tutto ciò che non è più in attesa né approvato non tiene file (le righe restano).
                 var limit = now - RejectedVoiceGrace;
                 var gone = await db.Recordings.AsNoTracking().Where(r => r.FileName != null
-                    && (r.Status == RecordingStatus.Withdrawn || r.Status == RecordingStatus.Removed
-                        || (r.Status == RecordingStatus.Rejected && (r.DecidedAt == null || r.DecidedAt <= limit)))).ToListAsync(ct);
+                    && (r.Status == RecordingStatus.Withdrawn
+                        || ((r.Status == RecordingStatus.Rejected || r.Status == RecordingStatus.Removed) && (r.DecidedAt == null || r.DecidedAt <= limit)))).ToListAsync(ct);
                 foreach (var r in gone)
                 {
                     // Solo se la riga è ancora in quello stato: un «Annulla» arrivato nel frattempo tiene il suo file.
@@ -75,8 +75,10 @@ public static class Cleanup
                     && db.CultureItems.Any(i => i.Id == r.ItemId && i.Status == item))
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, status).SetProperty(r => r.DecidedAt, now), ct);
         if (audio is null) return;
+        var limit = now - RejectedVoiceGrace;
         var gone = await db.CultureReadings.AsNoTracking()
-            .Where(r => r.ItemId == null || (r.FileName != null && r.Status != RecordingStatus.Pending && r.Status != RecordingStatus.Approved)).ToListAsync(ct);
+            .Where(r => r.ItemId == null || (r.FileName != null && r.Status != RecordingStatus.Pending && r.Status != RecordingStatus.Approved
+                && (r.Status != RecordingStatus.Removed || r.DecidedAt == null || r.DecidedAt <= limit))).ToListAsync(ct);
         foreach (var r in gone)
         {
             // Prima il file: se qualcosa va storto la riga resta e si riprova al giro dopo.

@@ -130,7 +130,7 @@ public static partial class ReviewEndpoints
                 {
                     id = p.Id, text = p.Text, place = p.Place, fromApp = p.Origin == ProposalOrigin.Import, createdAt = p.CreatedAt,
                     blocked = shared && p.AuthorId == user!.Id,
-                    author = Display(p.AuthorId is { } a && people.TryGetValue(a, out var au) ? au : null),
+                    author = p.AuthorNameHidden ? "una persona" : Display(p.AuthorId is { } a && people.TryGetValue(a, out var au) ? au : null),
                     suspended = p.AuthorId is { } s && people.TryGetValue(s, out var su) && su.IsSuspended,
                     own = p.AuthorId == user!.Id,
                     supports = supporters.Count(s => s.ProposalId == p.Id),
@@ -242,7 +242,7 @@ public static partial class ReviewEndpoints
                     if (req.Voice is not ("approve" or "reject")) return Results.Json(new { error = "voice_decision_required" }, statusCode: 422);
                     keepVoice = req.Voice == "approve";
                     voiceReason = keepVoice ? null : (req.VoiceReason ?? "").Trim();
-                    if (!keepVoice && voiceReason!.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+                    if (!keepVoice && (voiceReason!.Length is 0 or > 500 || TextRules.HasHidden(voiceReason, TextRules.EmojiJoiner))) return Results.Json(new { error = "reason_required" }, statusCode: 400);
                 }
                 if (keepVoice && await ApprovedVoices(db, fresh.UnitId, fresh.LanguageCode, corrected ?? fresh.Text, voice.Place, ct) >= VoiceEndpoints.MaxPerFormAndPlace)
                     return Results.Json(new { error = "voice_limit" }, statusCode: 409);
@@ -269,7 +269,7 @@ public static partial class ReviewEndpoints
                     if (choice?.Voice is not ("approve" or "reject")) return Results.Json(new { error = "voice_decision_required" }, statusCode: 422);
                     keep = choice.Voice == "approve";
                     why = keep ? null : (choice.Reason ?? "").Trim();
-                    if (!keep && why!.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+                    if (!keep && (why!.Length is 0 or > 500 || TextRules.HasHidden(why, TextRules.EmojiJoiner))) return Results.Json(new { error = "reason_required" }, statusCode: 400);
                 }
                 sv.Status = keep ? RecordingStatus.Approved : RecordingStatus.Rejected;
                 sv.Reason = why;
@@ -352,7 +352,7 @@ public static partial class ReviewEndpoints
             LimbasDb db, TimeProvider clock, CancellationToken ct) =>
         {
             var reason = (req.Reason ?? "").Trim();
-            if (reason.Length is 0 or > 500) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+            if (reason.Length is 0 or > 500 || TextRules.HasHidden(reason, TextRules.EmojiJoiner)) return Results.Json(new { error = "reason_required" }, statusCode: 400);
             var (user, error, proposal) = await Decide(id, ctx, auth, db, ct);
             if (error is not null) return error;
             var now = clock.GetUtcNow();

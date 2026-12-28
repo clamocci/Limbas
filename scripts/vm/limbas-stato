@@ -2,6 +2,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Stato della VM di Limbas: contenitori, memoria, disco, ultima copia, risposta del sito.
 source "$(dirname "$(readlink "$0" || echo "$0")")/_comune.sh"
-vm "cd $DIR && docker compose ps --format 'table {{.Service}}\t{{.Status}}\t{{.Image}}' && echo && free -h | sed -n 1,2p && df -h / | tail -1 && echo && (ls -1t backups/limbas-*.dump 2>/dev/null | head -1 | sed 's/^/ultima copia sul server: /' || true)"
+vm "cd $DIR && docker compose ps --format 'table {{.Service}}\t{{.Status}}\t{{.Image}}' && echo && free -h | sed -n 1,2p && df -h / | tail -1 && echo && (ls -1t backups/limbas-*.dump backups/limbas-*.dump.age 2>/dev/null | head -1 | sed 's/^/ultima copia sul server: /' || true)"
 DOM="$(vm "grep -E '^LIMBAS_DOMAIN=' $DIR/.env | cut -d= -f2 | cut -d' ' -f1")"
 [ -n "$DOM" ] && echo "salute: $(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$DOM/api/health" || echo non-risponde)  (https://$DOM/api/health)"

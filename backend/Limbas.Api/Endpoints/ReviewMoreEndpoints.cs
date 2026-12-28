@@ -431,12 +431,11 @@ public static partial class ReviewEndpoints
                 if (req.VoiceSays == true) v.ProposalId = replacements[oldIds.IndexOf(v.ProposalId)].Id;
                 else
                 {
-                    files.Add(v.FileName);
                     v.Status = RecordingStatus.Removed;
                     v.Reason = "Dice un'altra parola: la grafia è stata corretta.";
                     v.DecidedById = user!.Id;
                     v.DecidedAt = now;
-                    v.FileName = null;
+                    files.Add(UnitRemoval.Release(v, user));
                 }
             }
             // Le segnalazioni aperte seguono la forma nuova.
@@ -541,10 +540,12 @@ public static partial class ReviewEndpoints
         app.MapPut("/v1/review/reasons", async (ReasonsRequest req, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
         {
             var language = req.Language ?? "";
-            var (_, error) = await Curator(ctx, auth, db, language, ct);
+            var (user, error) = await Curator(ctx, auth, db, language, ct);
             if (error is not null) return error;
+            if (user!.ConsentAt is null || string.IsNullOrEmpty(user.Nickname)) return Results.Json(new { error = "profile_incomplete" }, statusCode: 403);
             var items = (req.Items ?? []).Select(i => (Label: (i.Label ?? "").Trim(), Text: (i.Text ?? "").Trim())).ToList();
-            if (items.Count > MaxReasons || items.Any(i => i.Label.Length is 0 or > ReasonLabelMax || i.Text.Length is 0 or > ReasonTextMax))
+            if (items.Count > MaxReasons || items.Any(i => i.Label.Length is 0 or > ReasonLabelMax || i.Text.Length is 0 or > ReasonTextMax
+                || TextRules.HasHidden(i.Label, TextRules.EmojiJoiner) || TextRules.HasHidden(i.Text, TextRules.EmojiJoiner)))
                 return Results.Json(new { error = "invalid_reasons" }, statusCode: 422);
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);

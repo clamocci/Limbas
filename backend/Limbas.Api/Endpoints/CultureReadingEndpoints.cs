@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Limbas.Application;
 using Limbas.Api.Metrics;
 using Limbas.Domain;
 using Limbas.Infrastructure;
@@ -75,7 +76,7 @@ public static class CultureReadingEndpoints
             {
                 if (!saved) store.Delete(name);
             }
-        }).LimitBody(BodyLimits.Reading).CountSubmission("voci");
+        }).LimitBody(BodyLimits.Reading).CountSubmission("voci").OnePerUser();
 
         // Chi l'ha mandata la toglie, finché la poesia è in revisione.
         app.MapDelete("/v1/culture/contributions/{id}/reading", async (string id, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, AudioStore store, CancellationToken ct) =>
@@ -133,28 +134,30 @@ public static class CultureReadingEndpoints
             TimeProvider clock, AudioStore store, CancellationToken ct) =>
         {
             var reason = (req.Reason ?? "").Trim();
-            if (reason.Length is 0 or > CultureContributions.ReasonMax) return Results.Json(new { error = "reason_required" }, statusCode: 400);
+            if (reason.Length is 0 or > CultureContributions.ReasonMax || TextRules.HasHidden(reason, TextRules.EmojiJoiner)) return Results.Json(new { error = "reason_required" }, statusCode: 400);
             var user = await SessionCookie.UserAsync(ctx, auth);
             if (user is null) return Results.Json(new { error = "unauthorized" }, statusCode: 401);
             var found = await (from r in db.CultureReadings.AsNoTracking()
                                join i in db.CultureItems.AsNoTracking() on r.ItemId equals i.Id
                                where r.Id == id
-                               select new { r.FileName, i.Title, ItemId = i.Id, i.LanguageCode }).SingleOrDefaultAsync(ct);
+                               select new { r.FileName, r.AuthorId, i.Title, ItemId = i.Id, i.LanguageCode }).SingleOrDefaultAsync(ct);
             if (found is null) return Results.NotFound(new { error = "not_found" });
             if (!user.IsAdmin && (user.ConsentAt is null || user.Nickname is null || !await db.Curators.AnyAsync(c => c.UserId == user.Id && c.LanguageCode == found.LanguageCode, ct)))
                 return Results.Json(new { error = "not_a_curator" }, statusCode: 403);
             var now = clock.GetUtcNow();
+            // Come per le voci (UnitRemoval.Release): tolta da un curatore, il file lo cancella la pulizia più tardi.
+            var atOnce = user.IsAdmin || found.AuthorId == user.Id;
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             var changed = await db.CultureReadings.Where(r => r.Id == id && r.Status == RecordingStatus.Approved)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, RecordingStatus.Removed).SetProperty(r => r.Reason, reason).SetProperty(r => r.FileName, (string?)null)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, RecordingStatus.Removed).SetProperty(r => r.Reason, reason).SetProperty(r => r.FileName, r => atOnce ? null : r.FileName)
                     .SetProperty(r => r.DecidedById, user.Id).SetProperty(r => r.DecidedAt, now), ct);
             if (changed == 0) return Results.Json(new { error = "not_approved" }, statusCode: 409);
             db.Record(now, user.Id, StaffActionKinds.VoiceRemoved, language: found.LanguageCode, detail: $"nella lettura di «{found.Title}» ({found.ItemId})", reason: reason, recording: id);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-            store.Delete(found.FileName);
+            if (atOnce) store.Delete(found.FileName);
             return Results.NoContent();
-        });
+        }).LimitRemovals();
 
         // Chi amministra deve poter trovare una registrazione quando qualcuno scrive per farla togliere.
         app.MapGet("/v1/admin/readings", async (string? q, HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
@@ -186,13 +189,13 @@ public static class CultureReadingEndpoints
 
     /// <summary>
     /// Chiude la registrazione viva di un elemento (ritirata, rifiutata, tolta), dentro la transazione di chi chiama.
-    /// Torna i file da cancellare a transazione conclusa.
+    /// Torna i file da cancellare a transazione conclusa. Con `keepFiles` (la toglie un curatore) il file resta alla riga e lo cancella la pulizia.
     /// </summary>
-    internal static async Task<List<string?>> CloseAsync(LimbasDb db, string itemId, RecordingStatus status, DateTimeOffset now, CancellationToken ct, Guid? actor = null, string? reason = null)
+    internal static async Task<List<string?>> CloseAsync(LimbasDb db, string itemId, RecordingStatus status, DateTimeOffset now, CancellationToken ct, Guid? actor = null, string? reason = null, bool keepFiles = false)
     {
         var alive = db.CultureReadings.Where(r => r.ItemId == itemId && (r.Status == RecordingStatus.Pending || r.Status == RecordingStatus.Approved));
-        var files = await alive.Select(r => r.FileName).ToListAsync(ct);
-        await alive.ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, status).SetProperty(r => r.FileName, (string?)null)
+        var files = keepFiles ? [] : await alive.Select(r => r.FileName).ToListAsync(ct);
+        await alive.ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, status).SetProperty(r => r.FileName, r => keepFiles ? r.FileName : null)
             .SetProperty(r => r.DecidedAt, now).SetProperty(r => r.DecidedById, actor).SetProperty(r => r.Reason, reason), ct);
         return files;
     }

@@ -350,6 +350,30 @@ public class VoiceApiTests : IDisposable
         Assert.Equal(file, (await Row(voice)).FileName);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task La_voce_tolta_da_un_curatore_non_si_ascolta_e_il_file_va_via_dopo_o_subito_con_l_account(bool cancellaAccount)
+    {
+        await Load();
+        var (a, _) = await SignIn("a");
+        var (cur, _) = await SignIn("cur", curator: ["sdc"]);
+        var (p, voice) = await Sent(a);
+        await Approve(cur, p);
+        var file = (await Row(voice)).FileName;
+        Assert.Equal(HttpStatusCode.NoContent, (await cur.PostAsJsonAsync($"/v1/proposals/{p}/remove", new { recordingId = voice, reason = "[ESEMPIO] no" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Listen(cur, voice)).StatusCode);
+        var store = _on.Services.GetRequiredService<AudioStore>();
+        await using (var db = _pg.NewDb()) await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow, default, store);
+        Assert.True(FileExists(file));
+        if (cancellaAccount) Assert.Equal(HttpStatusCode.NoContent, (await a.DeleteAsync("/v1/me")).StatusCode);
+        else await using (var db = _pg.NewDb()) await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow.AddMinutes(11), default, store);
+        Assert.False(FileExists(file));
+        var row = await Row(voice);
+        Assert.Null(row.FileName);
+        Assert.Equal((RecordingStatus.Removed, "[ESEMPIO] no"), (row.Status, row.Reason));
+    }
+
     [Fact]
     public async Task Anche_i_tentativi_rifiutati_contano_nel_limite_degli_invii()
     {
@@ -407,6 +431,8 @@ public class VoiceApiTests : IDisposable
         var file = (await Row(v1)).FileName;
         Assert.Equal(HttpStatusCode.OK, (await cur.PostAsJsonAsync($"/v1/proposals/{approved}/correct", new { text = "[ESEMPIO] unù", voiceSays = false })).StatusCode);
         Assert.Equal(RecordingStatus.Removed, (await Row(v1)).Status);
+        Assert.True(FileExists(file));                     // tolta da un curatore: il file se ne va con la pulizia
+        await using (var db = _pg.NewDb()) await Cleanup.RunOnceAsync(db, DateTimeOffset.UtcNow.AddMinutes(11), default, _on.Services.GetRequiredService<AudioStore>());
         Assert.False(FileExists(file));
     }
 

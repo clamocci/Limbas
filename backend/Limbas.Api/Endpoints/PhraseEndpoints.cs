@@ -124,7 +124,7 @@ public static class PhraseEndpoints
             Also(saved);
             await db.SaveChangesAsync(ct);
             return Results.Json(new { id = saved.Id, warnings = draft!.Warnings }, statusCode: 201);
-        }).LimitBody(BodyLimits.Voice).CountSubmission("detti");
+        }).LimitBody(BodyLimits.Voice).CountSubmission("detti").OnePerUser();
 
         // L'elenco e le situazioni delle frasi di tutti i giorni valgono per tutte le lingue: le scrive solo l'amministratore (un curatore ne spegnerebbe per tutti).
         app.MapPost("/v1/phrases/daily", async (PhraseRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, IMemoryCache cache, CancellationToken ct) =>
@@ -150,7 +150,7 @@ public static class PhraseEndpoints
         // Togliere una frase italiana: stesse regole delle parole (UnitRemoval).
         app.MapPost("/v1/phrases/daily/{id:guid}/remove", (Guid id, UnitRemoval.Request req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock,
                 AudioStore store, IMemoryCache cache, CancellationToken ct) =>
-            UnitRemoval.RemoveAsync(id, [PhraseProjects.DailyId], req, ctx, auth, db, clock, store, cache, ct));
+            UnitRemoval.RemoveAsync(id, [PhraseProjects.DailyId], req, ctx, auth, db, clock, store, cache, ct)).LimitRemovals();
 
         // I permessi scritti, uno per libro: li registra l'amministratore. Accanto, i libri per cui qualcuno aspetta.
         app.MapGet("/v1/admin/book-permissions", async (HttpContext ctx, AuthService auth, LimbasDb db, CancellationToken ct) =>
@@ -179,7 +179,8 @@ public static class PhraseEndpoints
             var title = (req.Title ?? "").Trim();
             var author = (req.Author ?? "").Trim();
             var note = (req.Note ?? "").Trim();
-            if (title.Length is 0 or > 200 || author.Length > 200 || note.Length is 0 or > 500) return Results.Json(new { error = "invalid_permission" }, statusCode: 422);
+            if (title.Length is 0 or > 200 || author.Length > 200 || note.Length is 0 or > 500
+                || TextRules.HasHidden(title, TextRules.EmojiJoiner) || TextRules.HasHidden(author, TextRules.EmojiJoiner) || TextRules.HasHidden(note, TextRules.EmojiJoiner)) return Results.Json(new { error = "invalid_permission" }, statusCode: 422);
             var key = BookKey(title, author);
             if (await db.BookPermissions.AnyAsync(b => b.Key == key, ct)) return Results.Json(new { error = "already_registered" }, statusCode: 409);
             var now = clock.GetUtcNow();
@@ -212,7 +213,7 @@ public static class PhraseEndpoints
         return Plain(title) + "|" + Plain(author);
     }
 
-    internal static bool Fits(string text, int max) => text.Length > 0 && text.Length <= max && !text.Any(c => c is '<' or '>' || (char.IsControl(c) && c != '\n'));
+    internal static bool Fits(string text, int max) => text.Length > 0 && text.Length <= max && !text.Any(c => c is '<' or '>' || (char.IsControl(c) && c != '\n')) && !TextRules.HasHidden(text, TextRules.EmojiJoiner);
 
     /// <summary>Il modulo di un modo di dire: controlla tutto, compresa la fonte, e prepara l'unità (nuova, o quella di «come si dice da te»).</summary>
     private static async Task<(SayingDetail?, Unit?, TranslateEndpoints.Draft?, IResult?)> Prepare(
@@ -254,6 +255,7 @@ public static class PhraseEndpoints
             detail.Copy = Field("copy");
             // Ciò che è stampato si copia solo se si sa di poterlo fare.
             if (detail.Copy is not (SayingDetail.Free or SayingDetail.Permission)) return No(Results.Json(new { error = "copy_blocked" }, statusCode: 422));
+            if (new[] { detail.BookAuthor, detail.BookYear, detail.BookPage }.Any(v => v is not null && TextRules.HasHidden(v))) return No(Bad("book"));
             if (detail.BookTitle is null || !Fits(detail.BookTitle, 200) || detail.BookAuthor is { Length: > 200 }
                 || detail.BookYear is { Length: > 20 } || detail.BookPage is { Length: > 20 }) return No(Bad("book"));
         }

@@ -130,7 +130,7 @@ public static class CourseEndpoints
             db.ProposalForms.AddRange(check.Forms.Select(f => new ProposalForm { ProposalId = proposal.Id, Key = f.Key, Text = f.Value }));
             await db.SaveChangesAsync(ct);
             return Results.Json(new { id = proposal.Id, warnings = check.Warnings }, statusCode: 201);
-        }).CountSubmission("parole");
+        }).CountSubmission("parole").OnePerUser();
     }
 
     /// <summary>Le schede delle lezioni, nell'ordine, con i campi; fuori quelle la cui unità è spenta.</summary>

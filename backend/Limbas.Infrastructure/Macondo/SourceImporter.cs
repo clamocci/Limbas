@@ -24,6 +24,14 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
     private const int MaxScreenLength = 300;
     private const int MaxLetters = 1_000;
     private const int MaxSectionLength = 80;
+    private const int MaxRevisionLength = 200;
+    private const int MaxContextLength = 500;
+    private const int MaxNoteLength = 2_000;
+    private const int MaxAppLength = 80;
+    private const int MaxKeyLength = 300;
+    private const int MaxLanguageLength = 20;
+    private const int MaxKeysPerUnit = 500;
+    private const int MaxItems = 200_000;
 
     /// <param name="core">Solo il caricamento dell'elenco delle parole lo passa: le unità con questo testo e contesto sono il nucleo (<see cref="Unit.Core"/>),
     /// tutte le altre no. Il caricamento di Macondo non lo passa e non tocca il campo.</param>
@@ -171,11 +179,21 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
         var problems = new List<string>();
         if (string.IsNullOrWhiteSpace(upload.SourceRevision)) problems.Add("sourceRevision mancante");
         if (upload.Units is null) problems.Add("units mancante");
+        if (upload.SourceRevision?.Length > MaxRevisionLength) problems.Add("sourceRevision troppo lunga");
+        if (upload.Units?.Count > MaxItems) problems.Add("units: troppi elementi");
+        if (upload.Existing?.Count > MaxItems) problems.Add("existing: troppi elementi");
 
         if (upload.Units?.Any(x => x is null) == true) problems.Add("units contiene un elemento vuoto");
         if (upload.Existing?.Any(x => x is null) == true) problems.Add("existing contiene un elemento vuoto");
         if (upload.Units?.Any(x => x?.Keys?.Any(k => k is null) == true) == true) problems.Add("keys contiene un elemento vuoto");
         if (problems.Count > 0) throw new SourceException("invalid_payload", problems);
+
+        for (var n = 0; n < (upload.Existing?.Count ?? 0); n++)
+        {
+            var e = upload.Existing![n];
+            if (e.App?.Length > MaxAppLength || e.Key?.Length > MaxKeyLength || e.Language?.Length > MaxLanguageLength || e.Text?.Length > MaxTextLength)
+                problems.Add($"existing[{n}]: campo troppo lungo");
+        }
 
         var result = new List<Incoming>();
         var identities = new HashSet<(string, string)>();
@@ -187,6 +205,9 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
             var context = TextRules.Normalize(u.Context ?? "");
             if (string.IsNullOrWhiteSpace(text)) { problems.Add($"units[{n}]: testo vuoto"); continue; }
             if (text.Length > MaxTextLength) { problems.Add($"units[{n}]: testo troppo lungo"); continue; }
+            if (context.Length > MaxContextLength) { problems.Add($"units[{n}]: context troppo lungo"); continue; }
+            if (u.Note?.Length > MaxNoteLength) problems.Add($"units[{n}]: note troppo lunga");
+            if (u.Keys?.Count > MaxKeysPerUnit) { problems.Add($"units[{n}]: troppe chiavi"); continue; }
             if (!identities.Add((text, context))) problems.Add($"units[{n}]: testo e contesto doppi");
             var unitSection = string.IsNullOrWhiteSpace(u.Section) ? null : u.Section.Trim();
             if (unitSection?.Length > MaxSectionLength) problems.Add($"units[{n}]: section troppo lunga");
@@ -198,6 +219,7 @@ public class SourceImporter(LimbasDb db, TimeProvider clock)
             foreach (var k in u.Keys ?? [])
             {
                 if (string.IsNullOrWhiteSpace(k.App) || string.IsNullOrWhiteSpace(k.Key)) { problems.Add($"units[{n}]: chiave vuota"); continue; }
+                if (k.App.Length > MaxAppLength || k.Key.Length > MaxKeyLength) { problems.Add($"units[{n}]: chiave troppo lunga"); continue; }
                 if (!keys.Add((k.App, k.Key))) problems.Add($"units[{n}]: chiave doppia {k.App}/{k.Key}");
                 unitKeys.Add(k);
             }

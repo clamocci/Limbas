@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Mvc.Testing;
+using System.Text.Json;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
@@ -9,6 +12,18 @@ namespace Limbas.Tests;
 public static class Accesso
 {
     public const string Password = "una-password-lunga-per-le-prove";
+
+    /// <summary>«Password dimenticata» si lavora dopo la risposta: prima di guardare la posta si aspetta che la fila sia vuota.</summary>
+    public static Task PostaFatta(this WebApplicationFactory<Program> f) => f.Services.GetRequiredService<Limbas.Api.PasswordResetQueue>().WhenIdleAsync();
+
+    /// <summary>«Approva» come fa il sito dello staff: prima legge il contributo e rimanda la versione del testo che ha visto.</summary>
+    public static async Task<HttpResponseMessage> ApproveCulture(this HttpClient curator, string id, object? body = null)
+    {
+        var json = JsonSerializer.SerializeToNode(body ?? new { }, JsonSerializerOptions.Web)!.AsObject();
+        var detail = await curator.GetAsync($"/v1/review/culture/{id}");
+        if (detail.IsSuccessStatusCode) json["updatedAt"] = (await detail.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("updatedAt").GetString();
+        return await curator.PostAsJsonAsync($"/v1/review/culture/{id}/approve", json);
+    }
 
     public static string NuovoUsername() => "u" + Guid.NewGuid().ToString("N")[..12];
 

@@ -122,7 +122,7 @@ public class CulturaContributiTests : IDisposable
     private async Task<Guid> AuthorOf(string itemId) { await using var db = _pg.NewDb(); return (await db.CultureItems.SingleAsync(i => i.Id == itemId)).AuthorId!.Value; }
 
     private static async Task Approve(HttpClient curator, string id, object? corrections = null) =>
-        Assert.Equal(HttpStatusCode.NoContent, (await curator.PostAsJsonAsync($"/v1/review/culture/{id}/approve", corrections ?? new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await curator.ApproveCulture(id, corrections ?? new { })).StatusCode);
 
     /// <summary>Niente di ciò che è «segreto» (id, titolo, autore, paese) in nessuna rotta pubblica, né le rotte dell'elemento e dell'autore.</summary>
     private async Task AssertInvisible(string id, Guid? authorId, params string[] queries)
@@ -481,7 +481,7 @@ public class CulturaContributiTests : IDisposable
         await AssertInvisible(id, await AuthorOf(id));
         // Il curatore non lo trova più in coda e non può approvarlo.
         Assert.Equal(0, (await Json(await curatore.GetAsync("/v1/review/culture?language=nuorese"))).GetProperty("remaining").GetInt32());
-        Assert.Equal("already_decided", await Error(await curatore.PostAsJsonAsync($"/v1/review/culture/{id}/approve", new { }), HttpStatusCode.Conflict));
+        Assert.Equal("already_decided", await Error(await curatore.ApproveCulture(id, new { }), HttpStatusCode.Conflict));
         // Un contributo già approvato non si ritira da sé.
         var kept = await Submit(anna, Rhyme(title: "[ESEMPIO] Tenuta"));
         await Approve(curatore, kept);
@@ -527,7 +527,7 @@ public class CulturaContributiTests : IDisposable
         foreach (var other in new[] { anna, altraLingua })
         {
             Assert.Equal("not_a_curator", await Error(await other.GetAsync($"/v1/review/culture/{id}"), HttpStatusCode.Forbidden));
-            Assert.Equal("not_a_curator", await Error(await other.PostAsJsonAsync($"/v1/review/culture/{id}/approve", new { }), HttpStatusCode.Forbidden));
+            Assert.Equal("not_a_curator", await Error(await other.ApproveCulture(id, new { }), HttpStatusCode.Forbidden));
             Assert.Equal("not_a_curator", await Error(await other.PostAsJsonAsync($"/v1/review/culture/{id}/reject", new { reason = "no" }), HttpStatusCode.Forbidden));
         }
         Assert.Equal("not_a_curator", await Error(await altraLingua.GetAsync("/v1/review/culture?language=nuorese"), HttpStatusCode.Forbidden));
@@ -546,7 +546,7 @@ public class CulturaContributiTests : IDisposable
         // Un curatore che inserisce una poesia non la può approvare (né rifiutare), nemmeno se è l'unico.
         var mine = await Submit(curatore, Poem(NewAuthor(name: "Zzmio Segreto"), title: "[ESEMPIO] Mia"));
         Assert.True((await Json(await curatore.GetAsync("/v1/review/culture?language=nuorese"))).GetProperty("items").EnumerateArray().First(i => i.GetProperty("id").GetString() == mine).GetProperty("mine").GetBoolean());
-        Assert.Equal("own_contribution", await Error(await curatore.PostAsJsonAsync($"/v1/review/culture/{mine}/approve", new { }), HttpStatusCode.Forbidden));
+        Assert.Equal("own_contribution", await Error(await curatore.ApproveCulture(mine, new { }), HttpStatusCode.Forbidden));
         Assert.Equal("own_contribution", await Error(await curatore.PostAsJsonAsync($"/v1/review/culture/{mine}/reject", new { reason = "no" }), HttpStatusCode.Forbidden));
         await using (var db = _pg.NewDb()) Assert.Equal(CultureStatus.Pending, (await db.CultureItems.SingleAsync(i => i.Id == mine)).Status);
         // Lo approva un altro curatore.
@@ -560,12 +560,27 @@ public class CulturaContributiTests : IDisposable
         var (anna, _) = await SignIn("anna");
         var (curatore, _) = await SignIn("cura", curator: true);
         var id = await Submit(anna, Rhyme(kind: "ninna-nanna"));
-        Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsync($"/v1/review/culture/{id}/approve", null)).StatusCode);
+        // Senza corpo non si sa quale testo si è letto: non si approva.
+        Assert.Equal("contribution_changed", await Error(await curatore.PostAsync($"/v1/review/culture/{id}/approve", null), HttpStatusCode.Conflict));
+        Assert.Equal(HttpStatusCode.NoContent, (await curatore.ApproveCulture(id)).StatusCode);
         var detail = await Json(await NewClient().GetAsync($"/v1/culture/{id}"));
         Assert.Equal("ninna-nanna", detail.GetProperty("kind").GetString());
         Assert.Equal(JsonValueKind.Null, detail.GetProperty("insertedBy").GetProperty("relation").ValueKind);
         Assert.StartsWith("Testo della tradizione", detail.GetProperty("rights").GetProperty("text").GetString());
         Assert.Equal(1, (await Json(await NewClient().GetAsync("/v1/culture/items?section=filastrocche&kind=ninna-nanna"))).GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task Un_testo_cambiato_dopo_la_lettura_non_si_approva()
+    {
+        var (anna, _) = await SignIn("anna");
+        var (curatore, _) = await SignIn("cura", curator: true);
+        var id = await Submit(anna, Rhyme());
+        var letto = (await Json(await curatore.GetAsync($"/v1/review/culture/{id}"))).GetProperty("updatedAt").GetString();
+        _clock.Now += TimeSpan.FromMinutes(1);
+        Assert.Equal(HttpStatusCode.NoContent, (await anna.PutAsJsonAsync($"/v1/culture/contributions/{id}", Rhyme(title: "[ESEMPIO] Cambiata"))).StatusCode);
+        Assert.Equal("contribution_changed", await Error(await curatore.PostAsJsonAsync($"/v1/review/culture/{id}/approve", new { updatedAt = letto }), HttpStatusCode.Conflict));
+        Assert.Equal(HttpStatusCode.NoContent, (await curatore.ApproveCulture(id)).StatusCode);
     }
 
     [Fact]
@@ -601,7 +616,7 @@ public class CulturaContributiTests : IDisposable
         var secondAuthor = await AuthorOf(second);
         Assert.NotEqual(existing, secondAuthor);
         // Le correzioni che portano alla stessa chiave di un altro autore: 409 con l'id, e non si scrive niente.
-        var clash = await curatore.PostAsJsonAsync($"/v1/review/culture/{second}/approve", new { author = new { born = 1921 }, title = "[ESEMPIO] Seconda corretta" });
+        var clash = await curatore.ApproveCulture(second, new { author = new { born = 1921 }, title = "[ESEMPIO] Seconda corretta" });
         Assert.Equal(HttpStatusCode.Conflict, clash.StatusCode);
         var body = await Json(clash);
         Assert.Equal("author_exists", body.GetProperty("error").GetString());
@@ -614,7 +629,7 @@ public class CulturaContributiTests : IDisposable
             Assert.Equal(1920, (await db.CultureAuthors.SingleAsync(a => a.Id == secondAuthor)).BornYear);
         }
         // L'unione è un gesto: si indica l'autore e quello creato per errore sparisce.
-        Assert.Equal("invalid_author", await Error(await curatore.PostAsJsonAsync($"/v1/review/culture/{second}/approve", new { mergeInto = Guid.NewGuid() }), HttpStatusCode.UnprocessableEntity));
+        Assert.Equal("invalid_author", await Error(await curatore.ApproveCulture(second, new { mergeInto = Guid.NewGuid() }), HttpStatusCode.UnprocessableEntity));
         await Approve(curatore, second, new { mergeInto = existing, title = "[ESEMPIO] Seconda corretta", verses = new[] { new { text = "[ESEMPIO] verso corretto", translation = "[ESEMPIO] riga corretta" } }, topics = new[] { "amore", "nostalgia" } });
         await using (var db = _pg.NewDb())
         {
@@ -628,14 +643,14 @@ public class CulturaContributiTests : IDisposable
         Assert.Equal(2, (await Json(await NewClient().GetAsync($"/v1/culture/authors/{existing}"))).GetProperty("poems").GetArrayLength());
         // Le correzioni sono controllate come all'inserimento.
         var third = await Submit(anna, Rhyme(title: "[ESEMPIO] Terza"));
-        Assert.Equal("invalid_text", await Error(await curatore.PostAsJsonAsync($"/v1/review/culture/{third}/approve", new { verses = new[] { new { text = "[ESEMPIO] senza traduzione", translation = "" } } }), HttpStatusCode.UnprocessableEntity));
-        Assert.Equal("invalid_text", await Error(await curatore.PostAsJsonAsync($"/v1/review/culture/{third}/approve", new { mergeInto = existing }), HttpStatusCode.UnprocessableEntity));
+        Assert.Equal("invalid_text", await Error(await curatore.ApproveCulture(third, new { verses = new[] { new { text = "[ESEMPIO] senza traduzione", translation = "" } } }), HttpStatusCode.UnprocessableEntity));
+        Assert.Equal("invalid_text", await Error(await curatore.ApproveCulture(third, new { mergeInto = existing }), HttpStatusCode.UnprocessableEntity));
         // Un autore già pubblico non si cambia passando da un contributo.
         var chosen = Poem(title: "[ESEMPIO] Quarta");
         chosen.Remove("newAuthor");
         chosen["authorId"] = existing;
         var fourth = await Submit(anna, chosen);
-        Assert.Equal("author_not_editable", await Error(await curatore.PostAsJsonAsync($"/v1/review/culture/{fourth}/approve", new { author = new { name = "Altro Nome" } }), HttpStatusCode.UnprocessableEntity));
+        Assert.Equal("author_not_editable", await Error(await curatore.ApproveCulture(fourth, new { author = new { name = "Altro Nome" } }), HttpStatusCode.UnprocessableEntity));
     }
 
     [Fact]
@@ -645,7 +660,7 @@ public class CulturaContributiTests : IDisposable
         var (curatore, _) = await SignIn("cura", curator: true);
         // «Altro» con un autore morto nel 1950: libero. Il curatore scopre che è morto nel 1990: non lo è più.
         var id = await Submit(anna, Poem(NewAuthor(died: 1950), "altro"));
-        Assert.Equal("rights_required", await Error(await curatore.PostAsJsonAsync($"/v1/review/culture/{id}/approve", new { author = new { died = 1990 } }), HttpStatusCode.UnprocessableEntity));
+        Assert.Equal("rights_required", await Error(await curatore.ApproveCulture(id, new { author = new { died = 1990 } }), HttpStatusCode.UnprocessableEntity));
         await using (var db = _pg.NewDb()) Assert.Equal(CultureStatus.Pending, (await db.CultureItems.SingleAsync(i => i.Id == id)).Status);
         await Approve(curatore, id, new { author = new { bio = "", name = "Zzautore Segreto Corretto" } });
         var authorId = await AuthorOf(id);
@@ -782,13 +797,13 @@ public class CulturaContributiTests : IDisposable
         // Scritti prima della regola: lingua nuorese e paese sassarese.
         await using (var db = _pg.NewDb()) await db.CultureItems.Where(i => i.Id == old || i.Id == other || i.Id == same || i.Id == lower).ExecuteUpdateAsync(u => u.SetProperty(i => i.Place, "Sassari"));
 
-        await Mismatch(await curatore.PostAsJsonAsync($"/v1/review/culture/{other}/approve", new { place = "Sorso" }), "Sorso", "sdc", "nuorese");
+        await Mismatch(await curatore.ApproveCulture(other, new { place = "Sorso" }), "Sorso", "sdc", "nuorese");
         // Un paese uguale a quello salvato non è un cambio: la correzione del solo titolo passa.
-        Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync($"/v1/review/culture/{old}/approve", new { title = "[ESEMPIO] Titolo corretto" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await curatore.ApproveCulture(old, new { title = "[ESEMPIO] Titolo corretto" })).StatusCode);
         // Lo stesso paese rimandato (anche in un'altra grafia) non è un cambio, e la regola non lo ferma.
-        Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync($"/v1/review/culture/{same}/approve", new { title = "[ESEMPIO] Filastrocca Con Lo Stesso Paese Corretta", place = "Sassari" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync($"/v1/review/culture/{lower}/approve", new { place = " sassari " })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await curatore.PostAsJsonAsync($"/v1/review/culture/{other}/approve", new { place = "Nuoro" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await curatore.ApproveCulture(same, new { title = "[ESEMPIO] Filastrocca Con Lo Stesso Paese Corretta", place = "Sassari" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await curatore.ApproveCulture(lower, new { place = " sassari " })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await curatore.ApproveCulture(other, new { place = "Nuoro" })).StatusCode);
         await using var check = _pg.NewDb();
         Assert.Equal("Nuoro", (await check.CultureItems.SingleAsync(i => i.Id == other)).Place);
         Assert.Equal("Sassari", (await check.CultureItems.SingleAsync(i => i.Id == old)).Place);

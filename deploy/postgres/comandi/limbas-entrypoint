@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Davanti all'entrypoint dell'immagine ufficiale: su un volume che esiste già e che questa immagine non ha ancora sistemato, prima di avviare
+# il server porta il database alle sue regole di ordinamento (limbas-migra). Il segnaposto $PGDATA/limbas-convertito dice che è già fatto:
+# lo scrivono limbas-migra e la creazione di un volume nuovo; agli avvii normali non parte nessun server temporaneo.
+set -Eeo pipefail
+# Le funzioni dell'immagine ufficiale (cartelle dei dati e loro proprietario); incluso con `source` non avvia niente.
+source /usr/local/bin/docker-entrypoint.sh
+
+if [ "${1:-}" = postgres ] && [ -s "$PGDATA/PG_VERSION" ]; then
+  if [ "$(id -u)" = 0 ]; then
+    # I file di un altro utente vogliono dire che nel frattempo il volume l'ha usato un'altra immagine (un ritorno alla precedente):
+    # il segnaposto non vale più, gli indici vanno rifatti. Si toglie PRIMA di cambiare il proprietario.
+    [ "$(stat -c %u "$PGDATA/PG_VERSION")" = "$(id -u postgres)" ] || rm -f "$PGDATA/limbas-convertito"
+    docker_create_db_directories          # il volume di un'immagine precedente ha un altro utente: passa a `postgres` di questa
+    exec su-exec postgres "${BASH_SOURCE[0]}" "$@"
+  fi
+  [ -e "$PGDATA/limbas-convertito" ] || limbas-migra
+fi
+exec docker-entrypoint.sh "$@"

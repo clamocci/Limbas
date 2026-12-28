@@ -198,7 +198,7 @@ public static class TranslateEndpoints
             await db.SaveChangesAsync(ct);
             reservations.Release(id, draft.Language, user.Id);
             return Results.Json(new { id = proposal.Id, warnings = draft.Warnings }, statusCode: 201);
-        }).CountSubmission("parole");
+        }).CountSubmission("parole").OnePerUser();
 
         app.MapPost("/v1/units/{id:guid}/skip", async (Guid id, SkipRequest req, HttpContext ctx, AuthService auth, LimbasDb db, TimeProvider clock, UnitReservations reservations, CancellationToken ct) =>
         {

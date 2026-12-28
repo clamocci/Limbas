@@ -4,7 +4,7 @@
 
 (sicurezza) {
 	header {
-		Strict-Transport-Security "max-age=31536000"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		X-Frame-Options "DENY"
@@ -37,17 +37,8 @@
 	header_up X-Forwarded-For {client_ip}
 }
 
-(sito) {
-	import sicurezza
-	encode gzip
-
-	# X-Robots-Tag: su tutto quando l'indicizzazione è spenta; accesa, resta su API, gate e pagine private (le stesse di web/src/lib/seo.ts).
-	# La 404 e le voci che non ci sono hanno il loro `noindex` nell'HTML.
-	@nonIndicizzato expression `!('{$LIMBAS_INDICIZZA:false}' == 'true' && '{$LIMBAS_ACCESSO:riservato}' == 'aperto')`
-	header @nonIndicizzato >X-Robots-Tag "noindex, nofollow"
-	@privato path /api /api/* /_accesso /_accesso/* /amministrazione /amministrazione/* /revisione /revisione/* /profilo /profilo/* /entra /entra/* /invito /invito/* /traduci/contributi /traduci/contributi/* /traduci/frase /traduci/frase/* /parole/parola /parole/parola/*
-	header @privato >X-Robots-Tag "noindex, nofollow"
-
+# Le protezioni che valgono per chiunque: percorsi anomali rifiutati e tetti ai corpi. Le importa anche Caddyfile.prod.
+(protezioni) {
 	# Percorsi scritti in modo anomalo: rifiutati subito, per tutti i ruoli e prima di ogni altra regola (anche del gate).
 	# Perché serve: Caddy confronta i percorsi come arrivano. `{http.request.uri.path}` è il percorso già decodificato ma NON ripulito (`..`, `.` e `//`
 	# restano com'erano, provato su caddy:2), e `path` (case-insensitive) confronta una forma ripulita: le regole che guardano il percorso
@@ -83,6 +74,20 @@
 	request_body @fileSorgente {
 		max_size 8MiB
 	}
+}
+
+(sito) {
+	import sicurezza
+	encode gzip
+
+	# X-Robots-Tag: su tutto quando l'indicizzazione è spenta; accesa, resta su API, gate e pagine private (le stesse di web/src/lib/seo.ts).
+	# La 404 e le voci che non ci sono hanno il loro `noindex` nell'HTML.
+	@nonIndicizzato expression `!('{$LIMBAS_INDICIZZA:false}' == 'true' && '{$LIMBAS_ACCESSO:riservato}' == 'aperto')`
+	header @nonIndicizzato >X-Robots-Tag "noindex, nofollow"
+	@privato path /api /api/* /_accesso /_accesso/* /amministrazione /amministrazione/* /revisione /revisione/* /profilo /profilo/* /entra /entra/* /invito /invito/* /traduci/contributi /traduci/contributi/* /traduci/frase /traduci/frase/* /parole/parola /parole/parola/*
+	header @privato >X-Robots-Tag "noindex, nofollow"
+
+	import protezioni
 
 	# Visibile a tutti, anche a chi non è entrato. Indicizzazione accesa: si vietano solo le pagine private; API e file che servono al browser
 	# per riempire le pagine restano leggibili (il motore esegue il JavaScript). Altrimenti: vieta tutto.
@@ -119,7 +124,12 @@
 	}
 
 	# La pagina «Entra», «Esci», i caratteri e la verifica stanno nel gate e non chiedono l'accesso a se stessi.
-	handle /_accesso/* {
+	# A sito aperto il gate non risponde: i suoi indirizzi finiscono nel sito, come uno che non esiste.
+	@accesso {
+		path /_accesso/*
+		expression `'{$LIMBAS_ACCESSO:riservato}' != 'aperto'`
+	}
+	handle @accesso {
 		reverse_proxy gate:8080 {
 			import visitatore
 		}
@@ -128,7 +138,8 @@
 	# Le uniche eccezioni, esatte (metodo e percorso): niente `..`, niente `%`, niente punti nei segmenti.
 	#  - PUT del file sorgente di un progetto: ha il suo token;
 	#  - GET dei cataloghi: pubblici per costruzione;
-	#  - GET dello stato di salute.
+	#  - GET dello stato di salute;
+	#  - GET di security.txt (RFC 9116): come segnalare un difetto si legge anche senza accesso.
 	@sorgente {
 		method PUT
 		path_regexp ^/api/v1/projects/[A-Za-z0-9_-]+/source$
@@ -140,6 +151,15 @@
 	@salute {
 		method GET HEAD
 		path_regexp ^/api/health$
+	}
+	@securityTxt {
+		method GET HEAD
+		path_regexp ^/\.well-known/security\.txt$
+	}
+	handle @securityTxt {
+		reverse_proxy web:4321 {
+			import visitatore
+		}
 	}
 	handle @sorgente {
 		uri strip_prefix /api

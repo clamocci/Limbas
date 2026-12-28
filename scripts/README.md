@@ -15,6 +15,6 @@ scripts/release-develop.sh                              # test + immagini + back
 sito stanno solo in `scripts/.deploy.env`, che il `.gitignore` esclude. Il modello versionato è `scripts/.deploy.env.example`.
 Controllare sempre `git status` prima di un commit: `scripts/.deploy.env` non deve mai comparire.
 
-Opzioni: `--skip-tests`, `--build-only`, `--deploy-only`, `--force-build`, `--skip-backup`, `--sha <sha>`, `--dry-run`.
+Opzioni: `--skip-tests`, `--build-only`, `--deploy-only`, `--force-build`, `--skip-backup`, `--sha <sha>`, `--dopo-scambio` (solo per un rollback a prima della conversione del database, a nomi già scambiati: [deploy/PRODUZIONE.md](../deploy/PRODUZIONE.md)), `--dry-run`.
 Le immagini il cui sorgente non è cambiato non si ricostruiscono (tag `src-<chiave>`, come per Macondo). Se un'immagine comincia a dipendere da
 un altro percorso, va aggiunto all'elenco `IMAGES` dello script.
