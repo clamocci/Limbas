@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 version: 2
+# Un gruppo per voce: una pull request per ambito a settimana invece di una per libreria.
 updates:
   # I salti di versione maggiore (.NET, Node, PostgreSQL, TypeScript...) si fanno a mano: non sono aggiornamenti di routine.
   - package-ecosystem: nuget
     directory: /backend
     schedule: { interval: weekly }
+    groups:
+      backend:
+        patterns: ["*"]
     open-pull-requests-limit: 5
     ignore:
       - dependency-name: "*"
@@ -12,6 +16,9 @@ updates:
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly }
+    groups:
+      web:
+        patterns: ["*"]
     open-pull-requests-limit: 5
     ignore:
       - dependency-name: "*"
@@ -19,6 +26,9 @@ updates:
   - package-ecosystem: npm
     directory: /e2e
     schedule: { interval: weekly }
+    groups:
+      e2e:
+        patterns: ["*"]
     open-pull-requests-limit: 3
     ignore:
       - dependency-name: "*"
@@ -26,6 +36,9 @@ updates:
   - package-ecosystem: npm
     directory: /deploy/gate
     schedule: { interval: weekly }
+    groups:
+      accesso:
+        patterns: ["*"]
     open-pull-requests-limit: 3
     ignore:
       - dependency-name: "*"
@@ -34,18 +47,27 @@ updates:
   - package-ecosystem: docker
     directories: [/backend/Limbas.Api, /web, /deploy/gate, /deploy/postgres, /deploy/caddy]
     schedule: { interval: weekly }
+    groups:
+      immagini:
+        patterns: ["*"]
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directory: /deploy
     schedule: { interval: weekly }
+    groups:
+      compose:
+        patterns: ["*"]
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: gomod
     directory: /deploy/caddy/build
     schedule: { interval: weekly }
+    groups:
+      caddy:
+        patterns: ["*"]
     allow:
       - dependency-type: all     # le dipendenze di Caddy sono indirette, ed è lì che escono le correzioni
     ignore:
@@ -54,9 +76,15 @@ updates:
   - package-ecosystem: nuget
     directory: /            # .config/dotnet-tools.json (dotnet-ef)
     schedule: { interval: weekly }
+    groups:
+      strumenti-dotnet:
+        patterns: ["*"]
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      azioni:
+        patterns: ["*"]
