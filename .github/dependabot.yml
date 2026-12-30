@@ -71,6 +71,9 @@ updates:
     allow:
       - dependency-type: all     # le dipendenze di Caddy sono indirette, ed è lì che escono le correzioni
     ignore:
+      # quic-go cambia API a ogni versione minore e Caddy compila solo con la sua: sale insieme a Caddy.
+      - dependency-name: "github.com/quic-go/quic-go"
+        update-types: ["version-update:semver-minor"]
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: nuget
